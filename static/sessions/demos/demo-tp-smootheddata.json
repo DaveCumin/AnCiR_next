@@ -215,7 +215,7 @@
       "name": "x",
       "data": 880,
       "type": "number",
-      "tableProcessGUId": "774705c8-bb77-4312-8ea4-100e42acae70",
+      "tableProcessGUId": "74d953d4-bfdf-4c0c-abb6-6054890a2657",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -237,7 +237,7 @@
       "name": "smoothedx_89",
       "data": 882,
       "type": "number",
-      "tableProcessGUId": "6e011f10-1f55-41be-bbfa-df0cc94582da",
+      "tableProcessGUId": "6f694039-6cbe-4b38-b8e1-e4c66f5dc526",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -248,7 +248,7 @@
       "name": "smoothedy_881_89",
       "data": 883,
       "type": "number",
-      "tableProcessGUId": "6e011f10-1f55-41be-bbfa-df0cc94582da",
+      "tableProcessGUId": "6f694039-6cbe-4b38-b8e1-e4c66f5dc526",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -642,5 +642,5 @@
       "No"
     ]
   },
-  "version": "β.82.71"
+  "version": "β.82.72"
 }

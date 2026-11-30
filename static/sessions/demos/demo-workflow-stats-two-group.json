@@ -219,7 +219,7 @@
       "name": "statistic_11",
       "data": 153,
       "type": "number",
-      "tableProcessGUId": "7cc41f85-5c3d-418f-82f8-da55ef3ad9a1",
+      "tableProcessGUId": "6a60e7ac-460c-4d7e-8ed0-75467a367de3",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -230,7 +230,7 @@
       "name": "pvalue_11",
       "data": 154,
       "type": "number",
-      "tableProcessGUId": "7cc41f85-5c3d-418f-82f8-da55ef3ad9a1",
+      "tableProcessGUId": "6a60e7ac-460c-4d7e-8ed0-75467a367de3",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -571,5 +571,5 @@
       "No"
     ]
   },
-  "version": "β.82.71"
+  "version": "β.82.72"
 }
