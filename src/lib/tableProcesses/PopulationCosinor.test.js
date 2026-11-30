@@ -207,6 +207,21 @@ describe('separate limits', () => {
 		expect(w).toMatch(/lower limit is shown as 0/);
 		expect(w).not.toMatch(/includes zero amplitude/);
 	});
+
+	it('not significant with a positive t-based lower limit: it shows as 0, with a note', () => {
+		mkCol(1, [5, 6, 7.5]);
+		mkCol(2, [2, 2.5, 3]);
+		mkCol(3, [10, 11, 12.5]);
+		const [res] = populationcosinor(args({ limits: 'separate' }));
+		expect(res.coversPole).toBe(true);
+		expect(res.amplitudeLowerZeroByTest).toBe(true);
+		expect(res.amplitudeLowerTruncated).toBe(false);
+		// cosinor2 reports 1.179 to 3.642.
+		expect(populationCosinorSentence(res)).toMatch(/\(95% separate CI 0 to 3\.642\)/);
+		const w = res.warnings.join(' ');
+		expect(w).toMatch(/shown as 0 because the zero-amplitude test is not significant/);
+		expect(w).not.toMatch(/reaches below zero/);
+	});
 });
 
 describe('acrophaseIsClockTime', () => {

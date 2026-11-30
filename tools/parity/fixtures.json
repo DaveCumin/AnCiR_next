@@ -35553,6 +35553,72 @@
 				"df2",
 				"pvalue"
 			]
+		},
+		{
+			"id": "tp-populationcosinor-separate-not-significant-positive-lower",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "Separate limits when the zero-amplitude test is not significant (k = 3, F 132.7 < F crit 199.5 on (2, 1), p 0.0613) but the t-based lower amplitude limit is positive: cosinor2 0.2.1 gives amplitude 1.17874220296299 to 3.64193969135928. AnCiR reports the lower limit as 0, since a positive lower limit would contradict the test (deliberate departure, David Cumin 2026-12-01); the upper limit is cosinor2's. No acrophase limits.",
+			"inputs": [
+				{
+					"ref": "mesor",
+					"type": "number",
+					"values": [5, 6, 7.5]
+				},
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [2, 2.5, 3]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [10, 11, 12.5]
+				}
+			],
+			"args": {
+				"mesorIN": "@mesor",
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"unit": "hours",
+				"period": 24,
+				"alpha": 0.05,
+				"limits": "separate",
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			]
 		}
 	]
 }

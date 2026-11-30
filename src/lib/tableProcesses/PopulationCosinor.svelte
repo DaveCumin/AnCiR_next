@@ -211,6 +211,11 @@
 				'The separate amplitude interval reaches below zero, so its lower limit is shown as 0 (an amplitude cannot be negative; R cosinor2 reports the negative number).'
 			);
 		}
+		if (res.amplitudeLowerZeroByTest) {
+			warnings.push(
+				'The lower amplitude limit is shown as 0 because the zero-amplitude test is not significant: a positive lower limit would contradict the test (R cosinor2 reports the positive value).'
+			);
+		}
 		if (res.k < SMALL_K) {
 			warnings.push(
 				`Only ${res.k} individuals: the test has ${plural(res.df2, 'denominator degree')} of freedom, so it has little power and the confidence limits are wide. A non-significant result here is not evidence of no rhythm.`
@@ -628,8 +633,8 @@
 			{#if result.limits === 'separate'}
 				The amplitude and acrophase limits are separate (one at a time; Bingham et al. 1982, as R
 				cosinor2): narrower than the joint limits, with approximate amplitude limits. Unlike
-				cosinor2, AnCiR gives no acrophase limits when the test is not significant and shows a
-				negative lower amplitude limit as 0.
+				cosinor2, AnCiR gives no acrophase limits and a lower amplitude limit of 0 when the test is
+				not significant, and shows a negative lower amplitude limit as 0.
 			{:else}
 				The amplitude and acrophase limits are the conservative ones from the joint confidence
 				region of the mean vector (Cornelissen 2014).

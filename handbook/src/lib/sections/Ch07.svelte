@@ -315,9 +315,11 @@
 		for a strong rhythm. For a clear rhythm the joint amplitude interval was 1.3 to 1.6 times as
 		wide. So the joint limits are the safe choice; the separate ones are narrower and match
 		cosinor2, with approximate amplitude limits. AnCiR departs from cosinor2 in two ways, so that
-		the limits never contradict the test: it gives no acrophase limits when the F test is not
-		significant (cosinor2 can), and it shows a lower amplitude limit below zero as 0 (an amplitude
-		cannot be negative, so the interval keeps every value it covered).
+		the limits never contradict the test. When the F test is not significant it gives no acrophase
+		limits and a lower amplitude limit of 0 (cosinor2 reports acrophase limits and a lower limit
+		that can be above zero, which would exclude the zero amplitude the test could not rule out). And
+		it shows a lower amplitude limit below zero as 0 (an amplitude cannot be negative, so the
+		interval keeps every value it covered).
 	</p>
 	<p>
 		<strong>Why the limits are sometimes blank.</strong> If the ellipse covers the pole, zero amplitude
@@ -391,7 +393,7 @@
 			<li>
 				the confidence region includes zero amplitude, so there is no lower amplitude limit and no
 				acrophase limit (with separate limits: the test is not significant, so there are no
-				acrophase limits);
+				acrophase limits and the lower amplitude limit is shown as 0);
 			</li>
 			<li>the separate amplitude interval reaches below zero, so its lower limit is shown as 0;</li>
 			<li>

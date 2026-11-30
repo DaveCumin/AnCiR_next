@@ -83,7 +83,10 @@
 //      is itself estimated. The MESOR limits and the F test are the same in both modes.
 //      DELIBERATE DEPARTURES from cosinor2, so the limits never contradict the test:
 //      (a) when the F test is not significant at alpha (F <= F crit), no acrophase limits are
-//          given (NaN), as in joint mode; cosinor2 still reports them;
+//          given (NaN), as in joint mode; cosinor2 still reports them. The lower amplitude
+//          limit is then 0 (amplitudeLowerZeroByTest is set when the t-based value, which
+//          cosinor2 reports, was positive): a positive lower limit would exclude zero amplitude,
+//          which the test has just failed to reject (decided by David Cumin, 2026-12-01);
 //      (b) a lower amplitude limit below zero is reported as 0 (amplitudeLowerTruncated is
 //          set): an amplitude cannot be negative, so cutting the interval at 0 drops no
 //          possible value and keeps its coverage; cosinor2 reports the negative number;
@@ -323,6 +326,7 @@ export function populationCosinor(input, opts = {}) {
 		singular: false, // the individual vectors lie on one line: no test, no ellipse
 		coversPole: false, // the confidence ellipse contains zero amplitude
 		amplitudeLowerTruncated: false, // separate limits: a lower limit below 0 is reported as 0
+		amplitudeLowerZeroByTest: false, // separate limits: F not significant, so a positive lower limit is reported as 0
 		signedPhase: false // acrophase reported in (-half, half] because an input was negative
 	};
 	if (k < POPULATION_COSINOR_MIN_K) {
@@ -442,6 +446,10 @@ export function populationCosinor(input, opts = {}) {
 		if (low < 0) {
 			low = 0;
 			out.amplitudeLowerTruncated = true;
+		} else if (out.coversPole && low > 0) {
+			// Departure (a): the test did not reject zero amplitude, so neither does the interval.
+			low = 0;
+			out.amplitudeLowerZeroByTest = true;
 		}
 		out.amplitudeCI = [low, amp + half];
 		if (out.coversPole) return out;

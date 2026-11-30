@@ -9562,7 +9562,7 @@ def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours
         'beta': _NAN, 'gamma': _NAN, 'sBeta': _NAN, 'sGamma': _NAN, 'r': _NAN,
         'F': _NAN, 'df1': 2, 'df2': k - 2, 'pValue': _NAN, 'fCrit': _NAN,
         'singular': False, 'coversPole': False, 'amplitudeLowerTruncated': False,
-        'signedPhase': False,
+        'amplitudeLowerZeroByTest': False, 'signedPhase': False,
     }
     if k < POPULATION_COSINOR_MIN_K:
         out['reason'] = 'tooFew'
@@ -9660,6 +9660,10 @@ def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours
         if low < 0:
             low = 0.0
             out['amplitudeLowerTruncated'] = True
+        elif out['coversPole'] and low > 0:
+            # Departure (a): the test did not reject zero amplitude, so neither does the interval.
+            low = 0.0
+            out['amplitudeLowerZeroByTest'] = True
         out['amplitudeCI'] = [low, amp + half]
         if out['coversPole']:
             return out

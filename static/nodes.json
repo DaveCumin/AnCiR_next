@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.83.0",
+  "generatedFromVersion": "β.83.1",
   "count": 63,
   "nodes": [
     {
@@ -3487,7 +3487,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank when the test is not significant. Separate limits: narrower; 0 if below zero."
+          "description": "Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank if the test is not significant. Separate: narrower; 0 if below zero or not significant."
         },
         {
           "name": "amplitude_ciHigh",

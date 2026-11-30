@@ -221,9 +221,10 @@ describe('populationCosinor: separate limits, deliberate departures from cosinor
 	const sep = (input, opts) =>
 		populationCosinor(input, { alpha: 0.05, ...opts, limits: 'separate' });
 
-	it('(a) F not significant (k = 3): amplitude limits as cosinor2, no acrophase limits', () => {
+	it('(a) F not significant (k = 3): lower amplitude limit 0, no acrophase limits', () => {
 		// run(c(5, 6, 7.5), c(2, 2.5, 3), c(10, 11, 12.5))
-		//   Amplitude 1.17874220296299 to 3.64193969135928
+		//   Amplitude 1.17874220296299 to 3.64193969135928 (AnCiR reports the lower limit as 0:
+		//   a positive lower limit would contradict the non-significant test; David, 2026-12-01)
 		//   Acrophase -3.48985132069332 to -1.93905219889759 rad: cosinor2 gives them although
 		//   its own cosinor.detect F = 132.738800662129 is below qf(0.95, 2, 1) = 199.5
 		//   (p 0.061258963570586).
@@ -234,10 +235,23 @@ describe('populationCosinor: separate limits, deliberate departures from cosinor
 		expect(res.F).toBeCloseTo(132.738800662129, 8);
 		expect(res.pValue).toBeCloseTo(0.061258963570586, 12);
 		expect(res.coversPole).toBe(true);
-		expect(res.amplitudeCI[0]).toBeCloseTo(1.17874220296299, 11);
+		expect(res.amplitudeCI[0]).toBe(0);
+		expect(res.amplitudeLowerZeroByTest).toBe(true);
+		expect(res.amplitudeLowerTruncated).toBe(false);
 		expect(res.amplitudeCI[1]).toBeCloseTo(3.64193969135928, 11);
+		// cosinor2's t-based lower limit, for the record: A - t sqrt(c22) = 1.17874220296299.
+		expect(2 * res.amplitude - res.amplitudeCI[1]).toBeCloseTo(1.17874220296299, 11);
 		expect(res.acrophaseCI[0]).toBeNaN();
 		expect(res.acrophaseCI[1]).toBeNaN();
+	});
+
+	it('(a) the same data in joint mode are unchanged: no lower limit', () => {
+		const res = populationCosinor(
+			{ mesor: [5, 6, 7.5], amplitude: [2, 2.5, 3], acrophase: [10, 11, 12.5] },
+			{ alpha: 0.05, unit: 'hours', period: 24 }
+		);
+		expect(res.amplitudeCI[0]).toBeNaN();
+		expect(res.amplitudeLowerZeroByTest).toBe(false);
 	});
 
 	it('(b) a lower amplitude limit below zero is reported as 0', () => {
@@ -255,6 +269,7 @@ describe('populationCosinor: separate limits, deliberate departures from cosinor
 		expect(res.F).toBeCloseTo(1.69877992473715, 11);
 		expect(res.coversPole).toBe(true);
 		expect(res.amplitudeLowerTruncated).toBe(true);
+		expect(res.amplitudeLowerZeroByTest).toBe(false);
 		expect(res.amplitudeCI[0]).toBe(0);
 		expect(res.amplitudeCI[1]).toBeCloseTo(1.35039367842799, 12);
 		// cosinor2's untruncated lower limit, for the record: A - t sqrt(c22).

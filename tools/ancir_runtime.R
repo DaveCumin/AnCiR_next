@@ -4472,7 +4472,8 @@ population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
     acrophase = NA_real_, acrophaseCI = c(NA_real_, NA_real_),
     beta = NA_real_, gamma = NA_real_, sBeta = NA_real_, sGamma = NA_real_, r = NA_real_,
     F = NA_real_, df1 = 2, df2 = k - 2, pValue = NA_real_, fCrit = NA_real_,
-    singular = FALSE, coversPole = FALSE, amplitudeLowerTruncated = FALSE, signedPhase = FALSE
+    singular = FALSE, coversPole = FALSE, amplitudeLowerTruncated = FALSE,
+    amplitudeLowerZeroByTest = FALSE, signedPhase = FALSE
   )
   if (k < POPULATION_COSINOR_MIN_K) {
     out$reason <- "tooFew"
@@ -4573,6 +4574,10 @@ population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
     if (low < 0) {
       low <- 0
       out$amplitudeLowerTruncated <- TRUE
+    } else if (out$coversPole && low > 0) {
+      # Departure (a): the test did not reject zero amplitude, so neither does the interval.
+      low <- 0
+      out$amplitudeLowerZeroByTest <- TRUE
     }
     out$amplitudeCI <- c(low, amp + half)
     if (out$coversPole) return(out)

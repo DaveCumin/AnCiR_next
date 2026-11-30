@@ -659,7 +659,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			amplitude:
 				'Length of the mean of the individual amplitude-and-acrophase vectors, in y units, one value for the node. Smaller than the average individual amplitude when the individuals peak at different times.',
 			amplitude_ciLow:
-				'Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank when the test is not significant. Separate limits: narrower; 0 if below zero.',
+				'Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank if the test is not significant. Separate: narrower; 0 if below zero or not significant.',
 			amplitude_ciHigh:
 				'Upper confidence limit of the population amplitude, one value for the node: conservative with the joint limits (the default), narrower with the separate limits.',
 			acrophase:
