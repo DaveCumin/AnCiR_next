@@ -410,3 +410,19 @@ describe('metric outputs say how many values they hold', () => {
 		}
 	}
 });
+
+describe('Population cosinor: every output is one value for the node', () => {
+	// Its inputs hold one row per individual and its outputs describe the population, so no
+	// port is "per series" or "per y column" (review 2026-11-30).
+	const node = manifest.nodes.find((n) => n.id === 'PopulationCosinor');
+	it('is in the manifest with metric outputs', () => {
+		expect(node?.outputs?.length).toBeGreaterThan(0);
+	});
+	for (const o of node?.outputs ?? []) {
+		it(o.name, () => {
+			const text = manifestPortDescription(KIND[node.kind], node.id, o.name, 'out');
+			expect(text).toMatch(/one value for the node/i);
+			expect(text).not.toMatch(/per (wired y column|series|y input)/i);
+		});
+	}
+});

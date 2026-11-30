@@ -128,6 +128,13 @@
 				<a href="#time-zones">Time zones and daylight saving</a>.
 			</li>
 			<li>
+				For an <strong>AWD</strong> file the times are built from the start date and start time in
+				the file's header. The start time is read in 24-hour form (16:22 or 16:22:05) or 12-hour
+				form with AM or PM (09:38:00 AM). If the start date or time cannot be read, the preview
+				shows <strong>Check the start of this recording</strong> and says what was assumed, so a recording
+				is never silently started at midnight.
+			</li>
+			<li>
 				Click <strong>Confirm import</strong>. Your data appears as a <strong>data node</strong>
 				on the canvas, with each column available as an output port to feed into plots and processes.
 			</li>

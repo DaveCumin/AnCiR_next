@@ -43,6 +43,9 @@
 		]
 	];
 	const _tex1 = String.raw`r(k) = \frac{\displaystyle\sum_{i=1}^{N-k} (y_i - \bar{y})(y_{i+k} - \bar{y})}{\displaystyle\sum_{i=1}^{N} (y_i - \bar{y})^2}`;
+	// IS and IV as src/lib/utils/npcra.js computes them (Witting et al. 1990; Van Someren et al. 1999).
+	const _texIS = String.raw`IS = \frac{n \displaystyle\sum_{h=1}^{p} (\bar{x}_h - \bar{x})^2}{p \displaystyle\sum_{i=1}^{n} (x_i - \bar{x})^2}`;
+	const _texIV = String.raw`IV = \frac{n \displaystyle\sum_{i=2}^{n} (x_i - x_{i-1})^2}{(n - 1) \displaystyle\sum_{i=1}^{n} (x_i - \bar{x})^2}`;
 	const _tex2 = String.raw`\hat{\tau} = k_{\text{peak}} \cdot \Delta t \quad \text{(first ACF peak lag} \times \text{sampling interval)}`;
 </script>
 
@@ -118,8 +121,13 @@
 			</li>
 			<li>The autocorrelation function is plotted against lag (in hours).</li>
 			<li>
-				Significant peaks at 24, 48, 72 h confirm circadian rhythmicity. The lag of the first major
-				positive peak after zero estimates τ; AnCiR reports the overall <strong>Peak lag</strong>.
+				Peaks at 24, 48 and 72 h that rise above the confidence band are consistent with a rhythm of
+				about 24 h. They are not a formal test of rhythmicity: the band is drawn for each lag on its
+				own, and a slow drift or strongly autocorrelated noise can also carry the autocorrelation
+				outside it. Test for a rhythm with a periodogram or the Surrogate Test (<a href="#ch6"
+					>Chapter 6</a
+				>). The lag of the first major positive peak after zero estimates τ; AnCiR reports the
+				overall <strong>Peak lag</strong>.
 			</li>
 			<li>
 				Adjust the minimum and maximum <strong>lag range</strong> to inspect ultradian structure (&lt;
@@ -150,6 +158,20 @@
 	</p>
 
 	<ParamTable headers={metricsHeaders} rows={metricsRows} />
+
+	<p>
+		The two formulas<sup class="cite"><a href="#ref-10">[10]</a><a href="#ref-18">[18]</a></sup>.
+		The record is n epochs x<sub>1</sub> … x<sub>n</sub> with overall mean x̄; p is the number of
+		epochs in one period (24 for hourly epochs and a 24 h period); x̄<sub>h</sub> is the mean of epoch
+		h of the day, averaged over all the days. IS is the variance of the average day as a share of the
+		total variance. IV is the mean squared step from one epoch to the next as a share of the total variance:
+	</p>
+	<Formula tex={_texIS} />
+	<Formula tex={_texIV} />
+	<p>
+		In AnCiR an epoch with no data is missing and takes no part in either sum; a step across a
+		missing epoch is left out of IV.
+	</p>
 
 	<p>
 		All four metrics are computed on the <strong>binned</strong> record and are strongly

@@ -14,6 +14,27 @@
 export const MANY_NOTE = 'The * means it takes one or more columns.';
 
 /**
+ * The shape note of a metric port that has NO description. It is only a fallback: a metric is
+ * not always one value per series (a Population cosinor, a Categorical test and a
+ * Watson-Williams F hold one value for the whole node), and every description in
+ * core/portDescriptions.js states the port's own shape ("One value per wired y column.",
+ * "One value for the node."; its guard test requires it). So wherever a description is shown
+ * or announced, this note gives way to it.
+ */
+export const METRIC_FALLBACK_NOTE = 'one value per series';
+
+const hasText = (v) => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Tooltip of the `#` glyph on a metric row. With a description the glyph only names the kind
+ * of port (the port dot beside it says what the value is and how many there are).
+ * @param {string | null} [description]
+ */
+export function metricGlyphTitle(description) {
+	return hasText(description) ? 'Metric output' : `Metric output: ${METRIC_FALLBACK_NOTE}`;
+}
+
+/**
  * The port's visible label: its display name, else its name; a per-column port (col_<id>)
  * shows its column's name when `colName` knows it.
  * @param {{ name: string, display?: string }} port
@@ -46,7 +67,7 @@ export function portTooltip(port, dir, opts = {}) {
 		// node), so the generic note gives way to it.
 		text = description
 			? `Metric output: ${label}. ${description}`
-			: `Metric output: ${label} (one value per series)`;
+			: `Metric output: ${label} (${METRIC_FALLBACK_NOTE})`;
 	} else {
 		const parts = [`${dir === 'out' ? 'Output' : 'Input'}: ${label}${star}`];
 		if (description) parts.push(description);
@@ -67,13 +88,16 @@ export function portTooltip(port, dir, opts = {}) {
  * @param {string} nodeName
  * @param {any} port
  * @param {'in' | 'out'} dir
- * @param {{ label?: string }} [opts]
+ * @param {{ label?: string, description?: string | null }} [opts] description: the port's
+ *   description (portDescriptions.js) when the card also announces it through
+ *   aria-describedby. It states how many values a metric port holds, so the generic
+ *   per-series note is left out (it is false for a port that holds one value for the node).
  */
 export function portAriaLabel(nodeName, port, dir, opts = {}) {
 	const label = opts.label ?? portLabel(port);
 	const kind = dir === 'out' ? (port?.metric ? 'metric output port' : 'output port') : 'input port';
 	const notes = [];
-	if (dir === 'out' && port?.metric) notes.push('one value per series');
+	if (dir === 'out' && port?.metric && !hasText(opts.description)) notes.push(METRIC_FALLBACK_NOTE);
 	if (port?.dynamic) notes.push('takes one or more columns');
 	if (dir === 'in' && port?.newSeries) notes.push(`starts series ${port.series}`);
 	if (dir === 'in' && port?.newOverlay) notes.push('adds a line');

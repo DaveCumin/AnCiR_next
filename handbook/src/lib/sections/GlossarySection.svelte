@@ -7,8 +7,9 @@
 		<tbody>
 			<tr id="gloss-acrophase"
 				><td>Acrophase</td><td
-					>The clock time at which a rhythm reaches its peak (e.g., the warmest point of the day, or
-					when activity is highest).</td
+					>The time at which a fitted rhythm reaches its peak (e.g., the warmest point of the day,
+					or when activity is highest). AnCiR reports it as a time of peak: clock time of day, or
+					hours after the first sample; always say which (Chapter 7).</td
 				></tr
 			>
 			<tr id="gloss-activity-onset"
@@ -18,16 +19,37 @@
 					(Chapters 5, 10).</td
 				></tr
 			>
+			<tr id="gloss-actogram"
+				><td>Actogram</td><td
+					>A chart that stacks a long record one day (or one period) per row, with time of day
+					across the page. A steady rhythm shows as a vertical band; a period that is not 24 h shows
+					as a band that slants (Chapter 5).</td
+				></tr
+			>
 			<tr id="gloss-amplitude"
 				><td>Amplitude</td><td
 					>How "tall" a rhythm is: half the distance from the lowest point to the highest. (Some
 					authors use the full height instead; be aware of this ambiguity.)</td
 				></tr
 			>
+			<tr id="gloss-ar1"
+				><td>AR(1) noise</td><td
+					>First-order autoregressive noise: each value is a fraction of the one before it plus a
+					new random part, so the series wanders slowly instead of jumping about. The simplest model
+					of the "red" noise in real recordings; one of the two kinds of surrogate the Surrogate
+					Test node makes (Chapter 6).</td
+				></tr
+			>
 			<tr id="gloss-autocorrelation"
 				><td>Autocorrelation</td><td
 					>A measure of how similar a signal is to a time-shifted copy of itself. Strong repeating
 					patterns show up as peaks at lags equal to the period.</td
+				></tr
+			>
+			<tr id="gloss-bathyphase"
+				><td>Bathyphase</td><td
+					>The time at which a fitted rhythm reaches its lowest point (its trough): the opposite of
+					the acrophase. For a single cosine it is half a period after the acrophase.</td
 				></tr
 			>
 			<tr id="gloss-chi-squared-periodogram"
@@ -106,9 +128,24 @@
 					(frequencies) (Chapter 8).</td
 				></tr
 			>
+			<tr id="gloss-double-plotted"
+				><td>Double-plotted actogram</td><td
+					>An actogram in which each row shows two consecutive days side by side, so every day
+					appears twice: at the right of one row and at the left of the next. Activity that crosses
+					midnight is not cut in two, and a drifting rhythm is easier to follow (Chapter 5).</td
+				></tr
+			>
 			<tr id="gloss-duty-cycle"
 				><td>Duty cycle</td><td
 					>For an on/off (square-wave) signal, the fraction of each cycle spent in the "on" state.</td
+				></tr
+			>
+			<tr id="gloss-effect-size"
+				><td>Effect size</td><td
+					>How big a difference or association is, as opposed to how unlikely it would be by chance
+					(the p-value). The plainest effect size is the difference itself, in the units you
+					measured, with a confidence interval; Cohen's d, η², r and R² are standardised versions
+					(Statistical Foundations).</td
 				></tr
 			>
 			<tr id="gloss-enright-periodogram"
@@ -126,10 +163,38 @@
 					light/dark cycle).</td
 				></tr
 			>
+			<tr id="gloss-epoch"
+				><td>Epoch</td><td
+					>One time step of a record: the stretch of time each stored value covers (1 minute, 15
+					minutes, 1 hour). Also called the bin or sampling interval. Many measures, IS and IV above
+					all, change with the epoch length, so always report it.</td
+				></tr
+			>
 			<tr id="gloss-f-test"
 				><td>F-test</td><td
 					>A test that compares two sources of variation. In cosinor, it asks: is the rhythm I
 					fitted big enough to be real, or could it just be noise?</td
+				></tr
+			>
+			<tr id="gloss-false-alarm-probability"
+				><td>False-alarm probability</td><td
+					>For a periodogram peak: the chance that a record with no rhythm would give a peak at
+					least this tall <em>somewhere</em> in the range of periods searched. AnCiR reports it for the
+					Lomb-Scargle peak (Baluev's formula) as the family-wise p (Chapter 6).</td
+				></tr
+			>
+			<tr id="gloss-fdr"
+				><td>False discovery rate (FDR)</td><td
+					>Among all the results you call significant, the expected share that are false.
+					Controlling it (Benjamini-Hochberg) is the usual choice when screening many tests, where a
+					few false leads are acceptable (Statistical Foundations).</td
+				></tr
+			>
+			<tr id="gloss-fwer"
+				><td>Family-wise error rate (FWER)</td><td
+					>The chance of <em>even one</em> false positive across a whole set (family) of tests. Bonferroni,
+					Holm and Šidák corrections control it. A "family-wise p" has already been corrected in this
+					way.</td
 				></tr
 			>
 			<tr id="gloss-fft"
@@ -194,6 +259,13 @@
 					a lot of possible predictors (common in circadian gene-expression studies) (Chapter 11).</td
 				></tr
 			>
+			<tr id="gloss-ld-dd-ll"
+				><td>LD, DD, LL</td><td
+					>Shorthand for lighting conditions: a light-dark cycle (LD 12:12 is 12 h light, 12 h
+					dark), constant darkness (DD) and constant light (LL). Free-running periods are measured
+					in DD or LL, where there is no light cycle to entrain to.</td
+				></tr
+			>
 			<tr id="gloss-loess"
 				><td>LOESS</td><td
 					>A smoothing method that fits a little curve through each local slice of the data. Handles
@@ -204,6 +276,20 @@
 				><td>Lomb-Scargle periodogram</td><td
 					>A period-finding method that works on data with gaps or irregular timestamps, with no
 					need to fill in missing values first (Chapter 6).</td
+				></tr
+			>
+			<tr id="gloss-m10-l5"
+				><td>M10 and L5</td><td
+					>From the average day of a rest-activity record: M10 is the mean activity over the most
+					active 10 hours in a row, and L5 the mean over the least active 5 hours in a row. Each
+					comes with its onset time (Chapter 9).</td
+				></tr
+			>
+			<tr id="gloss-masking"
+				><td>Masking</td><td
+					>A direct effect of the environment on the measured behaviour that does not go through the
+					clock: light suppressing a nocturnal animal's activity, for example. Masking can make an
+					animal look entrained when its clock is not (Chapter 5).</td
 				></tr
 			>
 			<tr id="gloss-mean-resultant-length"
@@ -259,14 +345,25 @@
 					on.</td
 				></tr
 			>
+			<tr id="gloss-paired-design"
+				><td>Paired design</td><td
+					>A study in which the same subjects are measured twice (before and after, say), so the two
+					sets of values are linked subject by subject. It needs a paired test (paired t-test,
+					Wilcoxon signed-rank), which works on the difference within each subject (Statistical
+					Foundations).</td
+				></tr
+			>
 			<tr id="gloss-period"
 				><td>Period (τ)</td><td>The length of one full cycle of a rhythm (usually in hours).</td
 				></tr
 			>
 			<tr id="gloss-periodogram"
 				><td>Periodogram</td><td
-					>A chart that shows the strength of a rhythm at each candidate period. The tallest peak is
-					your best estimate of the period.</td
+					>A chart that shows the strength of a rhythm at each candidate period. A peak marks a
+					candidate period, but every periodogram has a tallest peak, even for noise, so read it
+					with its family-wise p. To measure the period prefer Lomb-Scargle; the chi-squared
+					periodogram is a test for rhythm and can only report multiples of its bin size (Chapter
+					6).</td
 				></tr
 			>
 			<tr id="gloss-phase"
@@ -283,8 +380,12 @@
 			>
 			<tr id="gloss-population-cosinor"
 				><td>Population-mean cosinor</td><td
-					>Cosinor applied across several subjects at once to get group-level rhythm parameters.
-					Averages each person's sine/cosine components as vectors and tests with a modified F-test.</td
+					>A way to describe the rhythm of a whole population from several individuals who were each
+					measured over time. Each individual is fitted with its own cosinor at the same period;
+					each amplitude and peak time becomes an arrow; the arrows are averaged. The length of the
+					mean arrow is the population amplitude and its direction the population acrophase, tested
+					against zero with an F-test on 2 and k − 2 degrees of freedom for k individuals. Fit each,
+					then combine; do not pool the readings (Chapter 7; the Population cosinor node).</td
 				></tr
 			>
 			<tr id="gloss-power-spectrum"
@@ -298,6 +399,13 @@
 					>Phase Response Curve. Shows how much a stimulus shifts the clock depending on when in the
 					cycle it is given. By convention advances are plotted as positive and delays as negative
 					(Chapter 10).</td
+				></tr
+			>
+			<tr id="gloss-ra"
+				><td>RA (Relative Amplitude)</td><td
+					>(M10 − L5) / (M10 + L5): the contrast between the most active 10 hours and the least
+					active 5 hours of the average day, from 0 (no difference) to 1 (no activity at all during
+					rest) (Chapter 9).</td
 				></tr
 			>
 			<tr id="gloss-rayleigh"
@@ -333,6 +441,20 @@
 					brain just above the optic chiasm.</td
 				></tr
 			>
+			<tr id="gloss-sem"
+				><td>SEM (standard error of the mean)</td><td
+					>The standard deviation divided by √n: how precisely the mean has been located, not how
+					spread out the data are. It shrinks as subjects are added; the standard deviation does
+					not. Always say whether error bars show SD, SEM or a confidence interval.</td
+				></tr
+			>
+			<tr id="gloss-sidak"
+				><td>Šidák correction</td><td
+					>A correction for running m tests at once: the family-wise p is 1 − (1 − p)<sup>m</sup>,
+					the chance that at least one of m independent tests would do this well by chance. AnCiR
+					uses it across the periods tested by the chi-squared periodogram (Chapter 6).</td
+				></tr
+			>
 			<tr id="gloss-smoothing"
 				><td>Smoothing</td><td
 					>Gently averaging away short-term jitter so the underlying rhythm is easier to see
@@ -349,6 +471,14 @@
 				><td>Spline</td><td
 					>A smooth curve built from low-degree polynomial pieces joined so the result has no kinks.
 					Cubic splines are a common way to interpolate smoothly across short gaps (Chapter 4).</td
+				></tr
+			>
+			<tr id="gloss-surrogate"
+				><td>Surrogate data</td><td
+					>Artificial records built from the real one so that they keep its nuisance structure (the
+					autocorrelation) but contain no rhythm. Analysing many of them shows what "no rhythm"
+					looks like for this record, which gives a fairer p-value than a formula that assumes
+					independent points (Chapter 6).</td
 				></tr
 			>
 			<tr id="gloss-t-test"

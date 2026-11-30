@@ -280,6 +280,137 @@
 				>https://doi.org/10.1016/j.mex.2016.05.006</a
 			>
 		</li>
+		<li id="ref-45">
+			Welch BL. The generalization of &lsquo;Student&rsquo;s&rsquo; problem when several different
+			population variances are involved. <em>Biometrika.</em> 1947;34(1&ndash;2):28&ndash;35.
+			<a href="https://doi.org/10.1093/biomet/34.1-2.28">https://doi.org/10.1093/biomet/34.1-2.28</a
+			>
+		</li>
+		<li id="ref-46">
+			Mann HB, Whitney DR. On a test of whether one of two random variables is stochastically larger
+			than the other. <em>Ann Math Stat.</em> 1947;18(1):50&ndash;60.
+			<a href="https://doi.org/10.1214/aoms/1177730491">https://doi.org/10.1214/aoms/1177730491</a>
+		</li>
+		<li id="ref-47">
+			Kruskal WH, Wallis WA. Use of ranks in one-criterion variance analysis. <em
+				>J Am Stat Assoc.</em
+			>
+			1952;47(260):583&ndash;621.
+			<a href="https://doi.org/10.1080/01621459.1952.10483441"
+				>https://doi.org/10.1080/01621459.1952.10483441</a
+			>
+		</li>
+		<li id="ref-48">
+			Tukey JW. Comparing individual means in the analysis of variance. <em>Biometrics.</em>
+			1949;5(2):99&ndash;114.
+			<a href="https://doi.org/10.2307/3001913">https://doi.org/10.2307/3001913</a>
+		</li>
+		<li id="ref-49">
+			Kramer CY. Extension of multiple range tests to group means with unequal numbers of
+			replications. <em>Biometrics.</em> 1956;12(3):307&ndash;310.
+			<a href="https://doi.org/10.2307/3001469">https://doi.org/10.2307/3001469</a>
+		</li>
+		<li id="ref-50">
+			Student. The probable error of a mean. <em>Biometrika.</em> 1908;6(1):1&ndash;25.
+			<a href="https://doi.org/10.2307/2331554">https://doi.org/10.2307/2331554</a>
+		</li>
+		<li id="ref-51">
+			Wilcoxon F. Individual comparisons by ranking methods. <em>Biometrics Bull.</em>
+			1945;1(6):80&ndash;83.
+			<a href="https://doi.org/10.2307/3001968">https://doi.org/10.2307/3001968</a>
+		</li>
+		<li id="ref-52">
+			Holm S. A simple sequentially rejective multiple test procedure. <em>Scand J Stat.</em> 1979;6(2):65&ndash;70.
+		</li>
+		<li id="ref-53">
+			Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful
+			approach to multiple testing. <em>J R Stat Soc Series B.</em> 1995;57(1):289&ndash;300.
+			<a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
+				>https://doi.org/10.1111/j.2517-6161.1995.tb02031.x</a
+			>
+		</li>
+		<li id="ref-54">
+			Benjamini Y, Yekutieli D. The control of the false discovery rate in multiple testing under
+			dependency. <em>Ann Stat.</em> 2001;29(4):1165&ndash;1188.
+			<a href="https://doi.org/10.1214/aos/1013699998">https://doi.org/10.1214/aos/1013699998</a>
+		</li>
+		<li id="ref-55">
+			&Scaron;id&aacute;k Z. Rectangular confidence regions for the means of multivariate normal
+			distributions. <em>J Am Stat Assoc.</em> 1967;62(318):626&ndash;633.
+			<a href="https://doi.org/10.1080/01621459.1967.10482935"
+				>https://doi.org/10.1080/01621459.1967.10482935</a
+			>
+		</li>
+		<li id="ref-56">
+			Cohen J. <em>Statistical Power Analysis for the Behavioral Sciences.</em> 2nd ed. Hillsdale, NJ:
+			Lawrence Erlbaum Associates; 1988.
+		</li>
+		<li id="ref-57">
+			Kerby DS. The simple difference formula: an approach to teaching nonparametric correlation. <em
+				>Compr Psychol.</em
+			>
+			2014;3:11.IT.3.1.
+			<a href="https://doi.org/10.2466/11.IT.3.1">https://doi.org/10.2466/11.IT.3.1</a>
+		</li>
+		<li id="ref-58">
+			Fisher RA. <em>The Design of Experiments.</em> Edinburgh: Oliver and Boyd; 1935.
+		</li>
+		<li id="ref-59">
+			Yates F. Contingency tables involving small numbers and the &chi;&sup2; test. <em
+				>Suppl J R Stat Soc.</em
+			>
+			1934;1(2):217&ndash;235.
+			<a href="https://doi.org/10.2307/2983604">https://doi.org/10.2307/2983604</a>
+		</li>
+		<li id="ref-60">
+			Cram&eacute;r H. <em>Mathematical Methods of Statistics.</em> Princeton: Princeton University Press;
+			1946.
+		</li>
+		<li id="ref-61">
+			Phipson B, Smyth GK. Permutation P-values should never be zero: calculating exact P-values
+			when permutations are randomly drawn. <em>Stat Appl Genet Mol Biol.</em> 2010;9(1):Article 39.
+			<a href="https://doi.org/10.2202/1544-6115.1585">https://doi.org/10.2202/1544-6115.1585</a>
+		</li>
+		<li id="ref-62">
+			Shapiro SS, Wilk MB. An analysis of variance test for normality (complete samples). <em
+				>Biometrika.</em
+			>
+			1965;52(3&ndash;4):591&ndash;611.
+			<a href="https://doi.org/10.1093/biomet/52.3-4.591"
+				>https://doi.org/10.1093/biomet/52.3-4.591</a
+			>
+		</li>
+		<li id="ref-63">
+			Royston P. Remark AS R94: a remark on Algorithm AS 181: the W-test for normality. <em
+				>Appl Stat.</em
+			>
+			1995;44(4):547&ndash;551.
+			<a href="https://doi.org/10.2307/2986146">https://doi.org/10.2307/2986146</a>
+		</li>
+		<li id="ref-64">
+			Slutzky E. The summation of random causes as the source of cyclic processes. <em
+				>Econometrica.</em
+			>
+			1937;5(2):105&ndash;146.
+			<a href="https://doi.org/10.2307/1907241">https://doi.org/10.2307/1907241</a>
+		</li>
+		<li id="ref-65">
+			Zar JH. <em>Biostatistical Analysis.</em> 4th ed. Upper Saddle River, NJ: Prentice Hall; 1999. Chapter
+			27, Circular distributions: hypothesis testing.
+		</li>
+		<li id="ref-66">
+			Hurlbert SH. Pseudoreplication and the design of ecological field experiments. <em
+				>Ecol Monogr.</em
+			>
+			1984;54(2):187&ndash;211.
+			<a href="https://doi.org/10.2307/1942661">https://doi.org/10.2307/1942661</a>
+		</li>
+		<li id="ref-67">
+			VanderPlas JT. Understanding the Lomb-Scargle periodogram. <em>Astrophys J Suppl Ser.</em>
+			2018;236(1):16.
+			<a href="https://doi.org/10.3847/1538-4365/aab766">https://doi.org/10.3847/1538-4365/aab766</a
+			>
+		</li>
 	</ol>
 </ChapterSection>
 
@@ -292,6 +423,8 @@
 		line-height: 1.7;
 	}
 	:global(#ref-list li) {
+		/* A citation link (#ref-12) must land below the sticky header. */
+		scroll-margin-top: calc(var(--header-h) + 12px);
 		margin-bottom: 0.7rem;
 		padding-bottom: 0.7rem;
 		border-bottom: 1px solid var(--border);

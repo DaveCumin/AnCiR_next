@@ -71,8 +71,8 @@
 	const describedBy = (id, text) => (text ? `${id} ${PORT_KEYS_HELP_ID}` : PORT_KEYS_HELP_ID);
 	const portTip = (port, dir, description) =>
 		portTooltip(port, dir, { label: portLabel(port, colName), nodeName, description });
-	const portName = (port, dir) =>
-		portAriaLabel(nodeName, port, dir, { label: portLabel(port, colName) });
+	const portName = (port, dir, description) =>
+		portAriaLabel(nodeName, port, dir, { label: portLabel(port, colName), description });
 
 	function startFromOutput(e, portName) {
 		e.stopPropagation();
@@ -164,7 +164,7 @@
 			data-port-name={port.name}
 			data-port-dir="out"
 			{@attach tooltip(portTip(port, 'out', desc))}
-			aria-label={portName(port, 'out')}
+			aria-label={portName(port, 'out', desc)}
 			aria-describedby={describedBy(descId, desc)}
 			onpointerdown={(e) => e.stopPropagation()}
 			onmousedown={(e) => startFromOutput(e, port.name)}

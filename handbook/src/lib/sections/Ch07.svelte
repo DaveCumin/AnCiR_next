@@ -7,6 +7,7 @@
 	import AnCiRBox from '$lib/components/AnCiRBox.svelte';
 	import DemoLink from '$lib/components/DemoLink.svelte';
 	import NoteBox from '$lib/components/NoteBox.svelte';
+	import WarnBox from '$lib/components/WarnBox.svelte';
 
 	const historyEntries = [
 		{
@@ -23,7 +24,7 @@
 		},
 		{
 			year: 'Present',
-			text: 'Cosinor analysis is implemented in cosinor2 (R), CircadiPy (Python), BioDare2 (web), and AnCiR.'
+			text: 'Cosinor analysis is implemented in cosinor2 (R), CircadiPy (Python), BioDare2 (web), and AnCiR, which also has a Population cosinor node.'
 		}
 	];
 
@@ -36,9 +37,21 @@
 	];
 
 	const ancirTip =
-		'Best practice: Detrend the data first (Remove Trend column process) if there is a slow baseline drift, then bin or smooth before fitting the cosinor.';
+		'Best practice: detrend first (Remove Trend) if there is a slow baseline drift, and fit the cosinor to unsmoothed data. Do not smooth before fitting: a smoother shrinks the amplitude and makes the p-value too small. Binning (Bin Data) is fine; report the bin size.';
 	const _tex1 = String.raw`y(t) = M + \beta\cos\!\left(\frac{2\pi t}{\tau}\right) + \gamma\sin\!\left(\frac{2\pi t}{\tau}\right) + \varepsilon(t)`;
-	const _tex2 = String.raw`A = \sqrt{\beta^2 + \gamma^2}, \qquad \phi = \operatorname{atan2}(-\gamma,\ \beta)`;
+	const _tex2 = String.raw`A = \sqrt{\beta^2 + \gamma^2}, \qquad \phi = \operatorname{atan2}(\gamma,\ \beta), \qquad t_{\text{peak}} = \frac{\phi\,\tau}{2\pi}`;
+	// The zero-amplitude F test and the standard errors behind the confidence intervals, as
+	// fitCosinorFixed computes them (src/lib/utils/cosinor.js).
+	const _texF = String.raw`F = \frac{(SS_{\text{total}} - SS_{\text{resid}})\,/\,2h}{SS_{\text{resid}}\,/\,(N - 2h - 1)} \;\sim\; F(2h,\ N - 2h - 1)`;
+	const _texSE = String.raw`SE(A)^2 = \frac{\beta^2 v_{\beta} + \gamma^2 v_{\gamma} + 2\beta\gamma\, c_{\beta\gamma}}{A^2}, \qquad SE(\phi)^2 = \frac{\gamma^2 v_{\beta} + \beta^2 v_{\gamma} - 2\beta\gamma\, c_{\beta\gamma}}{A^4}`;
+	// Population-mean cosinor, as populationCosinor computes it
+	// (src/lib/utils/populationCosinor.js; equation numbers are those of reference 6).
+	const _texPop1 = String.raw`\beta_i = A_i\cos\phi_i, \qquad \gamma_i = A_i\sin\phi_i, \qquad \phi_i = \frac{2\pi\, t_{\text{peak},i}}{\tau}`;
+	const _texPop2 = String.raw`M^* = \frac{1}{k}\sum_i M_i, \qquad \beta^* = \frac{1}{k}\sum_i \beta_i, \qquad \gamma^* = \frac{1}{k}\sum_i \gamma_i`;
+	const _texPop2b = String.raw`A^* = \sqrt{\beta^{*2} + \gamma^{*2}}, \qquad \phi^* = \operatorname{atan2}(\gamma^*,\ \beta^*)`;
+	const _texPop3 = String.raw`F = \frac{k(k-2)}{2(k-1)} \cdot \frac{1}{1-r^2} \left[ \frac{\beta^{*2}}{s_\beta^2} - 2r\,\frac{\beta^*\gamma^*}{s_\beta s_\gamma} + \frac{\gamma^{*2}}{s_\gamma^2} \right] \;\sim\; F(2,\ k-2)`;
+	const _texPop4 = String.raw`M^* \pm t_{1-\alpha/2}(k-1)\,\frac{s_M}{\sqrt{k}}`;
+	const _texPop5 = String.raw`\frac{(\beta-\beta^*)^2}{s_\beta^2} - 2r\,\frac{(\beta-\beta^*)(\gamma-\gamma^*)}{s_\beta s_\gamma} + \frac{(\gamma-\gamma^*)^2}{s_\gamma^2} \;\le\; \frac{2(1-r^2)(k-1)}{k(k-2)}\,F_{1-\alpha}(2,\ k-2)`;
 </script>
 
 <ChapterSection id="ch7" num="Chapter 7" title="Cosinor Analysis">
@@ -57,9 +70,10 @@
 
 	<h3 class="section-head">The Cosinor Model</h3>
 	<p>
-		A rhythm is modelled as a cosine riding on a constant level, M + A·cos(2πt/τ + φ). That form is
-		not linear in A and φ, but substituting β = A·cos(φ) and γ = −A·sin(φ) turns it into one that
-		is:
+		A rhythm is modelled as a cosine riding on a constant level, M + A·cos(2πt/τ − φ), the same form
+		as in <a href="#ch3">Chapter 3</a>. Written this way the curve peaks when 2πt/τ = φ, so φ is the
+		time of the peak expressed as an angle. That form is not linear in A and φ, but substituting β =
+		A·cos(φ) and γ = A·sin(φ) turns it into one that is:
 	</p>
 
 	<Formula tex={_tex1} />
@@ -76,22 +90,25 @@
 		<code>arctan</code>
 		cannot separate φ from φ + π and would place the
 		<a class="gloss" href="#gloss-acrophase">acrophase</a>
-		at the trough for half of all datasets. With φ defined this way the model is A·cos(2πt/τ + φ), which
-		peaks at t<sub>peak</sub> = −φ·τ/2π (mod τ). The classical cosinor convention instead reports φ
-		itself, in <strong>negative degrees</strong> from a stated reference time (0°), with 360° = one
-		period; the two differ only in sign and units.
-		<strong>AnCiR reports every acrophase as the time of peak</strong>, wrapped into [0, τ). The
-		node's <strong>Phase reference</strong> says what hour 0 is, and every label names it. A new
-		node whose x is a time column uses <strong>Clock time of day</strong>: hours after local
-		midnight in the x column's own time zone (the zone set for that column at import or in its
-		Properties; a column with no zone reads its times as written), shown as a clock reading beside
-		the decimal hours, for example 16:38 (16.63 h). <strong>Since first sample</strong> gives hours
-		after the first sample of a time column (after x = 0 for a numeric x, where it is the only
-		choice), which is a time of day only when the record starts at midnight. A session saved before
-		clock time became the default for new nodes keeps the reference it was saved with. If the record
-		crosses a daylight-saving change, the first sample's offset is used for the whole record and the
-		node says so; Moving Analysis gives each window the offset in force at its centre. The Cosinor
-		node's
+		at the trough for half of all datasets. The peak is at t<sub>peak</sub> = φ·τ/2π (mod τ).
+		<strong>AnCiR reports every acrophase as this time of peak</strong>, wrapped into [0, τ), and
+		this handbook uses the same convention throughout. The classical cosinor literature<sup
+			class="cite"><a href="#ref-6">[6]</a></sup
+		>
+		writes the model as A·cos(2πt/τ + φ) instead and reports that φ in
+		<strong>negative degrees</strong> from a stated reference time (0°), with 360° = one period. It
+		is the same peak with the opposite sign: a classical acrophase of −90° on a 24 h period is a
+		peak 6 h after the reference time. The node's <strong>Phase reference</strong> says what hour 0
+		is, and every label names it. A new node whose x is a time column uses
+		<strong>Clock time of day</strong>: hours after local midnight in the x column's own time zone
+		(the zone set for that column at import or in its Properties; a column with no zone reads its
+		times as written), shown as a clock reading beside the decimal hours, for example 16:38 (16.63
+		h). <strong>Since first sample</strong> gives hours after the first sample of a time column
+		(after x = 0 for a numeric x, where it is the only choice), which is a time of day only when the
+		record starts at midnight. A session saved before clock time became the default for new nodes
+		keeps the reference it was saved with. If the record crosses a daylight-saving change, the first
+		sample's offset is used for the whole record and the node says so; Moving Analysis gives each
+		window the offset in force at its centre. The Cosinor node's
 		<code>acrophase</code>
 		port, its panel, its stats table and Fit waveform model give the same number, and the confidence interval
 		is centred on it; Moving Analysis reports each window's peak on the same frame (folded onto the fixed
@@ -123,7 +140,56 @@
 		p-values are optimistic and confidence intervals too narrow unless the data are binned coarsely
 		enough to decorrelate, or an autocorrelation-aware model is used (Chapter 11). In free-period
 		mode τ is estimated too, the model is <em>no longer linear</em>, and OLS/F-test theory does not
-		apply; intervals are asymptotic approximations at best.
+		apply; AnCiR reports no F-test p-value and no confidence intervals for a free-period fit, and
+		says so.
+	</p>
+	<p>
+		The F statistic compares the variation the cosine explains with the variation it leaves behind.
+		SS<sub>total</sub> is the sum of squared deviations of y from its mean, SS<sub>resid</sub> the
+		sum of squared residuals of the fit, N the number of points and h the number of harmonics<sup
+			class="cite"><a href="#ref-6">[6]</a></sup
+		>:
+	</p>
+	<Formula tex={_texF} />
+	<p>
+		The <strong>confidence intervals</strong> are estimate ± t × SE, with t the 1 − α/2 quantile of
+		Student's t on N − 2h − 1 degrees of freedom. The standard error of the MESOR comes straight
+		from the least-squares fit. Those of the amplitude and the acrophase are first-order
+		(delta-method) approximations from the variances v<sub>β</sub>, v<sub>γ</sub> and covariance c<sub
+			>βγ</sub
+		> of the two coefficients; SE(φ) is in radians and is multiplied by τ/2π to give hours:
+	</p>
+	<Formula tex={_texSE} />
+	<p>
+		Two details of AnCiR's intervals. The lower amplitude limit is never drawn below zero. And the
+		acrophase interval is left blank (shown as a dash, with the reason) when the rhythm is not
+		significant at the chosen α, or when the interval would be a whole period wide: with no
+		detectable rhythm there is no peak time to put limits on<sup class="cite"
+			><a href="#ref-6">[6]</a><a href="#ref-8">[8]</a></sup
+		>. These are not the classical cosinor's limits, which are read from a confidence ellipse and
+		are wider (the Population cosinor below uses the ellipse).
+	</p>
+	<WarnBox title="A period chosen from the data is not a period known in advance">
+		<p>
+			The F-test asks whether there is a rhythm <em>at the period you gave it</em>. If that period
+			was fixed before you saw the data (24 h under a light-dark cycle), the p-value means what it
+			says, subject to the independence caveat above. If you first searched the same record for its
+			best period (the periodogram peak, or a free-period fit) and then tested a cosinor at that
+			period, the test is no longer fair: the period was picked <em>because</em> it fits best, and
+			the F-test's p is not corrected for the search. Use that cosinor to
+			<strong>describe</strong> the rhythm (MESOR, amplitude, acrophase), and take the evidence that
+			a rhythm <strong>exists</strong> from a test that allows for the search: the periodogram's
+			family-wise p, which is corrected for the periods tested, or the
+			<strong>Surrogate Test</strong> node (<a href="#ch6">Chapter 6</a>).
+		</p>
+	</WarnBox>
+	<p>
+		The Cosinor node also checks what was wired into it. It refuses text columns, warns when a time
+		column is wired to y (the clock times would be analysed as if they were measurements), warns
+		when a fixed-period record is too short or too sparsely sampled for the model, and, for a free
+		period, warns when the record holds fewer than 3 cycles of the fitted period (read the period as
+		indicative only) or fewer than 7 (approximate). The basis of the 3 and 7 is given in
+		<a href="#ch6-short-records">Chapter 6</a>.
 	</p>
 	<p>
 		A free period also needs a <strong>search range</strong>. Left unbounded, the optimiser can
@@ -146,29 +212,220 @@
 		can still be a noise peak; narrow the range around the period you expect when you have one.
 	</p>
 
-	<h3 class="section-head">Population-Mean Cosinor</h3>
+	<h3 class="section-head" id="ch7-population">Population-Mean Cosinor</h3>
 	<p>
-		When multiple subjects have been recorded, the <a class="gloss" href="#gloss-population-cosinor"
-			>population-mean cosinor</a
-		><sup class="cite"><a href="#ref-6">[6]</a></sup> estimates group-level rhythm parameters by
-		vector-averaging individual (β, γ) estimates, tested using the modified F-test (Nelson et al.<sup
-			class="cite"><a href="#ref-7">[7]</a></sup
-		>; Bingham et al.<sup class="cite"><a href="#ref-8">[8]</a></sup>).
+		A single cosinor describes one record. When each of several individuals has been measured over
+		time, there is a second question: does the <em>population</em> these individuals were drawn from
+		have a rhythm at this period, and what are its MESOR, amplitude and acrophase? The
+		<a class="gloss" href="#gloss-population-cosinor">population-mean cosinor</a><sup class="cite"
+			><a href="#ref-6">[6]</a><a href="#ref-7">[7]</a><a href="#ref-8">[8]</a></sup
+		> answers it.
 	</p>
-	<NoteBox title="Population-mean cosinor and AnCiR">
+	<WarnBox title="Fit each individual, then combine. Do not pool.">
 		<p>
-			AnCiR does not yet implement the population-mean cosinor as a single test: wiring several <strong
-				>Values (y)</strong
-			>
-			columns (one per subject) into a <strong>Cosinor</strong> node fits each subject
-			<em>independently</em>
-			and returns a per-subject results table. To obtain a group-level estimate, export that table (via
-			a <strong>Table</strong> or <strong>Save session</strong>) and vector-average the individual
-			(β, γ) estimates in R (<em>cosinor2</em>) or Python, or plot the individual acrophases on the
-			<strong>Circular phase plot</strong>
-			and test them with the
-			<strong>Rayleigh test</strong> node (Chapter 12).
+			It is tempting to put every individual's readings into one column and fit one cosinor. The
+			shape of that fit is not wrong, but its confidence is: readings from the same individual are
+			not independent subjects, so the pooled fit counts each reading as if it were a new
+			individual. Twelve animals sampled every minute for a day are a sample of 12, not of 17,280.
+			The intervals come out far too narrow and the p-value far too small (pseudoreplication<sup
+				class="cite"><a href="#ref-66">[66]</a></sup
+			>). The population-mean cosinor keeps the <strong>individual as the unit</strong>: it fits
+			each individual first and then combines the fitted parameters, so the differences between
+			individuals land in the confidence intervals, where they belong.
 		</p>
+	</WarnBox>
+	<p><strong>The steps.</strong></p>
+	<ol>
+		<li>
+			Fit a single cosinor to each of the k individuals <strong>at the same fixed period</strong>
+			τ. This gives each individual a MESOR M<sub>i</sub>, an amplitude A<sub>i</sub> and an acrophase.
+		</li>
+		<li>
+			Turn each individual's amplitude and acrophase into a vector (an arrow of length A<sub>i</sub> pointing
+			at its peak time on the clock):
+		</li>
+	</ol>
+	<Formula tex={_texPop1} />
+	<ol start="3">
+		<li>
+			Average the MESORs, and average the vectors. The population amplitude A* is the length of the
+			mean vector and the population acrophase is its direction (Eq. 20 of Cornélissen<sup
+				class="cite"><a href="#ref-6">[6]</a></sup
+			>):
+		</li>
+	</ol>
+	<Formula tex={_texPop2} />
+	<Formula tex={_texPop2b} />
+	<p>
+		Because arrows that point in different directions partly cancel, A* is
+		<strong>smaller than the average individual amplitude</strong> unless everyone peaks at the same time.
+		That is not a fault: it is the amplitude of the population's average curve.
+	</p>
+	<ol start="4">
+		<li>
+			Test the population amplitude against zero. With s<sub>β</sub> and s<sub>γ</sub> the standard
+			deviations of the individual β<sub>i</sub> and γ<sub>i</sub> (divisor k − 1) and r their
+			correlation, the statistic is an F on <strong>2 and k − 2 degrees of freedom</strong>
+			(Eq. 24 of Cornélissen<sup class="cite"><a href="#ref-6">[6]</a></sup>; it is Hotelling's
+			one-sample T² test for two variables):
+		</li>
+	</ol>
+	<Formula tex={_texPop3} />
+	<ol start="5">
+		<li>
+			The MESOR gets an ordinary t interval on k − 1 degrees of freedom, with s<sub>M</sub> the standard
+			deviation of the individual MESORs (Eq. 22):
+		</li>
+	</ol>
+	<Formula tex={_texPop4} />
+	<ol start="6">
+		<li>
+			The amplitude and the acrophase are estimated as a pair, so their uncertainty is a region, not
+			two separate ranges: the joint 1 − α <strong>confidence ellipse</strong> of the mean vector, all
+			the points (β, γ) that satisfy (Eq. 23):
+		</li>
+	</ol>
+	<Formula tex={_texPop5} />
+	<p>
+		The limits are read from that ellipse, as Cornélissen describes<sup class="cite"
+			><a href="#ref-6">[6]</a></sup
+		>. The <strong>amplitude limits</strong> are the distances from zero (the pole, the centre of
+		the clock face) to the nearest and the farthest point of the ellipse. The
+		<strong>acrophase limits</strong> are the directions of the two straight lines from the pole
+		that just touch the ellipse. Both are <em>conservative</em>: the region they mark out is larger
+		than the ellipse, so they err on the wide side. AnCiR finds the two touching lines from a closed
+		formula and the nearest and farthest points numerically; the working is written out in the
+		source file <code>src/lib/utils/populationCosinor.js</code>.
+	</p>
+	<p>
+		<strong>Why the limits are sometimes blank.</strong> If the ellipse covers the pole, zero amplitude
+		is inside the confidence region. Then there is no nearest point to measure a lower amplitude limit
+		to, and every direction from the pole passes through the ellipse, so no direction can be ruled out
+		and there are no acrophase limits. This happens exactly when the F test is not significant at the
+		chosen α. AnCiR then leaves the lower amplitude limit and both acrophase limits blank and says why;
+		the upper amplitude limit (the farthest point) is still given.
+	</p>
+	<p>
+		<strong>What it assumes.</strong> The individuals are a random sample of the population you want
+		to talk about<sup class="cite"><a href="#ref-6">[6]</a></sup>; every individual was fitted at
+		the same period; and at least 3 individuals (the test has k − 2 denominator degrees of freedom).
+		The test uses only the variation <em>between</em> individuals. How well each individual's own cosinor
+		fitted does not enter it, and each individual counts equally whatever the length of its record. With
+		few individuals the test has little power, so a non-significant result is not evidence that there
+		is no rhythm.
+	</p>
+
+	<AnCiRBox title="Population cosinor in AnCiR">
+		<ol>
+			<li>
+				Add one <strong>Cosinor</strong> node (Fitting). Wire the time column into
+				<strong>x</strong> and <strong>every individual's column</strong> into <strong>y</strong>.
+				Tick <strong>Use fixed period</strong>, enter the period, and leave
+				<strong>N harmonics</strong> at 1. Its <strong>mesor</strong>,
+				<strong>amplitude</strong>, <strong>acrophase</strong> and <strong>period</strong> output ports
+				now each hold one value per individual.
+			</li>
+			<li>
+				Add a <strong>Population cosinor</strong> node (Analysis) and wire those four ports into its
+				<strong>mesor</strong>, <strong>amplitude</strong>, <strong>acrophase</strong> and
+				<strong>period</strong> inputs. Amplitude and acrophase are required. Without a MESOR column
+				no population MESOR is reported. With the period wired, the node checks that every
+				individual was fitted at the same period; without it, set <strong>Period (h)</strong> in the panel.
+			</li>
+			<li>
+				Check <strong>Acrophase unit</strong> (Hours, Radians or Degrees; a new node reads it from
+				what is wired) and set <strong>Alpha</strong> (0.05 gives 95% limits).
+			</li>
+			<li>
+				Read the result: the number of individuals k, the population MESOR, amplitude and acrophase
+				with their limits, and the zero-amplitude test F(2, k − 2) with its p-value. Every number is
+				also an output port holding one value for the node, and
+				<strong>Open full table</strong> and <strong>Download CSV</strong> give the whole result. The
+				acrophase comes back in the unit and reference it went in (clock time of day or hours since the
+				first sample, whichever the Cosinor node reports).
+			</li>
+		</ol>
+		<p>
+			Nothing is refitted: the node works only from the per-individual results, so any columns with
+			one row per individual will do (values typed into <strong>Enter Data</strong>, for example,
+			from a published table).
+		</p>
+		<p><strong>The node's warnings.</strong> It tells you when:</p>
+		<ul>
+			<li>
+				fewer than 3 individuals have every wired value present (nothing is computed and every port
+				is blank);
+			</li>
+			<li>an individual was left out because one of its values is missing (with the count);</li>
+			<li>
+				the individuals were fitted at different periods (more than 0.1% apart), or the Cosinor node
+				the acrophases come from fits a free period, or its fixed period is not the period set here:
+				the method assumes one common period, so the results are then not valid;
+			</li>
+			<li>the acrophase values do not look like the unit chosen;</li>
+			<li>
+				the confidence region includes zero amplitude, so there is no lower amplitude limit and no
+				acrophase limit;
+			</li>
+			<li>
+				every individual vector lies on one line (every acrophase identical, say), so the test
+				cannot be computed;
+			</li>
+			<li>
+				there are fewer than 6 individuals, so the test has little power and the limits are wide.
+			</li>
+		</ul>
+		<DemoLink
+			session="sessions/demos/demo-tp-populationcosinor.json"
+			label="Open the Population cosinor example in AnCiR"
+		/>
+	</AnCiRBox>
+
+	<NoteBox title="Worked example: the Population cosinor example session">
+		<p>
+			The example holds ten simulated individuals, each a noisy 24 h rhythm sampled hourly for four
+			days, with its own MESOR, amplitude and peak time. One Cosinor node fits all ten at a fixed 24
+			h. The ten fitted amplitudes run from 2.02 to 3.85 (mean 2.95) and the ten peak times from
+			12.8 to 15.9 h. (The x column here is a plain count of hours, so the peak times are hours
+			after hour 0.)
+		</p>
+		<p>
+			The Population cosinor node, wired to those results, reports k = 10; MESOR 10.21 (95% CI 9.49
+			to 10.93); amplitude 2.85 (95% CI 2.27 to 3.44); acrophase 14.36 h (95% CI 13.37 to 15.42);
+			zero-amplitude test F(2, 8) = 108.5, p = 1.6 × 10<sup>−6</sup>. The population amplitude
+			(2.85) is a little below the mean individual amplitude (2.95) because the ten individuals do
+			not peak at quite the same time. A sentence for a report: "The population-mean cosinor (k =
+			10, period 24 h) showed a rhythm (F(2, 8) = 108.5, p &lt; 0.001) with MESOR 10.2 (95% CI 9.5
+			to 10.9), amplitude 2.85 (2.27 to 3.44) and acrophase 14.4 h (13.4 to 15.4)."
+		</p>
+	</NoteBox>
+
+	<NoteBox title="What the Population cosinor node does not do">
+		<ul>
+			<li>
+				<strong>Compare two populations.</strong> Bingham et al.<sup class="cite"
+					><a href="#ref-8">[8]</a></sup
+				>
+				give tests for whether two populations differ in MESOR, amplitude or acrophase; AnCiR does not
+				implement them. To compare groups, compare the per-individual values instead: amplitudes or MESORs
+				with <strong>Compare groups (stats)</strong>, acrophases with the Watson-Williams test in
+				the <strong>Rayleigh test</strong> node (<a href="#ch12">Chapter 12</a>).
+			</li>
+			<li>
+				<strong>Fit a mixed model.</strong> A mixed-effects cosinor treats the individual as a
+				random effect and can include covariates and unequal records; it is not available in AnCiR (<a
+					href="#ch11">Chapter 11</a
+				>).
+			</li>
+			<li>
+				<strong>Weight individuals.</strong> The population estimates are plain averages, so an individual
+				with a short or noisy record counts as much as one with a long clean record.
+			</li>
+			<li>
+				<strong>Estimate the period, or handle several harmonics.</strong> It takes one amplitude and
+				one acrophase per individual, at one period you supply.
+			</li>
+		</ul>
 	</NoteBox>
 
 	<AnCiRBox title="Cosinor Analysis in AnCiR" tip={ancirTip}>
@@ -187,7 +444,8 @@
 					<li>
 						<strong>Use fixed period</strong> (Halberg cosinor): enter the
 						<strong>Period (h)</strong>
-						(use 24 h, or your estimated τ from the periodogram) and the
+						(use 24 h, or your estimated τ from the periodogram; see the warning above about testing at
+						a period chosen from the same data) and the
 						<strong>N harmonics</strong>
 						(<a class="gloss" href="#gloss-harmonic">harmonics</a>; start with 1). Choose the
 						<strong>CI level</strong>

@@ -276,7 +276,10 @@
 						{@attach tooltip(
 							portTooltip(port, 'out', { label: portLabel(port, colName), description: desc })
 						)}
-						aria-label={portAriaLabel(nodeName, port, 'out', { label: portLabel(port, colName) })}
+						aria-label={portAriaLabel(nodeName, port, 'out', {
+							label: portLabel(port, colName),
+							description: desc
+						})}
 						aria-describedby={describedBy(descId, desc)}
 						onpointerdown={(e) => e.stopPropagation()}
 						onmousedown={(e) => startFromOutput(e, port.name)}
@@ -330,7 +333,10 @@
 						{@attach tooltip(
 							portTooltip(port, 'out', { label: portLabel(port, colName), description: desc })
 						)}
-						aria-label={portAriaLabel(nodeName, port, 'out', { label: portLabel(port, colName) })}
+						aria-label={portAriaLabel(nodeName, port, 'out', {
+							label: portLabel(port, colName),
+							description: desc
+						})}
 						aria-describedby={describedBy(descId, desc)}
 						onpointerdown={(e) => e.stopPropagation()}
 						onmousedown={(e) => startFromOutput(e, port.name)}

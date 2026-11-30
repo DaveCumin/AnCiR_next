@@ -48,9 +48,11 @@ test('wire two nodes with the keyboard only, then undo it in one step', async ({
 	await loadDemo(page);
 	const before = await wires(page).count();
 
-	// Tab to the Cosinor's Amplitude metric output.
+	// Tab to the Cosinor's Amplitude metric output. (Its accessible name carries no generic
+	// "one value per series": the port's description, read through aria-describedby, says how
+	// many values it holds.)
 	const amplitude = page.getByRole('button', {
-		name: 'Cosinor: metric output port Amplitude, one value per series',
+		name: 'Cosinor: metric output port Amplitude',
 		exact: true
 	});
 	await expect(amplitude).toHaveCount(1);

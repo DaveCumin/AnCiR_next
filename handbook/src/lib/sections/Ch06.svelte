@@ -7,6 +7,7 @@
 	import WarnBox from '$lib/components/WarnBox.svelte';
 	import NoteBox from '$lib/components/NoteBox.svelte';
 	import Formula from '$lib/components/Formula.svelte';
+	import ParamTable from '$lib/components/ParamTable.svelte';
 	import FoldedPeriodogramAnim from '$lib/animations/FoldedPeriodogramAnim.svelte';
 
 	const contextEntries = [
@@ -22,6 +23,14 @@
 			year: '1978',
 			text: 'Philip Sokolove<sup class="cite"><a href="#ref-2">[2]</a></sup> and Wayne Bushell refine and popularise the chi-square periodogram with a clear mathematical framework still used today (J. Theor. Biol. 72:131–160).'
 		}
+	];
+	// Share of simulated records whose peak period fell within 1 h of the true 24 h, by record
+	// length: the table pinned in src/lib/utils/inputSanityWarnings.shortRecord.test.js.
+	const shortHeaders = ['Cycles recorded', '1.5', '2', '2.5', '3', '4', '5', '7', '10'];
+	const shortRows = [
+		['Lomb-Scargle', '0.11', '0.24', '0.31', '0.55', '0.66', '0.84', '0.93', '1.00'],
+		['Chi-squared', '0.25', '0.21', '0.39', '0.55', '0.71', '0.85', '0.94', '1.00'],
+		['Enright', '0.05', '0.15', '0.26', '0.45', '0.53', '0.81', '0.94', '1.00']
 	];
 	const _tex1 = String.raw`Q_P = \frac{N}{k} \cdot \frac{\displaystyle\sum_j (\bar{x}_j - \bar{x})^2}{s^2}`;
 </script>
@@ -135,6 +144,60 @@
 		</p>
 	</WarnBox>
 
+	<h4 class="sub-head" id="ch6-short-records">How many cycles before you can trust the period?</h4>
+	<p>
+		The warning above is about the chi-squared <em>test</em>. A second, separate question applies to
+		every method: how good is the <em>period</em> read from a short record? AnCiR's Periodogram plot,
+		the Rhythmicity Analysis node and the Cosinor node (free period) count how many cycles of the reported
+		period the record holds, and warn in two steps:
+	</p>
+	<ul>
+		<li>
+			<strong>Fewer than 3 cycles:</strong> read the period as
+			<em>indicative, not quantitative</em>. If no peak was found, that does not show there is no
+			rhythm.
+		</li>
+		<li>
+			<strong>Fewer than 7 cycles:</strong> treat the period as <em>approximate</em>.
+		</li>
+	</ul>
+	<p>
+		The 3 and the 7 come from <strong>an in-house simulation</strong> run with AnCiR's own periodograms,
+		not from a published study, so treat them as a guide. Each simulated record was a 24 h sine wave plus
+		autocorrelated (AR(1)) noise with the same standard deviation as the sine (lag-1 correlation 0.9 at
+		30 min sampling, a rough stand-in for the slow wander of real recordings); 150 records per length;
+		periods from 12 to 36 h tested. The table gives the share of records whose peak period fell within
+		1 h of the true 24 h:
+	</p>
+	<ParamTable headers={shortHeaders} rows={shortRows} />
+	<p>
+		Below 3 cycles the period is within an hour of the truth about half the time or less; it takes
+		about 7 cycles before more than nine records in ten are. A cleaner signal does better and a
+		noisier one worse, which is why these are warnings and not refusals. The underlying reason is
+		general: the frequency resolution of a periodogram is about 1/(record length), so a peak at
+		period P is about P divided by the number of cycles wide<sup class="cite"
+			><a href="#ref-67">[67]</a></sup
+		>.
+	</p>
+	<p>The same nodes also check what was wired into them:</p>
+	<ul>
+		<li>
+			<strong>A time column on y.</strong> The clock times would be analysed as if they were measurements.
+			The node warns, names the column, and asks whether you meant to connect it to x; the numbers shown
+			are not a result.
+		</li>
+		<li>
+			<strong>Text columns.</strong> There are no numbers to analyse, so the node refuses: it reports
+			no peak and says which column to replace.
+		</li>
+		<li>
+			<strong>A peak at the edge of the range searched</strong> (Periodogram plot and Rhythmicity
+			Analysis). A peak at the first or last period tested (28 h in a 20 to 28 h range, say) is only
+			the highest point
+			<em>inside</em> the range; the spectrum may still be rising beyond it. Widen the range.
+		</li>
+	</ul>
+
 	<WarnBox title="A test for rhythm, not the best estimate of τ">
 		<p>
 			Use the chi-squared periodogram to ask <em>whether</em> a record is rhythmic. To measure the
@@ -161,6 +224,13 @@
 			three found 24 h every time. When no period crosses its threshold the peak is still reported, and
 			its family-wise p (at or above alpha) says it is not significant. Read the period from the chi-squared
 			periodogram only when its peak clears the significance line clearly.
+		</p>
+		<p>
+			There is also a limit of <strong>resolution</strong>. The chi-squared and Enright periodograms
+			fold the binned record at a whole number of bins, so the only periods they can report are
+			multiples of the bin size: with 15 min bins, 23.75 h or 24.00 h, never 23.8 h; with 1 h bins,
+			23 h or 24 h. A period quoted from them can be no finer than the bin size. Lomb-Scargle has no
+			such grid (its only grid is the <strong>Period step</strong> you set).
 		</p>
 	</WarnBox>
 

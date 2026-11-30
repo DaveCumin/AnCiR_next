@@ -32,7 +32,7 @@
 	import { tooltip } from '$lib/utils/tooltip.js';
 	import { setGroupPortY, clearGroupPortPositions } from './groupPortPositions.svelte.js';
 	import { NODE_ROW_CSS_VARS, nodeRowCentreY } from './nodeRows.js';
-	import { portTooltip, portAriaLabel, portLabel } from './portLabels.js';
+	import { portTooltip, portAriaLabel, portLabel, metricGlyphTitle } from './portLabels.js';
 	import { PORT_KEYS_HELP_ID, NODE_KEYS_HELP_ID } from './keyboardWiring.js';
 	import { describeNodePort, portEnv } from '$lib/core/portDescriptions.js';
 	import {
@@ -549,13 +549,13 @@
 										type="button"
 										class="row-chev hit-target"
 										aria-expanded={isOpen}
-										title={isOpen ? 'Hide per-series values' : 'Show per-series values'}
+										title={isOpen ? 'Hide the values' : 'Show the values'}
 										onmousedown={stopPointer}
 										onclick={(e) => toggleRowExpanded(colId, e)}
 									>
 										<Icon name={isOpen ? 'caret-down' : 'caret-right'} width={12} height={12} />
 									</button>
-									<span class="metric-glyph" title="Metric: one value per y input">#</span>
+									<span class="metric-glyph" title={metricGlyphTitle(desc)}>#</span>
 									<div
 										class="row-name"
 										onpointerdown={stopPointer}
@@ -607,7 +607,8 @@
 											{ name: port, metric: true },
 											'out',
 											{
-												label: shown
+												label: shown,
+												description: desc
 											}
 										)}
 										aria-describedby={describedBy(descId, desc)}

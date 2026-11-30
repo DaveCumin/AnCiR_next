@@ -3,9 +3,19 @@
 	import AnCiRBox from '$lib/components/AnCiRBox.svelte';
 	import NoteBox from '$lib/components/NoteBox.svelte';
 	import WarnBox from '$lib/components/WarnBox.svelte';
+	import Formula from '$lib/components/Formula.svelte';
 	import PermutationAnim from '$lib/animations/PermutationAnim.svelte';
 	import FDRAnim from '$lib/animations/FDRAnim.svelte';
 	import ChiSquaredAnim from '$lib/animations/ChiSquaredAnim.svelte';
+
+	// Formulas as the Compare groups (stats) and FDR Correction nodes compute them
+	// (src/lib/tableProcesses/GroupComparison.svelte, utils/pairedTests.js, utils/pAdjust.js).
+	const _texWelch = String.raw`t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{\dfrac{s_1^2}{n_1} + \dfrac{s_2^2}{n_2}}}, \qquad \text{df} = \frac{\left(\dfrac{s_1^2}{n_1} + \dfrac{s_2^2}{n_2}\right)^{2}}{\dfrac{(s_1^2/n_1)^2}{n_1 - 1} + \dfrac{(s_2^2/n_2)^2}{n_2 - 1}}`;
+	const _texMW = String.raw`U_1 = R_1 - \frac{n_1(n_1 + 1)}{2}, \qquad U = \min(U_1,\ n_1 n_2 - U_1)`;
+	const _texPaired = String.raw`d_i = x_i - y_i, \qquad t = \frac{\bar{d}}{s_d / \sqrt{n}} \quad \text{on } n - 1 \text{ df}`;
+	const _texEffect = String.raw`d = \frac{\bar{x}_1 - \bar{x}_2}{s_{\text{pooled}}}, \quad d_z = \frac{\bar{d}}{s_d}, \quad \eta^2 = \frac{SS_{\text{between}}}{SS_{\text{total}}}, \quad r = \frac{|z|}{\sqrt{n}}, \quad \varepsilon^2 = \frac{H}{n - 1}`;
+	const _texHolm = String.raw`\tilde{p}^{\,\text{Holm}}_{(i)} = \max_{j \le i}\, \min\!\big(1,\ (m - j + 1)\, p_{(j)}\big)`;
+	const _texBH = String.raw`\tilde{p}^{\,\text{BH}}_{(i)} = \min_{j \ge i}\, \min\!\Big(1,\ \frac{m}{j}\, p_{(j)}\Big)`;
 </script>
 
 <ChapterSection id="stats" num="Foundations" title="Statistical Foundations">
@@ -69,8 +79,9 @@
 		</p>
 		<ul>
 			<li>
-				<strong>Shapiro-Wilk</strong> (default): the most powerful general test for small to
-				moderate samples. AnCiR implements Royston's AS R94 algorithm, whose p-value is validated
+				<strong>Shapiro-Wilk</strong><sup class="cite"><a href="#ref-62">[62]</a></sup> (default):
+				the most powerful general test for small to moderate samples. AnCiR implements Royston's AS
+				R94 algorithm<sup class="cite"><a href="#ref-63">[63]</a></sup>, whose p-value is validated
 				for 3 &le; n &le; 5000. Above 5000 the node shows W with no p-value and suggests
 				D'Agostino-Pearson (R's
 				<code>shapiro.test</code> refuses such samples for the same reason).
@@ -111,7 +122,10 @@
 	<AnCiRBox title="Compare groups (stats)">
 		<p>
 			The <strong>Compare groups (stats)</strong> node returns a <strong>statistic</strong>
-			and a <strong>pvalue</strong> as metrics you can wire onward, with optional post-hoc tests. Methods:
+			and a <strong>pvalue</strong> as metrics you can wire onward, with optional post-hoc tests.
+			First set <strong>Design</strong>: <strong>Independent groups</strong> (different subjects in
+			each group) or <strong>Paired (matched rows)</strong> (the same subjects measured twice; see
+			<a href="#stats-paired">Paired designs</a> below). Methods for independent groups:
 		</p>
 		<ul>
 			<li>
@@ -121,23 +135,37 @@
 				warning, choose Mann-Whitney U or Kruskal-Wallis yourself.
 			</li>
 			<li>
-				<strong>Welch t-test</strong>: two groups. Does <em>not</em> assume equal variances, which is
-				why it is the sensible default rather than the classical Student version.
-			</li>
-			<li><strong>Mann-Whitney U</strong>: two groups, rank based.</li>
-			<li>
-				<strong>ANOVA</strong>: three or more groups, with a Tukey-Kramer post-hoc: each pair's
-				p-value and simultaneous confidence interval come from the studentized range, so they
-				already allow for all the pairs being compared.
+				<strong>Welch t-test</strong><sup class="cite"><a href="#ref-45">[45]</a></sup>: two groups.
+				Does <em>not</em> assume equal variances, which is why it is the sensible default rather than
+				the classical Student version.
 			</li>
 			<li>
-				<strong>Kruskal-Wallis</strong>: three or more, rank based, with Holm-adjusted pairwise
-				Mann-Whitney tests as the post-hoc.
+				<strong>Mann-Whitney U</strong><sup class="cite"><a href="#ref-46">[46]</a></sup>: two
+				groups, rank based. The p-value is exact when either group has at most 8 values and there
+				are no ties; otherwise it is the normal approximation with a tie and a continuity
+				correction. The node says which was used.
+			</li>
+			<li>
+				<strong>ANOVA</strong>: three or more groups, with a Tukey-Kramer post-hoc<sup class="cite"
+					><a href="#ref-48">[48]</a><a href="#ref-49">[49]</a></sup
+				>: each pair's p-value and simultaneous confidence interval come from the studentized range,
+				so they already allow for all the pairs being compared.
+			</li>
+			<li>
+				<strong>Kruskal-Wallis</strong><sup class="cite"><a href="#ref-47">[47]</a></sup>: three or
+				more, rank based, with Holm-adjusted<sup class="cite"><a href="#ref-52">[52]</a></sup>
+				pairwise Mann-Whitney tests as the post-hoc.
 			</li>
 		</ul>
 		<p>
-			Alongside the p-value the node reports an <strong>effectSize</strong> (Cohen's d, &eta;&sup2;, r
-			or &epsilon;&sup2;, by test), which is the number to quote next to it.
+			Alongside the p-value the node reports an <strong>effectSize</strong> and names it: Cohen's d
+			for the Welch t-test<sup class="cite"><a href="#ref-56">[56]</a></sup>, &eta;&sup2; for ANOVA,
+			r for Mann-Whitney, &epsilon;&sup2; for Kruskal-Wallis, Cohen's d<sub>z</sub> for the paired
+			t-test and the rank-biserial correlation for the Wilcoxon signed-rank test<sup class="cite"
+				><a href="#ref-57">[57]</a></sup
+			>. That is the number to quote next to the p-value. These measures are on different scales and
+			cannot be compared with each other. Each result also carries a <strong>method line</strong>
+			that states exactly what was computed (the test, two-sided, exact or approximate).
 		</p>
 		<p>
 			For a categorical outcome (counts of rhythmic versus arrhythmic animals, say), use the <strong
@@ -146,10 +174,91 @@
 			node instead, with
 			<strong>Independence</strong> (a contingency table),
 			<strong>Goodness-of-fit</strong> (observed against expected proportions) or
-			<strong>Fisher's exact test</strong> (a 2&times;2 table with small counts, where the &chi;&sup2;
-			approximation is poor).
+			<strong>Fisher's exact test</strong><sup class="cite"><a href="#ref-58">[58]</a></sup> (a
+			2&times;2 table with small counts, where the &chi;&sup2; approximation is poor). For a
+			2&times;2 independence test the node applies
+			<strong>Yates' continuity correction</strong><sup class="cite"><a href="#ref-59">[59]</a></sup
+			>
+			by default and says so in its result; untick <strong>Yates' correction (2&times;2)</strong>
+			for the uncorrected statistic. The effect size is Cram&eacute;r's V<sup class="cite"
+				><a href="#ref-60">[60]</a></sup
+			> (independence, always from the uncorrected &chi;&sup2;), Cohen's w (goodness-of-fit) or the odds
+			ratio with an exact confidence interval (Fisher).
 		</p>
 	</AnCiRBox>
+
+	<h4 class="sub-head" id="stats-paired">Paired designs: the same subjects measured twice</h4>
+	<p>
+		When each subject gives two measurements (before and after a treatment, left and right, light
+		phase and dark phase), the two columns are not independent samples: a subject who is high in one
+		is usually high in the other. A test for independent groups ignores that link, so it can miss a
+		change that every subject shows. The paired tests work on the
+		<strong>difference within each subject</strong> instead.
+	</p>
+	<AnCiRBox title="Paired design in Compare groups (stats)">
+		<ol>
+			<li>
+				Put the two measurements in two columns with <strong>row 1 of each the same subject</strong
+				>, and wire exactly those two columns into <strong>y</strong> (no group column).
+			</li>
+			<li>
+				Set <strong>Design</strong> to <strong>Paired (matched rows)</strong>, then choose the
+				<strong>Method</strong>:
+				<ul>
+					<li>
+						<strong>Paired t-test</strong><sup class="cite"><a href="#ref-50">[50]</a></sup>: a
+						one-sample t-test on the differences (first column minus second). It assumes the
+						<em>differences</em> are roughly normal, not the two columns themselves.
+					</li>
+					<li>
+						<strong>Wilcoxon signed-rank</strong><sup class="cite"><a href="#ref-51">[51]</a></sup>:
+						rank based. Zero differences are dropped, the sizes of the rest are ranked, and V is the
+						sum of the ranks of the positive differences. The p-value is exact with fewer than 50
+						non-zero differences and no ties or zeros; otherwise it is a normal approximation.
+					</li>
+				</ul>
+			</li>
+			<li>
+				Read the p-value and the effect size, and for the paired t-test the mean difference with its
+				confidence interval. Only rows where both columns have a value are used; the node reports
+				how many pairs it used and how many rows it left out.
+			</li>
+		</ol>
+		<p>
+			The node does not choose between the two paired tests for you, and it never switches on the
+			result of a normality test. When two columns of equal length are compared as independent
+			groups with no group column, it reminds you that the rows may be paired.
+		</p>
+	</AnCiRBox>
+
+	<NoteBox title="The formulas behind these tests">
+		<p>
+			<strong>Welch t-test</strong><sup class="cite"><a href="#ref-45">[45]</a></sup>, with x̄ the
+			group means, s² the sample variances and n the group sizes. The degrees of freedom are usually
+			not a whole number:
+		</p>
+		<Formula tex={_texWelch} />
+		<p>
+			<strong>Mann-Whitney U</strong><sup class="cite"><a href="#ref-46">[46]</a></sup>. Rank all
+			the values together (ties share their average rank); R<sub>1</sub> is the sum of the ranks in group
+			1. AnCiR reports the smaller of the two U values:
+		</p>
+		<Formula tex={_texMW} />
+		<p>
+			<strong>Paired t-test</strong><sup class="cite"><a href="#ref-50">[50]</a></sup>, with d̄ the
+			mean and s<sub>d</sub> the standard deviation of the n within-subject differences:
+		</p>
+		<Formula tex={_texPaired} />
+		<p>
+			<strong>Effect sizes.</strong> s<sub>pooled</sub> is the pooled standard deviation of the two
+			groups, z is the Mann-Whitney normal-approximation statistic, H is the Kruskal-Wallis
+			statistic and n is the total number of values. The rank-biserial correlation for the Wilcoxon
+			test is (R<sub>+</sub> &minus; R<sub>&minus;</sub>) / (R<sub>+</sub> + R<sub>&minus;</sub>),
+			the difference between the rank sums of the positive and the negative differences as a share
+			of their total, from &minus;1 to 1<sup class="cite"><a href="#ref-57">[57]</a></sup>.
+		</p>
+		<Formula tex={_texEffect} />
+	</NoteBox>
 
 	<p>
 		The chi-squared test is worth understanding mechanically, because the same machinery reappears
@@ -174,10 +283,15 @@
 			Handing independent groups to a procedure that expects one row per subject does not produce a
 			slightly wrong answer; it produces an answer about nothing. The rows are matched arbitrarily,
 			everything past the shorter column is thrown away, and the table that results describes no
-			real comparison. On the 7-of-10 versus 2-of-25 example it keeps just 10 of the 35 observations
-			and reports p&nbsp;=&nbsp;0.86, no association, where the correct test on all 35 gives
-			p&nbsp;=&nbsp;0.0008 (p&nbsp;=&nbsp;0.003 with the node's default Yates continuity correction)
-			with Cram&eacute;r&rsquo;s V&nbsp;=&nbsp;0.64, a strong one. A real effect vanishes silently.
+			real comparison. On the 7-of-10 versus 2-of-25 example (each column listed responders first)
+			it keeps just 10 of the 35 observations and reports p&nbsp;=&nbsp;0.86, no association. The
+			correct chi-squared test on all 35 gives &chi;&sup2;&nbsp;=&nbsp;11.31, p&nbsp;=&nbsp;0.00077
+			with the node's default Yates continuity correction (&chi;&sup2;&nbsp;=&nbsp;14.37,
+			p&nbsp;=&nbsp;0.00015 without it), with Cram&eacute;r&rsquo;s V&nbsp;=&nbsp;0.64, a strong
+			association. One expected count here is below 5
+			(10&nbsp;&times;&nbsp;9&nbsp;/&nbsp;35&nbsp;=&nbsp;2.6), so Fisher&rsquo;s exact test is the
+			better choice; it gives p&nbsp;=&nbsp;0.00053. Whichever of the three you report, a real
+			effect vanishes silently under the wrong layout.
 		</p>
 		<p>
 			So state the layout rather than assuming it. AnCiR&rsquo;s Categorical tests node has an <strong
@@ -352,9 +466,11 @@
 			variability, and it is what a p-value compares against.
 		</p>
 		<p>
-			The p-value never reaches zero. With <em>m</em> shuffles the smallest attainable value is 1/(m+1),
-			because the observed result is counted in its own reference set. Beating 400 shuffles is evidence;
-			it is not evidence of p &lt; 0.001.
+			The p-value never reaches zero. With <em>m</em> shuffles of which <em>k</em> are at least as
+			extreme as the observed result, p = (k + 1)/(m + 1), so the smallest attainable value is
+			1/(m+1): the observed result is counted in its own reference set<sup class="cite"
+				><a href="#ref-61">[61]</a></sup
+			>. Beating 400 shuffles is evidence; it is not evidence of p &lt; 0.001.
 		</p>
 	</NoteBox>
 
@@ -383,8 +499,10 @@
 		optional bookkeeping; without it a screen's output is mostly noise.
 	</p>
 	<p>
-		The animation shows how <strong>Benjamini-Hochberg</strong> works. Sort the p-values from
-		smallest to largest, draw the sloping line
+		The animation shows how <strong>Benjamini-Hochberg</strong><sup class="cite"
+			><a href="#ref-53">[53]</a></sup
+		>
+		works. Sort the p-values from smallest to largest, draw the sloping line
 		<em>i</em>/<em>m</em> &times; &alpha;, find the largest rank whose p-value still falls below
 		that line, and reject everything up to it. Compare it with the flat Bonferroni line far below:
 		BH rejects considerably more, because it controls the <em>proportion</em> of false discoveries rather
@@ -404,11 +522,12 @@
 				<em>proportion</em> of your discoveries that are false. The right default for a screen.
 			</li>
 			<li>
-				<strong>Benjamini-Yekutieli</strong>: the same, valid under arbitrary dependence between
-				tests; more conservative.
+				<strong>Benjamini-Yekutieli</strong><sup class="cite"><a href="#ref-54">[54]</a></sup>: the
+				same, valid under arbitrary dependence between tests; more conservative.
 			</li>
 			<li>
-				<strong>Holm</strong>: controls the family-wise error rate, the probability of
+				<strong>Holm</strong><sup class="cite"><a href="#ref-52">[52]</a></sup>: controls the
+				family-wise error rate, the probability of
 				<em>even one</em> false positive. Uniformly more powerful than Bonferroni, so prefer it.
 			</li>
 			<li><strong>Bonferroni</strong>: the same goal, simplest and strictest.</li>
@@ -418,7 +537,23 @@
 				>statsmodels</code
 			>) to nine decimal places.
 		</p>
+		<p>
+			The node returns <strong>adjusted p-values</strong>: compare each with your &alpha; directly.
+			With the m p-values sorted so that p<sub>(1)</sub> is the smallest, Holm and Benjamini-Hochberg
+			adjust the i-th as below (Bonferroni is simply m&nbsp;&times;&nbsp;p, capped at 1). The max and
+			min keep the adjusted values in the same order as the raw ones.
+		</p>
+		<Formula tex={_texHolm} />
+		<Formula tex={_texBH} />
 	</AnCiRBox>
+	<p>
+		A different correction appears on the periodogram. There the tests are the m trial periods of
+		one record, and AnCiR uses the <strong>&Scaron;id&aacute;k</strong> correction<sup class="cite"
+			><a href="#ref-55">[55]</a></sup
+		>: the family-wise p is 1&nbsp;&minus;&nbsp;(1&nbsp;&minus;&nbsp;p)<sup>m</sup>, which is exact
+		when the m tests are independent and close to Bonferroni's m&nbsp;&times;&nbsp;p when p is small
+		(<a href="#ch6">Chapter 6</a>).
+	</p>
 
 	<!-- ─────────────────────────────────────────────────────────────────── -->
 	<h3 class="section-head">5. Smoothing and Uncertainty</h3>
@@ -447,7 +582,29 @@
 			The failure has a characteristic signature: turn the smoothing up and the curve looks better
 			and better while the estimate drifts further from the truth. If smoothing changes your
 			conclusion, the conclusion was not there. Use smoothing for display and for onset detection;
-			fit models to the raw data.
+			fit models to the unsmoothed data.
+		</p>
+		<p>
+			Smoothing also damages the <strong>test</strong>, not only the estimate. A smoother keeps the
+			number of points but makes each one share data with its neighbours, so the residuals of a fit
+			to smoothed data are strongly correlated. The cosinor F-test and its confidence intervals
+			assume independent residuals; with correlated residuals the intervals come out too narrow<sup
+				class="cite"><a href="#ref-6">[6]</a></sup
+			>
+			and the p-value too small. In the extreme, a moving sum or average of pure random noise produces
+			smooth waves that look like cycles (the Slutsky-Yule effect<sup class="cite"
+				><a href="#ref-64">[64]</a></sup
+			>).
+		</p>
+		<p>
+			<strong>Binning is not smoothing.</strong> Averaging into non-overlapping bins (the
+			<strong>Bin Data</strong> node) reduces the number of points, so the test is told honestly how
+			much data it has, and averaging is a remedy Corn&eacute;lissen gives for correlated residuals<sup
+				class="cite"><a href="#ref-6">[6]</a></sup
+			>. A bin of width w does shrink a cosine of period &tau; by the factor
+			sin(&pi;w/&tau;)&nbsp;/&nbsp;(&pi;w/&tau;), which is 0.997 for 1&nbsp;h bins and 0.90 for
+			6&nbsp;h bins on a 24&nbsp;h rhythm, so keep the bins short against the period and report the
+			bin size (<a href="#ch7">Chapter 7</a>).
 		</p>
 	</WarnBox>
 

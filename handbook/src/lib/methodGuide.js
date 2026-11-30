@@ -62,7 +62,7 @@ export const GOALS = [
 		goal: 'Is there a rhythm?',
 		context: 'one individual, over time',
 		method:
-			'Periodogram (χ² or Lomb–Scargle), read with its <em>peak power</em> next to the actogram',
+			'Periodogram (χ² or Lomb–Scargle), read with its <em>peak power</em> and family-wise p next to the actogram; a Surrogate Test for a p-value that allows for autocorrelation',
 		need: '≥ 3–4 days of record',
 		whyLongitudinal:
 			'A period is a within-individual property: it is the interval after which that oscillator returns to the same phase. One observation per subject carries no such interval, so there is nothing to measure.',
@@ -87,11 +87,26 @@ export const GOALS = [
 		go: [['Ch 7', 'ch7']]
 	},
 	{
+		id: 'rhythm-population',
+		goal: 'Is there a rhythm in the <strong>population</strong>?',
+		context: 'many individuals, each over time',
+		method:
+			'Population-mean cosinor: fit a cosinor to each individual at the same fixed period, then combine the fitted parameters (<strong>Cosinor</strong>, then <strong>Population cosinor</strong>). Do not pool everyone’s readings into one fit',
+		need: 'At least 3 individuals (more is much better); τ known',
+		sampling: 'both',
+		spacing: 'any',
+		ifUneven: null,
+		go: [
+			['Ch 7', 'ch7-population'],
+			['Recipe', 'recipes']
+		]
+	},
+	{
 		id: 'period',
 		goal: 'What is the period, τ?',
 		context: null,
 		method:
-			'χ² periodogram (dense, even) · Lomb–Scargle (sparse, uneven) · FFT for a quick spectral view',
+			'Lomb–Scargle periodogram to measure τ (any spacing) · χ² periodogram to test for a rhythm in dense, even data (it reports only multiples of its bin size) · FFT for a quick spectral view',
 		need: 'Ideally ≥ 7 cycles',
 		whyLongitudinal:
 			'A period is a within-individual property: it is the interval after which that oscillator returns to the same phase. One observation per subject carries no such interval, so there is nothing to measure.',
@@ -108,7 +123,8 @@ export const GOALS = [
 		id: 'cosinor-params',
 		goal: 'Amplitude, phase and MESOR at a known τ?',
 		context: null,
-		method: 'Cosinor (fixed period); population-mean cosinor for a group',
+		method:
+			'Cosinor (fixed period) for one record; population-mean cosinor (Population cosinor node) for a group of individuals each measured over time',
 		need: 'τ known',
 		sampling: 'either',
 		spacing: 'any',
@@ -150,7 +166,8 @@ export const GOALS = [
 		id: 'amplitude-groups',
 		goal: 'Compare <strong>amplitude</strong> or mean level between groups?',
 		context: null,
-		method: 'Cosinor per individual, then t-test on the parameters',
+		method:
+			'Cosinor per individual, then Compare groups (stats) on the parameters (paired design if the same individuals were measured in both conditions)',
 		need: 'τ known or estimated',
 		sampling: 'both',
 		spacing: 'any',

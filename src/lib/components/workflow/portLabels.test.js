@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { MANY_NOTE, portLabel, portTooltip, portAriaLabel, newSlotHint } from './portLabels.js';
+import {
+	MANY_NOTE,
+	METRIC_FALLBACK_NOTE,
+	metricGlyphTitle,
+	portLabel,
+	portTooltip,
+	portAriaLabel,
+	newSlotHint
+} from './portLabels.js';
 
 // What a port says about itself: the label on the row, the hover/focus tooltip and the
 // accessible name a screen reader announces. One module for all four node cards, so the
@@ -123,5 +131,36 @@ describe('portTooltip with a description (core/portDescriptions.js)', () => {
 		expect(
 			portTooltip({ name: 'xIN' }, 'in', { nodeName: 'Cosinor', description: 'Time column.' })
 		).toBe('Cosinor. Input: xIN. Time column.');
+	});
+});
+
+describe('a metric port that holds one value for the node (Population cosinor, Categorical tests)', () => {
+	// Review 2026-11-30: the Population cosinor's ports were announced as "one value per
+	// series" and its # glyph said "one value per y input", though each port is one value for
+	// the whole node. The generic note is a fallback for a port with no description only.
+	const NODE_LEVEL = 'F of the zero-amplitude test. One value for the node.';
+	it('the accessible name leaves the generic note to the description', () => {
+		expect(
+			portAriaLabel('Population cosinor', { name: 'F', metric: true }, 'out', {
+				description: NODE_LEVEL
+			})
+		).toBe('Population cosinor: metric output port F');
+		// No description (nothing else says the shape): the fallback note stays.
+		expect(portAriaLabel('Cosinor', { name: 'm', display: 'R2', metric: true }, 'out')).toBe(
+			`Cosinor: metric output port R2, ${METRIC_FALLBACK_NOTE}`
+		);
+		expect(
+			portAriaLabel('Cosinor', { name: 'm', metric: true }, 'out', { description: '  ' })
+		).toBe(`Cosinor: metric output port m, ${METRIC_FALLBACK_NOTE}`);
+	});
+	it('the tooltip never adds "per series" to a described port', () => {
+		const tip = portTooltip({ name: 'F', metric: true }, 'out', { description: NODE_LEVEL });
+		expect(tip).toBe(`Metric output: F. ${NODE_LEVEL}`);
+		expect(tip).not.toMatch(/per series|per y input/);
+	});
+	it('the # glyph names the kind of port, and only falls back to the generic note', () => {
+		expect(metricGlyphTitle(NODE_LEVEL)).toBe('Metric output');
+		expect(metricGlyphTitle(null)).toBe(`Metric output: ${METRIC_FALLBACK_NOTE}`);
+		expect(metricGlyphTitle('')).toBe(`Metric output: ${METRIC_FALLBACK_NOTE}`);
 	});
 });

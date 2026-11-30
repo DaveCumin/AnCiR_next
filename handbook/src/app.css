@@ -304,6 +304,13 @@ h4.sub-head {
 	margin: 1.4rem 0 0.4rem;
 }
 
+/* A sub-heading that is a link target (#ch7-population, #stats-paired, #ch6-one-fold) must
+   land below the sticky header, like the chapter sections do. */
+h3.section-head[id],
+h4.sub-head[id] {
+	scroll-margin-top: calc(var(--header-h) + 12px);
+}
+
 p {
 	margin-bottom: 0.9rem;
 }

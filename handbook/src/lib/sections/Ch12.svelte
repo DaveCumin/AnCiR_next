@@ -5,6 +5,9 @@
 	import Formula from '$lib/components/Formula.svelte';
 	import AnCiRBox from '$lib/components/AnCiRBox.svelte';
 	import DemoLink from '$lib/components/DemoLink.svelte';
+	// Rayleigh p and Watson-Williams F as src/lib/utils/circular.js computes them.
+	const _texRayleigh = String.raw`z = nR^2, \qquad p = \exp\!\left(\sqrt{1 + 4n + 4\,(n^2 - R_n^2)} - (1 + 2n)\right), \qquad R_n = nR`;
+	const _texWW = String.raw`F = K\,\frac{(N - k)\left(\sum_j R_j - R\right)}{(k - 1)\left(N - \sum_j R_j\right)} \;\sim\; F(k - 1,\ N - k), \qquad K = 1 + \frac{3}{8\hat\kappa}`;
 	const _tex1 = String.raw`\bar{C} = \tfrac{1}{n}\sum_i \cos\theta_i,\quad \bar{S} = \tfrac{1}{n}\sum_i \sin\theta_i,\quad \bar{\theta} = \operatorname{arctan2}(\bar{S},\bar{C}),\quad R = \sqrt{\bar{C}^2+\bar{S}^2}`;
 </script>
 
@@ -61,10 +64,10 @@
 	</p>
 	<p>
 		<strong>Worked example.</strong> Five subjects have peak (acrophase) times of 23:30, 00:15, 23:45,
-		00:30 and 00:00. A naïve arithmetic mean of the clock numbers (23.5, 0.25, 23.75, 0.5, 0) gives ≈
-		9.6 h (the middle of the afternoon), which is badly wrong, because it does not know 23:59 is next
-		to 00:00. Averaging them as arrows instead gives a circular mean of about 00:00 with a large R (≈
-		0.99), correctly capturing that all five peak around midnight.
+		00:30 and 00:00. A naïve arithmetic mean of the clock numbers (23.5, 0.25, 23.75, 0.5, 0) gives 48/5
+		= 9.6 h, that is 09:36, mid-morning, which is badly wrong: it does not know 23:59 is next to 00:00.
+		Averaging them as arrows instead gives a circular mean of 00:00 with a large R (≈ 0.996), correctly
+		capturing that all five peak around midnight.
 	</p>
 
 	<h3 class="section-head">Tests for Circular Data</h3>
@@ -75,12 +78,20 @@
 			<em>Is there a preferred phase at all?</em> The null hypothesis is that the phases are spread
 			uniformly around the clock; a significant result (large R for the sample size n) means the
 			group clusters at some time. The statistic is Rayleigh's z = nR²; for large n the p-value is
-			approximately e<sup>−z</sup>, and AnCiR uses the small-sample series correction of Wilkie<sup
-				class="cite"><a href="#ref-41">[41]</a></sup
+			approximately e<sup>−z</sup>. For any n AnCiR uses the approximation given by Zar<sup
+				class="cite"><a href="#ref-65">[65]</a></sup
 			>
-			(the same one as R's <em>circular</em> package). Use it for a single group, e.g. "do these animals
-			reliably peak at a particular time?" It assumes a single cluster: two clusters 12 h apart (a bimodal
-			distribution) cancel out and look uniform to it.
+			(formula below), which always lies between 0 and 1 and tends to e<sup>−z</sup> as n grows. It
+			is close for n of about 10 or more. For a very tight cluster in a smaller sample it is
+			<strong>conservative</strong>: it gives a p that is too large, so a tiny Rayleigh p from a
+			handful of animals is, if anything, understated (in AnCiR's own simulation check, n = 8 with R
+			= 0.974 gives 3.7 × 10<sup>−5</sup> where simulated uniform samples give about 1.6 × 10<sup
+				>−6</sup
+			>). The series correction of Wilkie<sup class="cite"><a href="#ref-41">[41]</a></sup>, which
+			R's <em>circular</em> package uses, is not used because it goes below zero in exactly that situation.
+			Use the test for a single group, e.g. "do these animals reliably peak at a particular time?" It
+			assumes a single cluster: two clusters 12 h apart (a bimodal distribution) cancel out and look uniform
+			to it.
 		</li>
 		<li>
 			<a class="gloss" href="#gloss-watson-williams"><strong>Watson-Williams test</strong></a>:
@@ -94,7 +105,7 @@
 				>R̄ ≳ 0.7 in each group</strong
 			>). Unequal concentration is the commonest violation, since treated groups are often more
 			dispersed than controls; check R̄ in both groups first, and fall back to Watson's U² if they
-			differ.
+			differ. The statistic is the F below.
 		</li>
 		<li>
 			<strong>Watson U² test</strong>: <em>Do two groups differ in any way</em> (mean phase or
@@ -104,6 +115,24 @@
 			<em>circular</em> package provides it.
 		</li>
 	</ul>
+
+	<p>
+		The two formulas, as AnCiR computes them. For the Rayleigh test, n is the number of phases and R
+		their mean resultant length:
+	</p>
+	<Formula tex={_texRayleigh} />
+	<p>
+		For the Watson-Williams test<sup class="cite"
+			><a href="#ref-38">[38]</a><a href="#ref-12">[12]</a><a href="#ref-65">[65]</a></sup
+		>
+		with k groups and N phases in all: R<sub>j</sub> is the <em>resultant length</em> of group j
+		(its number of phases times its mean resultant length), R is the resultant length of all N
+		phases taken as one sample, and κ̂ is the concentration estimated from ΣR<sub>j</sub>/N. If the
+		groups share a mean phase, pooling them loses nothing and ΣR<sub>j</sub> − R is small; the more their
+		mean phases differ, the more the pooled arrows cancel and the larger F becomes. K is a correction
+		factor close to 1 for well clustered data:
+	</p>
+	<Formula tex={_texWW} />
 
 	<AnCiRBox
 		title="Circular Statistics in AnCiR"

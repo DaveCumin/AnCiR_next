@@ -26,9 +26,11 @@
 
 	<h3 class="section-head">One individual over time, or many individuals?</h3>
 	<p>
-		How you collected the data decides what you can ask of it. Two designs sit behind almost every
-		method, and mixing them up is a common source of wrong conclusions (Refinetti, Cornélissen &amp;
-		Halberg 2007 <sup class="cite"><a href="#ref-1">[1]</a></sup>).
+		How you collected the data decides what you can ask of it. Two designs, and the combination of
+		the two, sit behind almost every method, and mixing them up is a common source of wrong
+		conclusions (Refinetti, Cornélissen &amp; Halberg 2007 <sup class="cite"
+			><a href="#ref-1">[1]</a></sup
+		>).
 	</p>
 	<div class="design-grid">
 		<div class="design-card">
@@ -50,6 +52,17 @@
 				<strong>group's</strong> average rhythm by fitting a cosinor at the expected period: a rhythm
 				is present if its amplitude differs significantly from zero. You can also compare groups. This
 				is the usual design for clinical and field studies.
+			</p>
+		</div>
+		<div class="design-card">
+			<h4>Both: many individuals, each over time</h4>
+			<p>
+				Several subjects, each with its own record across the cycle. This gives the group's shared
+				rhythm <em>and</em> the real differences between individuals, provided the two are kept
+				apart: <strong>fit each individual, then combine</strong> the fitted values (the
+				<a href="#ch7-population">population-mean cosinor</a>, or a group test on one value per
+				individual). <strong>Do not pool</strong> everyone's readings into one fit: readings from one
+				individual are not independent subjects, and the pooled fit looks far more certain than it is.
 			</p>
 		</div>
 	</div>
@@ -164,6 +177,15 @@
 					<td>Welch t-test; Mann-Whitney if skewed or outlier-prone</td>
 					<td class="need-cell">Compare groups (stats)</td>
 					<td class="go-cell"><a href="#stats">Stats</a></td>
+				</tr>
+				<tr>
+					<td class="goal-cell">Did the same subjects change between two conditions?</td>
+					<td
+						>Paired t-test on the within-subject differences; Wilcoxon signed-rank if the
+						differences are skewed or outlier-prone</td
+					>
+					<td class="need-cell">Compare groups (stats), Design: Paired (matched rows)</td>
+					<td class="go-cell"><a href="#stats-paired">Stats</a></td>
 				</tr>
 				<tr>
 					<td class="goal-cell">Do three or more groups differ?</td>

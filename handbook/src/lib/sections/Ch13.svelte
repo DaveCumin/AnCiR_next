@@ -22,13 +22,23 @@
 				'Actogram',
 				'Visual inspection, quality control, detecting phase shifts and free-running rhythms'
 			],
-			['χ² Periodogram', 'Period detection in dense, equally-spaced activity/locomotor data'],
-			['Lomb-Scargle', 'Period detection in sparse, irregularly-spaced or clinical data'],
+			[
+				'χ² Periodogram',
+				'Testing whether dense, equally spaced activity/locomotor data are rhythmic'
+			],
+			[
+				'Lomb-Scargle',
+				'Estimating the period; rhythm detection in sparse, irregularly spaced or clinical data'
+			],
 			[
 				'Cosinor (fixed-period)',
 				'Parameter estimation (amplitude, phase, MESOR) with CIs; group comparison'
 			],
 			['Cosinor (free-parameter)', 'Exploratory period estimation when τ is not known in advance'],
+			[
+				'Population-mean cosinor',
+				'One rhythm for a population, from several individuals each measured over time'
+			],
 			['Mixed-effects cosinor', 'Multi-subject clinical studies with covariates'],
 			['GAM (cyclic spline)', 'Non-sinusoidal waveforms; exploratory analysis'],
 			['NPCRA (IS, IV)', 'Actigraphy in clinical populations; rhythm fragmentation assessment'],
@@ -37,8 +47,11 @@
 	/>
 	<p>
 		A few rules of thumb turn this table into decisions. On <strong>sampling density</strong>: with
-		fewer than roughly 6 samples per 24 h, or clearly irregular timestamps, use Lomb-Scargle; with
-		dense, evenly-spaced data the χ² periodogram is faster and equally valid. On
+		fewer than roughly 6 samples per 24 h, or clearly irregular timestamps, use Lomb-Scargle. With
+		dense, evenly spaced data both work, but for different jobs: use the χ² periodogram to
+		<em>test</em> whether the record is rhythmic and Lomb-Scargle to <em>measure</em> the period.
+		The χ² periodogram can only report periods that are multiples of its bin size, and its peak
+		drifts toward long periods when the rhythm is weak (<a href="#ch6">Chapter 6</a>). On
 		<strong>fixed vs. free period</strong>: use fixed-period cosinor when you already know τ (from
 		the periodogram, or because the animal is entrained to a 24 h cycle), and free-parameter mode
 		only when the period is genuinely unknown. Reach for <strong>NPCRA</strong> or a
@@ -71,6 +84,12 @@
 			['Periodogram (Lomb-Scargle)', '❌', '✅', 'Periodogram (Plots)'],
 			['Fourier analysis', '❌', '❌', 'Fourier analysis (Plots)'],
 			['Curve fitting (cosinor)', '✅', '✅', 'Cosinor (Fitting)'],
+			[
+				'Population-mean cosinor',
+				'❌',
+				'✅',
+				'Cosinor (Fitting), then Population cosinor (Analysis)'
+			],
 			['Curve fitting (square wave)', '✅', '✅', 'Rectangular Wave (Fitting)'],
 			['Curve fitting (double logistic)', '✅', '✅', 'Double Logistic (Fitting)'],
 			['ANOVA (generalised additive model, GAM)', '✅', '✅', '<em>not available</em>'],
@@ -92,6 +111,10 @@
 		violate that assumption rather than raising an error, which is why the second column is ✗ for
 		all four. Lomb-Scargle escapes this because it least-squares-fits sinusoids at each trial period
 		<em>against the actual timestamps</em>, so uneven spacing is simply part of the design matrix.
+		(The population-mean cosinor row is our addition; it is not in the table of Refinetti et al. It
+		is ✗ in the first column because it starts from a cosinor fitted to
+		<em>each individual's own record</em>, and ✓ in the second because that fit uses the timestamps:
+		see <a href="#ch7-population">Chapter 7</a>.)
 	</p>
 	<p>
 		The first column is stricter, and Lomb-Scargle does not escape it. Every periodogram,
@@ -154,12 +177,14 @@
 				<strong>Actogram:</strong> build the main actogram with double-plotting and light-dark shading.
 			</li>
 			<li>
-				<strong>Periodogram:</strong> run a Chi-squared periodogram to confirm the dominant period and
-				estimate τ.
+				<strong>Periodogram:</strong> run a Chi-squared periodogram to test whether the record is rhythmic,
+				and a Lomb-Scargle periodogram to estimate τ.
 			</li>
 			<li>
-				<strong>Cosinor:</strong> apply Cosinor (Fitting; fixed period = τ from step 8, or 24 h) to extract
-				MESOR, amplitude, and acrophase with 95% confidence intervals.
+				<strong>Cosinor:</strong> apply Cosinor (Fitting; fixed period = τ from step 8, or 24 h) to
+				extract MESOR, amplitude, and acrophase with 95% confidence intervals. If τ came from step
+				8, use this fit to describe the rhythm, not to test for it: its F-test p-value is not
+				corrected for the search that chose the period (<a href="#ch7">Chapter 7</a>).
 			</li>
 			<li>
 				<strong>Name</strong> the key results (period, amplitude, acrophase) for reporting. Each is
@@ -195,12 +220,14 @@
 				between groups.
 			</li>
 			<li>
-				<strong>Insufficient recording duration</strong>: at minimum 5–7 complete cycles are needed
-				for reliable period estimation.
+				<strong>Insufficient recording duration</strong>: record at least 7 complete cycles for a
+				period you can report. AnCiR warns below 7 cycles (approximate) and below 3 (indicative
+				only); <a href="#ch6-short-records">Chapter 6</a> gives the simulation these come from.
 			</li>
 			<li>
-				<strong>Chi-squared harmonics in square-wave data</strong>: may produce a spurious 12 h
-				peak. Confirm with Lomb-Scargle.
+				<strong>Harmonics in square-wave data</strong>: a 24 h rhythm that is not a smooth cosine
+				can give a 12 h peak, in the chi-squared and the Lomb-Scargle periodogram alike. Look at the
+				record folded at 24 h before calling it a second rhythm (<a href="#ch6">Chapter 6</a>).
 			</li>
 			<li>
 				<strong>Time-unspecified group comparisons</strong>: comparing groups at uncontrolled times
@@ -210,6 +237,22 @@
 			<li>
 				<strong>Ignoring masking</strong>: acute environmental effects can temporarily obscure the
 				underlying rhythm.
+			</li>
+			<li>
+				<strong>Pooling every individual's readings into one fit</strong>: readings from one
+				individual are not independent subjects. Fit each individual, then combine (the
+				<a href="#ch7-population">population-mean cosinor</a>, or a group test on the per-individual
+				values).
+			</li>
+			<li>
+				<strong>Testing at a period chosen from the same data</strong>: a cosinor F-test at the
+				periodogram's peak period is not corrected for the search. Report the periodogram's
+				family-wise p or a surrogate test for rhythmicity.
+			</li>
+			<li>
+				<strong>Treating two measurements of the same subjects as two groups</strong>: use the
+				paired design in Compare groups (stats) (<a href="#stats-paired">Statistical Foundations</a
+				>).
 			</li>
 			<li>
 				<strong>Reporting a p-value without an effect size</strong>: a dense recording makes trivial
@@ -241,7 +284,8 @@
 			</li>
 			<li>
 				<strong>Measuring amplitude on smoothed data</strong>: every smoother attenuates amplitude
-				by an amount you chose. Smooth to look; fit to the raw data.
+				by an amount you chose, and makes the fit's p-value too small. Smooth to look; fit to the
+				unsmoothed data (binning is fine; report the bin size).
 			</li>
 			<li>
 				<strong>Judging a fit by R&sup2; alone</strong>: R&sup2; says how much variance was
@@ -259,38 +303,99 @@
 				>proportion of data removed or interpolated</strong
 			>.
 		</li>
-		<li>Analysis method and software, including version and citation.</li>
+		<li>
+			Analysis method and <strong>software, with its version</strong> and citation (in AnCiR: Help, About).
+		</li>
+		<li>
+			For a periodogram: the method, the <strong>period range and step</strong>, and for the
+			chi-squared and Enright methods the <strong>bin size</strong>.
+		</li>
+		<li>
+			The significance level <strong>α</strong>, and the
+			<strong>correction for multiple testing</strong>: across the periods tested (Šidák for the
+			chi-squared periodogram, Baluev's false-alarm probability for Lomb-Scargle), across post-hoc
+			pairs (Tukey-Kramer, Holm), and across records or variables (Holm, Benjamini-Hochberg), or a
+			statement that none was applied.
+		</li>
+		<li>
+			For a permutation or surrogate test: the <strong>scheme</strong> (shuffle, one-period blocks,
+			block bootstrap, AR(1)), the <strong>block length</strong> where there is one, the
+			<strong>number of permutations or surrogates</strong>, and the <strong>seed</strong>, so the
+			result can be reproduced exactly.
+		</li>
 		<li>Estimated period τ with 95% confidence interval.</li>
-		<li>Cosinor parameters (MESOR, amplitude, acrophase) with 95% CIs, if applicable.</li>
+		<li>
+			Cosinor parameters (MESOR, amplitude, acrophase) with 95% CIs, if applicable, the period they
+			were fitted at, whether it was fixed in advance or estimated from the same data, and the phase
+			reference (clock time, or hours since the first sample).
+		</li>
 		<li>Sample size; whether values represent group means or individual estimates.</li>
-		<li>Statistical tests for group comparisons, with effect sizes and p-values.</li>
+		<li>
+			Statistical tests for group comparisons, named exactly (the test, paired or independent, exact
+			or approximate p), with the statistic, degrees of freedom, effect size and p-value.
+		</li>
 	</ul>
 	<p>
 		Report parameters as an estimate with its uncertainty, not a bare number. A complete statement
 		might read:
 	</p>
 	<blockquote class="report-example">
-		"Locomotor activity was recorded for 10 days at 1-minute resolution, binned to 15 minutes (mean;
-		0.3% of bins interpolated across short gaps). After linear detrending, a χ² periodogram (0.05 h
-		period step, 60 bins) identified a dominant period of τ = 23.8 h (Q_P = 412, p &lt; 0.001). A
-		95% CI for τ of 23.7–23.9 h was obtained by linear regression of daily activity onsets on cycle
-		number. Fixed-period cosinor (τ = 23.8 h) estimated MESOR = 102 ± 6, amplitude = 24 ± 5, and
-		acrophase at 14:20 ± 40 min (referenced to day 1; all 95% CI; n = 12 per group). Acrophase
-		differed between treatment and control (Watson-Williams F(1, 22) = 6.1, p = 0.02). Analysed in
+		"Locomotor activity of 24 mice (12 per group) was recorded in constant darkness for 10 days at
+		1-minute resolution, binned to 15 minutes (mean; 0.3% of bins interpolated across short gaps)
+		and linearly detrended. Each record was tested for rhythmicity with a χ² periodogram (15 min
+		bins; trial periods 16 to 32 h, 65 fold lengths; α = 0.05, Šidák-corrected across the fold
+		lengths) and with a surrogate test (block bootstrap, 6 h blocks, 999 surrogates, seed 12345,
+		band 16 to 32 h). All 24 records were rhythmic by both (family-wise p &lt; 0.001; surrogate p =
+		0.001, the smallest attainable with 999 surrogates). The free-running period of each animal was
+		then estimated with a Lomb-Scargle periodogram (16 to 32 h, 0.05 h step). Periods were shorter
+		in the treated group (mean 23.60 h, 95% CI 23.45 to 23.75) than in controls (23.90 h, 95% CI
+		23.75 to 24.05): difference −0.30 h (95% CI −0.50 to −0.10), Welch t = −3.10, df = 22.0, p =
+		0.005, Cohen's d = −1.27. A fixed-period cosinor (one harmonic) at each animal's own period gave
+		its amplitude; because each period was estimated from the same record, the cosinor F-test
+		p-values are not reported. Amplitude did not differ between groups (treated 24.1, control 25.3
+		counts per bin; difference −1.2, 95% CI −5.4 to 3.0; Welch t = −0.59, df = 22.0, p = 0.56, d =
+		−0.24). The two group comparisons were Holm-corrected (adjusted p = 0.010 and 0.56). Analysed in
 		AnCiR (version {ancirDisplay}; doi:10.5281/zenodo.19340642)."
 	</blockquote>
 	<p>
-		A <a class="gloss" href="#gloss-p-value">p-value</a> alone is not enough: always pair it with the
-		effect size (here, the actual difference in acrophase and amplitude) so readers can judge biological,
-		not just statistical, significance.
+		Every number in that paragraph is invented for illustration, but they are consistent with each
+		other, and the paragraph gives a reader what is needed to repeat the analysis: the bin size, the
+		period range and step, α and the corrections, the surrogate scheme with its block length, count
+		and seed, and the software version. Note the χ² periodogram is used to test and Lomb-Scargle to
+		measure: with 15 min bins a χ² periodogram can only report 23.50, 23.75 or 24.00 h, never 23.6
+		h. A <a class="gloss" href="#gloss-p-value">p-value</a> alone is not enough: always pair it with the
+		effect size (here, the actual difference in period and amplitude, with its interval) so readers can
+		judge biological, not just statistical, significance.
 	</p>
+
+	<NoteBox title="How AnCiR shows numbers, and how to report a very small p">
+		<p>
+			On screen AnCiR rounds for reading: ordinary numbers to 4 significant figures (whole numbers
+			stay whole), p-values to 3 significant figures, with scientific notation below 0.0001
+			(4.65e-10 means 4.65 × 10<sup>−10</sup>). A p-value is never shown as 0: one too small for the
+			computer to store is shown as &lt; 1e-300. The <strong>Table</strong> node has a
+			<strong>Number format</strong>
+			setting (Significant figures, 4 by default, or Decimal places). None of this changes the numbers
+			themselves: output ports, stored values and
+			<strong>Download CSV</strong> keep full precision.
+		</p>
+		<p>
+			In a report, never write "p = 0" or "p ≈ 0": a p-value cannot be zero. Write the value (p =
+			4.7 × 10<sup>−10</sup>) or a bound (p &lt; 0.001), and remember that a p-value far in the tail
+			rests heavily on the test's assumptions (independent, normally distributed errors), so its
+			exact size means little.
+		</p>
+	</NoteBox>
 
 	<NoteBox title="Reporting Acrophase">
 		For group comparisons of acrophase, polar plots provide an intuitive summary (amplitude = vector
 		length, acrophase = vector angle). The 95% confidence ellipse shows joint uncertainty. For
 		population-mean cosinor, individual vectors are plotted with the group mean vector and
 		confidence region (Refinetti et al. 2007 <sup class="cite"><a href="#ref-1">[1]</a></sup>, Fig.
-		22).
+		22). In AnCiR the <strong>Population cosinor</strong> node gives the mean vector's amplitude and
+		acrophase with their limits as numbers (<a href="#ch7-population">Chapter 7</a>), and the
+		<strong>Circular phase plot</strong> draws the individual acrophases; it does not draw the confidence
+		ellipse.
 	</NoteBox>
 	<ChapterExamples chapter="ch13" />
 </ChapterSection>

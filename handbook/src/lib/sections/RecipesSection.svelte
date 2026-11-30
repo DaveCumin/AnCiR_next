@@ -77,9 +77,25 @@
 			'Read the <strong>acrophase</strong>, <strong>amplitude</strong>, <strong>MESOR</strong> and F-test p-value from the node; overlay the fitted curve on a scatterplot to sanity-check it.'
 		]}
 		readoff="Acrophase as the time of peak in hours (already in hours, no conversion needed). With a time column as x a new node gives it as clock time of day, shown as a clock reading beside the decimal hours, for example 16:38 (16.63 h); with <strong>Phase reference</strong> set to <strong>Since first sample</strong> (and on any number x) it is hours after the first sample. Amplitude and MESOR with their 95% CIs, plus an F-test p-value for whether a rhythm is present at all."
-		pitfall="Always state the <strong>reference time</strong> the acrophase is measured from, which the node names in each label: <strong>clock time, h</strong> or <strong>h after start</strong>. Measured from the first sample, a record starting at 07:00 that peaks at 14:00 reads 7 h, not 14 h; sessions saved before clock time became the default for new nodes still report it that way. Remember the F-test assumes independent residuals, so dense, autocorrelated data make its p-value optimistic."
+		pitfall="Always state the <strong>reference time</strong> the acrophase is measured from, which the node names in each label: <strong>clock time, h</strong> or <strong>h after start</strong>. Measured from the first sample, a record starting at 07:00 that peaks at 14:00 reads 7 h, not 14 h; sessions saved before clock time became the default for new nodes still report it that way. Remember the F-test assumes independent residuals, so dense, autocorrelated data make its p-value optimistic. And if you took the period from a periodogram of the same record, the F-test is not corrected for that search: use the fit to describe the rhythm, and the periodogram's family-wise p or a Surrogate Test to show it exists (Chapter 7)."
 		session="sessions/demos/demo-tp-cosinor.json"
 		sessionLabel="Open the Cosinor example"
+	/>
+
+	<Recipe
+		title="Is there a rhythm in the population? (population-mean cosinor)"
+		chapters={CH_7}
+		when="Several individuals were each measured over time, and you want one rhythm for the population they were drawn from, with honest confidence limits. Fit each individual, then combine; do not pool everyone's readings into one fit."
+		data="A time column and one value column per individual (at least 3 individuals; more is much better), and a period known in advance."
+		steps={[
+			'One <strong>Cosinor</strong> node (Fitting) with every individual wired into <strong>y</strong>: tick <strong>Use fixed period</strong>, enter the period, <strong>N harmonics</strong> = 1. Its mesor, amplitude, acrophase and period ports now hold one value per individual.',
+			'<strong>Population cosinor</strong> (Analysis): wire those four ports into its <strong>mesor</strong>, <strong>amplitude</strong>, <strong>acrophase</strong> and <strong>period</strong> inputs. Check <strong>Acrophase unit</strong>.',
+			'Read the population MESOR, amplitude and acrophase with their limits, and the zero-amplitude F test; a <strong>Table</strong> lays them out for a report.'
+		]}
+		readoff="In the example (ten simulated individuals, hourly for four days, fixed 24 h): MESOR 10.21 (95% CI 9.49 to 10.93), amplitude 2.85 (2.27 to 3.44), acrophase 14.36 h (13.37 to 15.42), F(2, 8) = 108.5, p = 1.6 × 10<sup>−6</sup>. The population amplitude is a little below the mean of the ten individual amplitudes (2.95) because the individuals do not peak at quite the same time."
+		pitfall="Blank limits are a result, not an error: when the test is not significant, zero amplitude is inside the confidence region, so there is no lower amplitude limit and no acrophase limit. The test uses only the differences between individuals, so three or four individuals give it very little power."
+		session="sessions/demos/demo-tp-populationcosinor.json"
+		sessionLabel="Open the Population cosinor example"
 	/>
 
 	<h3 class="section-head">Comparing two groups</h3>
@@ -104,14 +120,14 @@
 		title="Is a rhythm parameter different between two groups?"
 		chapters={CH_11_13}
 		when="You have extracted a scalar per subject (amplitude, MESOR, IS, M10&hellip;) and want to know whether two groups differ on it, with the assumptions behind the test checked for you."
-		data="One value per subject in each of two groups (e.g. an amplitude column per group from a Cosinor fit)."
+		data="One value per subject in each of two groups (e.g. an amplitude column per group from a Cosinor fit). If the two columns are the same subjects measured twice, this is a paired design: see the pitfall."
 		steps={[
 			'Produce the per-subject scalar (e.g. <strong>Cosinor</strong> amplitude, or a <strong>Nonparametric RA</strong> metric) for each group.',
 			'<strong>Compare groups (stats)</strong> (Analysis) with <strong>Method</strong> on <strong>Auto</strong>: it runs a Welch t-test for two groups (one-way ANOVA with Tukey-Kramer post-hoc for three or more) and names the test it ran. It does not switch test for you: it checks each group for normality (Jarque-Bera) and warns when a group looks non-normal or the variances differ more than fourfold. If it warns, set <strong>Method</strong> to <strong>Mann-Whitney U</strong> (or Kruskal-Wallis for three or more groups).',
-			'Add a <strong>Boxplot</strong> (Plots) to show medians, spread and outliers alongside the test.'
+			"Add a <strong>Boxplot</strong> (Plots) to show medians, spread and outliers alongside the test. With <strong>Significance bars</strong> set to <strong>Show</strong> it draws a bracket over each pair, labelled with that comparison's p-value (for example p = 0.012, or p &lt; 0.001)."
 		]}
-		readoff="Which test ran and any assumption warnings, the p-value against your α, the effect size, and (from the boxplot) the direction and size of the difference. A significant p says the groups differ; the boxplot says by how much."
-		pitfall="A p-value alone is not enough. Always pair it with the effect size (the actual difference and its spread) so readers can judge biological, not just statistical, significance."
+		readoff="Which test ran and any assumption warnings, the p-value against your α, the effect size, and (from the boxplot) the direction and size of the difference. A small p says a difference this large would be unlikely if the groups did not differ; the effect size and the boxplot say how large the difference is. A large p does not show the groups are the same."
+		pitfall="A p-value alone is not enough. Always pair it with the effect size (the actual difference and its spread) so readers can judge biological, not just statistical, significance. And check the design: if the two columns are the same subjects measured twice (before and after), set <strong>Design</strong> to <strong>Paired (matched rows)</strong> and choose the paired t-test or the Wilcoxon signed-rank test; testing paired data as independent groups can miss a change every subject shows."
 		session="sessions/demos/demo-workflow-stats-two-group.json"
 		sessionLabel="Open the compare-two-groups example"
 	/>
