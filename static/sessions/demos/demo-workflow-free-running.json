@@ -874,7 +874,7 @@
       "name": "Peak period (h)",
       "data": 62,
       "type": "number",
-      "tableProcessGUId": "3a2e6871-0790-45ca-8518-86e2d3692d58",
+      "tableProcessGUId": "470554ab-a35c-46a8-8c0c-a14f22449fa5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -885,7 +885,7 @@
       "name": "Peak power",
       "data": 63,
       "type": "number",
-      "tableProcessGUId": "3a2e6871-0790-45ca-8518-86e2d3692d58",
+      "tableProcessGUId": "470554ab-a35c-46a8-8c0c-a14f22449fa5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -896,7 +896,7 @@
       "name": "rhythmicityy_57_4",
       "data": 64,
       "type": "number",
-      "tableProcessGUId": "3a2e6871-0790-45ca-8518-86e2d3692d58",
+      "tableProcessGUId": "470554ab-a35c-46a8-8c0c-a14f22449fa5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1343,5 +1343,5 @@
       "No"
     ]
   },
-  "version": "β.82.72"
+  "version": "β.82.73"
 }
