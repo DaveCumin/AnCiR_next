@@ -53,8 +53,8 @@
       18.763493311528
     ],
     "934": [
-      1.9826460939624246e-8,
-      1.982646093962434e-8
+      1.0454706546032633e-12,
+      1.0454706546032857e-12
     ],
     "935": [
       453.7366669407144
@@ -95,7 +95,7 @@
       "name": "R_98",
       "data": 932,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -106,7 +106,7 @@
       "name": "z_98",
       "data": 933,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -117,7 +117,7 @@
       "name": "pvalue_98",
       "data": 934,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -128,7 +128,7 @@
       "name": "F_98",
       "data": 935,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -139,7 +139,7 @@
       "name": "ww_pvalue_98",
       "data": 936,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -150,7 +150,7 @@
       "name": "acrophase_98",
       "data": 937,
       "type": "number",
-      "tableProcessGUId": "076d3adb-78e1-426b-990d-0c09f1b0c6fb",
+      "tableProcessGUId": "981aa04a-9c7f-458f-bc53-6cf833b84f70",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -214,6 +214,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -363,5 +365,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

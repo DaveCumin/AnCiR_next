@@ -1088,14 +1088,14 @@
       "id": "tp-groupcomparison",
       "name": "Compare groups (stats)",
       "family": "Analysis",
-      "description": "Compare statistics between groups defined by another column.",
-      "summary": "Compare statistics between groups defined by another column.",
+      "description": "Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
+      "summary": "Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
       "url": "sessions/demos/demo-tp-groupcomparison.json",
       "kind": "tableProcess",
       "showcases": [
         "GroupComparison"
       ],
-      "keywords": "compare groups (stats) compare statistics between groups defined by another column. analysis groupcomparison"
+      "keywords": "compare groups (stats) compare a measurement between groups (t-test, anova, mann-whitney, kruskal-wallis) or between two matched columns of the same subjects (paired t-test, wilcoxon signed-rank). analysis groupcomparison"
     },
     {
       "id": "tp-describedata",

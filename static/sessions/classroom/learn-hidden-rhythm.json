@@ -348,7 +348,7 @@
       "data": 0,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "df481547-a59b-41f7-8342-0448aa56ddd5",
+      "tableProcessGUId": "cfc86a14-4ce3-427f-b8db-461baa5d6b09",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -359,7 +359,7 @@
       "name": "values_0",
       "data": 1,
       "type": "number",
-      "tableProcessGUId": "df481547-a59b-41f7-8342-0448aa56ddd5",
+      "tableProcessGUId": "cfc86a14-4ce3-427f-b8db-461baa5d6b09",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -753,5 +753,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

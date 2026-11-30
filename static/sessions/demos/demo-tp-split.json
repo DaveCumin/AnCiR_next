@@ -289,7 +289,7 @@
       "name": "889_1_90",
       "data": 890,
       "type": "number",
-      "tableProcessGUId": "285e97d5-13f3-41db-bd38-25a051eed989",
+      "tableProcessGUId": "e3ec55ce-dd93-4308-9f02-ae579a02971f",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -300,7 +300,7 @@
       "name": "889_2_90",
       "data": 891,
       "type": "number",
-      "tableProcessGUId": "285e97d5-13f3-41db-bd38-25a051eed989",
+      "tableProcessGUId": "e3ec55ce-dd93-4308-9f02-ae579a02971f",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -311,7 +311,7 @@
       "name": "889_3_90",
       "data": 892,
       "type": "number",
-      "tableProcessGUId": "285e97d5-13f3-41db-bd38-25a051eed989",
+      "tableProcessGUId": "e3ec55ce-dd93-4308-9f02-ae579a02971f",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -369,6 +369,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -516,5 +518,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

@@ -92,7 +92,7 @@
       "name": "statistic_21",
       "data": 245,
       "type": "number",
-      "tableProcessGUId": "0d4dd9ba-e2b4-42a6-95ed-f4023383fe06",
+      "tableProcessGUId": "44df7c46-c780-4cb4-85b0-f5aba5838fb1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -103,7 +103,7 @@
       "name": "pvalue_21",
       "data": 246,
       "type": "number",
-      "tableProcessGUId": "0d4dd9ba-e2b4-42a6-95ed-f4023383fe06",
+      "tableProcessGUId": "44df7c46-c780-4cb4-85b0-f5aba5838fb1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -114,7 +114,7 @@
       "name": "df_21",
       "data": 247,
       "type": "number",
-      "tableProcessGUId": "0d4dd9ba-e2b4-42a6-95ed-f4023383fe06",
+      "tableProcessGUId": "44df7c46-c780-4cb4-85b0-f5aba5838fb1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -125,7 +125,7 @@
       "name": "effectSize_21",
       "data": 248,
       "type": "number",
-      "tableProcessGUId": "0d4dd9ba-e2b4-42a6-95ed-f4023383fe06",
+      "tableProcessGUId": "44df7c46-c780-4cb4-85b0-f5aba5838fb1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -136,7 +136,7 @@
       "name": "statistic_22",
       "data": 249,
       "type": "number",
-      "tableProcessGUId": "cdb5e092-3a2f-4e40-b1d5-3a8b993ce129",
+      "tableProcessGUId": "bb51e935-cfc8-451e-922d-296616690051",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -147,7 +147,7 @@
       "name": "pvalue_22",
       "data": 250,
       "type": "number",
-      "tableProcessGUId": "cdb5e092-3a2f-4e40-b1d5-3a8b993ce129",
+      "tableProcessGUId": "bb51e935-cfc8-451e-922d-296616690051",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -158,7 +158,7 @@
       "name": "df_22",
       "data": 251,
       "type": "number",
-      "tableProcessGUId": "cdb5e092-3a2f-4e40-b1d5-3a8b993ce129",
+      "tableProcessGUId": "bb51e935-cfc8-451e-922d-296616690051",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -169,7 +169,7 @@
       "name": "effectSize_22",
       "data": 252,
       "type": "number",
-      "tableProcessGUId": "cdb5e092-3a2f-4e40-b1d5-3a8b993ce129",
+      "tableProcessGUId": "bb51e935-cfc8-451e-922d-296616690051",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -223,6 +223,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -397,5 +399,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

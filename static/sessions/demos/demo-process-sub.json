@@ -111,7 +111,7 @@
       "name": "x",
       "data": 596,
       "type": "number",
-      "tableProcessGUId": "3b5689c5-378f-47f9-8b0c-d9fade6c14a1",
+      "tableProcessGUId": "5b6f5496-0e6f-4e9f-af02-992da036ea60",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -354,6 +354,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -512,5 +514,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

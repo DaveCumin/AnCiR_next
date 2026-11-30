@@ -48,7 +48,7 @@
       "name": "padj_61",
       "data": 690,
       "type": "number",
-      "tableProcessGUId": "a9bc09df-242e-44a9-9b7c-b80ae64474f7",
+      "tableProcessGUId": "799671be-c971-418f-a6e4-ed38e1b531cf",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -59,7 +59,7 @@
       "name": "reject_61",
       "data": 691,
       "type": "number",
-      "tableProcessGUId": "523441a7-8702-46e4-b0b8-50327e6dc749",
+      "tableProcessGUId": "59cc04a8-22ab-45d4-bb92-7205ef9b77ec",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -113,6 +113,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -250,5 +252,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }

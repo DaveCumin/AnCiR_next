@@ -231,7 +231,7 @@
       "name": "statistic_73",
       "data": 797,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -242,7 +242,7 @@
       "name": "pvalue_73",
       "data": 798,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -253,7 +253,7 @@
       "name": "df_73",
       "data": 799,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -264,7 +264,7 @@
       "name": "effectSize_73",
       "data": 800,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -275,7 +275,7 @@
       "name": "ciLow_73",
       "data": 801,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -286,7 +286,7 @@
       "name": "ciHigh_73",
       "data": 802,
       "type": "number",
-      "tableProcessGUId": "c70e88fb-c8b7-485a-a8e0-12f4e92dfb3f",
+      "tableProcessGUId": "6fa71827-4650-49e7-8f87-0274ef8e66f8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -350,6 +350,8 @@
         "colWidths": {},
         "colCurrent": 1,
         "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
         "decimalPlaces": 2
       }
     }
@@ -386,7 +388,7 @@
   "notes": [
     {
       "id": "note_68",
-      "text": "Pearson's chi-squared test in two modes. Independence: cross-tabulate two categorical columns into a contingency table and test whether the two variables are associated (Yates' continuity correction is applied to 2×2 tables). Goodness-of-fit: take one column and test whether its category counts (or the raw counts, if numeric) depart from a uniform expectation; 'Read the column as' can force counts (which must be non-negative whole numbers) or categories (for numeric codes). Reports the statistic, degrees of freedom and p-value, and shows the table in the node. It warns when expected cell counts fall below 5, where the χ² approximation breaks down (prefer Fisher's exact test). Matches scipy (chisquare / chi2_contingency). Pearson 1900.",
+      "text": "Pearson's chi-squared test in two modes, and Fisher's exact test. Independence: cross-tabulate two categorical columns into a contingency table and test whether the two variables are associated (Yates' continuity correction is applied to 2×2 tables, and the result line says so; Cramér's V is always computed from the uncorrected chi-squared, as Cramér 1946 defines it). Input format says how the two columns are laid out: Two variables, one row per subject (a treatment column and an outcome column of the same length), or Two columns, one per group (each column one group's outcomes, lengths may differ). A new node reads the format from the columns (the same number of rows and no value in common means one row per subject) until you choose one; a saved session keeps its format. One column per group on columns that share no values is refused, and the output ports are left blank. Fisher's exact reports the conditional maximum-likelihood odds ratio with its exact 95% interval, solved to full precision; R's fisher.test prints slightly different limits (1396 where the exact upper limit is 1413 for the table 8, 1, 2, 7) because its root finder stops at a tolerance of about 0.0001. Goodness-of-fit: take one column and test whether its category counts (or the raw counts, if numeric) depart from a uniform expectation; 'Read the column as' can force counts (which must be non-negative whole numbers) or categories (for numeric codes). Reports the statistic, degrees of freedom and p-value, and shows the table in the node. It warns when expected cell counts fall below 5, where the χ² approximation breaks down (prefer Fisher's exact test). Matches scipy (chisquare / chi2_contingency). Pearson 1900.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -500,5 +502,5 @@
       "No"
     ]
   },
-  "version": "β.82.70"
+  "version": "β.82.71"
 }
