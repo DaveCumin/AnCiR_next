@@ -58,6 +58,8 @@ describe('serialisation per mode', () => {
 			'colWidths',
 			'colCurrent',
 			'showColNumber',
+			'numberFormat',
+			'significantFigures',
 			'decimalPlaces'
 		]);
 		expect(json.columnRefs).toEqual([1, 2]);

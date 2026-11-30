@@ -89,22 +89,51 @@ export function circularMean(anglesRad) {
 }
 
 /**
+ * Upper-tail p of Rayleigh's z = n R^2 under uniformity, for n angles (or an effective n).
+ *
+ * Zar (1999, Biostatistical Analysis 4th ed., eq. 27.4, p. 617), the approximation of
+ * Greenwood and Durand (1955) as CircStat for MATLAB (circ_rtest; Berens 2009, J. Stat.
+ * Softw. 31(10)) and pingouin (circ_rayleigh) implement it:
+ *
+ *   p = exp( sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n) ),   Rn = n R,  so Rn^2 = n z.
+ *
+ * It is evaluated in the algebraically equal form
+ *
+ *   p = exp( -4 n z / ( sqrt((1 + 2n)^2 - 4 n z) + (1 + 2n) ) ),
+ *
+ * which does not subtract two nearly equal numbers at large n. Properties that matter here:
+ * it lies in (0, 1] for every n and z (1 at z = 0), falls steadily as z grows, and tends to
+ * the large-sample e^-z.
+ *
+ * WHY NOT the second-order series e^-z [1 + (2z - z^2)/(4n) - (24z - 132z^2 + 76z^3 -
+ * 9z^4)/(288n^2)] used before (R circular::rayleigh.test and astropy.stats.rayleightest, both
+ * for n < 50): its bracket turns NEGATIVE for a tight cluster in a small sample (n = 8,
+ * R = 0.974, z = 7.58 gives -5.3e-5; astropy returns that negative number), which was
+ * clamped and reported as p = 0. Before it turns negative it under-states p.
+ *
+ * Accuracy, against simulated uniform samples (1e7 to 2e8 per n, 2026-11-30): within 4% of
+ * the simulated p wherever p > 0.01 for n >= 8 (n = 8: 0.3796 against 0.3804 at z = 1,
+ * 0.0134 against 0.0130 at z = 4). In the far tail of a small sample it is CONSERVATIVE (too
+ * large): n = 8, z = 7.58 gives 3.7e-5 where simulation gives about 1.6e-6; n = 12, z = 9
+ * gives 1.5e-5 against 9.7e-6; by n = 30 the two agree to 3% down to p = 2e-5. It is zero
+ * only when the exponential itself underflows (n in the hundreds with R near 1).
+ *
+ * @param {number} n sample size (or effective sample size), > 0
+ * @param {number} z Rayleigh's z = n R^2
+ * @returns {number}
+ */
+export function rayleighPValue(n, z) {
+	if (!(n > 0) || !Number.isFinite(z)) return NaN;
+	const m = 1 + 2 * n;
+	const root = Math.sqrt(Math.max(0, m * m - 4 * n * z));
+	return Math.min(1, Math.exp((-4 * n * z) / (root + m)));
+}
+
+/**
  * Rayleigh test of uniformity (is there a preferred direction?).
  * H0: the angles are uniformly distributed on the circle.
  *
- * z = n · R²  (Rayleigh's z).
- *
- * p-value uses the second-order series approximation of the R `circular` package
- * (rayleigh.test, which applies it for n < 50) and of astropy.stats.rayleightest
- * (which cites Wilkie 1983, Applied Statistics):
- *   p = e^{-z} · [ 1 + (2z − z²)/(4n) − (24z − 132z² + 76z³ − 9z⁴)/(288 n²) ]
- * clamped to [0, 1]. Accurate for n ≳ 10; the leading e^{-z} term is the
- * large-sample limit. Here it is applied at every n (R `circular` and astropy
- * drop the bracket at n >= 50; at n = 60 the two differ by about 0.0016).
- * NOT Zar (1999) eq. 27.4: that is a different approximation,
- *   p = exp( sqrt(1 + 4n + 4(n² − Rn²)) − (1 + 2n) ),  Rn = n·R,
- * (as quoted by CircStat for MATLAB and pingouin's circ_rayleigh, "Zar, p. 617").
- * The two agree to within 0.001 for n >= 8 (circular.rayleighReference.test.js).
+ * z = n · R²  (Rayleigh's z); p from rayleighPValue (Zar 1999, eq. 27.4).
  *
  * @param {number[]} anglesRad
  * @returns {{ n: number, R: number, meanAngle: number, z: number, pValue: number }}
@@ -114,15 +143,7 @@ export function rayleighTest(anglesRad) {
 	if (n === 0) return { n: 0, R: NaN, meanAngle: NaN, z: NaN, pValue: NaN };
 
 	const z = n * R * R;
-
-	// Series approximation for the tail probability.
-	const inner =
-		1 +
-		(2 * z - z * z) / (4 * n) -
-		(24 * z - 132 * z * z + 76 * z ** 3 - 9 * z ** 4) / (288 * n * n);
-	let pValue = Math.exp(-z) * inner;
-	if (!Number.isFinite(pValue)) pValue = Math.exp(-z);
-	pValue = Math.min(1, Math.max(0, pValue));
+	const pValue = rayleighPValue(n, z);
 
 	return { n, R, meanAngle, z, pValue };
 }
@@ -161,7 +182,7 @@ export function weightedCircularMean(anglesRad, weights) {
 /**
  * Amplitude-weighted Rayleigh test. Uses the Kish effective sample size
  * nEff = (Σw)² / Σw² so the significance reflects the weighting, then the
- * same tail approximation as rayleighTest with nEff in place of n.
+ * same tail approximation as rayleighTest (rayleighPValue) with nEff in place of n.
  * @param {number[]} anglesRad
  * @param {number[]} weights
  * @returns {{ n:number, nEff:number, R:number, meanAngle:number, z:number, pValue:number, W:number }}
@@ -189,13 +210,7 @@ export function weightedRayleigh(anglesRad, weights) {
 	}
 	const nEff = (W * W) / sumSq;
 	const z = nEff * R * R;
-	const inner =
-		1 +
-		(2 * z - z * z) / (4 * nEff) -
-		(24 * z - 132 * z * z + 76 * z ** 3 - 9 * z ** 4) / (288 * nEff * nEff);
-	let pValue = Math.exp(-z) * inner;
-	if (!Number.isFinite(pValue)) pValue = Math.exp(-z);
-	pValue = Math.min(1, Math.max(0, pValue));
+	const pValue = rayleighPValue(nEff, z);
 	return { n, nEff, R, meanAngle, z, pValue, W };
 }
 

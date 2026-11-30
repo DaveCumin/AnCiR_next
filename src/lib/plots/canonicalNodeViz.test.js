@@ -124,6 +124,14 @@ describe('canonicalNodeViz', () => {
 		expect(spec).toMatchObject({ type: 'boxplot', box: { x: 11, y: 22 }, showSigBars: true });
 	});
 
+	it('GroupComparison, paired design → one point per subject (second column against first)', () => {
+		const node = fitNode('GroupComparison', { xIN: -1, yIN: [21, 22], design: 'paired', out: {} });
+		const spec = canonicalNodeViz(node);
+		expect(spec.type).toBe('scatterplot');
+		expect(spec.series).toHaveLength(1);
+		expect(spec.series[0]).toMatchObject({ x: 21, y: 22, kind: 'points' });
+	});
+
 	it('RayleighTest → circular phase plot: one series per Y, time from timeIN', () => {
 		const node = {
 			id: 'tableprocess_2',

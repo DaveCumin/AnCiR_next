@@ -33,6 +33,7 @@
 		OUTPUT_X_MODE_COLUMN
 	} from '$lib/utils/outputXSequence.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 
@@ -96,7 +97,8 @@
 		displayName,
 		defaults,
 		// Only a new node's period range follows its x (periodRangeAuto.svelte.js).
-		newNodeArgs: newPeriodRangeArgs,
+		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
+		newNodeArgs: withNewPhaseReference(newPeriodRangeArgs),
 		func: rectangularwave,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'rectwavex',
@@ -355,6 +357,7 @@
 
 <script>
 	// @ts-nocheck
+	import { formatP } from '$lib/utils/formatNumber.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import OutputXControl from '$lib/components/inputs/OutputXControl.svelte';
 	import ColumnComponent from '$lib/core/Column.svelte';
@@ -368,6 +371,7 @@
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PermutationSummary from '$lib/components/PermutationSummary.svelte';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	import { migrateRenamedMetricOut } from '$lib/tableProcesses/metricOutputs.js';
 	import { Column, getColumnById } from '$lib/core/Column.svelte';
@@ -451,6 +455,8 @@
 
 	// Reactivity: re-run when input data or fixed-parameter settings change
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	let outputX_col = $derived.by(() => {
 		const id = outputXColumnId(p.args);
 		return id >= 0 ? getColumnById(id) : null;
@@ -780,6 +786,7 @@
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
+			owner={p}
 			xIsTime={xIN_col?.type === 'time'}
 			xCol={xIN_col}
 			onchange={getRwave}
@@ -936,7 +943,7 @@
 							? 'var(--color-success)'
 							: 'var(--color-warning-text)'}; font-weight: 600;"
 					>
-						Permutation p: {yResult.pValue.toFixed(4)}
+						Permutation p: {formatP(yResult.pValue)}
 						{#if yResult.significant}
 							✓ Significant (p &lt; 0.05)
 						{:else}

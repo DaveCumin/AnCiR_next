@@ -251,3 +251,51 @@ describe('Rayleigh test unit', () => {
 		expect(tpArgs(r).unit).toBe('radians');
 	});
 });
+
+// Categorical tests run with no `dataFormat` used to take the stored default, one column per
+// group, whatever the columns were: tidy one-row-per-subject data gave chi-squared = 400,
+// df = 3, Cramer's V = 1 (review 2026-11-30). The format is now read from the columns, as a
+// node added in the app reads it, and one column per group on such columns is refused.
+describe('Categorical tests input format', () => {
+	const TRT = [...Array(100).fill('A'), ...Array(100).fill('B')];
+	const OUT = [
+		...Array(75).fill('yes'),
+		...Array(25).fill('no'),
+		...Array(30).fill('yes'),
+		...Array(70).fill('no')
+	];
+	const run = async (id, args, a = TRT, b = OUT) => {
+		const s = new AncirSession(id);
+		s.importColumns([
+			{ name: 'trt', type: 'category', values: a },
+			{ name: 'out', type: 'category', values: b }
+		]);
+		return s.runTableProcess('ChiSquared', { xIN: 'trt', yIN: 'out', ...args });
+	};
+	const value = (r, key) => outData(r, key).preview[0];
+
+	it('no dataFormat on tidy columns: two variables, one row per subject', async () => {
+		const r = await run('chisq-auto', {});
+		expect(r.valid, r.error).toBe(true);
+		expect(tpArgs(r)).toMatchObject({ dataFormat: 'paired', dataFormatAuto: true });
+		// R: chisq.test(table(trt, out)): X-squared = 38.8170426065, df = 1 (Yates)
+		expect(value(r, 'statistic')).toBeCloseTo(38.8170426065, 9);
+		expect(value(r, 'df')).toBe(1);
+	});
+
+	it('no dataFormat on two groups of different sizes: one column per group', async () => {
+		const g1 = [...Array(7).fill('yes'), ...Array(3).fill('no')];
+		const g2 = [...Array(2).fill('yes'), ...Array(23).fill('no')];
+		const r = await run('chisq-auto-groups', {}, g1, g2);
+		expect(tpArgs(r)).toMatchObject({ dataFormat: 'groups', dataFormatAuto: true });
+		expect(value(r, 'df')).toBe(1);
+	});
+
+	it('an explicit "groups" on tidy columns is refused: no chi-squared of 400 on the ports', async () => {
+		const r = await run('chisq-explicit-groups', { dataFormat: 'groups' });
+		expect(tpArgs(r)).toMatchObject({ dataFormat: 'groups', dataFormatAuto: false });
+		const stat = value(r, 'statistic');
+		expect(stat == null || Number.isNaN(stat)).toBe(true);
+		expect(JSON.stringify(r)).toMatch(/share no values/);
+	});
+});

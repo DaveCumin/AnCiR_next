@@ -560,6 +560,10 @@
 	const MAX_SVG_HEATMAP_CELLS = 20_000;
 
 	export class Actogramclass {
+		// Time (or a number) on x, numbers on y: the Data tab names a time column wired to y or
+		// a text column on either input (seriesHealth.js seriesInputKindProblems).
+		static rhythmInputs = true;
+
 		static descriptors = {
 			paddingIN: { group: 'Padding' },
 			spaceBetween: { group: 'Padding', label: 'Space between' },

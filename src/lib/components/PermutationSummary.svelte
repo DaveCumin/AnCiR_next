@@ -5,6 +5,7 @@
 	// (The per-series stats block repeats the p beside RMSE/R², where the other per-series
 	// numbers live; this block is the summary for the whole node plus the full-distribution
 	// actions.)
+	import { pEquals } from '$lib/utils/formatNumber.js';
 	import {
 		showNodeResultTable,
 		saveStaticDataAsCSV
@@ -38,7 +39,7 @@
 			{#each shown as e (e.name)}
 				<p class="perm-line" class:sig={e.result.significant}>
 					{#if shown.length > 1}<span class="perm-series">{e.name}:</span>{/if}
-					p = {e.result.pValue.toFixed(4)}
+					p {pEquals(e.result.pValue)}
 					{#if e.result.significant}
 						✓ Significant (p &lt; 0.05)
 					{:else}

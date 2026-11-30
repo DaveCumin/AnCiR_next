@@ -28,6 +28,10 @@ import { wallClockDayjs } from './time/zones.js';
 import { min, isInvalidValue } from './stats.js';
 import { wrapToPeriod } from './cosinorAddons.js';
 
+// The new-node rule (clock time on a time x), in its own import-free module so the MCP
+// Worker's draft normalizer can share it.
+export { autoPhaseReference } from './phaseReferenceDefaults.js';
+
 /** The default: hours after the first (earliest) sample. Saved sessions without the arg. */
 export const PHASE_REFERENCE_START = 'start';
 /** Hours after local midnight (the x column's clock zone), wrapped to [0, period). */

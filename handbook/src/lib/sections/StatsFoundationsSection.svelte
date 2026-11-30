@@ -158,20 +158,20 @@
 		the gap, squares it (so overs and unders both count), and divides by the expected value (so a gap
 		of 5 matters more when only 10 were expected than when 100 were). Add those up and you have &chi;&sup2;.
 	</p>
-	<WarnBox title="Two layouts, and only one of them pairs by row">
+	<WarnBox title="Two layouts, and only one of them matches by row">
 		<p>
 			Categorical data reaches you in two shapes that look similar and behave completely
-			differently. In the <strong>paired</strong> layout every row is one subject with both
-			variables recorded (this animal was treated
+			differently. In the <strong>two variables, one row per subject</strong> layout every row is
+			one subject with both variables recorded (this animal was treated
 			<em>and</em> it responded), so the two columns are the same length and correspond row by row.
-			In the <strong>independent groups</strong>
+			In the <strong>two columns, one per group</strong>
 			layout each column is a separate sample holding only its own outcomes, and the columns are usually
 			different lengths: &ldquo;7 of 10 treated animals responded versus 2 of 25 controls&rdquo; is a
 			column of 10 and a column of 25, with no meaningful pairing between the third treated animal and
 			the third control.
 		</p>
 		<p>
-			Handing independent groups to a procedure that expects the paired layout does not produce a
+			Handing independent groups to a procedure that expects one row per subject does not produce a
 			slightly wrong answer; it produces an answer about nothing. The rows are matched arbitrarily,
 			everything past the shorter column is thrown away, and the table that results describes no
 			real comparison. On the 7-of-10 versus 2-of-25 example it keeps just 10 of the 35 observations
@@ -183,10 +183,16 @@
 			So state the layout rather than assuming it. AnCiR&rsquo;s Categorical tests node has an <strong
 				>Input format</strong
 			>
-			control for exactly this. It defaults to <em>Two independent groups</em>, because in AnCiR a
-			column is a data series and two groups in two columns is the shape the data usually takes;
-			switch it to <em>Paired</em> when your rows really are subjects. It also warns when the two columns
-			differ markedly in length, which is the usual sign that the wrong layout is selected.
+			control for exactly this, with the options <em>Two variables, one row per subject</em> and
+			<em>Two columns, one per group</em>. A new node reads the layout from the columns: the same
+			number of rows and no value in common (a treatment column and an outcome column) means one row
+			per subject; anything else is read as one column per group. Check it, and choose the other if
+			it is wrong; a saved session keeps the format it was saved with. The node warns when the two
+			columns differ markedly in length under the one-row-per-subject layout, and it refuses to test
+			two columns that share no values as groups, because that table compares each group on
+			different outcomes. (Neither layout is a <em>paired</em> categorical test in the statistician&rsquo;s
+			sense, which is McNemar&rsquo;s test for the same subjects classified twice; AnCiR does not have
+			one.)
 		</p>
 	</WarnBox>
 

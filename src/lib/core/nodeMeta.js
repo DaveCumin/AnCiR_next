@@ -328,9 +328,21 @@ const meta = new Map([
 		'GroupComparison',
 		{
 			family: 'Analysis',
-			keywords: ['t-test', 'ttest', 'anova', 'mann-whitney', 'wilcoxon', 'significance'], // search-only synonyms; never rendered
+			// "paired", "anova", "mann-whitney", "kruskal" and "wilcoxon signed" are found through
+			// the description below (the search reads it too).
+			keywords: [
+				't test',
+				'ttest',
+				'before after',
+				'wilcoxon signed rank',
+				'repeated measures',
+				'tukey',
+				'post-hoc',
+				'significance'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'group-comp',
-			description: 'Compare statistics between groups defined by another column.'
+			description:
+				'Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).'
 		}
 	],
 	[
@@ -357,7 +369,16 @@ const meta = new Map([
 		'ChiSquared',
 		{
 			family: 'Analysis',
-			keywords: ['contingency', 'fisher', 'categorical', 'independence', 'counts'], // search-only synonyms; never rendered
+			keywords: [
+				'contingency',
+				'crosstab',
+				'independence',
+				'counts',
+				'chi-square',
+				'chi square',
+				'2x2',
+				'proportions'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'group-comp',
 			description:
 				"Tests for categorical data: chi-squared independence of two variables (contingency table), chi-squared goodness-of-fit against a uniform expectation, or Fisher's exact test for small 2x2 tables. Reports an effect size (Cramer's V, Cohen's w, or the odds ratio with a confidence interval) alongside the p-value."

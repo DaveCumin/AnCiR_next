@@ -34,7 +34,8 @@ const metricNames = (page) =>
 
 for (const [demo, expected] of [
 	['demo-tp-rhythmicityanalysis', ['Peak period (x units)', 'Peak p (family-wise)']],
-	['demo-tp-cosinor', ['Acrophase CI high (x units)', 'H1 bathyphase (x units)']],
+	// (The H1 rows repeat the main ones with one harmonic, so the card leaves them out.)
+	['demo-tp-cosinor', ['Acrophase CI high (x units)', 'Bathyphase (x units)']],
 	['demo-tp-nonparametricra', ['M10 (most active 10 h mean)', 'Intradaily variability (IV)']]
 ]) {
 	test(`${demo}: metric names fit their rows`, async ({ page }) => {

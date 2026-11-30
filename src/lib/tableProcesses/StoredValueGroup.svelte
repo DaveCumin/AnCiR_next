@@ -81,6 +81,7 @@
 
 <script>
 	// @ts-nocheck
+	import { formatP, isPValueLabel, formatCellNumber } from '$lib/utils/formatNumber.js';
 	import Table from '$lib/components/plotbits/Table.svelte';
 	import ColumnComponent from '$lib/core/Column.svelte';
 	import { Column, getColumnById, removeColumn } from '$lib/core/Column.svelte';
@@ -340,7 +341,11 @@
 												/>
 												<span class="sv-name">{item.key}</span>
 												<span class="sv-value"
-													>{Number.isFinite(item.value) ? item.value.toPrecision(6) : 'NaN'}</span
+													>{!Number.isFinite(item.value)
+														? 'NaN'
+														: isPValueLabel(item.key) && item.value >= 0 && item.value <= 1
+															? formatP(item.value)
+															: item.value.toPrecision(6)}</span
 												>
 											</label>
 										{/each}
@@ -377,7 +382,7 @@
 						data={groupCols.map((c) =>
 							c.values
 								.slice(previewStart - 1, previewStart + 5)
-								.map((v) => (Number.isFinite(v) ? v.toFixed(4) : 'NaN'))
+								.map((v) => formatCellNumber(v, { decimals: 4, missing: 'NaN' }))
 						)}
 					/>
 					<p>

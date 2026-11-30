@@ -153,6 +153,25 @@ describe('awdStartInstant', () => {
 		expect(awdStartInstant('13-Jul-2026', '25:00').toISOString()).toBe('2026-07-13T00:00:00.000Z');
 	});
 
+	// Review 2026-11-30: "09:38:00 AM" was read as midnight, 9 h 38 min early.
+	it('reads a 12-hour time with seconds, and a 24-hour time with seconds', () => {
+		expect(awdStartInstant('22-Apr-1997', '09:38:00 AM').toISOString()).toBe(
+			'1997-04-22T09:38:00.000Z'
+		);
+		expect(awdStartInstant('22-Apr-1997', '9:38 pm').toISOString()).toBe(
+			'1997-04-22T21:38:00.000Z'
+		);
+		expect(awdStartInstant('22-Apr-1997', '12:05 AM').toISOString()).toBe(
+			'1997-04-22T00:05:00.000Z'
+		);
+		expect(awdStartInstant('22-Apr-1997', '12:05 PM').toISOString()).toBe(
+			'1997-04-22T12:05:00.000Z'
+		);
+		expect(awdStartInstant('22-Apr-1997', '16:22:05').toISOString()).toBe(
+			'1997-04-22T16:22:05.000Z'
+		);
+	});
+
 	it('returns null when the date line is unusable', () => {
 		expect(awdStartInstant('not-a-date', '12:00')).toBe(null);
 		expect(awdStartInstant('', '12:00')).toBe(null);
@@ -207,5 +226,60 @@ describe('AWD activity readings that are missing or unreadable (STAT-29)', () =>
 		await _importTestActions().confirmImport();
 		const col = getColumnById(core.data.find((c) => c.name === 'Activity')?.id);
 		expect(Array.from(col.getData())).toEqual([120, null, null, 0, 75]);
+	});
+});
+
+// Review 2026-11-30: an AWD start time the importer could not read was a silent midnight (a
+// console.warn nobody sees). The preview now carries the reason, and a readable 12-hour time
+// starts the record where the file says.
+describe('AWD start time in the import preview', () => {
+	const awd = (timeLine, dateLine = '13-Jul-2026') =>
+		[
+			'participant',
+			dateLine,
+			timeLine,
+			'4',
+			'30',
+			'P01',
+			'F',
+			'120,1.50',
+			'80,2.00',
+			'75,5.00'
+		].join('\r\n') + '\r\n';
+	const open = async (text) => {
+		core.data = [];
+		await openImportModalWithFiles([new File([text], 'watch.awd', { type: 'text/plain' })]);
+		return _importPreviewState();
+	};
+
+	it('a 12-hour time: the first row is that time, with no warning', async () => {
+		const st = await open(awd('09:38:00 AM'));
+		expect(st.awdHeaderWarning).toBe('');
+		expect(st.parsedData.DateTime.slice(0, 2)).toEqual([
+			'2026-07-13 09:38:00',
+			'2026-07-13 09:39:00'
+		]);
+		// The line break after the last row is not one more row.
+		expect(st.totalRowCount).toBe(3);
+	});
+
+	it('an unreadable time: midnight, and the preview says so; importing is still allowed', async () => {
+		const st = await open(awd('half past nine'));
+		expect(st.parsedData.DateTime[0]).toBe('2026-07-13 00:00:00');
+		expect(st.awdHeaderWarning).toMatch(
+			/^The start time on line 3 of this AWD file \("half past nine"\) could not be read\./
+		);
+		expect(st.canConfirm).toBe(true);
+	});
+
+	it('an unreadable date says so', async () => {
+		const st = await open(awd('09:38', '2026/07/13'));
+		expect(st.awdHeaderWarning).toMatch(/^The start date on line 2 of this AWD file/);
+	});
+
+	it('the warning does not outlive its file', async () => {
+		await open(awd('half past nine'));
+		const st = await open(awd('09:38'));
+		expect(st.awdHeaderWarning).toBe('');
 	});
 });

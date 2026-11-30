@@ -665,17 +665,17 @@ export const NODE_PORT_DESCRIPTIONS = {
 	// ---- Statistics ------------------------------------------------------------------------
 	ChiSquared: {
 		inputs: {
-			xIN: 'One column of categories (or counts for goodness of fit). The first group, the row variable, or the only column tested. Required.',
-			yIN: 'One column of categories: the second group or the column variable. Needed for independence and Fisher; ignored for goodness of fit.'
+			xIN: 'One column of categories (or counts for goodness of fit): the first variable, the first group, or the only column tested. Required.',
+			yIN: 'One column of categories: the second variable or the second group. Needed for independence and Fisher; ignored for goodness of fit.'
 		},
 		outputs: {
 			statistic:
-				'Chi-square (χ²), one value for the node. Blank for Fisher, which has no test statistic.',
+				"Chi-square (χ²), one value for the node, with Yates' correction when that is on (2x2). Blank for Fisher, and when the input format does not fit the columns.",
 			pvalue:
 				'p of the test, one value for the node (Fisher: exact, with the alternative set in the panel).',
 			df: 'Degrees of freedom, one value for the node. Blank for Fisher.',
 			effectSize:
-				"Effect size, one value for the node: Cramér's V (independence), Cohen's w (goodness of fit) or the conditional odds ratio (Fisher).",
+				"Effect size, one value for the node: Cramér's V (independence, from the uncorrected χ²), Cohen's w (goodness of fit) or the conditional odds ratio (Fisher).",
 			ciLow:
 				'Lower end of the exact 95% interval of the Fisher odds ratio, one value for the node; 0 for a one-sided less test. Blank for chi-square.',
 			ciHigh:
@@ -738,16 +738,18 @@ export const NODE_PORT_DESCRIPTIONS = {
 	},
 	GroupComparison: {
 		inputs: {
-			xIN: 'One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, compared in one test.',
-			yIN: 'Number columns, one or more: the values compared across the groups. Each is tested separately.'
+			xIN: 'One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design.',
+			yIN: 'Number columns, one or more, each tested separately across the groups. Paired design: exactly two columns matched by row, tested on first minus second.'
 		},
 		outputs: {
 			statistic: (ctx) =>
-				`The test statistic (t, F, U or H, by method), ${ctx?.args?.xIN != null && Number(ctx.args.xIN) >= 0 ? 'one value per wired y column' : 'one value per wired y column, or one when the y columns are the groups'}.`,
+				ctx?.args?.design === 'paired'
+					? 'The paired test statistic, one value for the node: t (paired t-test) or V, the sum of the positive ranks (Wilcoxon signed-rank).'
+					: `The test statistic (t, F, U or H, by method), ${ctx?.args?.xIN != null && Number(ctx.args.xIN) >= 0 ? 'one value per wired y column' : 'one value per wired y column, or one when the y columns are the groups'}.`,
 			pvalue:
-				'Omnibus p of the test, one value per wired y column; not corrected across y columns. Mann-Whitney p is exact for small groups (either n <= 8) without ties.',
+				'Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. The rank tests use an exact p for small samples without ties.',
 			effectSize:
-				"Effect size, one value per wired y column: Cohen's d (t-test), η² (ANOVA), r (Mann-Whitney) or ε² (Kruskal-Wallis)."
+				"Effect size, one value per wired y column: Cohen's d (t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
 		}
 	},
 	LogisticRegression: {

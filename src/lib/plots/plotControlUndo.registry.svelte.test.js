@@ -334,6 +334,34 @@ describe('every plot control panel edit is one exact undo step', () => {
 		120000
 	);
 
+	// The Table's number format (2026-11-30): a mode and ONE number box whose label and target
+	// follow the mode (significant figures, or decimal places). The audit above only meets the
+	// default mode, so both are checked here by name: each is one exact undo step.
+	it.each([
+		['significant', 'Significant figures'],
+		['fixed', 'Decimal places']
+	])(
+		'tableplot number format in %s mode (the mode select and its number box)',
+		async (mode, boxLabel) => {
+			const results = await auditType('tableplot', (plot) => (plot.plot.numberFormat = mode));
+			const failures = Object.fromEntries(
+				Object.entries(results).filter(
+					([k, v]) => v !== 'ok' && !(k in EXCLUSIONS) && !(k in NO_SAVED_CHANGE)
+				)
+			);
+			expect(failures).toEqual({});
+			// Not vacuous: the two controls were found and recorded, and only this mode's box.
+			const keys = Object.keys(results);
+			const other = boxLabel === 'Decimal places' ? 'Significant figures' : 'Decimal places';
+			expect(keys.filter((k) => k.endsWith('| Number format'))).toHaveLength(1);
+			expect(keys.filter((k) => k.endsWith(`| ${boxLabel}`))).toHaveLength(1);
+			expect(keys.filter((k) => k.endsWith(`| ${other}`))).toHaveLength(0);
+			expect(results[keys.find((k) => k.endsWith(`| ${boxLabel}`))]).toBe('ok');
+			expect(results[keys.find((k) => k.endsWith('| Number format'))]).toBe('ok');
+		},
+		240000
+	);
+
 	// Colour by (colour-by plan 2026-10-20, phase 1b): its controls only show once it is on and
 	// wired, so audit a Scatterplot in that state too. Every control there (the switch, the
 	// column, how it is read, the colours, the range, the colour bar's settings) must be one

@@ -104,17 +104,37 @@ export const STAT_LABELS = Object.freeze({
 });
 
 // Phase outputs of the nodes with a "Phase reference" option (review FIT-9;
-// utils/phaseReference.js). The default (hours after the first sample) keeps the plain
-// "(h)"; clock time of day says so, because the same key then means a different hour 0.
+// utils/phaseReference.js). The same key means a different hour 0 in each reference, so the
+// label always names it: "(h after start)" for hours after the first sample, "(clock time, h)"
+// for clock time of day. (Before the 2026-11-30 review the default read a bare "(h)", which
+// students took for clock time.)
 const PHASE_STAT =
 	/^(acrophase|bathyphase|onset|offset|M10onset|L5onset|H\d+_acrophase|C\d+_acrophase)$/;
 const isClockRef = (args) => args?.phaseReference === 'clock';
 const clockUnit = (label) => label.replace(/\(h\)$/, '(clock time, h)');
+const startUnit = (label) => label.replace(/\(h\)$/, '(h after start)');
 
-/** Label for a statistic name, also covering the numbered families (H1_…, C2_…, c0). */
-export function statLabel(stat, args = {}) {
+// The nodes with a "Phase reference" option. The folding ones measure the default reference
+// from the first sample whatever x is; the fits measure a NUMBER x from x = 0 in its own
+// units, where "after start" would be wrong.
+const PHASE_REFERENCE_FOLDING = new Set(['NonparametricRA', 'AverageProfile']);
+const PHASE_REFERENCE_FITS = new Set([
+	'Cosinor',
+	'FitFunction',
+	'DoubleLogistic',
+	'RectangularWave',
+	'MovingAnalysis'
+]);
+
+/**
+ * Label for a statistic name, also covering the numbered families (H1_…, C2_…, c0).
+ * `startNamed`: the node has a phase reference, so its default reads "(h after start)".
+ */
+export function statLabel(stat, args = {}, { startNamed = false } = {}) {
 	const label = baseStatLabel(stat, args);
-	return label && isClockRef(args) && PHASE_STAT.test(stat) ? clockUnit(label) : label;
+	if (!label || !PHASE_STAT.test(stat)) return label;
+	if (isClockRef(args)) return clockUnit(label);
+	return startNamed ? startUnit(label) : label;
 }
 
 function baseStatLabel(stat, args = {}) {
@@ -192,8 +212,9 @@ const fitMultiHarmonic = (ctx) =>
 	(ctx?.args?.model ?? 'cosinor') === 'cosinor' &&
 	(ctx?.args?.useFixedPeriod ?? true) &&
 	Number(ctx?.args?.nHarmonics ?? 1) > 1;
-/** "<name> (h)", or "(clock time, h)" when the node reports clock time of day. */
-const phaseLabel = (name, ctx) => `${name} (${isClockRef(ctx?.args) ? 'clock time, h' : 'h'})`;
+/** "<name> (h after start)", or "(clock time, h)" when the node reports clock time of day. */
+const phaseLabel = (name, ctx) =>
+	`${name} (${isClockRef(ctx?.args) ? 'clock time, h' : 'h after start'})`;
 
 // The free-period fits (Cosinor, Fit waveform model) report periods and phases in the units
 // of their x: hours for a time column, the column's own numbers otherwise. A number column
@@ -213,11 +234,14 @@ const fitUnit = (ctx) => {
  */
 const inXUnits = (label, ctx) =>
 	typeof label === 'string' && fitUnit(ctx) === 'x units'
-		? label.replace(/\(1\/h\)/g, '(1/x unit)').replace(/\(h\)/g, '(x units)')
+		? label.replace(/\(1\/h\)/g, '(1/x unit)').replace(/\((h|h after start)\)/g, '(x units)')
 		: label;
-/** phaseLabel in the fit's x units; clock time (time x only) stays hours. */
+/**
+ * phaseLabel in the fit's x units: "(h after start)" on a time x, "(x units)" on a number x
+ * (measured from x = 0); clock time (time x only) stays hours.
+ */
 const fitPhaseLabel = (name, ctx) =>
-	isClockRef(ctx?.args) ? phaseLabel(name, ctx) : `${name} (${fitUnit(ctx)})`;
+	isClockRef(ctx?.args) || fitUnit(ctx) === 'h' ? phaseLabel(name, ctx) : `${name} (x units)`;
 
 // The Rayleigh node's acrophase port is the mean direction as HOURS of a cycle of its `period`
 // (meanAngle / 2π × period, RayleighTest.svelte evaluateRayleigh), in both modes and whatever
@@ -614,6 +638,11 @@ function matchOutput(nodeType, key, ctx) {
 	if (!spec || typeof key !== 'string') return null;
 	// The unit words of the node's own labels, never of an input name appended to them.
 	const unit = (label) => (spec.xUnits ? inXUnits(label, ctx) : label);
+	// A node with a phase reference names its default one ("h after start").
+	const startNamed =
+		PHASE_REFERENCE_FOLDING.has(nodeType) ||
+		(PHASE_REFERENCE_FITS.has(nodeType) && fitUnit(ctx) === 'h');
+	const stat = (name) => statLabel(name, ctx?.args, { startNamed });
 	const ownerId = ctx?.ownerId;
 	// The shapes a constructor / sync helper gives an output column on creation.
 	const seeded = (name) =>
@@ -639,13 +668,13 @@ function matchOutput(nodeType, key, ctx) {
 		};
 	}
 	if (spec.statPrefix && key.startsWith(spec.statPrefix)) {
-		const label = unit(statLabel(key.slice(spec.statPrefix.length), ctx?.args));
+		const label = unit(stat(key.slice(spec.statPrefix.length)));
 		if (label) return { label, auto: seeded };
 	}
 	if (spec.perInputStat) {
 		const m = /^(\d+)_(.+)$/.exec(key);
 		if (m) {
-			const label = unit(statLabel(m[2], ctx?.args));
+			const label = unit(stat(m[2]));
 			if (label) {
 				return {
 					label: `${label}: ${inputName(ctx, Number(m[1]))}`,
@@ -663,7 +692,7 @@ function matchOutput(nodeType, key, ctx) {
 		};
 	}
 	// Shared statistics (r2, rmse, pvalue, period, …) on any covered node.
-	const common = unit(statLabel(key, ctx?.args));
+	const common = unit(stat(key));
 	if (common) return { label: common, auto: seeded };
 	return null;
 }

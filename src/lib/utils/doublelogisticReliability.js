@@ -20,6 +20,7 @@
  * flag 93% of fits with a duty error over 0.1, 3.6% of fits with a duty error under 0.05 at an
  * SNR of 2 or more, and 10.7% of all fits with a duty error under 0.05.
  */
+import { formatP } from './formatNumber.js';
 
 /** An edge's 10% to 90% time is this divided by its rate k. */
 export const DL_EDGE_TIME_PER_RATE = 2 * Math.log(9);
@@ -78,7 +79,7 @@ export function doubleLogisticReliabilityWarnings(entries, { periodic = true, un
 					`R² ${v.rSquared.toFixed(2)}${v.rSquared < DL_MIN_R2 ? `, below ${DL_MIN_R2}` : ''}`
 				);
 			if (Number.isFinite(v.pValue) && v.pValue >= DL_ALPHA)
-				parts.push(`permutation p ${v.pValue.toPrecision(2)}, not significant`);
+				parts.push(`permutation p ${formatP(v.pValue)}, not significant`);
 			why.push(parts.join('; '));
 		}
 		const head =

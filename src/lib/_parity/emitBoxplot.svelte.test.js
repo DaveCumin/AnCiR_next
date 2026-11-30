@@ -504,7 +504,11 @@ describe('Python export Boxplot: what the app draws', () => {
 		]) {
 			expect(byName[name].expected.sigBars.length, name).toBeGreaterThan(0);
 		}
-		expect(byName.anovaKruskalStyled.expected.sigBars.some((b) => b.label === 'ns')).toBe(true);
+		// The bracket text is the adjusted p itself (no stars, so no key is needed); this case
+		// shows the non-significant pairs too.
+		const styledLabels = byName.anovaKruskalStyled.expected.sigBars.map((b) => b.label);
+		expect(styledLabels.every((l) => /^p (= \d|< 0\.001$)/.test(l))).toBe(true);
+		expect(styledLabels.some((l) => l.startsWith('p = ') && Number(l.slice(4)) >= 0.05)).toBe(true);
 		expect(byName.violinGroups.expected.violins.length).toBeGreaterThan(0);
 		expect(byName.violinOnly.expected.boxes).toEqual([]);
 		expect(byName.byDayPoints.expected.points.length).toBeGreaterThan(0);

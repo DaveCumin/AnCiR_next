@@ -37,6 +37,9 @@ import { autoPeriodRange } from '../../../src/lib/utils/periodRangeDefaults.js';
 // A Rayleigh test drafted without a `unit` reads it from its angle columns, as a node added
 // from the palette does (the app's own rule).
 import { inferAngleUnit } from '../../../src/lib/utils/angleUnit.js';
+// A node with phase outputs drafted without a `phaseReference` reports clock time of day on a
+// time x, as a node added from the palette does (the app's own rule; pure).
+import { autoPhaseReference } from '../../../src/lib/utils/phaseReferenceDefaults.js';
 // Params that name a column without being an input port (outputX, sortOnId): resolved from a
 // name like xIN / yIN. The app's AI-edit planner reads the same list.
 import { columnRefParamsOf } from '../../../src/lib/core/columnRefParams.js';
@@ -366,6 +369,12 @@ export function normalizeSession(
 				args.period ?? 24
 			);
 			if (unit) args.unit = unit;
+		}
+
+		// A stated phase reference is kept. Without one, a node that has the param follows its
+		// x: clock time of day on a time column, hours after the first sample otherwise.
+		if ('phaseReference' in (nodeSchema.params ?? {}) && args.phaseReference == null) {
+			args.phaseReference = autoPhaseReference(data.find((c) => c.id === args.xIN));
 		}
 
 		// fill omitted params from defaults (without clobbering supplied values).

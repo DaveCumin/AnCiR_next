@@ -459,3 +459,74 @@ describe('conditionalOddsRatio and oddsRatioCI', () => {
 		expect(two[1]).toBeCloseTo(0.42586647569637337, 6);
 	});
 });
+
+describe('the odds-ratio interval against R fisher.test (review 2026-11-30)', () => {
+	// The review found the upper limit 0.3% to 1.2% above R's: 8/1/2/7 gives 1413 here and
+	// 1396.0 in R; 7/3/2/23 gives 330.3 here and 329.31 in R. The cause is R's root finder, not
+	// this one: fisher.test solves each limit with uniroot() at its DEFAULT tolerance
+	// (.Machine$double.eps^0.25, about 1.2e-4), and solves the upper limit on 1/psi, where a
+	// root near 1/1400 = 7e-4 is only good to a few percent. The same construction with a tight
+	// tolerance gives this file's numbers:
+	//
+	//   # table 8 1 / 2 7: column sums 10 and 8, first row sum 9, so the support of a is 1..9
+	//   pn <- function(q, ncp) { s <- 1:9; d <- dhyper(s, 10, 8, 9, log = TRUE) + log(ncp) * s
+	//                            d <- exp(d - max(d)); sum((d / sum(d))[s <= q]) }
+	//   exp(uniroot(function(l) pn(8, exp(l)) - 0.025, c(-50, 50), tol = 1e-14)$root)
+	//   # 1413.294936   (fisher.test(matrix(c(8, 2, 1, 7), 2))$conf.int: 1.533351 1396.017102)
+	//
+	// and scipy.stats.contingency.odds_ratio(kind = 'conditional').confidence_interval(0.95)
+	// agrees to 12 figures. So the exact values are kept, here and in the Python and R ports.
+	const close = (got, want) => expect(Math.abs(got / want - 1)).toBeLessThan(1e-9);
+
+	it('8/1 v 2/7: 1.533350591 to 1413.294936 (R prints 1.533351 to 1396.017)', () => {
+		const table = [
+			[8, 1],
+			[2, 7]
+		];
+		const [lo, hi] = oddsRatioCI(table);
+		close(lo, 1.5333505912819876);
+		close(hi, 1413.294936214241);
+		// R's limit differs from the exact one by 1.2%, far more than this solver's error.
+		expect(Math.abs(1396.017102 / hi - 1)).toBeGreaterThan(0.01);
+		// Conditional MLE: scipy 21.399799899567586 (R prints 21.39941, same cause).
+		close(conditionalOddsRatio(table), 21.399799899567586);
+	});
+
+	it('7/3 v 2/23: 2.83160949 to 330.2511115 (R prints 2.831634 to 329.3148)', () => {
+		const table = [
+			[7, 3],
+			[2, 23]
+		];
+		const [lo, hi] = oddsRatioCI(table);
+		close(lo, 2.831609489743858);
+		close(hi, 330.2511114617492);
+	});
+
+	it('each limit sits exactly at its 2.5% tail (the definition of the interval)', () => {
+		// The upper limit is the psi with P(X <= a; psi) = 0.025. Checked from first principles
+		// for 8/1 v 2/7 (row sums 9 and 9, first column sum 10): weights
+		// C(9, k) C(9, 10 - k) psi^k over the support k = 1..9.
+		const choose = (n, k) => {
+			let c = 1;
+			for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i;
+			return c;
+		};
+		const lower = (psi, a) => {
+			let num = 0;
+			let den = 0;
+			for (let k = 1; k <= 9; k++) {
+				const w = choose(9, k) * choose(9, 10 - k) * psi ** k;
+				den += w;
+				if (k <= a) num += w;
+			}
+			return num / den;
+		};
+		const [, hi] = oddsRatioCI([
+			[8, 1],
+			[2, 7]
+		]);
+		expect(lower(hi, 8)).toBeCloseTo(0.025, 12);
+		// At R's printed limit the tail is not 2.5%.
+		expect(Math.abs(lower(1396.017102, 8) - 0.025)).toBeGreaterThan(1e-4);
+	});
+});

@@ -6,6 +6,7 @@
 	// (t-based), min, max, range, Q1, Q3, IQR, skewness, excess kurtosis. Output as fixed columns (a `variable` name column plus one
 	// column per statistic), tidy long form. Quick-plot draws a histogram of each input column.
 	// Maths is the pure, unit-tested utils/describeStats.js (scipy-matched moments).
+	import { formatNumber } from '$lib/utils/formatNumber.js';
 	import { bakeInputLabels } from '$lib/core/columnLabels.js';
 	import { scrollFade } from '$lib/utils/scrollFade.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
@@ -101,16 +102,9 @@
 		}
 	};
 
-	// Same precision rule as the sibling stats nodes (NormalityTest, LogisticRegression):
-	// four significant figures, trailing zeros trimmed, exponent form for the extremes.
-	const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Math.abs(v) >= 1000 || (Math.abs(v) < 0.001 && v !== 0)
-				? Number(v).toExponential(2)
-				: Number(v)
-						.toPrecision(4)
-						.replace(/\.?0+$/, '');
+	// The shared number format (utils/formatNumber.js): four significant figures, integers
+	// whole, scientific notation below 1e-4.
+	const fmt = formatNumber;
 	// `n` is a count: print it whole, never "50.00".
 	const fmtStat = (key, v) => (key === 'n' && Number.isFinite(v) ? String(v) : fmt(v));
 </script>

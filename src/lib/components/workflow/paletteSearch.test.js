@@ -75,3 +75,34 @@ describe('nodeMeta keywords coverage', () => {
 		}
 	});
 });
+
+describe('Compare groups and Categorical tests are found by the words a statistician types', () => {
+	// Review 2026-11-30: "paired" matched nothing, and "t test" (with a space) found
+	// Categorical tests, Normality Test and Surrogate Test but not Compare groups.
+	const items = [...meta.entries()].map(([type, entry]) => ({ type, ...entry }));
+	const found = (query) => filterPaletteItems(items, query).map((i) => i.type);
+
+	for (const query of [
+		'paired',
+		't test',
+		't-test',
+		'ttest',
+		'wilcoxon signed',
+		'wilcoxon signed-rank',
+		'wilcoxon signed rank',
+		'before after',
+		'kruskal',
+		'tukey',
+		'mann',
+		'anova'
+	]) {
+		it(`"${query}" finds Compare groups`, () => {
+			expect(found(query)).toContain('GroupComparison');
+		});
+	}
+	for (const query of ['chi square', 'chi-square', 'fisher', 'crosstab', 'categorical', '2x2']) {
+		it(`"${query}" finds Categorical tests`, () => {
+			expect(found(query)).toContain('ChiSquared');
+		});
+	}
+});

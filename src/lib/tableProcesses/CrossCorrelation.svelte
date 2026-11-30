@@ -19,6 +19,7 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { fillDefaults } from '$lib/tableProcesses/tpArgHelpers.js';
+	import { formatNumber, formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { crossCorrelation } from '$lib/utils/crossCorrelation.js';
 
 	const displayName = 'Cross-correlation';
@@ -120,15 +121,9 @@
 		return `${leader} leads ${follower} by ${Math.abs(k)} sample${s}.`;
 	}
 
-	// Four significant figures without trailing zeros. Only zeros AFTER a decimal point are
-	// dropped ("0.5000" -> "0.5"); the old /\.?0+$/ also ate integer zeros ("1000" -> "1").
-	export const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Number(v)
-					.toPrecision(4)
-					.replace(/(\.\d*?)0+$/, '$1')
-					.replace(/\.$/, '');
+	// Numbers and p-values are formatted by the shared helper (utils/formatNumber.js): 4
+	// significant figures, p to 3, scientific below 1e-4, and a p-value never shown as 0.
+	export const fmt = formatNumber;
 </script>
 
 <script>
@@ -248,9 +243,9 @@
 			p tests the prewhitened correlation at each lag ({result.arOrder > 0
 				? `${result.aName}'s AR(${result.arOrder}) filter applied to both series`
 				: `${result.aName} looks like white noise, so no filter was needed`}). Each p is for one lag
-			and is not corrected for the {result.nLags} lags shown. Over all of them, the smallest p is {fmt(
+			and is not corrected for the {result.nLags} lags shown. Over all of them, the smallest p is {formatP(
 				result.minP
-			)} at lag {result.minPLag}, which is p = {fmt(result.familywiseP)} once corrected for the number
+			)} at lag {result.minPLag}, which is p {pEquals(result.familywiseP)} once corrected for the number
 			of lags (Šidák). When both series carry a strong rhythm of the same period these p are still somewhat
 			liberal; test the rhythm itself with the Surrogate Test.
 		</p>
@@ -270,7 +265,7 @@
 								<td class="num">{lg}</td>
 								<td class="num">{fmt(result.correlation[i])}</td>
 								<td class="num">{fmt(result.pwCorrelation?.[i])}</td>
-								<td class="num">{fmt(result.pvalue[i])}</td>
+								<td class="num">{formatP(result.pvalue[i])}</td>
 							</tr>
 						{/each}
 					</tbody>

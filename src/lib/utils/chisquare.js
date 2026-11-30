@@ -137,10 +137,54 @@ export function groupsToTable(columns, names = []) {
 }
 
 /**
+ * The distinct values of two categorical columns when they have NONE in common and each has
+ * at least two, else null.
+ *
+ * Two independent groups share an outcome vocabulary (success / failure in both columns). Two
+ * variables recorded per subject (treatment A / B and outcome yes / no) do not, so read as
+ * groups their table is block-diagonal (each "group" only has its own labels): chi-squared
+ * comes out as n x (k - 1) whatever the data (400 for 200 subjects) and means nothing.
+ * @param {ArrayLike<any>} a
+ * @param {ArrayLike<any>} b
+ * @returns {{a:string[], b:string[]}|null}
+ */
+export function disjointCategories(a, b) {
+	const values = (col) => {
+		const set = new Set();
+		for (const v of col ?? []) if (!isMissingCategory(v)) set.add(String(v));
+		return set;
+	};
+	const va = values(a);
+	const vb = values(b);
+	if (va.size < 2 || vb.size < 2) return null;
+	for (const v of va) if (vb.has(v)) return null;
+	return { a: [...va], b: [...vb] };
+}
+
+/**
+ * How two categorical columns are most likely laid out, for a NEW node's input format:
+ * 'paired' (two variables, one row per subject) when the columns have the same number of
+ * rows and no value in common, else 'groups' (two columns, one per group), the layout that
+ * uses all the data whatever the lengths. Null when either column is empty (nothing to read).
+ * @param {ArrayLike<any>} a
+ * @param {ArrayLike<any>} b
+ * @returns {'paired'|'groups'|null}
+ */
+export function inferCategoricalFormat(a, b) {
+	const la = a?.length ?? 0;
+	const lb = b?.length ?? 0;
+	if (!la || !lb) return null;
+	return la === lb && disjointCategories(a, b) ? 'paired' : 'groups';
+}
+
+/**
  * Pearson χ² test of independence on a contingency table.
  * @param {number[][]} table  r×c observed counts
  * @param {boolean} [correction]  Yates' continuity correction (only applied to 2×2, as in scipy)
- * @returns {{statistic:number, pvalue:number, df:number, expected:number[][]}}
+ * @returns {{statistic:number, pvalue:number, df:number, expected:number[][],
+ *   yatesApplied:boolean, uncorrectedStatistic:number}}
+ *   `statistic` is the corrected chi-squared when `yatesApplied`; `uncorrectedStatistic` is
+ *   Pearson's chi-squared without the correction, the one Cramer's V and phi are defined on.
  */
 export function chiSquareIndependence(table, correction = true) {
 	const rows = table?.length ?? 0;
@@ -181,9 +225,11 @@ export function chiSquareIndependence(table, correction = true) {
 			}
 		}
 	}
-	// Cramer's V (Cramer 1946): chi2 scaled to [0, 1] by n and the smaller
-	// dimension, so tables of different sizes are comparable. On a 2x2 the
-	// min(r-1, c-1) term is 1, so V reduces exactly to the phi coefficient.
+	// Cramer's V (Cramer 1946, Mathematical Methods of Statistics, sect. 21.9): Pearson's
+	// chi2 scaled to [0, 1] by n and the smaller dimension, so tables of different sizes
+	// are comparable. It is defined on Pearson's statistic, WITHOUT the continuity
+	// correction (as R vcd::assocstats and DescTools::CramerV compute it). On a 2x2 the
+	// min(r-1, c-1) term is 1, so V reduces exactly to |phi|.
 	const k = Math.min(rows - 1, cols - 1);
 	const cramersV = total > 0 && k > 0 ? Math.sqrt(uncorrected / (total * k)) : NaN;
 	// phi carries a SIGN on a 2x2 (which diagonal dominates); V never can, because
@@ -202,7 +248,9 @@ export function chiSquareIndependence(table, correction = true) {
 		expected,
 		cramersV,
 		phi,
-		n: total
+		n: total,
+		yatesApplied: useYates,
+		uncorrectedStatistic: uncorrected
 	};
 }
 

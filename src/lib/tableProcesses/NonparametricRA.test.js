@@ -161,7 +161,13 @@ describe('NonparametricRA — full days only (decision 2026-11-01)', () => {
 	}
 	it('defaults OFF (saved sessions), ON for a new node (newNodeArgs)', async () => {
 		expect(definition.defaults.get('fullDays')?.val).toBe(false);
-		expect(definition.newNodeArgs).toEqual({ fullDays: true });
+		// A function since 2026-11-30: it also starts the phase-reference following
+		// (phaseReferenceAuto.svelte.js), unless the creator names a reference.
+		expect(definition.newNodeArgs()).toEqual({ fullDays: true, phaseReferenceAuto: true });
+		expect(definition.newNodeArgs({ phaseReference: 'start' })).toEqual({
+			fullDays: true,
+			phaseReferenceAuto: false
+		});
 		const { buildTableProcessDefaults } = await import('$lib/core/tpDefaults.js');
 		expect(buildTableProcessDefaults({ defaults: definition.defaults, definition }).fullDays).toBe(
 			true

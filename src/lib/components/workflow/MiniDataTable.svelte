@@ -1,5 +1,6 @@
 <script>
 	// @ts-nocheck
+	import { formatCellNumber, isPValueLabel } from '$lib/utils/formatNumber.js';
 	import { core } from '$lib/core/core.svelte.js';
 	import { timeCellText } from '$lib/utils/time/TimeUtils.js';
 	import { formatDateTime } from '$lib/utils/time/displayTime.js';
@@ -43,7 +44,10 @@
 		if (v == null) return '—';
 		if (typeof v === 'number') {
 			if (!Number.isFinite(v)) return String(v);
-			return Number.isInteger(v) ? String(v) : Number(v.toPrecision(4)).toString();
+			// The app's shared rule; a p-value column (by name or label) never shows 0.
+			return formatCellNumber(v, {
+				label: [column?.name, headerName].find(isPValueLabel)
+			});
 		}
 		const s = String(v);
 		return s.length <= MAX_CELL ? s : s.slice(0, MAX_CELL - 1) + '…';

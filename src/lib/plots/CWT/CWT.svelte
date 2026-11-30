@@ -80,6 +80,10 @@
 	}
 
 	export class CWTClass {
+		// Time (or a number) on x, numbers on y: the Data tab names a time column wired to y or
+		// a text column on either input (seriesHealth.js seriesInputKindProblems).
+		static rhythmInputs = true;
+
 		// The overlay host contract (components/plotbits/overlayHost.js): HORIZONTAL reference
 		// lines and bands on the period axis only (a line at 24 h, a 20 to 28 h circadian band).
 		// The x axis is hours since the start of the record; a vertical mark there is deferred
@@ -605,8 +609,15 @@
 	import ColourScale from '$lib/components/plotbits/ColourScale.svelte';
 	import OverlayLayers from '$lib/components/plotbits/OverlayLayers.svelte';
 	import OverlaysTab from '$lib/components/plotbits/OverlaysTab.svelte';
+	import { seriesInputKindProblems } from '$lib/plots/seriesHealth.js';
 
 	let { theData, which } = $props();
+
+	// The wrong KIND of column (a time column on y, a text column), named with the fix.
+	function kindWarnings(inner, datum) {
+		const k = seriesInputKindProblems(inner, datum);
+		return k.refusal ? [k.refusal] : k.warnings;
+	}
 
 	const colormapOptions = Object.keys(COLORMAP_LABELS);
 	const colormapLabelList = colormapOptions.map((k) => COLORMAP_LABELS[k]);
@@ -854,6 +865,13 @@
 					<div class="control-component-title">Signal</div>
 					<Column col={datum.x} canChange={true} />
 					<Column col={datum.y} canChange={true} />
+					{#if kindWarnings(theData, datum).length > 0}
+						<div class="data-warning" data-testid="series-input-kind-warning">
+							{#each kindWarnings(theData, datum) as warning, wi (wi)}
+								<p>⚠ {warning}</p>
+							{/each}
+						</div>
+					{/if}
 				</div>
 			{/each}
 			{#if theData.data.length === 0}

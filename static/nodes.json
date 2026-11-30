@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.82.70",
+  "generatedFromVersion": "β.82.71",
   "count": 62,
   "nodes": [
     {
@@ -1119,10 +1119,13 @@
       "description": "Tests for categorical data: chi-squared independence of two variables (contingency table), chi-squared goodness-of-fit against a uniform expectation, or Fisher's exact test for small 2x2 tables. Reports an effect size (Cramer's V, Cohen's w, or the odds ratio with a confidence interval) alongside the p-value.",
       "keywords": [
         "contingency",
-        "fisher",
-        "categorical",
+        "crosstab",
         "independence",
-        "counts"
+        "counts",
+        "chi-square",
+        "chi square",
+        "2x2",
+        "proportions"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -1131,14 +1134,14 @@
           "display": "x",
           "kind": "column",
           "cardinality": "one",
-          "description": "One column of categories (or counts for goodness of fit). The first group, the row variable, or the only column tested. Required."
+          "description": "One column of categories (or counts for goodness of fit): the first variable, the first group, or the only column tested. Required."
         },
         {
           "name": "yIN",
           "display": "y",
           "kind": "column",
           "cardinality": "one",
-          "description": "One column of categories: the second group or the column variable. Needed for independence and Fisher; ignored for goodness of fit."
+          "description": "One column of categories: the second variable or the second group. Needed for independence and Fisher; ignored for goodness of fit."
         }
       ],
       "params": [
@@ -1169,7 +1172,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Chi-square (χ²), one value for the node. Blank for Fisher, which has no test statistic."
+          "description": "Chi-square (χ²), one value for the node, with Yates' correction when that is on (2x2). Blank for Fisher, and when the input format does not fit the columns."
         },
         {
           "name": "pvalue",
@@ -1190,7 +1193,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Effect size, one value for the node: Cramér's V (independence), Cohen's w (goodness of fit) or the conditional odds ratio (Fisher)."
+          "description": "Effect size, one value for the node: Cramér's V (independence, from the uncorrected χ²), Cohen's w (goodness of fit) or the conditional odds ratio (Fisher)."
         },
         {
           "name": "ciLow",
@@ -2604,13 +2607,15 @@
       "displayName": "Compare groups (stats)",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Compare statistics between groups defined by another column.",
+      "description": "Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
       "keywords": [
-        "t-test",
+        "t test",
         "ttest",
-        "anova",
-        "mann-whitney",
-        "wilcoxon",
+        "before after",
+        "wilcoxon signed rank",
+        "repeated measures",
+        "tukey",
+        "post-hoc",
         "significance"
       ],
       "hideFromPalette": false,
@@ -2620,20 +2625,28 @@
           "display": "x",
           "kind": "column",
           "cardinality": "one",
-          "description": "One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, compared in one test."
+          "description": "One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design."
         },
         {
           "name": "yIN",
           "display": "y",
           "kind": "column",
           "cardinality": "many",
-          "description": "Number columns, one or more: the values compared across the groups. Each is tested separately."
+          "description": "Number columns, one or more, each tested separately across the groups. Paired design: exactly two columns matched by row, tested on first minus second."
         }
       ],
       "params": [
         {
           "name": "method",
           "default": "auto"
+        },
+        {
+          "name": "design",
+          "default": "independent"
+        },
+        {
+          "name": "pairedMethod",
+          "default": "pairedt"
         },
         {
           "name": "alpha",
@@ -2657,14 +2670,14 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Omnibus p of the test, one value per wired y column; not corrected across y columns. Mann-Whitney p is exact for small groups (either n <= 8) without ties."
+          "description": "Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. The rank tests use an exact p for small samples without ties."
         },
         {
           "name": "effectSize",
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Effect size, one value per wired y column: Cohen's d (t-test), η² (ANOVA), r (Mann-Whitney) or ε² (Kruskal-Wallis)."
+          "description": "Effect size, one value per wired y column: Cohen's d (t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
         }
       ],
       "demo": "sessions/demos/demo-workflow-rest-activity.json"

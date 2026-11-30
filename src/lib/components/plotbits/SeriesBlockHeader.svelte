@@ -58,7 +58,7 @@
 	import { seriesDisplayLabel } from '$lib/components/plotbits/helpers/seriesLabel.js';
 	import { removeSeriesWithUndo } from '$lib/plots/seriesDelete.js';
 	import { reorderSeriesWithUndo, moveSeriesWithUndo } from '$lib/plots/seriesReorder.js';
-	import { seriesComputeWarning } from '$lib/plots/seriesHealth.js';
+	import { seriesComputeWarning, seriesInputKindProblems } from '$lib/plots/seriesHealth.js';
 	import { announce } from '$lib/utils/announce.js';
 
 	let {
@@ -104,6 +104,12 @@
 	// nothing on the canvas, so the block says why (seriesHealth.js). Unwired
 	// blocks stay quiet — empty pickers already say "not wired yet".
 	const computeWarning = $derived(seriesComputeWarning(datum, columnTitle));
+	// The wrong KIND of column on a rhythm plot (a time column on y, a text column): named,
+	// with the fix, where the wiring is (seriesHealth.js seriesInputKindProblems).
+	const kindProblems = $derived(seriesInputKindProblems(inner, datum));
+	const kindWarnings = $derived(
+		kindProblems.refusal ? [kindProblems.refusal] : kindProblems.warnings
+	);
 
 	// ─── Reorder ───────────────────────────────────────────────────────────────
 	const reorderable = $derived((inner?.data?.length ?? 0) > 1);
@@ -287,6 +293,13 @@
 	     rules cannot reach into this component. -->
 	<div class="data-warning">
 		<p>⚠ {computeWarning}</p>
+	</div>
+{/if}
+{#if kindWarnings.length > 0}
+	<div class="data-warning" data-testid="series-input-kind-warning">
+		{#each kindWarnings as warning, wi (wi)}
+			<p>⚠ {warning}</p>
+		{/each}
 	</div>
 {/if}
 

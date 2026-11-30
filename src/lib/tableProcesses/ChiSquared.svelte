@@ -35,8 +35,11 @@
 		cohensW,
 		effectSizeLabel,
 		cohensWLabel,
-		groupsToTable
+		groupsToTable,
+		disjointCategories
 	} from '$lib/utils/chisquare.js';
+	import { newDataFormatArgs } from '$lib/tableProcesses/dataFormatAuto.svelte.js';
+	import { formatNumber, pEquals } from '$lib/utils/formatNumber.js';
 	import { fisherExact } from '$lib/utils/fisherExact.js';
 
 	// User-facing name only. The registry key is the FILENAME (ChiSquared), and
@@ -51,20 +54,20 @@
 		['xIN', { val: -1 }], // rows (independence) / the tested column (goodness)
 		['yIN', { val: -1 }], // columns (independence only)
 		// How the two wired columns should be READ. This is orthogonal to testType
-		// and it changes the answer completely, so it is an explicit choice rather
-		// than something inferred:
-		//   'paired' — one row per subject, two variables recorded (the classic
-		//              tidy layout). Columns are the same length and pair by index.
-		//   'groups' — two INDEPENDENT samples, each column holding that group's
-		//              own outcomes. Usually different lengths ("7 of 10 vs 2 of 25").
-		// DEFAULT IS 'groups'. In this app a column IS a data series, so two groups
-		// in two columns is the natural shape, and the ports give no hint that
-		// anything is paired. The paired reading also fails catastrophically and
-		// SILENTLY when it is wrong (it truncates to the shorter column and
-		// cross-tabulates unrelated rows), whereas a mis-set 'groups' at least uses
-		// all the data and produces an interpretable table. Sessions saved before
-		// this param existed therefore switch to the group reading; the demos that
-		// genuinely are paired pin dataFormat: 'paired' explicitly.
+		// and it changes the answer completely:
+		//   'paired' — "Two variables, one row per subject" (the classic tidy layout).
+		//              Columns are the same length and are cross-tabulated row by row.
+		//   'groups' — "Two columns, one per group": two INDEPENDENT samples, each
+		//              column holding that group's own outcomes. Usually different
+		//              lengths ("7 of 10 vs 2 of 25").
+		// The stored values are kept ('paired' is NOT a paired test such as McNemar's;
+		// only the label changed, 2026-11-30), so saved sessions and the MCP still load.
+		// THE STORED DEFAULT IS 'groups': it is what a session saved before this param
+		// existed gets (fillDefaults), and it uses all the data whatever the lengths. A
+		// NEW node instead reads the layout from its columns (dataFormatAuto, from
+		// newNodeArgs: the same number of rows and no value in common means one row per
+		// subject), because groups on tidy data gives chi-squared = n x (k - 1), nonsense.
+		// When groups is set on such columns anyway, the test is refused (see below).
 		['dataFormat', { val: 'groups' }],
 		['correction', { val: true }], // Yates' correction for 2×2 independence
 		['alternative', { val: 'two-sided' }], // Fisher only: two-sided | less | greater
@@ -115,27 +118,29 @@
 		return null;
 	}
 
+	// The labels of the two input formats, as the control shows them. The stored values stay
+	// 'paired' and 'groups'.
+	export const FORMAT_LABELS = {
+		paired: 'Two variables, one row per subject',
+		groups: 'Two columns, one per group'
+	};
+
 	/**
-	 * The warning for two columns read as independent GROUPS that look like two VARIABLES of the
-	 * same subjects, or null. Groups share an outcome vocabulary (success / failure in both);
-	 * two variables recorded per subject (treatment A / B and outcome win / lose) do not. When
-	 * each column holds at least two distinct values and no value appears in both, the groups
-	 * table is block-diagonal (each "group" only has its own labels), so its test is meaningless,
-	 * and Fisher's exact refuses it as not 2x2. The default format is groups, so this is the
-	 * easy mistake to make with tidy one-row-per-subject data.
+	 * Why two columns read as one column per GROUP cannot be tested, or null. When each column
+	 * holds at least two distinct values and no value appears in both (utils/chisquare.js
+	 * disjointCategories), the columns are two VARIABLES of the same subjects, the groups table
+	 * is block-diagonal and its chi-squared is n x (k - 1) whatever the data. The test is
+	 * refused with this message and the ports are blanked, never left carrying that number.
 	 */
 	function pairedLookingGroups(a, b) {
-		const values = (col) => new Set(col.filter((v) => !isMissingCategory(v)).map(String));
-		const va = values(a);
-		const vb = values(b);
-		if (va.size < 2 || vb.size < 2) return null;
-		for (const v of va) if (vb.has(v)) return null;
-		const list = (set) =>
-			[...set]
+		const split = disjointCategories(a, b);
+		if (!split) return null;
+		const list = (values) =>
+			values
 				.slice(0, 4)
 				.map((v) => `"${v}"`)
 				.join(', ');
-		return `Read as two independent groups, the two columns share no values (${list(va)} vs ${list(vb)}), so each group is compared on different outcomes and the test is meaningless. If each row is one subject with both variables recorded, set Input format to "Paired (one row per subject)".`;
+		return `Read as "${FORMAT_LABELS.groups}", the two columns share no values (${list(split.a)} vs ${list(split.b)}), so each group would be compared on different outcomes and no test is possible. If each row is one subject with both variables recorded, set Input format to "${FORMAT_LABELS.paired}".`;
 	}
 
 	/**
@@ -166,7 +171,7 @@
 		const nB = b.filter((v) => !isMissingCategory(v)).length;
 		if (nA > 0 && nB > 0 && Math.abs(nA - nB) > 0.1 * Math.max(nA, nB)) {
 			warnings.push(
-				`"Paired" reads the two columns one row per subject and pairs them BY INDEX, but they have very different lengths (${nA} vs ${nB}), so that pairing cannot be right: the extra rows are discarded and the pairing is arbitrary. If these are two INDEPENDENT groups (e.g. 7 of 10 vs 2 of 25), switch Input format back to "Two independent groups".`
+				`"${FORMAT_LABELS.paired}" cross-tabulates the two columns row by row, but they have very different lengths (${nA} vs ${nB}), so the rows cannot be the same subjects: the extra rows are discarded and the matching is arbitrary. If these are two INDEPENDENT groups (e.g. 7 of 10 vs 2 of 25), set Input format to "${FORMAT_LABELS.groups}".`
 			);
 		}
 		return { ...built, warnings, format: 'paired' };
@@ -199,7 +204,7 @@
 							reason:
 								builtF.pairedHint ??
 								(builtF.format === 'groups'
-									? `Fisher's exact test needs a 2x2 table: with "Two independent groups", the two groups' outcomes must take exactly 2 distinct values between them (found ${builtF.colLabels.length}: ${builtF.colLabels
+									? `Fisher's exact test needs a 2x2 table: with "${FORMAT_LABELS.groups}", the two groups' outcomes must take exactly 2 distinct values between them (found ${builtF.colLabels.length}: ${builtF.colLabels
 											.slice(0, 6)
 											.map((v) => `"${v}"`)
 											.join(', ')}).`
@@ -213,6 +218,8 @@
 							alternative: argsIN.alternative ?? 'two-sided'
 						};
 			if (!fx.valid) {
+				// Every refusal blanks the ports, so none keeps a number from an earlier run.
+				clearChiOutputs(argsIN);
 				return [
 					{
 						testType,
@@ -261,7 +268,28 @@
 			const built = buildTable(argsIN);
 			const { rowLabels, colLabels, table } = built;
 			warnings.push(...built.warnings);
+			if (built.pairedHint) {
+				// One column per group, but the columns are two variables of the same subjects:
+				// the table is block-diagonal and its chi-squared (n x (k - 1)) means nothing.
+				// Refuse, and blank the ports so no downstream node reads that number.
+				clearChiOutputs(argsIN);
+				return [
+					{
+						testType,
+						formatRefused: true,
+						warnings,
+						rowLabels,
+						colLabels,
+						table: [],
+						statistic: NaN,
+						pvalue: NaN,
+						df: NaN
+					},
+					true
+				];
+			}
 			if (rowLabels.length < 2 || colLabels.length < 2) {
+				clearChiOutputs(argsIN);
 				return [
 					{
 						testType,
@@ -292,12 +320,16 @@
 					table,
 					expected: res.expected,
 					statistic: res.statistic,
+					// Whether `statistic` carries Yates' continuity correction (2x2, switch on),
+					// and Pearson's chi-squared without it, which Cramer's V is computed from.
+					yatesApplied: res.yatesApplied,
+					uncorrectedStatistic: res.uncorrectedStatistic,
 					pvalue: res.pvalue,
 					df: res.df,
 					// Cramer's V on any table. phi is reported additionally on a 2x2,
 					// where it carries a SIGN that V cannot (V is a square root).
 					effectSize: res.cramersV,
-					effectSizeName: is2x2 ? "Cramer's V (= |phi|)" : "Cramer's V",
+					effectSizeName: is2x2 ? "Cramér's V (= |φ|)" : "Cramér's V",
 					phi: res.phi,
 					effectSizeLabel: effectSizeLabel(res.cramersV),
 					n: res.n,
@@ -328,6 +360,7 @@
 		if (readAsCounts) {
 			const problem = countsProblem(present);
 			if (problem) {
+				clearChiOutputs(argsIN);
 				return [
 					{
 						testType,
@@ -354,7 +387,8 @@
 			labels = [...counts.keys()];
 			observed = [...counts.values()];
 		}
-		if (observed.length < 2)
+		if (observed.length < 2) {
+			clearChiOutputs(argsIN);
 			return [
 				{
 					testType,
@@ -367,6 +401,7 @@
 				},
 				true
 			];
+		}
 		const res = chiSquareGoodnessOfFit(observed, null);
 		const expected = observed.map(() => observed.reduce((s, v) => s + v, 0) / observed.length);
 		if (expected.some((e) => e < 5))
@@ -397,7 +432,10 @@
 		// Gate on the P-VALUE, not the statistic: Fisher's exact has no test
 		// statistic (statistic is NaN by design), so gating on it would silently
 		// write nothing for that whole mode.
-		if (!result || Number.isNaN(result.pvalue)) return;
+		if (!result) return;
+		// No p-value (for example an empty table) is no result: blank the ports rather than
+		// leave an earlier run's numbers on them.
+		if (Number.isNaN(result.pvalue)) return clearChiOutputs(argsIN);
 		const processHash = crypto.randomUUID();
 		writeOutputColumn(argsIN.out?.statistic, [result.statistic], { processHash });
 		writeOutputColumn(argsIN.out?.pvalue, [result.pvalue], { processHash });
@@ -407,10 +445,25 @@
 		writeOutputColumn(argsIN.out?.ciHigh, [result.oddsRatioCI?.[1] ?? NaN], { processHash });
 	}
 
+	/**
+	 * Blank every metric port (one NaN each). Called on EVERY refusal (the input format, too
+	 * few categories, counts that are not counts, a table Fisher's test cannot take), so a
+	 * port never keeps a number from an earlier run or from the wrong reading. The Python and
+	 * R ports do the same.
+	 */
+	function clearChiOutputs(argsIN) {
+		const processHash = crypto.randomUUID();
+		for (const key of ['statistic', 'pvalue', 'df', 'effectSize', 'ciLow', 'ciHigh'])
+			writeOutputColumn(argsIN.out?.[key], [NaN], { processHash });
+	}
+
 	export const definition = {
 		displayName,
 		defaults,
 		func: chisquared,
+		// A NEW node reads its input format from the data until the user picks one
+		// (dataFormatAuto.svelte.js). Not a default: a saved session keeps its format.
+		newNodeArgs: newDataFormatArgs,
 		columnIdFields: { scalar: ['xIN', 'yIN'], array: [] },
 		nodeSpec: {
 			id: 'tableprocess.chisquared',
@@ -429,18 +482,19 @@
 		}
 	};
 
-	const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Number(v)
-					.toPrecision(4)
-					.replace(/\.?0+$/, '');
+	// Numbers and p-values are formatted by the shared helper (utils/formatNumber.js): 4
+	// significant figures, p to 3, scientific below 1e-4, and a p-value never shown as 0.
+	const fmt = formatNumber;
 </script>
 
 <script>
 	// @ts-nocheck
 	import { onMount, untrack } from 'svelte';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
+	import {
+		useDataFormatAuto,
+		takeOverDataFormat
+	} from '$lib/tableProcesses/dataFormatAuto.svelte.js';
 	// `hideInputs` is set by TableProcess.svelte when the node is chained from another
 	// analysis (its inputs are then wired for it), the same contract as the other nodes.
 	let { p = $bindable(), hideInputs = false } = $props();
@@ -451,6 +505,12 @@
 		Object.values(p.args.out ?? {}).filter((id) => typeof id === 'number' && id >= 0)
 	);
 	let result = $state({ statistic: NaN, pvalue: NaN, df: NaN, warnings: [] });
+	// A new node's input format follows its data until the user picks one
+	// (dataFormatAuto.svelte.js).
+	useDataFormatAuto(p, () => [
+		p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null,
+		p.args.yIN >= 0 ? getColumnById(p.args.yIN) : null
+	]);
 
 	function recompute() {
 		const [res, valid] = chisquared(p.args);
@@ -532,7 +592,7 @@
 			bind:value={p.args.testType}
 			options={['independence', 'goodness', 'fisher']}
 			optionsDisplay={[
-				'Independence (2 categories)',
+				'Independence (2 variables)',
 				'Goodness-of-fit (vs uniform)',
 				"Fisher's exact (2x2, small samples)"
 			]}
@@ -552,11 +612,19 @@
 		</ControlInput>
 	{:else}
 		<ControlInput label="Input format">
-			<AttributeSelect
-				bind:value={p.args.dataFormat}
-				options={['paired', 'groups']}
-				optionsDisplay={['Paired (one row per subject)', 'Two independent groups']}
-			/>
+			<!-- Not bind:value: choosing a format (even the one already shown) also makes it the
+			     user's, in the same undo step (dataFormatAuto.svelte.js). -->
+			<select
+				value={p.args.dataFormat}
+				onchange={(e) => {
+					const format = e.currentTarget.value;
+					if (p.args.dataFormatAuto) takeOverDataFormat(p, format);
+					else p.args.dataFormat = format;
+				}}
+			>
+				<option value="paired">{FORMAT_LABELS.paired}</option>
+				<option value="groups">{FORMAT_LABELS.groups}</option>
+			</select>
 		</ControlInput>
 		{#if p.args.dataFormat === 'groups'}
 			<p class="hint">
@@ -565,8 +633,13 @@
 			</p>
 		{:else}
 			<p class="hint">
-				Each row is one subject with both variables recorded; the columns pair by row and must be
-				the same length.
+				Each row is one subject with both variables recorded; the columns are matched by row and
+				must be the same length.
+			</p>
+		{/if}
+		{#if p.args.dataFormatAuto && p.args.xIN >= 0 && p.args.yIN >= 0}
+			<p class="hint" data-testid="format-auto-note">
+				Input format read from the columns. Choose the other if it is wrong.
 			</p>
 		{/if}
 	{/if}
@@ -586,7 +659,7 @@
 	{#if Number.isFinite(result.pvalue)}
 		{#if result.testType === 'fisher'}
 			<p class="hint">
-				p = <strong>{fmt(result.pvalue)}</strong> ({result.alternative}), n = {result.n}.
+				p <strong>{pEquals(result.pvalue)}</strong> ({result.alternative}), n = {result.n}.
 				<br />
 				<span class="muted"
 					>An exact test enumerates the distribution rather than referring a statistic to one, so
@@ -617,14 +690,24 @@
 			</p>
 		{:else}
 			<p class="hint">
-				χ² = <strong>{fmt(result.statistic)}</strong>, df = {result.df}, p =
-				<strong>{fmt(result.pvalue)}</strong>.
+				χ² = <strong>{fmt(result.statistic)}</strong>{result.yatesApplied
+					? " (with Yates' continuity correction)"
+					: ''}, df = {result.df}, p
+				<strong>{pEquals(result.pvalue)}</strong>.
 				{#if Number.isFinite(result.effectSize)}
 					<br />
 					{result.effectSizeName} = <strong>{fmt(result.effectSize)}</strong>
 					{#if result.effectSizeLabel}({result.effectSizeLabel}){/if}{#if Number.isFinite(result.phi)},
 						φ =
 						<strong>{fmt(result.phi)}</strong>{/if}, n = {result.n}.
+					{#if result.yatesApplied}
+						<br />
+						<span class="muted"
+							>Cramér's V and φ are computed from the uncorrected χ² = {fmt(
+								result.uncorrectedStatistic
+							)} (the continuity correction adjusts the p-value, not the strength of association).</span
+						>
+					{/if}
 				{/if}
 			</p>
 		{/if}

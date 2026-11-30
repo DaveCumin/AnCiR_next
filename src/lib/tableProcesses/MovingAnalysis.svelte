@@ -31,6 +31,7 @@
 		resolveNodePhaseReference,
 		windowClockOffsets
 	} from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	// MovingAnalysis.test.js imports getStatKeys from this component, and it is also used
 	// locally below. `export { <imported binding> }` is a re-export and assigns nothing; the
@@ -131,7 +132,11 @@
 		// A NEW node's periodogram bin size follows its x (binSizeAuto.svelte.js). Not in
 		// `defaults`, so a loaded node keeps its stored pgBinSize (or 0.25 h).
 		// A new node's rolling NPCRA also uses whole days only, as nparACT does by default.
-		newNodeArgs: (explicit) => ({ ...newBinSizeArgs(explicit), npcraFullDays: true }),
+		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
+		newNodeArgs: withNewPhaseReference((explicit) => ({
+			...newBinSizeArgs(explicit),
+			npcraFullDays: true
+		})),
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		nodeSpec: {
 			id: 'tableprocess.movinganalysis',
@@ -333,6 +338,7 @@
 	import { createComputeRunner } from '$lib/core/asyncCompute.js';
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 
@@ -358,6 +364,8 @@
 
 	// for reactivity -----------
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	useBinSizeAuto(p, () => xIN_col);
 	// The controls are in the units of x: hours for a time column, its own numbers otherwise.
 	let xUnit = $derived(periodUnitForColumn(xIN_col));
@@ -776,6 +784,7 @@
 		<div class="control-input-horizontal">
 			<PhaseReferenceSelect
 				bind:value={p.args.phaseReference}
+				owner={p}
 				{xIsTime}
 				xCol={xIN_col}
 				numericOrigin={p.args.analysis === 'npcra' ? 'the first sample' : 'x = 0'}

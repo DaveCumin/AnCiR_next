@@ -6696,6 +6696,15 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
     for y_id in y_ins:
         if y_id not in cols:
             continue
+        # The wrong kind of column (inputSanityWarnings.js): a text column is refused (the app
+        # computes and writes nothing for that y and says why on the node); a time column on y
+        # is computed as before, with the app's warning.
+        kind = input_kind_problems(x_col, cols[y_id])
+        if kind['refusal']:
+            node_warning('Rhythmicity Analysis', f"No result: {kind['refusal']}")
+            continue
+        for text in kind['warnings']:
+            node_warning('Rhythmicity Analysis', text)
         y = cols[y_id].get_data()
         if analysis == 'periodogram':
             pg = run_periodogram_calculation({
@@ -6752,6 +6761,21 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 st = {'peak_period': pg['x'][i_], 'peak_power': pg['y'][i_]}
                 if (args.get('pgMethod') or 'Lomb-Scargle') != 'Enright':
                     st['peak_pvalue'] = peak_familywise_p(pg, i_)
+            # The app's short-record note under the series (not beside a time column on y,
+            # whose peak means nothing; not for a flat y, which has its own note in the app).
+            if not kind['warnings']:
+                idx = _js_valid_pairs(t, y)
+                length = chi_squared_record_length([t[i] for i in idx])
+                hours = x_col.type == 'time'
+                if i_ >= 0:
+                    node_warning('Rhythmicity Analysis', periodogram_short_record_note(
+                        length, st['peak_period'], args.get('pgMethod') or 'Lomb-Scargle',
+                        hours=hours, has_p=_finite(st.get('peak_pvalue'))))
+                    node_warning('Rhythmicity Analysis', peak_at_range_edge_warning(
+                        st['peak_period'], *period_range_tested(pg['x']), hours=hours))
+                elif len({y[i] for i in idx}) > 1:
+                    node_warning('Rhythmicity Analysis', short_record_warning(
+                        length, args.get('periodMax'), hours=hours, no_peak=True))
         elif analysis == 'fft':
             pk = fft_peak(fft) if fft['frequencies'] else None
             if pk:
@@ -7960,6 +7984,161 @@ def _gc_pairwise_mann_whitney(groups, alpha=0.05):       # JS pairwiseMannWhitne
     return adjusted
 
 
+# --- Paired tests (utils/pairedTests.js): Compare groups, design 'paired' -----------------
+# Two columns of matched rows; the difference is first minus second; a pair with a missing
+# value in either column is dropped. Written to mirror the JS arithmetic; tools/
+# test_paired_tests.py checks both against scipy (ttest_rel, wilcoxon).
+
+WILCOXON_EXACT_MAX_N = 50  # R wilcox.test: exact p for fewer than 50 non-zero differences
+
+
+def paired_differences(a, b):
+    """pairedTests.js pairedDifferences: the complete pairs and their differences."""
+    a = list(a or [])
+    b = list(b or [])
+    rows = max(len(a), len(b))
+    xs, ys, diffs = [], [], []
+    for i in range(rows):
+        av = a[i] if i < len(a) else None
+        bv = b[i] if i < len(b) else None
+        if _js_invalid(av) or _js_invalid(bv):
+            continue
+        xn, yn = _js_number(av), _js_number(bv)
+        xs.append(xn)
+        ys.append(yn)
+        diffs.append(xn - yn)
+    return {'x': xs, 'y': ys, 'diffs': diffs, 'nPairs': len(diffs),
+            'nDropped': rows - len(diffs)}
+
+
+def paired_t_test(a, b, alpha=0.05):
+    """pairedTests.js pairedTTest: a one-sample t-test on the row differences (Student 1908),
+    as R t.test(x, y, paired = TRUE) and scipy.stats.ttest_rel, with the (1 - alpha) interval
+    of the mean difference and Cohen's d_z = mean(d) / sd(d)."""
+    pd_ = paired_differences(a, b)
+    diffs, n_pairs, n_dropped = pd_['diffs'], pd_['nPairs'], pd_['nDropped']
+    if n_pairs < 2:
+        return {'valid': False, 'nPairs': n_pairs, 'nDropped': n_dropped, 'reason':
+                f'A paired t-test needs at least 2 complete pairs (found {n_pairs}).'}
+    n = n_pairs
+    mean_diff = _gc_mean(diffs)
+    ss = 0.0
+    for d in diffs:
+        ss += (d - mean_diff) ** 2
+    sd_diff = math.sqrt(ss / (n - 1))
+    se = sd_diff / math.sqrt(n)
+    if not (math.isfinite(mean_diff) and math.isfinite(se)):
+        return {'valid': False, 'nPairs': n_pairs, 'nDropped': n_dropped,
+                't': float('nan'), 'pValue': float('nan'), 'reason':
+                'The test statistic could not be computed: a column contains a '
+                'non-finite value.'}
+    df = n - 1
+    if se == 0:
+        t = 0.0 if mean_diff == 0 else math.copysign(math.inf, mean_diff)
+    else:
+        t = mean_diff / se
+    p_value = _gc_p_upper_from_f(t * t, 1, df) if math.isfinite(t) else 0.0
+    half = _gc_t_quantile(1 - alpha / 2, df) * se
+    return {'valid': True, 't': t, 'df': df, 'pValue': p_value, 'difference': mean_diff,
+            'sdDiff': sd_diff, 'seDiff': se, 'ciLow': mean_diff - half,
+            'ciHigh': mean_diff + half,
+            'dz': mean_diff / sd_diff if sd_diff > 0 else float('nan'),
+            'nPairs': n_pairs, 'nDropped': n_dropped}
+
+
+def wilcoxon_signed_rank_exact_p(v, n):
+    """pairedTests.js wilcoxonSignedRankExactP: 2 P(V <= min(V, M - V)), at most 1, from the
+    count of subsets of {1..n} with each sum (every sign pattern equally likely under H0)."""
+    if not isinstance(n, int) or n < 1 or n >= 53:
+        return float('nan')
+    total = (n * (n + 1)) / 2
+    if not (0 <= v <= total):
+        return float('nan')
+    lo = min(v, total - v)
+    k = int(round(lo))
+    if abs(lo - k) > 1e-7:
+        return float('nan')
+    counts = [0.0] * (k + 1)
+    counts[0] = 1.0
+    for i in range(1, n + 1):
+        for j in range(k, i - 1, -1):
+            counts[j] += counts[j - i]
+    cdf = 0.0
+    for c in counts:
+        cdf += c
+    return min(1.0, (2 * cdf) / 2.0 ** n)
+
+
+def wilcoxon_signed_rank(a, b):
+    """pairedTests.js wilcoxonSignedRank, by the rules of R wilcox.test(x, y, paired = TRUE):
+    zero differences dropped, average ranks for tied |d|, V = sum of the positive ranks; exact p
+    for fewer than 50 non-zero differences without ties or zeros, else the tie-corrected normal
+    approximation with continuity correction. rankBiserial = (R+ - R-) / (R+ + R-)."""
+    pd_ = paired_differences(a, b)
+    diffs, n_pairs, n_dropped = pd_['diffs'], pd_['nPairs'], pd_['nDropped']
+    if n_pairs < 1:
+        return {'valid': False, 'nPairs': n_pairs, 'nDropped': n_dropped, 'reason':
+                'The Wilcoxon signed-rank test needs at least 1 complete pair (found 0).'}
+    if any(not math.isfinite(d) for d in diffs):
+        return {'valid': False, 'nPairs': n_pairs, 'nDropped': n_dropped,
+                'v': float('nan'), 'pValue': float('nan'), 'reason':
+                'The test statistic could not be computed: a column contains a '
+                'non-finite value.'}
+    non_zero = [d for d in diffs if d != 0]
+    n_zeros = len(diffs) - len(non_zero)
+    n = len(non_zero)
+    if n == 0:
+        return {'valid': False, 'nPairs': n_pairs, 'nDropped': n_dropped, 'nZeros': n_zeros,
+                'reason': 'Every difference is zero, so there is nothing to rank.'}
+    ranks, tie_counts = _gc_rank_with_ties([abs(d) for d in non_zero])
+    v = 0.0
+    for i in range(n):
+        if non_zero[i] > 0:
+            v += ranks[i]
+    total = (n * (n + 1)) / 2
+    has_ties = len(tie_counts) > 0
+    tie_term = 0.0
+    for t in tie_counts:
+        tie_term += t ** 3 - t
+    sigma = math.sqrt((n * (n + 1) * (2 * n + 1)) / 24 - tie_term / 48)
+    centred = v - total / 2
+    sign = (centred > 0) - (centred < 0)
+    z = (centred - sign * 0.5) / sigma if sigma > 0 else 0.0
+    p_method = ('exact' if (n < WILCOXON_EXACT_MAX_N and not has_ties and n_zeros == 0)
+                else 'asymptotic')
+    p_value = (wilcoxon_signed_rank_exact_p(v, n) if p_method == 'exact'
+               else _gc_p_upper_from_chisq(z * z, 1))
+    srt = sorted(diffs)
+    mid = len(srt) // 2
+    med = (srt[mid - 1] + srt[mid]) / 2 if len(srt) % 2 == 0 else srt[mid]
+    return {'valid': True, 'v': v, 'vMinus': total - v, 'z': z, 'pValue': p_value,
+            'pMethod': p_method, 'rankBiserial': (2 * v) / total - 1,
+            'medianDifference': med, 'nPairs': n_pairs, 'nDropped': n_dropped,
+            'nUsed': n, 'nZeros': n_zeros, 'hasTies': has_ties}
+
+
+def _gc_run_paired(y_ins, paired_method, alpha, cols):
+    """GroupComparison.svelte runPairedComparison: exactly two y columns of matched rows."""
+    wired = [cols[y] for y in y_ins if y is not None and y != -1 and y in cols]
+    if len(wired) != 2:
+        return {'valid': False, 'design': 'paired', 'columnName': 'Paired columns',
+                'groups': [], 'reason':
+                'The paired design needs exactly 2 value columns, one row per subject '
+                f'(found {len(wired)}).'}
+    a, b = wired[0].get_data(), wired[1].get_data()
+    res = (wilcoxon_signed_rank(a, b) if paired_method == 'wilcoxon'
+           else paired_t_test(a, b, alpha))
+    pd_ = paired_differences(a, b)
+    name_a, name_b = wired[0].name, wired[1].name
+    groups = [{'name': nm, 'values': vals, 'n': len(vals), 'mean': _gc_mean(vals),
+               'sd': _gc_sample_std(vals)}
+              for nm, vals in ((name_a, pd_['x']), (name_b, pd_['y']))]
+    return {**res, 'design': 'paired',
+            'test': 'Wilcoxon signed-rank' if paired_method == 'wilcoxon' else 'Paired t-test',
+            'columnName': f'{name_a} - {name_b}', 'groupCount': 2,
+            'nTotal': res.get('nPairs'), 'groups': groups}
+
+
 def _gc_resolve_method(requested, groups_count):         # JS resolveMethod (:482-488)
     if requested == 'ttest':
         return 'ttest' if groups_count == 2 else None
@@ -8020,6 +8199,8 @@ def tp_groupcomparison(args, cols, raw_data, _sv):
     # column nor a multi-Y comparison (or no y at all).
     x_in = args.get('xIN')
     has_group = x_in is not None and x_in != -1 and x_in in cols
+    # (The paired design always has a multiY comparison, valid or not, so its ports are
+    # always written, as in the app.)
     if 'multiY' in result['comparisons'] or (has_group and _id_list(args.get('yIN'))):
         _gc_write_metrics(args, cols, raw_data, result)
     return any_valid
@@ -8028,7 +8209,7 @@ def tp_groupcomparison(args, cols, raw_data, _sv):
 def _gc_write_metrics(args, cols, raw_data, result):
     """GroupComparison.svelte writeGroupComparisonMetrics: the scalar metric ports, one value
     per y input in yIN order (one value in the no-group multi-Y mode): the test's statistic
-    (t / F / U / H), its p and the effect size that belongs with that test. Written whenever
+    (t / F / U / H / V), its p and the effect size that belongs with that test. Written whenever
     any of the three is wired, before validity is decided, as in the app."""
     ids = [_out_id(args, k) for k in ('statistic', 'pvalue', 'effectSize')]
     if all(i is None or i == -1 for i in ids):
@@ -8040,7 +8221,7 @@ def _gc_write_metrics(args, cols, raw_data, result):
 
     def statistic_of(c):
         # JS comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? NaN (null/undefined fall through).
-        for k in ('t', 'f', 'u', 'h'):
+        for k in ('t', 'f', 'u', 'h', 'v'):
             if c and c.get(k) is not None:
                 return c[k]
         return nan
@@ -8048,7 +8229,8 @@ def _gc_write_metrics(args, cols, raw_data, result):
     def effect_of(c):
         if not c:
             return nan
-        for k in ('cohenD', 'etaSquared', 'rEffect', 'epsilonSquared'):
+        for k in ('cohenD', 'etaSquared', 'rEffect', 'epsilonSquared', 'dz',
+                  'rankBiserial'):
             v = _num(c.get(k))
             if v is not None and math.isfinite(v):
                 return v
@@ -8083,6 +8265,13 @@ def compute_group_comparison(args, cols):
     alpha = alpha_raw if isinstance(alpha_raw, (int, float)) \
         and math.isfinite(alpha_raw) else 0.05
     post_hoc_enabled = args.get('postHocEnabled') is not False
+
+    # Paired design: two y columns of matched rows (the group column is not used).
+    if args.get('design') == 'paired':
+        comp = _gc_run_paired(y_ins, 'wilcoxon' if args.get('pairedMethod') == 'wilcoxon'
+                              else 'pairedt', alpha, cols)
+        result['comparisons']['multiY'] = comp
+        return result, bool(comp['valid'])
 
     # Boxplot-like fallback: multiple Y columns, no group column (JS :582-593)
     if (x_in is None or x_in == -1 or group_col is None) and len(y_ins) > 1:
@@ -8935,22 +9124,28 @@ def circular_mean(angles_rad):
     return {'meanAngle': mean_angle, 'R': R, 'n': n, 'C': C, 'S': S}
 
 
+def rayleigh_p_value(n, z):
+    """circular.js rayleighPValue: Zar (1999) eq. 27.4 (Greenwood and Durand 1955; as CircStat
+    circ_rtest and pingouin circ_rayleigh), p = exp(sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n))
+    with Rn^2 = n z, in the equal form that does not cancel at large n. Always in (0, 1];
+    the second-order series used before went negative for a tight small sample and was
+    clamped to p = 0."""
+    if not (n > 0) or not math.isfinite(z):
+        return _NAN
+    m = 1 + 2 * n
+    root = math.sqrt(max(0.0, m * m - 4 * n * z))
+    return min(1.0, math.exp((-4 * n * z) / (root + m)))
+
+
 def rayleigh_test(angles_rad):
-    """circular.js rayleighTest. p is the second-order series of R circular::rayleigh.test
-    and astropy.stats.rayleightest (both apply it only for n < 50), applied at every n; it
-    is not Zar (1999) eq. 27.4, which is exp(sqrt(1 + 4n + 4(n^2 - (n R)^2)) - (1 + 2n))."""
+    """circular.js rayleighTest; p from rayleigh_p_value (Zar 1999, eq. 27.4)."""
     cm = circular_mean(angles_rad)
     n = cm['n']
     if n == 0:
         return {'n': 0, 'R': _NAN, 'meanAngle': _NAN, 'z': _NAN, 'pValue': _NAN}
     R = cm['R']
     z = n * R * R
-    inner = (1 + (2 * z - z * z) / (4 * n)
-             - (24 * z - 132 * z * z + 76 * z ** 3 - 9 * z ** 4) / (288 * n * n))
-    p = math.exp(-z) * inner
-    if not math.isfinite(p):
-        p = math.exp(-z)
-    p = min(1.0, max(0.0, p))
+    p = rayleigh_p_value(n, z)
     return {'n': n, 'R': R, 'meanAngle': cm['meanAngle'], 'z': z, 'pValue': p}
 
 
@@ -8990,11 +9185,7 @@ def weighted_rayleigh(angles_rad, weights):
                 'W': (W if isinstance(W, float) and math.isfinite(W) else _NAN)}
     n_eff = (W * W) / sum_sq
     z = n_eff * R * R
-    inner = (1 + (2 * z - z * z) / (4 * n_eff)
-             - (24 * z - 132 * z * z + 76 * z ** 3 - 9 * z ** 4) / (288 * n_eff * n_eff))
-    p = math.exp(-z) * inner
-    if not math.isfinite(p): p = math.exp(-z)
-    p = min(1.0, max(0.0, p))
+    p = rayleigh_p_value(n_eff, z)
     return {'n': n, 'nEff': n_eff, 'R': R, 'meanAngle': cm['meanAngle'], 'z': z, 'pValue': p, 'W': W}
 
 
@@ -9755,8 +9946,10 @@ def tp_chisquared(args, cols, raw_data, _sv):
     sessions saved without it) treats each column as one independent group's outcomes;
     'paired' cross-tabulates them row by row. Writes statistic / pvalue / df / effectSize /
     ciLow / ciHigh (Cramer's V, Cohen's w or the conditional-MLE odds ratio; the interval is
-    Fisher's only). Like the app, a result it cannot compute (too few categories, a NaN
-    p-value) is VALID but writes nothing."""
+    Fisher's only). Like the app, a result it cannot compute (too few categories, counts that
+    are not counts, a table Fisher's test cannot take, a NaN p-value, or 'groups' on two
+    columns that share no values, which are two variables of the same subjects) is VALID and
+    BLANKS the ports (one NaN each), so none keeps a number from an earlier run."""
     x_in = args.get('xIN', -1)
     y_in = args.get('yIN', -1)
     if isinstance(y_in, list):
@@ -9771,9 +9964,16 @@ def tp_chisquared(args, cols, raw_data, _sv):
     def is_ref(cid):
         return cid is not None and cid != -1 and cid in cols
 
+    def blank():
+        # ChiSquared.svelte clearChiOutputs: every refusal blanks every port.
+        _result_rows(raw_data, cols, args, {
+            'statistic': [nan], 'pvalue': [nan], 'df': [nan], 'effectSize': [nan],
+            'ciLow': [nan], 'ciHigh': [nan]})
+        return True
+
     def write(stat, p, df, effect, ci_low=nan, ci_high=nan):
         if p is None or (isinstance(p, float) and math.isnan(p)):
-            return True  # the app gates the write on the p-value
+            return blank()  # the app gates the write on the p-value
         _result_rows(raw_data, cols, args, {
             'statistic': [stat], 'pvalue': [p], 'df': [df], 'effectSize': [effect],
             'ciLow': [ci_low], 'ciHigh': [ci_high]})
@@ -9787,23 +9987,38 @@ def tp_chisquared(args, cols, raw_data, _sv):
                                    [rc.name or 'Group 1', cc.name or 'Group 2'])
         return contingency_table(a, b)
 
+    def format_refused():
+        # ChiSquared.svelte pairedLookingGroups (utils/chisquare.js disjointCategories): read
+        # as one column per group, two columns that each hold at least two values and share
+        # none are two VARIABLES of the same subjects; the groups table is block-diagonal and
+        # its chi-squared (n x (k - 1)) means nothing. Refused, and the ports are blanked.
+        if data_format != 'groups':
+            return False
+        sets = []
+        for c in (cols[x_in], cols[y_in]):
+            sets.append({_js_string(v) for v in (c.get_data() or [])
+                         if not _is_missing_category(v)})
+        return len(sets[0]) >= 2 and len(sets[1]) >= 2 and not (sets[0] & sets[1])
+
     if test_type in ('fisher', 'independence'):
         if not is_ref(x_in) or not is_ref(y_in):
             return False
+        if format_refused():
+            return blank()
         built = build_table()
         table = built['table']
         if test_type == 'fisher':
             if not (len(table) == 2 and len(table[0]) == 2):
-                return True
+                return blank()
             fx = fisher_exact_full(table, args.get('alternative') or 'two-sided')
             if fx is None:
-                return True
+                return blank()
             return write(nan, fx['pvalue'], nan, fx['conditionalOddsRatio'],
                          fx['ciLow'], fx['ciHigh'])
         if len(built['rowLabels']) < 2 or len(built['colLabels']) < 2:
-            return True
+            return blank()
         if sum(sum(r) for r in table) <= 0:
-            return True
+            return blank()
         res = chi_square_independence_effects(table, correction)
         return write(res['statistic'], res['pvalue'], res['df'],
                      res.get('cramersV', nan))
@@ -9812,7 +10027,7 @@ def tp_chisquared(args, cols, raw_data, _sv):
     # counts and anything else as categories (tabulated by first appearance), tested against
     # a uniform expectation; 'counts' / 'categories' force one reading (STAT-13). Missing
     # cells (None, blank, NaN) are dropped first, and counts must be non-negative whole
-    # numbers, else nothing is written (ChiSquared.svelte countsProblem).
+    # numbers, else the ports are blanked (ChiSquared.svelte countsProblem).
     if not is_ref(x_in):
         return False
     raw = cols[x_in].get_data() or []
@@ -9832,10 +10047,10 @@ def tp_chisquared(args, cols, raw_data, _sv):
     if gof_input == 'counts' or (gof_input == 'auto' and present
                                  and all(numeric_cell(v) for v in present)):
         if not all(numeric_cell(v) for v in present):
-            return True
+            return blank()
         observed = [float(_js_number(v)) for v in present]
         if any(v < 0 or v != math.floor(v) for v in observed):
-            return True
+            return blank()
     else:
         counts = {}
         for v in raw:
@@ -9845,7 +10060,7 @@ def tp_chisquared(args, cols, raw_data, _sv):
             counts[k] = counts.get(k, 0) + 1
         observed = list(counts.values())
     if len(observed) < 2:
-        return True
+        return blank()
     res = chi_square_goodness_of_fit(observed)
     return write(res['statistic'], res['pvalue'], res['df'],
                  cohens_w(res['statistic'], sum(observed)))
@@ -15487,6 +15702,15 @@ def plot_periodogram(plot, columns_index, ax):
         y_col = _resolve_plot_col(series.get('y'), columns_index)
         if x_col is None or y_col is None:
             continue
+        # The wrong kind of column (inputSanityWarnings.js): the app draws no spectrum for a
+        # text column and says why; a time column on y is drawn, with a warning.
+        who = f'Periodogram "{plot.get("name", "")}"'
+        kind = input_kind_problems(x_col, y_col)
+        if kind['refusal']:
+            node_warning(who, f"No periodogram: {kind['refusal']}")
+            continue
+        for text in kind['warnings']:
+            node_warning(who, text)
         label = series.get('label') or _display_name(y_col)
         method = series.get('method') or 'Lomb-Scargle'
         threshold_line = series.get('thresholdline') or {}
@@ -15499,6 +15723,8 @@ def plot_periodogram(plot, columns_index, ax):
         t = (x_col.hours_since_start if x_col.type == 'time'
              else x_col.get_data())
         params = _periodogram_series_params(p, series, t)
+        # The record the app's notes count cycles in: the series' whole x (recordLength).
+        record_len = chi_squared_record_length(t)
         if method == 'Chi-squared':
             # The series' short-record warning (PeriodogramDataclass dataWarnings): the record
             # is the series' whole x, the longest period the plot's displayed maximum.
@@ -15510,6 +15736,29 @@ def plot_periodogram(plot, columns_index, ax):
         if not t:
             continue
         result = run_periodogram_calculation({'t': t, 'y': y, **params})
+        if not kind['warnings']:
+            # The series' short-record note (PeriodogramDataclass.shortRecordNote): cycles of
+            # the peak in the displayed period range (visiblePeak), else of the overall peak,
+            # else (no peak, and y not flat) of the longest period shown.
+            lims = p.get('periodlimsIN') or [1, 30]
+            shown = [i for i, v in enumerate(result['x']) if lims[0] <= v <= lims[1]]
+            i_ = periodogram_peak_index(result, shown)
+            if i_ < 0:
+                i_ = periodogram_peak_index(result)
+                shown = None
+            length = record_len
+            if i_ >= 0:
+                node_warning(who, periodogram_short_record_note(
+                    length, result['x'][i_], method, hours=x_col.type == 'time',
+                    has_p=_finite(peak_familywise_p(result, i_, shown))))
+                # The series' range-edge note (PeriodogramDataclass.rangeEdgeNote): the peak is
+                # at the first or last period of the range it was searched in.
+                node_warning(who, peak_at_range_edge_warning(
+                    result['x'][i_], *period_range_tested(result['x'], shown),
+                    hours=x_col.type == 'time'))
+            elif len(set(y)) > 1:
+                node_warning(who, short_record_warning(
+                    length, lims[1], hours=x_col.type == 'time', no_peak=True))
         threshold = result.get('threshold') if show_threshold else None
         drawn += list(result['y']) + list(threshold or [])
         resolved = _resolved_series_colours(plot, index)
@@ -15860,16 +16109,17 @@ def violin_outline(curve, x_center, half_width_px, yscale):
 
 
 def format_sig_label(p_adjusted):
-    """Boxplot.svelte formatSigLabel: stars by the adjusted p, else 'ns'."""
-    if p_adjusted is None:
-        return 'ns'
+    """Boxplot.svelte formatSigLabel: the (adjusted) p-value on the bracket, 'p = 0.012' to two
+    significant figures or 'p < 0.001' (it used to be stars, which need a key). The rounding
+    is JS toPrecision(2): half up on the exact binary value, trailing zeros dropped."""
+    if p_adjusted is None or not math.isfinite(p_adjusted):
+        return 'p = n/a'
     if p_adjusted < 0.001:
-        return '***'
-    if p_adjusted < 0.01:
-        return '**'
-    if p_adjusted < 0.05:
-        return '*'
-    return 'ns'
+        return 'p < 0.001'
+    from decimal import Decimal, ROUND_HALF_UP
+    d = Decimal(float(p_adjusted))
+    q = d.quantize(Decimal(1).scaleb(d.adjusted() - 1), rounding=ROUND_HALF_UP)
+    return 'p = ' + format(q.normalize(), 'f')
 
 
 def _boxplot_series_frames(p, columns_index):
@@ -16397,6 +16647,11 @@ def plot_boxplot(plot, columns_index, ax):
                              va='baseline', fontsize=sb['labelPx'] * _PX_TO_PT,
                              fontfamily=family, color=colour(sb['stroke']), clip_on=False,
                              zorder=6 + k * 1e-3, gid=f'sig-label-{k}')
+        # The app draws the p-value on its bracket with a 4 px halo in the plot background
+        # (paint-order: stroke), which parts the bar behind the text.
+        from matplotlib import patheffects as _pe
+        sb['text'].set_path_effects([_pe.withStroke(linewidth=4 * _PX_TO_PT,
+                                                    foreground=ax.get_facecolor())])
     y_axis = p.get('yAxis') or {}
     x_axis = p.get('xAxis') or {}
     cats = lay['categories']
@@ -18114,6 +18369,149 @@ def chi_squared_short_record_warning(length, period_max, hours=True, per_window=
     return (f"{lead}, the chi-squared test is very conservative and can miss a rhythm that is "
             f"there; consider Lomb-Scargle or a longer {'window' if per_window else 'record'} "
             f"(at least {CHI_SQUARED_MIN_CYCLES} cycles).")
+
+
+# --- Input sanity warnings (utils/inputSanityWarnings.js) ----------------------------------
+# The same texts the app shows on the Periodogram plot and the Rhythmicity Analysis node
+# (review 2026-11-30): a short record (under 3 cycles of the reported period the period is
+# indicative, under 7 approximate; the thresholds and the simulation behind them are in the
+# JS file), and the wrong kind of column (a text column is refused, a time column on y is
+# warned about), and a peak at the edge of the period range searched. Printed with
+# node_warning; nothing computed changes.
+SHORT_RECORD_INDICATIVE_CYCLES = 3
+SHORT_RECORD_RELIABLE_CYCLES = 7
+
+
+def cycles_in_record(length, period):
+    """inputSanityWarnings.js cyclesInRecord: length / period, NaN when either is unusable."""
+    L, P = _js_number(length), _js_number(period)
+    if not (math.isfinite(L) and math.isfinite(P) and L > 0 and P > 0):
+        return math.nan
+    return L / P
+
+
+def short_record_level(cycles):
+    """inputSanityWarnings.js shortRecordLevel: 'indicative', 'approximate' or ''."""
+    if not (isinstance(cycles, (int, float)) and math.isfinite(cycles) and cycles > 0):
+        return ''
+    shown = float(f'{cycles:.1f}')  # judged as printed (one decimal), as in the app
+    if shown < SHORT_RECORD_INDICATIVE_CYCLES:
+        return 'indicative'
+    if shown < SHORT_RECORD_RELIABLE_CYCLES:
+        return 'approximate'
+    return ''
+
+
+def short_record_warning(length, period, hours=True, period_label='peak period', has_p=False,
+                         no_peak=False):
+    """inputSanityWarnings.js shortRecordWarning: the warning text, or ''."""
+    cycles = cycles_in_record(length, period)
+    level = short_record_level(cycles)
+    if not level or (no_peak and level != 'indicative'):
+        return ''
+    c = _num_text(cycles, 1)
+    n_cycles = f"{c} {'cycle' if c == '1' else 'cycles'}"
+    label = 'longest period tested' if no_peak else period_label
+    at = f"the {label} ({_num_text(_js_number(period), 1)}{' h' if hours else ''})"
+    if hours:
+        d = _num_text(_js_number(length) / 24, 1)
+        have = f"{d} {'day' if d == '1' else 'days'} of data"
+    else:
+        have = 'this record'
+    verb = 'is' if hours else 'holds'
+    need = f'Record at least {SHORT_RECORD_RELIABLE_CYCLES} cycles for a period you can report.'
+    if no_peak:
+        return (f'Short recording: {have} {verb} only {n_cycles} of {at}. With fewer than '
+                f'{SHORT_RECORD_INDICATIVE_CYCLES} cycles, finding no peak does not show there '
+                f'is no rhythm. {need}')
+    if level == 'indicative':
+        return (f'Short recording: {have} {verb} only {n_cycles} of {at}. With fewer than '
+                f'{SHORT_RECORD_INDICATIVE_CYCLES} cycles the period should be read as '
+                f'indicative, not quantitative'
+                f"{', and a small p-value does not make it accurate' if has_p else ''}. {need}")
+    return (f'Short recording: {have} {verb} {n_cycles} of {at}. Treat the period as '
+            f'approximate: estimates settle at about {SHORT_RECORD_RELIABLE_CYCLES} cycles or '
+            f'more.')
+
+
+def periodogram_short_record_note(length, peak_period, method, hours=True, has_p=False):
+    """RhythmicityAnalysis.svelte periodogramShortRecordNote (the Periodogram plot applies the
+    same rule): Chi-squared has its own warning from 3 to 7 cycles, so only the under-3-cycles
+    step is added to it."""
+    if method == 'Chi-squared' and \
+            short_record_level(cycles_in_record(length, peak_period)) != 'indicative':
+        return ''
+    return short_record_warning(length, peak_period, hours=hours, has_p=has_p)
+
+
+def period_range_tested(periods, indices=None):
+    """inputSanityWarnings.js periodRangeTested: (min, max) of the finite periods tested
+    (only at `indices` when given), (nan, nan) when there are none."""
+    vals = [periods[i] for i in indices] if indices is not None else (list(periods) if periods is not None else [])
+    vals = [v for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)
+            and math.isfinite(v)]
+    return (min(vals), max(vals)) if vals else (math.nan, math.nan)
+
+
+def peak_at_range_edge_warning(period, lo, hi, hours=True):
+    """inputSanityWarnings.js peakAtRangeEdgeWarning: the note for a peak at the first or
+    last period searched, or ''."""
+    for v in (period, lo, hi):
+        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)):
+            return ''
+    if not hi > lo:
+        return ''
+    tol = 1e-9 * max(1.0, abs(hi))
+    if not (period <= lo + tol) and not (period >= hi - tol):
+        return ''
+    u = ' h' if hours else ''
+    return (f'The peak ({_num_text(period, 2)}{u}) is at the edge of the period range searched '
+            f'({_num_text(lo, 2)} to {_num_text(hi, 2)}{u}), so the true peak may lie outside '
+            f'it. Widen the range.')
+
+
+def column_kind(col):
+    """inputSanityWarnings.js columnKind: 'time', 'number', 'text' or 'none', from the type."""
+    type_ = getattr(col, 'type', None)
+    if type_ == 'time':
+        return 'time'
+    if type_ == 'category':
+        return 'text'
+    if type_ in ('number', 'bin'):
+        return 'number'
+    return 'none'
+
+
+def input_kind_problems(x_col, y_col, x_port='x', y_port='y'):
+    """inputSanityWarnings.js inputKindProblems: {'refusal', 'warnings', 'short'} for the
+    kinds of column wired to an analysis that wants time (or a number) on x and numbers on y.
+    Names are the display names, as the app shows them."""
+    x_kind, y_kind = column_kind(x_col), column_kind(y_col)
+    x_given, y_given = _display_name(x_col), _display_name(y_col)
+    x_name, y_name = x_given or 'The x column', y_given or 'The y column'
+    if x_kind == 'text' and y_kind == 'text':
+        short = (f'{x_name} is a text column, so there are no numbers to analyse.'
+                 if x_given and x_given == y_given else
+                 f'{x_name} and {y_name} are text columns, so there are no numbers to analyse.')
+        return {'refusal': f'{short} Connect a time column to {x_port} and a number column to '
+                           f'{y_port}.', 'warnings': [], 'short': short}
+    if y_kind == 'text':
+        short = f'{y_name} is a text column, so there are no numbers to analyse.'
+        return {'refusal': f'{short} Connect a number column to {y_port}.', 'warnings': [],
+                'short': short}
+    if x_kind == 'text':
+        short = f'{x_name} is a text column, so it cannot be the time axis.'
+        return {'refusal': f'{short} Connect a time column (or a number column) to {x_port}.',
+                'warnings': [], 'short': short}
+    if y_kind == 'time':
+        short = f'{y_name} is a time column. Did you mean to connect it to {x_port}?'
+        tail = ('As wired, the clock times are being analysed as if they were measurements, so '
+                'the numbers here are not a result.')
+        rest = (f' {x_name} looks like the measurements: connect it to {y_port}. {tail}'
+                if x_kind == 'number' else
+                f' {y_port} needs the measurements (a number column). {tail}')
+        return {'refusal': '', 'warnings': [short + rest], 'short': short}
+    return {'refusal': '', 'warnings': [], 'short': ''}
 
 
 # Legacy Enright bin sizes (core/enrightBinMigration.js, v81.0). Before v81 the app's

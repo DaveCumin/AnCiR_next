@@ -217,12 +217,16 @@
 		return { pairs: filteredPairs, dataMax };
 	}
 
-	/** Convert an adjusted p-value to a star label. */
+	/**
+	 * The text on a significance bracket: the (adjusted) p-value itself, "p = 0.012" to two
+	 * significant figures, or "p < 0.001". It used to be stars ("***") with no key on the
+	 * figure, so a reader could not tell which thresholds they stood for; the p-value needs no
+	 * key and says more. tools/ancir_runtime.py format_sig_label prints the same text.
+	 */
 	export function formatSigLabel(pAdjusted) {
-		if (pAdjusted < 0.001) return '***';
-		if (pAdjusted < 0.01) return '**';
-		if (pAdjusted < 0.05) return '*';
-		return 'ns';
+		if (!Number.isFinite(pAdjusted)) return 'p = n/a';
+		if (pAdjusted < 0.001) return 'p < 0.001';
+		return `p = ${Number(pAdjusted.toPrecision(2))}`;
 	}
 
 	/**
@@ -1117,6 +1121,7 @@
 </script>
 
 <script>
+	import { formatP } from '$lib/utils/formatNumber.js';
 	import NumberWithUnits, { numberOrNull } from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import ColourPicker from '$lib/components/inputs/ColourPicker.svelte';
@@ -1508,7 +1513,7 @@
 									<p><strong>{pair.groupA}</strong> vs <strong>{pair.groupB}</strong></p>
 									<p>
 										<strong>p-value:</strong>
-										{Number.isFinite(pair.pValue) ? pair.pValue.toPrecision(4) : 'NaN'}
+										{formatP(pair.pValue, { missing: 'NaN' })}
 									</p>
 									<p>
 										<strong>p-adjusted:</strong>
@@ -1758,6 +1763,10 @@
 					stroke={theData.plot.sigBarColor}
 					stroke-width={theData.plot.sigBarThickness}
 				/>
+				<!-- The p-value sits ON its bracket, where the stars sat (so the bracket levels keep
+				     their spacing), with a halo in the plot's own background colour (paint-order:
+				     stroke first) that parts the bar behind the text. The halo colour is a CSS
+				     variable, which the export resolves like every other paint (exportStyle.js). -->
 				{@const sigFont =
 					theData.plot.sigBarFontSize ?? resolveStyle(theData.plot.parentBox?.style).sizes.sigBar}
 				<text
@@ -1766,6 +1775,10 @@
 					text-anchor="middle"
 					font-size={sigFont}
 					fill={theData.plot.sigBarColor}
+					stroke="var(--surface-card)"
+					stroke-width="4"
+					stroke-linejoin="round"
+					paint-order="stroke"
 				>
 					{formatSigLabel(entry.pair.pAdjusted)}</text
 				>

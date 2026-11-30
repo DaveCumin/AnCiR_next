@@ -175,6 +175,7 @@
 
 <script>
 	// @ts-nocheck
+	import { pEquals } from '$lib/utils/formatNumber.js';
 	import { appState } from '$lib/core/core.svelte';
 	import Column from '$lib/core/Column.svelte';
 	import SeriesBlockHeader from '$lib/components/plotbits/SeriesBlockHeader.svelte';
@@ -234,7 +235,7 @@
 						>
 							<title
 								>{rowLab} ~ {colLab}: r={fmtCell(v)}{i !== j && Number.isFinite(m.p[i][j])
-									? `, p=${m.p[i][j] < 0.001 ? '<0.001' : m.p[i][j].toFixed(3)}`
+									? `, p ${pEquals(m.p[i][j])}`
 									: ''}</title
 							>
 						</rect>

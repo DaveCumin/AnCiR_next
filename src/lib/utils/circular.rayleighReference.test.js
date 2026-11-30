@@ -1,21 +1,20 @@
 // @ts-nocheck
 /**
- * FIT-U7 (2026-10-03 review, "possible issue, not confirmed"): rayleighTest's p comment cited
- * Zar (1999) eq. 27.4 for its series expansion.
+ * FIT-U7 (2026-10-03 review): rayleighTest's p comment cited Zar (1999) eq. 27.4 for what was
+ * the second-order series of R circular::rayleigh.test and astropy.stats.rayleightest.
  *
- * Verdict: CONFIRMED (citation fixed; the numbers are unchanged). The expansion the app uses is
- * the one in R circular::rayleigh.test and astropy.stats.rayleightest (astropy 8.0.1 is the
- * reference below, equal to 1e-12 for n < 50). Zar's eq. 27.4, as quoted by CircStat for
- * MATLAB (circ_rtest) and pingouin (circ_rayleigh), is a different expression,
- * exp(sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n)); it gives slightly different p (below), so the
- * old citation named the wrong formula.
+ * 2026-11-30: the series is gone. For a tight cluster in a small sample its bracket is
+ * negative (n = 8, R = 0.976 below: astropy 8.0.1 returns -5.43e-5), which the app clamped and
+ * reported as p = 0. rayleighTest now IS Zar (1999) eq. 27.4,
+ * exp(sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n)), the form CircStat for MATLAB (circ_rtest) and
+ * pingouin (circ_rayleigh) implement. It is always in (0, 1].
  *
- * Also pinned: at n >= 50 R circular and astropy drop the series' bracket (p = e^-z); the app
- * keeps it at every n, a difference of 0.0016 on the n = 60 sample below (documents current
- * behaviour).
+ * Pinned here: the app equals Zar's formula; it stays within 0.001 of the astropy series on
+ * ordinary samples (the `astropy` values below are astropy 8.0.1); and the tight small sample
+ * gives a small positive p, checked against simulation.
  */
 import { describe, it, expect } from 'vitest';
-import { rayleighTest } from './circular.js';
+import { rayleighTest, rayleighPValue, weightedRayleigh } from './circular.js';
 
 // numpy default_rng(3).vonmises(1.0, kappa, size=n), rounded to 6 dp; p from astropy 8.0.1.
 const CASES = [
@@ -67,26 +66,85 @@ function zarP(a) {
 	return Math.exp(Math.sqrt(1 + 4 * n + 4 * (n * n - Rn * Rn)) - (1 + 2 * n));
 }
 
-describe('FIT-U7: Rayleigh p is the R circular / astropy series, not Zar eq. 27.4', () => {
+describe('Rayleigh p is Zar (1999) eq. 27.4', () => {
+	it.each(CASES.map((c) => [c.a.length, c]))('n = %i: equals Zar eq. 27.4', (_n, c) => {
+		expect(zarP(c.a)).toBeCloseTo(c.zar, 12);
+		expect(rayleighTest(c.a).pValue).toBeCloseTo(c.zar, 12);
+	});
+
 	it.each(CASES.map((c) => [c.a.length, c]))(
-		'n = %i: equals astropy.stats.rayleightest',
+		'n = %i: within 0.001 of the astropy / R circular series',
 		(_n, c) => {
-			expect(rayleighTest(c.a).pValue).toBeCloseTo(c.astropy, 12);
+			expect(Math.abs(rayleighTest(c.a).pValue - c.astropy)).toBeLessThan(1e-3);
 		}
 	);
 
-	it.each(CASES.map((c) => [c.a.length, c]))(
-		'n = %i: Zar eq. 27.4 is a different number',
-		(_n, c) => {
-			expect(zarP(c.a)).toBeCloseTo(c.zar, 12);
-			expect(Math.abs(rayleighTest(c.a).pValue - c.zar)).toBeGreaterThan(1e-5);
-			expect(Math.abs(rayleighTest(c.a).pValue - c.zar)).toBeLessThan(1e-3);
-		}
-	);
-
-	it('n = 60: the app keeps the series bracket where astropy / R circular use e^-z', () => {
+	it('n = 60: within 0.002 of e^-z, which astropy / R circular use from n = 50', () => {
 		const p = rayleighTest(N60).pValue;
-		expect(p).toBeCloseTo(0.7482957357923716, 12);
-		expect(p - 0.7467420558636841).toBeCloseTo(0.0016, 4); // astropy 8.0.1 at n = 60
+		expect(p).toBeCloseTo(zarP(N60), 12);
+		expect(Math.abs(p - 0.7467420558636841)).toBeLessThan(0.002); // astropy 8.0.1 at n = 60
+	});
+});
+
+describe('Rayleigh p for a tight cluster in a small sample is never 0', () => {
+	// astropy.stats.rayleightest gives -5.4345317158848076e-05 for these eight angles: the
+	// series' bracket is negative. The app used to clamp that to 0.
+	const TIGHT = [1.62, 1.71, 1.83, 1.9, 1.97, 2.05, 2.19, 2.31];
+
+	it('n = 8, R = 0.976: a small positive p', () => {
+		const r = rayleighTest(TIGHT);
+		expect(r.n).toBe(8);
+		expect(r.R).toBeCloseTo(0.97637601605, 10);
+		expect(r.z).toBeCloseTo(7.6264809978, 9);
+		expect(r.pValue).toBeCloseTo(3.379054988085394e-5, 15);
+		expect(r.pValue).toBeCloseTo(zarP(TIGHT), 15);
+	});
+
+	it('the shipped "Group phase comparison" case (n = 8, R = 0.9737) is about 3.7e-5', () => {
+		const n = 8;
+		const z = n * 0.9737 ** 2;
+		expect(rayleighPValue(n, z)).toBeCloseTo(3.73e-5, 7);
+	});
+
+	it('is in (0, 1] and falls as z grows, at every n', () => {
+		for (const n of [2, 3, 5, 8, 12, 30, 100, 700]) {
+			let prev = 1;
+			expect(rayleighPValue(n, 0)).toBe(1);
+			for (let k = 1; k <= 200; k++) {
+				const z = (n * k) / 200; // up to z = n (R = 1)
+				const p = rayleighPValue(n, z);
+				expect(p).toBeLessThanOrEqual(prev);
+				expect(p).toBeLessThanOrEqual(1);
+				if (n <= 100) expect(p).toBeGreaterThan(0);
+				else expect(p).toBeGreaterThanOrEqual(0);
+				prev = p;
+			}
+		}
+	});
+
+	it('tends to e^-z at large n without cancellation', () => {
+		expect(rayleighPValue(1e6, 3)).toBeCloseTo(Math.exp(-3), 6);
+		expect(rayleighPValue(1e12, 3)).toBeCloseTo(Math.exp(-3), 10);
+	});
+
+	it('matches simulation where the old series failed (2e8 uniform samples of n = 8)', () => {
+		// Simulated P(z >= x): 3.319e-3 at 5, 6.08e-4 at 6, 4.25e-5 at 7. Zar is on the
+		// conservative side there; the old series gave 5.6e-6 at z = 7 and a negative at 7.58.
+		expect(rayleighPValue(8, 5)).toBeCloseTo(3.5451e-3, 6);
+		expect(rayleighPValue(8, 6)).toBeGreaterThan(6.08e-4);
+		expect(rayleighPValue(8, 7)).toBeGreaterThan(4.25e-5);
+		expect(rayleighPValue(8, 7.584)).toBeGreaterThan(1.6e-6);
+	});
+
+	it('weighted Rayleigh uses the same formula with the effective n', () => {
+		const w = [3, 4, 5, 6, 6, 5, 4, 3];
+		const r = weightedRayleigh(TIGHT, w);
+		expect(r.pValue).toBeCloseTo(rayleighPValue(r.nEff, r.z), 15);
+		expect(r.pValue).toBeGreaterThan(0);
+	});
+
+	it('gives NaN for no data or a non-finite z', () => {
+		expect(rayleighPValue(0, 1)).toBeNaN();
+		expect(rayleighPValue(8, NaN)).toBeNaN();
 	});
 });

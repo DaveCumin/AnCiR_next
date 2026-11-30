@@ -917,9 +917,12 @@ function applySeriesEncodingChange(inner, plot, c, resolve, errors) {
 }
 
 // Args a NEW node reads from its data until the user sets them, and the flag that says it is
-// still doing so (unitAuto.svelte.js, binSizeAuto.svelte.js, periodRangeAuto.svelte.js).
+// still doing so (unitAuto.svelte.js, binSizeAuto.svelte.js, periodRangeAuto.svelte.js,
+// phaseReferenceAuto.svelte.js, dataFormatAuto.svelte.js).
 const FOLLOWING_FLAG_OF = {
 	unit: 'unitAuto',
+	dataFormat: 'dataFormatAuto',
+	phaseReference: 'phaseReferenceAuto',
 	pgBinSize: 'pgBinSizeAuto',
 	minPeriod: 'periodRangeAuto',
 	maxPeriod: 'periodRangeAuto'

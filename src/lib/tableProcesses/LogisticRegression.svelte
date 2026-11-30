@@ -7,6 +7,7 @@
 	// (utils/logistic.js, statsmodels-parity-checked), reporting per term: coefficient, SE, Wald z,
 	// p-value, odds ratio and its 95% CI, plus the model log-likelihood, likelihood-ratio test and
 	// McFadden pseudo-R². Output is one row per term (long form), so it composes with a table.
+	import { formatNumber, formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { scrollFade } from '$lib/utils/scrollFade.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import { bakeInputLabels, displayNameOf } from '$lib/core/columnLabels.js';
@@ -153,14 +154,9 @@
 		}
 	};
 
-	const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Math.abs(v) >= 1000 || (Math.abs(v) < 0.001 && v !== 0)
-				? Number(v).toExponential(2)
-				: Number(v)
-						.toPrecision(4)
-						.replace(/\.?0+$/, '');
+	// Numbers and p-values are formatted by the shared helper (utils/formatNumber.js): 4
+	// significant figures, p to 3, scientific below 1e-4, and a p-value never shown as 0.
+	const fmt = formatNumber;
 </script>
 
 <script>
@@ -277,7 +273,7 @@
 	{#if result.rows.length}
 		<p class="hint">
 			Outcome <strong>{result.outcomeName}</strong> = 1 for “{result.positiveClass}”. n = {result.n},
-			pseudo-R² = {fmt(result.pseudoR2)}, model p = {fmt(result.lrPvalue)}.
+			pseudo-R² = {fmt(result.pseudoR2)}, model p {pEquals(result.lrPvalue)}.
 		</p>
 		<details class="tp-output-panel" open>
 			<summary class="tp-output-summary">Coefficients</summary>
@@ -292,12 +288,12 @@
 					<tbody>
 						{#each result.rows as row (row.term)}
 							<tr
-								title={`${row.term}: coef=${fmt(row.coef)} (SE ${fmt(row.se)}), OR=${fmt(row.oddsRatio)} [${fmt(row.ciLow)}, ${fmt(row.ciHigh)}], p=${fmt(row.pvalue)}`}
+								title={`${row.term}: coef=${fmt(row.coef)} (SE ${fmt(row.se)}), OR=${fmt(row.oddsRatio)} [${fmt(row.ciLow)}, ${fmt(row.ciHigh)}], p ${pEquals(row.pvalue)}`}
 							>
 								<td class="term"><span class="term-name">{row.term}</span></td>
 								<td class="num">{fmt(row.coef)}</td>
 								<td class="num">{fmt(row.oddsRatio)}</td>
-								<td class="num">{fmt(row.pvalue)}</td>
+								<td class="num">{formatP(row.pvalue)}</td>
 							</tr>
 						{/each}
 					</tbody>

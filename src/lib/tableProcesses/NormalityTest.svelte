@@ -12,6 +12,7 @@
 	//   • D'Agostino-Pearson K² (scipy normaltest) — omnibus skew + kurtosis, needs n ≥ 8.
 	//   • Jarque-Bera — the same moment idea, valid down to n ≥ 3 but weaker in small samples.
 	// Output is fixed long-form columns so it composes (filter non-normal, feed a table, etc.).
+	import { formatNumber, formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { bakeInputLabels } from '$lib/core/columnLabels.js';
 	import { scrollFade } from '$lib/utils/scrollFade.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
@@ -127,14 +128,9 @@
 		dagostino: "D'Agostino-Pearson",
 		jarquebera: 'Jarque-Bera'
 	};
-	const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Math.abs(v) >= 1000 || (Math.abs(v) < 0.001 && v !== 0)
-				? Number(v).toExponential(2)
-				: Number(v)
-						.toPrecision(4)
-						.replace(/\.?0+$/, '');
+	// Numbers and p-values are formatted by the shared helper (utils/formatNumber.js): 4
+	// significant figures, p to 3, scientific below 1e-4, and a p-value never shown as 0.
+	const fmt = formatNumber;
 </script>
 
 <script>
@@ -262,11 +258,11 @@
 					<tbody>
 						{#each result.rows as row (row.variable)}
 							<tr
-								title={`${row.variable}: statistic=${fmt(row.statistic)}, p=${fmt(row.pvalue)}, n=${row.n}`}
+								title={`${row.variable}: statistic=${fmt(row.statistic)}, p ${pEquals(row.pvalue)}, n=${row.n}`}
 							>
 								<td class="var"><span class="var-name">{row.variable}</span></td>
 								<td class="num">{fmt(row.statistic)}</td>
-								<td class="num">{fmt(row.pvalue)}</td>
+								<td class="num">{formatP(row.pvalue)}</td>
 								<td class="num">{row.n}</td>
 								<td class="verdict" class:no={row.normal === 0} class:yes={row.normal === 1}>
 									{row.normal === 1 ? 'not rejected' : row.normal === 0 ? 'rejected' : '—'}

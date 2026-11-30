@@ -191,6 +191,7 @@
 </script>
 
 <script>
+	import { formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
@@ -331,7 +332,7 @@
 	<details open>
 		<summary class="section-details-summary">Result</summary>
 		<p class="tp-result">
-			p = {fmt(result.pValue)} &nbsp;·&nbsp; observed statistic = {fmt(result.observed, 3)}
+			p {pEquals(result.pValue)} &nbsp;·&nbsp; observed statistic = {fmt(result.observed, 3)}
 			&nbsp;·&nbsp; {result.nSurrogates} surrogates
 		</p>
 		{#if result.nFilled > 0}
@@ -341,7 +342,7 @@
 			</p>
 		{/if}
 		<p class="tp-hint">
-			The smallest p this can report is 1/({result.nSurrogates} + 1) = {fmt(
+			The smallest p this can report is 1/({result.nSurrogates} + 1) = {formatP(
 				1 / (result.nSurrogates + 1)
 			)}; raise the surrogate count for a finer resolution.
 		</p>

@@ -29,6 +29,8 @@ import { buildTableProcessDefaults } from '$lib/core/tpDefaults.js';
 import { applyAutoPeriodRange } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
 import { applyAutoBinSize } from '$lib/tableProcesses/binSizeAuto.svelte.js';
 import { applyAutoUnit } from '$lib/tableProcesses/unitAuto.svelte.js';
+import { applyAutoDataFormat } from '$lib/tableProcesses/dataFormatAuto.svelte.js';
+import { applyAutoPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 import { joinOutKeys } from '$lib/utils/joinPairing.js';
 import { timeZoneSource, readsWallClockText } from '$lib/core/columnTimeZone.js';
 import { columnRefParamsOf } from '$lib/core/columnRefParams.js';
@@ -650,12 +652,16 @@ function columnZoneInfo(col) {
  * palette or its in-app AI edit adds a node (utils/aiEdit.js: `{ ...buildTableProcessDefaults
  * (entry, params), ...params, ...inputs }`): the registry defaults (unwrapped, objects deep
  * copied), plus the definition's `newNodeArgs` (the free-period fits' `periodRangeAuto`, the
- * binned periodograms' `pgBinSizeAuto`, the Rayleigh test's `unitAuto`). The node's component
+ * binned periodograms' `pgBinSizeAuto`, the Rayleigh test's `unitAuto`, the phase nodes'
+ * `phaseReferenceAuto`). The node's component
  * then resolves those from its inputs when it mounts (periodRangeAuto.svelte.js,
  * binSizeAuto.svelte.js, unitAuto.svelte.js); headless nothing mounts, so the same functions
  * run here once the inputs are resolved: a time x gets 1 to 30 h, a number x the Nyquist period
  * to the record span, the bin size the median sampling interval, and a Rayleigh test called
- * without a `unit` the unit its angle columns are most likely in (utils/angleUnit.js).
+ * without a `unit` the unit its angle columns are most likely in (utils/angleUnit.js), and a
+ * node with phase outputs called without a `phaseReference` clock time of day on a time x
+ * (phaseReferenceAuto.svelte.js; hours after the first sample on a number x), and Categorical
+ * tests called without a `dataFormat` the layout of its two columns (dataFormatAuto.svelte.js).
  *
  * A supplied value always wins. An explicit `null` counts as omitted, as in the Worker's draft
  * normalizer (src/emit/normalizer.js), so `binStart: null` gets the default rather than a node
@@ -677,6 +683,7 @@ export function fillOmittedArgs(entry, args) {
 	if (xCol) {
 		applyAutoPeriodRange(args, xCol);
 		applyAutoBinSize(args, xCol);
+		applyAutoPhaseReference(args, xCol);
 	}
 	if (args.unitAuto) {
 		const yCols = (Array.isArray(args.yIN) ? args.yIN : [args.yIN])
@@ -685,6 +692,13 @@ export function fillOmittedArgs(entry, args) {
 			.filter(Boolean);
 		const timed = Number.isInteger(args.timeIN) && args.timeIN >= 0 && !!getColumnById(args.timeIN);
 		applyAutoUnit(args, yCols, timed);
+	}
+	// Categorical tests called without a `dataFormat`: the layout its two columns most likely
+	// have (dataFormatAuto.svelte.js: the same number of rows and no value in common means two
+	// variables, one row per subject).
+	if (args.dataFormatAuto) {
+		const col = (id) => (Number.isInteger(id) && id >= 0 ? getColumnById(id) : null);
+		applyAutoDataFormat(args, col(args.xIN), col(args.yIN));
 	}
 	return args;
 }

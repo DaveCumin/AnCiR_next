@@ -18,6 +18,7 @@
 		PHASE_REFERENCE_START
 	} from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 
 	const displayName = 'Nonparametric RA';
@@ -67,7 +68,8 @@
 		defaults,
 		// A new node uses whole days only, as nparACT does by default; a loaded one keeps
 		// what it stored (or OFF, the behaviour before the option existed).
-		newNodeArgs: { fullDays: true },
+		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
+		newNodeArgs: withNewPhaseReference({ fullDays: true }),
 		func: nonparametricRA,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'npcrax',
@@ -273,6 +275,8 @@
 	import { createComputeRunner } from '$lib/core/asyncCompute.js';
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { formatClockHours } from '$lib/utils/clockTimeFormat.js';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -298,6 +302,8 @@
 	const { syncYColumns, initYColumns } = useMultiYTP(p, 'npcray_', 'npcra_');
 
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	let getHash = $derived.by(() => {
 		let out = '';
 		out += xIN_col?.getDataHash;
@@ -449,7 +455,11 @@
 	});
 	const fmt = (v, dp = 3) => (Number.isFinite(v) ? v.toFixed(dp) : '—');
 	// Onsets are hours after the first sample unless the node reports clock time (FIT-9).
-	let onsetUnit = $derived(npcraData?.phaseRef?.clock ? 'clock time, h' : 'h after start');
+	let onsetUnit = $derived(npcraData?.phaseRef?.clock ? 'clock time' : 'h after start');
+	// An onset as the table prints it: clock time reads as a clock does, beside the decimal
+	// hours the port carries ("12:00 (12.0 h)"); otherwise "4.0".
+	const onsetText = (v) =>
+		npcraData?.phaseRef?.clock ? formatClockHours(v, { dp: 1, empty: '—' }) : fmt(v, 1);
 </script>
 
 <div class="control-input-vertical">
@@ -490,6 +500,7 @@
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
+			owner={p}
 			xIsTime={xIN_col?.type === 'time'}
 			xCol={xIN_col}
 			numericOrigin="the first sample"
@@ -554,8 +565,8 @@
 							</td>
 							<td>{fmt(r.M10, 2)}</td>
 							<td>{fmt(r.L5, 2)}</td>
-							<td>{fmt(r.M10onset, 1)}</td>
-							<td>{fmt(r.L5onset, 1)}</td>
+							<td>{onsetText(r.M10onset)}</td>
+							<td>{onsetText(r.L5onset)}</td>
 						</tr>
 					{/each}
 				</tbody>

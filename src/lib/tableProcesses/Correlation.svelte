@@ -21,6 +21,7 @@
 	import { fillDefaults, normalizeYInputs } from '$lib/tableProcesses/tpArgHelpers.js';
 	import { correlationMatrix } from '$lib/utils/correlation.js';
 	import { jarqueBeraNormality } from '$lib/tableProcesses/GroupComparison.svelte';
+	import { formatNumber, formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { pAdjust } from '$lib/utils/pAdjust.js';
 
 	const displayName = 'Correlation';
@@ -193,12 +194,9 @@
 	// matrix so the numbers are readable without wiring a plot, plus the shared Open-full-table
 	// / Download-CSV actions. The output PORTS still carry the same data for downstream wiring.
 	const HEADERS = ['var_i', 'var_j', 'r', 'pvalue', 'padj', 'n'];
-	const fmt = (v) =>
-		v == null || Number.isNaN(v)
-			? '—'
-			: Number(v)
-					.toPrecision(4)
-					.replace(/\.?0+$/, '');
+	// Numbers and p-values are formatted by the shared helper (utils/formatNumber.js): 4
+	// significant figures, p to 3, scientific below 1e-4, and a p-value never shown as 0.
+	const fmt = formatNumber;
 	// getStaticData() rebuilds full-precision rows for the table/CSV helpers.
 	const getTableData = () => ({
 		headers: HEADERS,
@@ -302,12 +300,12 @@
 					<tbody>
 						{#each previewRows as row (row.var_i + '\u0000' + row.var_j)}
 							<tr
-								title={`${row.var_i} ~ ${row.var_j}: r=${fmt(row.r)}, p=${fmt(row.pvalue)}, Holm-adjusted p=${fmt(row.padj)}, n=${row.n}`}
+								title={`${row.var_i} ~ ${row.var_j}: r=${fmt(row.r)}, p ${pEquals(row.pvalue)}, Holm-adjusted p ${pEquals(row.padj)}, n=${row.n}`}
 							>
 								<td class="pair"><span class="pair-name">{row.var_i} ~ {row.var_j}</span></td>
 								<td class="num">{fmt(row.r)}</td>
-								<td class="num">{fmt(row.pvalue)}</td>
-								<td class="num">{fmt(row.padj)}</td>
+								<td class="num">{formatP(row.pvalue)}</td>
+								<td class="num">{formatP(row.padj)}</td>
 							</tr>
 						{/each}
 					</tbody>

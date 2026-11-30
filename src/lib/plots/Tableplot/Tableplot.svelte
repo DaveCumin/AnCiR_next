@@ -1,5 +1,6 @@
 <script module>
 	// @ts-nocheck
+	import { formatCellNumber, isPValueLabel, exactNumberText } from '$lib/utils/formatNumber.js';
 	import { displayNameOf } from '$lib/core/columnLabels.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import { viewFontScale, viewStyleFor } from '$lib/plots/viewBox.js';
@@ -19,10 +20,53 @@
 	export const Tableplot_controlHeaders = ['Properties and Data'];
 	export const Tableplot_displayName = 'Table';
 
+	// How a Table prints its numbers. The user picks the mode and its one number.
+	//   'significant' (the default) the app's shared rule, utils/formatNumber.js: integers
+	//                 whole, other numbers to `significantFigures` (4 unless changed),
+	//                 scientific below 1e-4;
+	//   'fixed'       `decimalPlaces` decimals.
+	// p-value columns and rows (isPValueLabel) follow the p rule in BOTH modes, so neither
+	// setting can print a p-value as 0.00.
+	//
+	// Files saved before `numberFormat` existed always carried `decimalPlaces`, 2 unless the
+	// user changed it, so an explicit 2 cannot be told from the old default. They load as
+	// 'fixed' when the value is anything other than 2 (the user chose it; the look is kept)
+	// and as 'significant' with 4 figures when it is 2 or absent (legacyNumberFormat).
+	export const NUMBER_FORMATS = ['significant', 'fixed'];
+	export const NUMBER_FORMAT_LABELS = {
+		significant: 'Significant figures',
+		fixed: 'Decimal places'
+	};
+	export const SIG_FIGS_DEFAULT = 4;
+	export const SIG_FIGS_RANGE = [1, 12];
+	export const DECIMALS_RANGE = [0, 12];
+	export function legacyNumberFormat(json) {
+		if (NUMBER_FORMATS.includes(json?.numberFormat)) return json.numberFormat;
+		return Number.isFinite(json?.decimalPlaces) && json.decimalPlaces !== 2
+			? 'fixed'
+			: 'significant';
+	}
+	const clampInt = (v, [lo, hi], fallback) =>
+		Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
+
 	export class Tableplotclass {
 		static descriptors = {
 			showColNumber: { group: 'Display', label: 'Show row numbers' },
-			decimalPlaces: { group: 'Display', label: 'Decimal places' },
+			numberFormat: {
+				group: 'Display',
+				label: 'Number format',
+				input: 'select',
+				options: NUMBER_FORMATS,
+				optionLabels: NUMBER_FORMAT_LABELS
+			},
+			significantFigures: {
+				group: 'Display',
+				label: 'Significant figures',
+				min: SIG_FIGS_RANGE[0],
+				max: SIG_FIGS_RANGE[1],
+				step: 1
+			},
+			decimalPlaces: { group: 'Display', label: 'Decimal places', min: 0, step: 1 },
 			colCurrent: { group: 'Display', label: 'Starting row' },
 			// The source is chosen in the Table's own panel, never in the shared properties.
 			source: { skip: true },
@@ -54,6 +98,8 @@
 		colWidths = $state({}); // colId (header text outside columns mode) -> px; user-resizable
 		colCurrent = $state(1);
 		showColNumber = $state(false);
+		numberFormat = $state('significant');
+		significantFigures = $state(SIG_FIGS_DEFAULT);
 		decimalPlaces = $state(2);
 
 		addColumn(colId) {
@@ -220,6 +266,8 @@
 				colWidths: this.colWidths,
 				colCurrent: this.colCurrent,
 				showColNumber: this.showColNumber,
+				numberFormat: this.numberFormat,
+				significantFigures: this.significantFigures,
 				decimalPlaces: this.decimalPlaces
 			};
 			if (this.source === 'plot') {
@@ -256,7 +304,9 @@
 		table.colWidths = json.colWidths ?? {};
 		table.colCurrent = json.colCurrent ?? 1;
 		table.showColNumber = json.showColNumber ?? false;
-		table.decimalPlaces = json.decimalPlaces ?? 2;
+		table.numberFormat = legacyNumberFormat(json);
+		table.significantFigures = clampInt(json.significantFigures, SIG_FIGS_RANGE, SIG_FIGS_DEFAULT);
+		table.decimalPlaces = Number.isFinite(json.decimalPlaces) ? json.decimalPlaces : 2;
 	}
 
 	// Whether a canvas node id names a node that still exists (only analysis and process
@@ -287,7 +337,7 @@
 	import Editable from '$lib/components/inputs/Editable.svelte';
 	import { columnWidths, headerMinWidths, MIN_COL_W } from './columnWidths.js';
 	import { applyCellEdit, cellReadOnlyReason } from './cellEdit.js';
-	import { buildColumnOwnerIndex } from '$lib/core/outputLabels.js';
+	import { buildColumnOwnerIndex, createColumnNamer } from '$lib/core/outputLabels.js';
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { addNotification } from '$lib/core/notifications.svelte.js';
 	import { recordGraphMutation } from '$lib/core/operations.js';
@@ -375,14 +425,32 @@
 		});
 	}
 
-	// One read-only cell: numbers to the Table's decimal places, missing as empty.
-	function formatValue(value) {
+	// The Table's fixed decimal places, or null in 'significant' mode (see NUMBER_FORMATS).
+	const fixedDecimals = () =>
+		theData.plot.numberFormat === 'fixed' ? theData.plot.decimalPlaces : null;
+
+	// One number as the Table shows it. `labels` are the names that may mark it as a p-value
+	// (the column's header or name, or the row's label in a statistic-per-row table).
+	function formatNumberCell(value, ...labels) {
+		return formatCellNumber(value, {
+			label: labels.find(isPValueLabel),
+			decimals: fixedDecimals(),
+			sig: theData.plot.significantFigures
+		});
+	}
+
+	// One read-only cell: numbers by the Table's number format, missing as empty. `rowLabel`
+	// is the row's first cell, which names the statistic in a statistic-per-row table.
+	function formatValue(value, header, rowLabel) {
 		if (value == null || value === '') return '';
 		if (typeof value === 'number') {
-			return Number.isFinite(value) ? value.toFixed(theData.plot.decimalPlaces) : String(value);
+			return Number.isFinite(value) ? formatNumberCell(value, header, rowLabel) : String(value);
 		}
 		return String(value);
 	}
+
+	// Hover text for a cell: the exact value behind a rounded number, else the text shown.
+	const cellTitle = (value, text) => exactNumberText(value) || text;
 
 	// The muted line under a read-only body: why the rows are not live, or that a plot's
 	// export was reduced.
@@ -406,6 +474,7 @@
 		const tp = theData?.plot;
 		if (!tp) return [];
 		const out = [];
+		const namer = createColumnNamer(core);
 		for (let i = 0; i < tp.columnRefs.length; i++) {
 			// Columns added by WIRING only extend columnRefs (not showCol), so an
 			// undefined entry means "not hidden" — default to visible.
@@ -414,6 +483,10 @@
 			out.push({
 				colId: tp.columnRefs[i],
 				col,
+				// The name that marks the column as p-values, if any (its stored name such as
+				// `pvalue_11`, or its shown label such as "p-value"); found once per column,
+				// not per cell.
+				pLabel: col ? [col.name, namer(col)].find(isPValueLabel) : undefined,
 				readOnly: cellReadOnlyReason(col, owners.get(col?.id))
 			});
 		}
@@ -569,9 +642,8 @@
 
 	// Format one cell (column, absolute row index) — mirrors the per-type logic the
 	// class used to bake into `tableData`, but one cell at a time.
-	function formatCell(col, i) {
+	function formatCell(col, i, pLabel) {
 		if (!col) return '—';
-		const dp = theData.plot.decimalPlaces;
 		if (col.type === 'bin') {
 			const rawArr = core.rawData.get(col.data);
 			if (!Array.isArray(rawArr)) return '—';
@@ -588,7 +660,7 @@
 					isTime: true
 				};
 			}
-			return { raw: (x + half).toFixed(dp), computed: rangeStr, isTime: true };
+			return { raw: formatNumberCell(x + half), computed: rangeStr, isTime: true };
 		}
 		if (col.type === 'time' && !col.isReferencial()) {
 			const rawArr = core.rawData.get(col.data);
@@ -599,12 +671,12 @@
 			if (Array.isArray(timeArr)) {
 				const raw = timeCellText(timeArr[i], col.getData()?.[i], col);
 				const hours = col.hoursSinceStart?.[i];
-				const hoursStr = raw !== '-' && Number.isFinite(hours) ? hours.toFixed(dp) : '-';
+				const hoursStr = raw !== '-' && Number.isFinite(hours) ? formatNumberCell(hours) : '-';
 				return { raw, computed: hoursStr, isTime: true };
 			}
 		}
 		const v = col.getData()?.[i];
-		if (Number.isFinite(v)) return v.toFixed(theData.plot.decimalPlaces);
+		if (Number.isFinite(v)) return formatNumberCell(v, pLabel);
 		// Missing (null, blank, or the NaN older sessions stored) shows as an empty, editable cell.
 		return isBlankEntry(v) ? '' : v;
 	}
@@ -832,9 +904,35 @@
 			</label>
 		</div>
 		<div class="control-input-horizontal">
-			<ControlInput label="Decimal places">
-				<NumberWithUnits min="0" step="1" bind:value={theData.decimalPlaces} />
+			<ControlInput label="Number format">
+				<select bind:value={theData.numberFormat}>
+					{#each NUMBER_FORMATS as f (f)}
+						<option value={f}>{NUMBER_FORMAT_LABELS[f]}</option>
+					{/each}
+				</select>
 			</ControlInput>
+		</div>
+		<!-- One box for the mode's number: its label, range and target follow the mode. -->
+		<div class="control-input-horizontal">
+			{#if theData.numberFormat === 'fixed'}
+				<ControlInput label="Decimal places">
+					<NumberWithUnits
+						min={DECIMALS_RANGE[0]}
+						max={DECIMALS_RANGE[1]}
+						step="1"
+						bind:value={theData.decimalPlaces}
+					/>
+				</ControlInput>
+			{:else}
+				<ControlInput label="Significant figures">
+					<NumberWithUnits
+						min={SIG_FIGS_RANGE[0]}
+						max={SIG_FIGS_RANGE[1]}
+						step="1"
+						bind:value={theData.significantFigures}
+					/>
+				</ControlInput>
+			{/if}
 		</div>
 	</div>
 
@@ -1077,8 +1175,14 @@
 								{/if}
 								<!-- eslint-disable-next-line no-unused-vars -- `as` binding is required before the index; only the column index `c` is used -->
 								{#each roKeys as _k, c (c)}
-									{@const text = formatValue(roRows[i]?.[c])}
-									<div class="tp-td" title={text}><span class="tp-cell-text">{text}</span></div>
+									{@const text = formatValue(
+										roRows[i]?.[c],
+										roHeaders[c],
+										c > 0 ? roRows[i]?.[0] : null
+									)}
+									<div class="tp-td" title={cellTitle(roRows[i]?.[c], text)}>
+										<span class="tp-cell-text">{text}</span>
+									</div>
 								{/each}
 							</div>
 						{/snippet}
@@ -1153,9 +1257,14 @@
 									<div class="tp-td tp-num">{i + 1}</div>
 								{/if}
 								{#each visibleColumns as vc, vi (vc.colId)}
-									{@const cell = formatCell(vc.col, i)}
+									{@const cell = formatCell(vc.col, i, vc.pLabel)}
 									<!-- title: a narrow column ellipsizes long values; hover shows it whole. -->
-									<div class="tp-td" title={cell?.isTime ? String(cell.raw) : (cell ?? '')}>
+									<div
+										class="tp-td"
+										title={cell?.isTime
+											? String(cell.raw)
+											: cellTitle(vc.col?.getData()?.[i], cell ?? '')}
+									>
 										<!-- Edits apply on commit (Enter / blur), one undo step each, so a
 										     half-typed entry is never stored. Computed cells (a node's output, a bin
 										     column) are read-only: see cellReadOnlyReason. -->

@@ -334,6 +334,10 @@
 	}
 
 	export class Correlogramclass {
+		// Time (or a number) on x, numbers on y: the Data tab names a time column wired to y or
+		// a text column on either input (seriesHealth.js seriesInputKindProblems).
+		static rhythmInputs = true;
+
 		// The overlay host contract (components/plotbits/overlayHost.js): reference lines (a
 		// vertical line at a 24 h lag, a horizontal correlation threshold) and shaded bands
 		// (a lag window, a correlation range). Only the correlation axis widens to fit them; the

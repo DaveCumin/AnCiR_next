@@ -1,4 +1,5 @@
 <script>
+	import { formatP, isPValueLabel } from '$lib/utils/formatNumber.js';
 	import {
 		core,
 		getStoredValue,
@@ -28,6 +29,14 @@
 	}
 
 	let entries = $derived(Object.entries(core.storedValues));
+
+	// Six significant figures; a stored p-value (named `..._p`, `..._pvalue`) by the app's p
+	// rule, so one that underflowed never reads as 0.00000 (utils/formatNumber.js).
+	function shownValue(key) {
+		const v = getStoredValue(key);
+		if (typeof v !== 'number') return v;
+		return isPValueLabel(key) && v >= 0 && v <= 1 ? formatP(v) : v.toPrecision(6);
+	}
 </script>
 
 <div class="heading">
@@ -49,21 +58,13 @@
 						bind:value={editName}
 						onkeydown={(e) => handleKeydown(e, key)}
 					/>
-					<span class="sv-value"
-						>{typeof getStoredValue(key) === 'number'
-							? getStoredValue(key).toPrecision(6)
-							: getStoredValue(key)}</span
-					>
+					<span class="sv-value">{shownValue(key)}</span>
 					<button class="sv-action sv-action-visible" onclick={() => commitEdit(key)} title="Save"
 						>✓</button
 					>
 				{:else}
 					<span class="sv-name" title={entry.source || key}>{key}</span>
-					<span class="sv-value"
-						>{typeof getStoredValue(key) === 'number'
-							? getStoredValue(key).toPrecision(6)
-							: getStoredValue(key)}</span
-					>
+					<span class="sv-value">{shownValue(key)}</span>
 					<button class="sv-action" onclick={() => startEdit(key)} title="Rename">✏️</button>
 					<button class="sv-action" onclick={() => removeStoredValue(key)} title="Delete">
 						<Icon name="trash" width={14} height={14} className="menu-icon" />

@@ -43,6 +43,7 @@
 		OUTPUT_X_MODE_COLUMN
 	} from '$lib/utils/outputXSequence.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 	import { fitTooFewPointsWarning, fitModelParameters } from '$lib/utils/fitMinPoints.js';
@@ -170,7 +171,8 @@
 		outputShapingArgs: ['model', 'useFixedPeriod', 'Ncurves'],
 		defaults,
 		// Only a new node's period range follows its x (periodRangeAuto.svelte.js).
-		newNodeArgs: newPeriodRangeArgs,
+		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
+		newNodeArgs: withNewPhaseReference(newPeriodRangeArgs),
 		func: fitFunction,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'fitx',
@@ -798,6 +800,7 @@
 
 <script>
 	// @ts-nocheck
+	import { formatP } from '$lib/utils/formatNumber.js';
 	import { RESIDUAL_SE } from '$lib/core/outputLabels.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import OutputXControl from '$lib/components/inputs/OutputXControl.svelte';
@@ -816,6 +819,7 @@
 	import { pushObj } from '$lib/core/core.svelte.js';
 	import { syncMetricOutColumns } from '$lib/tableProcesses/metricOutputs.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { useMultiYTP } from '$lib/tableProcesses/useMultiYTP.svelte.js';
 	import {
 		usePeriodRangeAuto,
@@ -877,6 +881,8 @@
 	);
 
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	// The unit of every period and phase on this panel: h for a time x, else "x units".
 	let periodUnit = $derived(periodUnitForColumn(xIN_col));
 	// A new node's period range follows its x until the user edits it.
@@ -1802,6 +1808,7 @@
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
+			owner={p}
 			xIsTime={xIN_col?.type === 'time'}
 			xCol={xIN_col}
 			onchange={() => getFit()}
@@ -1863,7 +1870,7 @@
 						? 'var(--color-success)'
 						: 'var(--color-warning-text)'}; font-weight: 600;"
 				>
-					Perm p-value: {yResult.fitResult.pValue.toFixed(4)}
+					Perm p-value: {formatP(yResult.fitResult.pValue)}
 					{#if yResult.fitResult.significant}
 						✓ Significant (p &lt; 0.05)
 					{:else}

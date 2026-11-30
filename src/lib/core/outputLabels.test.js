@@ -29,13 +29,15 @@ describe('outputLabel: per node type', () => {
 	it('Cosinor: metrics carry units; per-input curves name their input', () => {
 		const c = ctx();
 		expect(outputLabel('Cosinor', 'period', c)).toBe('Period (h)');
-		expect(outputLabel('Cosinor', 'acrophase', c)).toBe('Acrophase (h)');
+		// A phase names its reference: hours after the first sample, unless the node reports
+		// clock time (review 2026-11-30, item 7).
+		expect(outputLabel('Cosinor', 'acrophase', c)).toBe('Acrophase (h after start)');
 		expect(outputLabel('Cosinor', 'rsquared', c)).toBe('R²');
 		expect(outputLabel('Cosinor', 'pvalue', c)).toBe('p-value');
 		expect(outputLabel('Cosinor', 'perm_pvalue', c)).toBe('Permutation p-value');
 		expect(outputLabel('Cosinor', 'mesor', c)).toBe('Mesor');
-		expect(outputLabel('Cosinor', 'bathyphase', c)).toBe('Bathyphase (h)');
-		expect(outputLabel('Cosinor', 'acrophase_ciLow', c)).toBe('Acrophase CI low (h)');
+		expect(outputLabel('Cosinor', 'bathyphase', c)).toBe('Bathyphase (h after start)');
+		expect(outputLabel('Cosinor', 'acrophase_ciLow', c)).toBe('Acrophase CI low (h after start)');
 		expect(outputLabel('Cosinor', 'cosinorx', c)).toBe('Cosinor fit: x');
 		expect(outputLabel('Cosinor', 'cosinory_66', c)).toBe('Cosinor fit: A1');
 		expect(outputLabel('Cosinor', 'resid_67', c)).toBe('Residuals: A2');
@@ -113,12 +115,14 @@ describe('outputLabel: per node type', () => {
 		expect(outputLabel('RhythmicityAnalysis', 'stat_peak_power', c)).toBe('Peak power');
 		expect(outputLabel('RhythmicityAnalysis', '12_period', c)).toBe('Period (h): Activity');
 		expect(outputLabel('RhythmicityAnalysis', 'rhythmicityy_66', c)).toBe('Power: A1');
-		expect(outputLabel('MovingAnalysis', '66_H1_acrophase', ctx())).toBe('H1 acrophase (h): A1');
+		expect(outputLabel('MovingAnalysis', '66_H1_acrophase', ctx())).toBe(
+			'H1 acrophase (h after start): A1'
+		);
 		// M10 / L5 keep their keys; the labels follow the configured windows.
 		expect(outputLabel('NonparametricRA', 'M10', ctx({ mWindow: 8 }))).toBe(
 			'M8 (most active 8 h mean)'
 		);
-		expect(outputLabel('NonparametricRA', 'L5onset', ctx())).toBe('L5 onset (h)');
+		expect(outputLabel('NonparametricRA', 'L5onset', ctx())).toBe('L5 onset (h after start)');
 		expect(outputLabel('MovingAnalysis', '66_percentile', ctx({ summaryPercentile: 90 }))).toBe(
 			'Percentile (P90): A1'
 		);
@@ -353,7 +357,10 @@ describe('guard: every out key in the shipped demos resolves, keys unchanged', (
 });
 
 describe('phase outputs say which reference they use (review FIT-9, FIT-13)', () => {
-	it('Cosinor: default labels unchanged; clock time and overall waveform say so', () => {
+	it('Cosinor: since first sample, clock time and the overall waveform each say so', () => {
+		expect(outputLabel('Cosinor', 'acrophase', ctx({ phaseReference: 'start' }))).toBe(
+			'Acrophase (h after start)'
+		);
 		expect(outputLabel('Cosinor', 'acrophase', ctx({ phaseReference: 'clock' }))).toBe(
 			'Acrophase (clock time, h)'
 		);
@@ -362,9 +369,13 @@ describe('phase outputs say which reference they use (review FIT-9, FIT-13)', ()
 		);
 		const multi = { useFixedPeriod: true, nHarmonics: 2 };
 		expect(outputLabel('Cosinor', 'amplitude', ctx(multi))).toBe('Overall amplitude');
-		expect(outputLabel('Cosinor', 'acrophase', ctx(multi))).toBe('Orthophase, overall peak (h)');
-		expect(outputLabel('Cosinor', 'bathyphase', ctx(multi))).toBe('Bathyphase, overall trough (h)');
-		expect(outputLabel('Cosinor', 'acrophase_h1', ctx(multi))).toBe('H1 acrophase (h)');
+		expect(outputLabel('Cosinor', 'acrophase', ctx(multi))).toBe(
+			'Orthophase, overall peak (h after start)'
+		);
+		expect(outputLabel('Cosinor', 'bathyphase', ctx(multi))).toBe(
+			'Bathyphase, overall trough (h after start)'
+		);
+		expect(outputLabel('Cosinor', 'acrophase_h1', ctx(multi))).toBe('H1 acrophase (h after start)');
 		expect(outputLabel('Cosinor', 'amplitude_h1', ctx(multi))).toBe('H1 amplitude');
 		expect(outputLabel('Cosinor', 'amplitude_ciLow', ctx(multi))).toBe('H1 amplitude CI low');
 		// Free period: nHarmonics does not apply.
@@ -380,7 +391,14 @@ describe('phase outputs say which reference they use (review FIT-9, FIT-13)', ()
 		expect(outputLabel('NonparametricRA', 'npcrax', ctx(clock))).toBe(
 			'Average day: time (clock time, h)'
 		);
-		expect(outputLabel('AverageProfile', 'avgprofx', ctx())).toBe('Profile time (h)');
+		expect(outputLabel('AverageProfile', 'avgprofx', ctx())).toBe('Profile time (h after start)');
+		expect(outputLabel('NonparametricRA', 'npcrax', ctx())).toBe(
+			'Average day: time (h after start)'
+		);
+		expect(outputLabel('FitFunction', 'onset', ctx())).toBe('Onset (h after start)');
+		// The waveform nodes' panel-only phases have no port; a stat that is not a phase keeps (h).
+		expect(outputLabel('NonparametricRA', 'M10', ctx())).toBe('M10 (most active 10 h mean)');
+		expect(outputLabel('MovingAnalysis', '66_period', ctx())).toBe('Period (h): A1');
 		expect(outputLabel('FitFunction', 'onset', ctx(clock))).toBe('Onset (clock time, h)');
 		expect(outputLabel('MovingAnalysis', '66_C1_acrophase', ctx(clock))).toBe(
 			'C1 acrophase (clock time, h): A1'
@@ -389,8 +407,11 @@ describe('phase outputs say which reference they use (review FIT-9, FIT-13)', ()
 		expect(outputLabel('MovingAnalysis', '66_C1_phase', ctx())).toBe('C1 phase φ (rad): A1');
 		// Moving analysis names its NPCRA windows npcraMWindow / npcraLWindow.
 		expect(outputLabel('MovingAnalysis', '66_M10onset', ctx({ npcraMWindow: 6 }))).toBe(
-			'M6 onset (h): A1'
+			'M6 onset (h after start): A1'
 		);
+		// A node WITHOUT a phase reference keeps its plain hours (the Rayleigh acrophase is
+		// hours of a cycle, not a time since anything).
+		expect(outputLabel('RayleighTest', 'acrophase', ctx())).toBe('Acrophase (h)');
 	});
 });
 
@@ -405,28 +426,33 @@ describe('free-period fits label periods and phases in the units of their x (v80
 	});
 
 	it('a number x reads "x units"; a time x, or an unknown one, keeps hours', () => {
-		for (const [key, name] of [
-			['period', 'Period'],
-			['acrophase', 'Acrophase'],
-			['bathyphase', 'Bathyphase'],
-			['acrophase_h1', 'H1 acrophase'],
-			['bathyphase_h1', 'H1 bathyphase'],
-			['acrophase_ciLow', 'Acrophase CI low'],
-			['phase_angle', 'Phase angle']
+		// A phase in hours names its reference ("h after start"); a period and a phase angle
+		// (a difference) are plain hours. A number x is measured from x = 0, in its own units.
+		for (const [key, name, phase] of [
+			['period', 'Period', false],
+			['acrophase', 'Acrophase', true],
+			['bathyphase', 'Bathyphase', true],
+			['acrophase_h1', 'H1 acrophase', true],
+			['bathyphase_h1', 'H1 bathyphase', true],
+			['acrophase_ciLow', 'Acrophase CI low', true],
+			['phase_angle', 'Phase angle', false]
 		]) {
+			const hours = `${name} (${phase ? 'h after start' : 'h'})`;
 			expect(outputLabel('Cosinor', key, fitCtx(5)), key).toBe(`${name} (x units)`);
-			expect(outputLabel('Cosinor', key, fitCtx(6)), key).toBe(`${name} (h)`);
-			expect(outputLabel('Cosinor', key, fitCtx(-1)), key).toBe(`${name} (h)`);
-			expect(outputLabel('Cosinor', key, ctx()), key).toBe(`${name} (h)`);
+			expect(outputLabel('Cosinor', key, fitCtx(6)), key).toBe(hours);
+			expect(outputLabel('Cosinor', key, fitCtx(-1)), key).toBe(hours);
+			expect(outputLabel('Cosinor', key, ctx()), key).toBe(hours);
 		}
-		for (const [key, name] of [
-			['period', 'Period'],
-			['acrophase', 'Acrophase'],
-			['onset', 'Onset'],
-			['offset', 'Offset']
+		for (const [key, name, phase] of [
+			['period', 'Period', false],
+			['acrophase', 'Acrophase', true],
+			['onset', 'Onset', true],
+			['offset', 'Offset', true]
 		]) {
 			expect(outputLabel('FitFunction', key, fitCtx(5)), key).toBe(`${name} (x units)`);
-			expect(outputLabel('FitFunction', key, fitCtx(6)), key).toBe(`${name} (h)`);
+			expect(outputLabel('FitFunction', key, fitCtx(6)), key).toBe(
+				`${name} (${phase ? 'h after start' : 'h'})`
+			);
 		}
 		expect(outputLabel('FitFunction', 'k1', fitCtx(5))).toBe('Rise rate k1 (1/x unit)');
 		expect(outputLabel('FitFunction', 'k2', fitCtx(6))).toBe('Fall rate k2 (1/h)');
@@ -450,7 +476,9 @@ describe('free-period fits label periods and phases in the units of their x (v80
 		expect(rh('rhythmicityy_12', 5, { analysis: 'fft' })).toBe('Magnitude: Run (h)');
 		const mv = (key, xIN, args) => outputLabel('MovingAnalysis', key, named(xIN, args));
 		expect(mv('12_period', 5)).toBe('Period (x units): Run (h)');
-		expect(mv('12_acrophase', 6)).toBe('Acrophase (h): Run (h)');
+		expect(mv('12_acrophase', 6)).toBe('Acrophase (h after start): Run (h)');
+		// A number x: the window's phase is in the x column's own units, from x = 0.
+		expect(mv('12_acrophase', 5)).toBe('Acrophase (x units): Run (h)');
 		expect(mv('12_acrophase', 6, { phaseReference: 'clock' })).toBe(
 			'Acrophase (clock time, h): Run (h)'
 		);

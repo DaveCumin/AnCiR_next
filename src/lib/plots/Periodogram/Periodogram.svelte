@@ -1,5 +1,16 @@
 <script module>
+	import { formatP } from '$lib/utils/formatNumber.js';
 	import { chiSquaredShortRecordWarning, recordLength } from '$lib/utils/chiSquaredShortRecord.js';
+	import {
+		emptyInputProblem,
+		shortRecordLevel,
+		cyclesInRecord,
+		shortRecordWarning,
+		peakAtRangeEdgeWarning,
+		periodRangeTested
+	} from '$lib/utils/inputSanityWarnings.js';
+	import { seriesInputKindProblems } from '$lib/plots/seriesHealth.js';
+	import { firstSentence, wrapWords } from '$lib/plots/plotRefusal.js';
 	// @ts-nocheck
 	import {
 		LegendAutoLayout,
@@ -105,12 +116,6 @@
 	// names stay for the tests and callers that use them.
 	export const PERIODOGRAM_LOG_FLOOR = LOG_AXIS_FLOOR;
 	export const periodogramLogDomain = logAxisDomain;
-
-	/** A p-value for the panel: three significant figures, or "< 0.0001". */
-	function formatP(p) {
-		if (!Number.isFinite(p)) return '—';
-		return p < 1e-4 ? '< 0.0001' : Number(p.toPrecision(3)).toString();
-	}
 
 	/**
 	 * The level a peak's family-wise p is judged at: the chi-squared threshold line's alpha, or
@@ -239,6 +244,77 @@
 		calcError = $state(null);
 		_lastCalc = null;
 
+		// What is wrong with the KIND of column wired in (utils/inputSanityWarnings.js): a text
+		// column is a refusal (no spectrum, no peak, and the plot says why); a time column on y
+		// is a warning beside the numbers.
+		inputProblems = $derived(seriesInputKindProblems(this.parentPlot, this));
+		// Why usable columns still give nothing: no (or too few) rows with a number in both, or
+		// a y that never changes. Set with each calculation request (triggerCalculation).
+		emptyProblem = $state({ kind: '', text: '' });
+		// The record length the short-record warning counts cycles in (recordLength), in the
+		// units of x. Set with each calculation request.
+		recordLen = $state(NaN);
+		// A short record makes ANY periodogram's peak period unreliable (review 2026-11-30):
+		// counted in cycles of the reported peak, or of the longest period shown when there is
+		// no peak. Chi-squared has its own warning from 3 to 7 cycles (dataWarnings), so only
+		// the under-3-cycles step is added to it. Nothing computed changes.
+		shortRecordNote = $derived.by(() => {
+			if (this.calculating || this.calcError) return '';
+			if (this.inputProblems.refusal || this.inputProblems.warnings.length > 0) return '';
+			if (this.emptyProblem.kind) return '';
+			const pk = this.visiblePeak ?? this.peak;
+			const hours = this.x?.type === 'time';
+			const length = this.recordLen;
+			if (!pk) {
+				if (!this.periodData?.x?.length) return '';
+				return shortRecordWarning({
+					length,
+					period: this.parentPlot?.periodlimsIN?.[1],
+					hours,
+					noPeak: true
+				});
+			}
+			if (
+				this.method === 'Chi-squared' &&
+				shortRecordLevel(cyclesInRecord(length, pk.period)) !== 'indicative'
+			)
+				return '';
+			return shortRecordWarning({
+				length,
+				period: pk.period,
+				hours,
+				hasP: Number.isFinite(pk.pvalue)
+			});
+		});
+
+		// The reported peak sits at the first or last period of the range it was searched in
+		// (the displayed range for the visible peak, every calculated period otherwise): the
+		// true peak may lie outside. Nothing computed changes.
+		rangeEdgeNote = $derived.by(() => {
+			if (this.calculating || this.calcError) return '';
+			if (this.inputProblems.refusal || this.inputProblems.warnings.length > 0) return '';
+			if (this.emptyProblem.kind) return '';
+			const x = this.periodData?.x;
+			if (!x?.length) return '';
+			const hours = this.x?.type === 'time';
+			if (this.visiblePeak) {
+				const [lo, hi] = this.parentPlot?.periodlimsIN ?? [0, Infinity];
+				const shown = [];
+				for (let i = 0; i < x.length; i++) if (x[i] >= lo && x[i] <= hi) shown.push(i);
+				return peakAtRangeEdgeWarning({
+					period: this.visiblePeak.period,
+					...periodRangeTested(x, shown),
+					hours
+				});
+			}
+			if (!this.peak) return '';
+			return peakAtRangeEdgeWarning({
+				period: this.peak.period,
+				...periodRangeTested(x),
+				hours
+			});
+		});
+
 		// Period data - now $state instead of $derived
 		periodData = $state({ x: [], y: [], threshold: [], pvalue: [] });
 
@@ -335,6 +411,24 @@
 			}
 		}
 
+		/**
+		 * The inputs cannot make a periodogram (a text column): no spectrum, no peak, nothing
+		 * cached, and any calculation in flight is discarded. The reason is `inputProblems`.
+		 */
+		refuseCalculation() {
+			this.cleanup();
+			this._calcToken++;
+			this.calculating = false;
+			this.calcError = null;
+			this.dataWarnings = [];
+			this.emptyProblem = { kind: '', text: '' };
+			this.recordLen = NaN;
+			if (this.periodData.x.length > 0 || this._cache.dataFingerprint != null) {
+				this.periodData = { x: [], y: [], threshold: [], pvalue: [] };
+			}
+			this._cache.dataFingerprint = null;
+		}
+
 		// Called by the component's $effect to trigger calculation.
 		// Reactive values must be read by the caller ($effect) and passed in.
 		triggerCalculation(
@@ -349,6 +443,17 @@
 			xDataHash,
 			yDataHash
 		) {
+			// Why there may be nothing to draw, and how long the record is (for the notes the
+			// panel and the plot show). Only when both inputs are wired: an unwired series is
+			// not broken, and its empty pickers already say so.
+			const wired = this.x?.type != null && this.y?.type != null;
+			let emptyProblem = wired ? emptyInputProblem({ x: xData, y: yData }) : { kind: '', text: '' };
+			// Only a flat y is named in its sentence.
+			if (emptyProblem.kind === 'flat')
+				emptyProblem = emptyInputProblem({ x: xData, y: yData, yName: displayNameOf(this.y) });
+			this.emptyProblem = emptyProblem;
+			this.recordLen = recordLength(xData ?? []);
+
 			// Skip if data is invalid — also clear any stale cached result
 			if (!xData || !yData || xData.length === 0 || yData.length === 0) {
 				this.periodData = { x: [], y: [], threshold: [], pvalue: [] };
@@ -675,6 +780,10 @@
 			domain: Object.freeze(['y'])
 		});
 
+		// Time (or a number) on x, numbers on y: the Data tab names a time column wired to y or
+		// a text column on either input (seriesHealth.js seriesInputKindProblems).
+		static rhythmInputs = true;
+
 		static descriptors = {
 			padding: { group: 'Padding' },
 			periodlimsIN: {
@@ -698,6 +807,46 @@
 		fontScale = $derived(viewFontScale(this.renderBox, this.parentBox));
 		viewStyle = $derived(viewStyleFor(this.parentBox?.style, this.fontScale));
 		data = $state([]);
+		// What the plot says about itself, drawn over the plot area so a node on the canvas
+		// explains an empty or doubtful spectrum (the Data tab has the full text and the fix):
+		// "No periodogram: ..." for a series with nothing to draw (a text column, no rows with
+		// numbers), "No peak: ..." for a flat series, and the wiring question for a time column
+		// on y. Width per character is about 0.55 em of the note's type (as FFT's refusal).
+		noteFontSize = $derived(12 * this.fontScale);
+		plotNotes = $derived.by(() => {
+			const many = this.data.length > 1;
+			const out = [];
+			for (const d of this.data) {
+				let head = '';
+				let text = '';
+				if (d.inputProblems.refusal) {
+					head = 'No periodogram';
+					text = d.inputProblems.short;
+				} else if (d.emptyProblem.kind) {
+					head = d.emptyProblem.kind === 'flat' ? 'No peak' : 'No periodogram';
+					text = firstSentence(d.emptyProblem.text);
+				} else if (d.inputProblems.short) {
+					text = d.inputProblems.short;
+				}
+				if (!text) continue;
+				const label = many ? displayNameOf(d.y) || 'Series' : '';
+				const lead = label && head ? `${label}: ${head.toLowerCase()}` : label || head;
+				out.push({ text: lead ? `${lead}: ${text}` : text, blocked: head === 'No periodogram' });
+			}
+			return out;
+		});
+		// Every series has nothing to draw: the note sits in the middle of the empty plot area.
+		allBlocked = $derived(
+			this.data.length > 0 && this.plotNotes.filter((n) => n.blocked).length === this.data.length
+		);
+		plotNoteLines = $derived(
+			this.plotNotes.flatMap((n) =>
+				wrapWords(
+					n.text,
+					(this.viewWidth - this.padding.left - this.padding.right - 8) / (0.55 * this.noteFontSize)
+				)
+			)
+		);
 		// Stored padding belongs to the FIGURE. A view that draws the type smaller needs
 		// proportionally less room for it, so `padding` reads back SCALED while a renderBox is
 		// set; the raw value is what gets saved. See plots/viewBox.js.
@@ -755,8 +904,10 @@
 		periodSteps = $state(0.25);
 		ylimsIN = $state([null, null]);
 		ylims = $derived.by(() => {
+			// Nothing to draw (no series, or none with a spectrum): a plain 0 to 1 axis. A
+			// zero-width [0, 0] range drew one lonely tick labelled "0.000000".
 			if (this.data.length === 0) {
-				return [0, 0];
+				return [0, 1];
 			}
 
 			// The significance threshold counts as data here: it is drawn, so it must fit. A
@@ -773,7 +924,7 @@
 			const ext = overlayExtentOf(this.overlays, 'y');
 			const mnRaw = ext ? Math.min(extent.min ?? Infinity, ext[0]) : extent.min;
 			const mxRaw = ext ? Math.max(extent.max ?? -Infinity, ext[1]) : extent.max;
-			if (mnRaw == null || mxRaw == null) return [0, 0];
+			if (mnRaw == null || mxRaw == null) return [0, 1];
 			// Headroom plus a nice top tick, so the highest peak is never flattened by the clip
 			// edge; see plots/axisDomain.js. Power is never negative, hence the lower bound.
 			const [ymin, ymax] = paddedDomain(mnRaw, mxRaw, {
@@ -1231,6 +1382,12 @@
 	$effect(() => {
 		if (ownsPlotMetrics(which) && theData.plot?.data) {
 			theData.plot.data.forEach((datum) => {
+				// A text column cannot make a periodogram: nothing is computed, and the series
+				// says why (PeriodogramDataclass.inputProblems).
+				if (datum.inputProblems.refusal) {
+					untrack(() => datum.refuseCalculation());
+					return;
+				}
 				const xData = datum.x.hoursSinceStart;
 				const yData = datum.y.getData();
 				const xDataHash = datum.x.getDataHash ?? '';
@@ -1476,6 +1633,12 @@
 							</div>
 						{/if}
 
+						{#if datum.emptyProblem.kind && !datum.inputProblems.refusal}
+							<div class="data-warning" data-testid="periodogram-empty-reason">
+								<p>⚠ {datum.emptyProblem.text}</p>
+							</div>
+						{/if}
+
 						{#if datum.calcError}
 							<ErrorBox
 								title="The periodogram could not be calculated."
@@ -1549,6 +1712,17 @@
 									{/if}
 								</p>
 							{/if}
+						{/if}
+
+						{#if datum.shortRecordNote}
+							<div class="data-warning" data-testid="periodogram-short-record">
+								<p>⚠ {datum.shortRecordNote}</p>
+							</div>
+						{/if}
+						{#if datum.rangeEdgeNote}
+							<div class="data-warning" data-testid="periodogram-range-edge">
+								<p>⚠ {datum.rangeEdgeNote}</p>
+							</div>
 						{/if}
 
 						<Line lineData={datum.line} which="controls" />
@@ -1692,6 +1866,46 @@
 
 		<!-- Reference lines above the spectrum, beneath the legend. -->
 		<OverlayLayers inner={theData.plot} layer="lines" />
+
+		<!-- Why a series has no spectrum (or a doubtful one), on the plot itself: centred when
+		     nothing is drawn, at the top of the plot area otherwise. The Data tab has the fix. -->
+		{#if theData.plot.plotNoteLines.length > 0}
+			{@const fsz = theData.plot.noteFontSize}
+			{@const lh = fsz * 1.3}
+			{@const n = theData.plot.plotNoteLines.length}
+			{@const y0 = theData.plot.allBlocked
+				? theData.plot.padding.top + theData.plot.plotheight / 2 - ((n - 1) * lh) / 2
+				: theData.plot.padding.top + lh}
+			{@const boxW = Math.min(
+				theData.plot.plotwidth,
+				Math.max(...theData.plot.plotNoteLines.map((l) => l.length)) * 0.55 * fsz + 2 * fsz
+			)}
+			<!-- A card-coloured backing so gridlines and the spectrum do not run through the words. -->
+			<rect
+				x={theData.plot.padding.left + (theData.plot.plotwidth - boxW) / 2}
+				y={y0 - lh / 2 - fsz * 0.3}
+				width={boxW}
+				height={n * lh + fsz * 0.6}
+				rx={3 * theData.plot.fontScale}
+				fill="var(--surface-card)"
+				opacity="0.92"
+			/>
+			<text
+				class="plot-refusal"
+				x={theData.plot.padding.left + theData.plot.plotwidth / 2}
+				y={y0}
+				text-anchor="middle"
+				dominant-baseline="middle"
+				font-size={fsz}
+				fill="var(--color-text-muted)"
+			>
+				{#each theData.plot.plotNoteLines as line, li (li)}
+					<tspan x={theData.plot.padding.left + theData.plot.plotwidth / 2} dy={li === 0 ? 0 : lh}
+						>{line}</tspan
+					>
+				{/each}
+			</text>
+		{/if}
 
 		<Legend
 			figureStyle={theData.plot.viewStyle}

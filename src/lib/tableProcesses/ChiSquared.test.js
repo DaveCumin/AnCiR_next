@@ -5,6 +5,7 @@ vi.mock('$lib/core/core.svelte', () => ({ core: { rawData: { set: vi.fn() } } })
 vi.mock('$lib/core/Column.svelte', () => ({ getColumnById: (id) => mockColumns[id] }));
 
 import { chisquared } from './ChiSquared.svelte';
+import { core } from '$lib/core/core.svelte';
 
 // These fixtures are tidy PAIRED data (one row per subject, both variables
 // recorded), so they state dataFormat explicitly. The node's default is
@@ -251,14 +252,14 @@ describe('chisquared — effect sizes', () => {
 	it('independence reports Cramér’s V with a verbal band', () => {
 		const [res] = chisquared(args());
 		expect(Number.isFinite(res.effectSize)).toBe(true);
-		expect(res.effectSizeName).toMatch(/Cramer's V/);
+		expect(res.effectSizeName).toMatch(/Cramér's V/);
 		expect(res.effectSizeLabel).toBeTruthy();
 	});
 
 	it('a 2x2 also reports the signed phi, and |phi| equals V', () => {
 		const [res] = chisquared(args());
 		expect(Math.abs(res.phi)).toBeCloseTo(res.effectSize, 10);
-		expect(res.effectSizeName).toMatch(/phi/);
+		expect(res.effectSizeName).toMatch(/φ/);
 	});
 
 	it('a larger table reports V but no phi', () => {
@@ -267,7 +268,7 @@ describe('chisquared — effect sizes', () => {
 		const [res] = chisquared(args({ xIN: 30, yIN: 31 }));
 		expect(Number.isFinite(res.effectSize)).toBe(true);
 		expect(Number.isNaN(res.phi)).toBe(true);
-		expect(res.effectSizeName).toBe("Cramer's V");
+		expect(res.effectSizeName).toBe("Cramér's V");
 	});
 
 	it('goodness-of-fit reports Cohen’s w', () => {
@@ -331,7 +332,9 @@ describe('chisquared — input format (paired vs independent groups)', () => {
 		// The guard that would have caught the reported confusion.
 		const [res] = chisquared(args({ xIN: 40, yIN: 41, dataFormat: 'paired' }));
 		expect(res.warnings.some((w) => /very different lengths/.test(w))).toBe(true);
-		expect(res.warnings.some((w) => /Two independent groups/.test(w))).toBe(true);
+		expect(res.warnings.some((w) => /Two columns, one per group/.test(w))).toBe(true);
+		// "Paired" means McNemar's test to a statistician: the word is not used here.
+		expect(res.warnings.join(' ')).not.toMatch(/[Pp]aired/);
 	});
 
 	it('paired mode stays silent on genuinely paired data', () => {
@@ -529,15 +532,42 @@ describe('chisquared: two variables per subject left in the default groups forma
 		expect(res.pvalue).toBeNaN();
 		const msg = res.warnings.join(' ');
 		expect(msg).toMatch(/share no values/);
-		expect(msg).toMatch(/Paired \(one row per subject\)/);
+		expect(msg).toMatch(/Two variables, one row per subject/);
+		expect(msg).not.toMatch(/[Pp]aired/);
 		// Following the advice gives the test.
 		const [paired] = chisquared(fresh({ testType: 'fisher', dataFormat: 'paired' }));
 		expect(Number.isFinite(paired.pvalue)).toBe(true);
 	});
 
-	it('independence warns too (the groups reading tests a meaningless table)', () => {
-		const [res] = chisquared(fresh({ testType: 'independence' }));
-		expect(res.warnings.join(' ')).toMatch(/Paired \(one row per subject\)/);
+	it('independence is refused too: no chi-squared of n x (k - 1), and the ports are blanked', () => {
+		// Review 2026-11-30: 200 tidy rows (treatment, outcome) read as groups gave
+		// chi-squared = 400, df = 3, p = 2.2e-86, Cramer's V = 1 on the panel AND on the ports.
+		const out = { statistic: 901, pvalue: 902, df: 903, effectSize: 904, ciLow: 905, ciHigh: 906 };
+		for (const id of Object.values(out)) mockColumns[id] = { type: 'number', data: -1 };
+		const [res, valid] = chisquared(fresh({ testType: 'independence', out }));
+		expect(valid).toBe(true);
+		expect(res.formatRefused).toBe(true);
+		expect(res.statistic).toBeNaN();
+		expect(res.pvalue).toBeNaN();
+		expect(res.effectSize).toBeUndefined();
+		expect(res.warnings.join(' ')).toMatch(/Two variables, one row per subject/);
+		for (const id of Object.values(out)) {
+			const written = core.rawData.set.mock.calls.filter((c) => c[0] === id).at(-1)?.[1];
+			expect(written).toEqual([NaN]);
+		}
+	});
+
+	it('the independence result says when Yates was applied and which chi-squared V is from', () => {
+		const [yates] = chisquared(fresh({ testType: 'independence', dataFormat: 'paired' }));
+		expect(yates.yatesApplied).toBe(true);
+		expect(yates.uncorrectedStatistic).toBeGreaterThan(yates.statistic);
+		// V = sqrt(uncorrected chi-squared / n) on a 2x2 (Cramer 1946).
+		expect(yates.effectSize).toBeCloseTo(Math.sqrt(yates.uncorrectedStatistic / yates.n), 12);
+		const [plain] = chisquared(
+			fresh({ testType: 'independence', dataFormat: 'paired', correction: false })
+		);
+		expect(plain.yatesApplied).toBe(false);
+		expect(plain.statistic).toBe(yates.uncorrectedStatistic);
 	});
 
 	it('real independent groups that share their outcomes get no such warning', () => {
@@ -554,5 +584,63 @@ describe('chisquared: two variables per subject left in the default groups forma
 		const [res] = chisquared(fresh({ testType: 'fisher', xIN: 72, yIN: 73 }));
 		expect(res.pvalue).toBeNaN();
 		expect(res.warnings.join(' ')).toMatch(/outcomes .*exactly 2 distinct values/);
+	});
+});
+
+describe('chisquared: every refusal blanks every output port', () => {
+	// A port must never keep the number of an earlier run once the test is refused (the format
+	// refusal already did this; too few categories, invalid counts and a table Fisher's exact
+	// test cannot take did not).
+	const out = { statistic: 901, pvalue: 902, df: 903, effectSize: 904, ciLow: 905, ciHigh: 906 };
+	const lastWritten = (id) => core.rawData.set.mock.calls.filter((c) => c[0] === id).at(-1)?.[1];
+	const expectBlank = () => {
+		for (const id of Object.values(out)) expect(lastWritten(id)).toEqual([NaN]);
+	};
+
+	beforeEach(() => {
+		core.rawData.set.mockClear();
+		// A second write to a port compares with what the port holds (writeOutputColumn).
+		core.rawData.get = (id) => lastWritten(id);
+		for (const id of Object.values(out)) mockColumns[id] = { type: 'number', data: -1 };
+		mockColumns[80] = { name: 'one level', getData: () => ['A', 'A', 'A', 'A'] };
+		mockColumns[81] = { name: 'three', getData: () => ['x', 'y', 'z', 'x'] };
+		mockColumns[82] = { name: 'negative', getData: () => [10, -3, 12] };
+		mockColumns[83] = { name: 'single', getData: () => ['red', 'red'] };
+	});
+
+	// Each case first runs a test that works (the ports get numbers), then the refused one.
+	const good = () => {
+		const [res] = chisquared(args({ out }));
+		expect(Number.isFinite(res.pvalue)).toBe(true);
+		expect(lastWritten(out.pvalue)).toEqual([res.pvalue]);
+	};
+
+	it('independence with fewer than two categories', () => {
+		good();
+		const [res, valid] = chisquared(args({ xIN: 80, out }));
+		expect(valid).toBe(true);
+		expect(res.warnings.join(' ')).toMatch(/at least two categories/);
+		expectBlank();
+	});
+
+	it("Fisher's exact on a table that is not 2x2", () => {
+		good();
+		const [res] = chisquared(args({ testType: 'fisher', yIN: 81, out }));
+		expect(res.warnings.join(' ')).toMatch(/needs a 2x2 table/);
+		expectBlank();
+	});
+
+	it('goodness-of-fit with counts that are not counts', () => {
+		good();
+		const [res] = chisquared(args({ testType: 'goodness', xIN: 82, gofInput: 'counts', out }));
+		expect(res.warnings.join(' ')).toMatch(/negative/);
+		expectBlank();
+	});
+
+	it('goodness-of-fit with fewer than two categories', () => {
+		good();
+		const [res] = chisquared(args({ testType: 'goodness', xIN: 83, out }));
+		expect(res.warnings.join(' ')).toMatch(/at least two categories/);
+		expectBlank();
 	});
 });

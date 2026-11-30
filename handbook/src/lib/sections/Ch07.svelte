@@ -31,7 +31,7 @@
 	const paramRows = [
 		['MESOR (M)', 'Rhythm-adjusted mean: the midline of the fitted cosine', 'Same as y'],
 		['Amplitude (A)', 'Half the peak-to-trough excursion of the rhythm', 'Same as y'],
-		['Acrophase (φ)', 'Time of peak: hours after the first sample, or clock time of day', 'Hours'],
+		['Acrophase (φ)', 'Time of peak: clock time of day, or hours after the first sample', 'Hours'],
 		['Period (τ)', 'Duration of one cycle, fixed or free to vary', 'Hours']
 	];
 
@@ -80,14 +80,18 @@
 		peaks at t<sub>peak</sub> = −φ·τ/2π (mod τ). The classical cosinor convention instead reports φ
 		itself, in <strong>negative degrees</strong> from a stated reference time (0°), with 360° = one
 		period; the two differ only in sign and units.
-		<strong>AnCiR reports every acrophase as the time of peak</strong>, wrapped into [0, τ). By
-		default it is in hours after the first sample of a time column (after x = 0 for a numeric x), so
-		it is a time of day only when the record starts at midnight; set the node's
-		<strong>Phase reference</strong> to <strong>Clock time of day</strong> to report hours after
-		local midnight in the x column's own time zone instead (the zone set for that column at import
-		or in its Properties; a column with no zone reads its times as written). If the record crosses a
-		daylight-saving change, the first sample's offset is used for the whole record and the node says
-		so; Moving Analysis gives each window the offset in force at its centre. The Cosinor node's
+		<strong>AnCiR reports every acrophase as the time of peak</strong>, wrapped into [0, τ). The
+		node's <strong>Phase reference</strong> says what hour 0 is, and every label names it. A new
+		node whose x is a time column uses <strong>Clock time of day</strong>: hours after local
+		midnight in the x column's own time zone (the zone set for that column at import or in its
+		Properties; a column with no zone reads its times as written), shown as a clock reading beside
+		the decimal hours, for example 16:38 (16.63 h). <strong>Since first sample</strong> gives hours
+		after the first sample of a time column (after x = 0 for a numeric x, where it is the only
+		choice), which is a time of day only when the record starts at midnight. A session saved before
+		clock time became the default for new nodes keeps the reference it was saved with. If the record
+		crosses a daylight-saving change, the first sample's offset is used for the whole record and the
+		node says so; Moving Analysis gives each window the offset in force at its centre. The Cosinor
+		node's
 		<code>acrophase</code>
 		port, its panel, its stats table and Fit waveform model give the same number, and the confidence interval
 		is centred on it; Moving Analysis reports each window's peak on the same frame (folded onto the fixed

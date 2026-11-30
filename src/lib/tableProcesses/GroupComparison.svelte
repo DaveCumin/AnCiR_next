@@ -12,11 +12,13 @@
 	// effect's p is reported (e.g. 1e-34) instead of being rounded to 0.
 	import { pUpperFromF } from '$lib/utils/fdist.js';
 	import { pAdjust } from '$lib/utils/pAdjust.js';
+	import { formatP, isPValueLabel, pEquals as pEqualsText } from '$lib/utils/formatNumber.js';
 	import { pUpperFromChiSq } from '$lib/utils/chisquare.js';
 	import { jarqueBera } from '$lib/utils/normality.js';
 	import { mannWhitneyExactP, mannWhitneyUsesExact } from '$lib/utils/mannWhitneyExact.js';
 	import { studentizedRangeSf, studentizedRangeQuantile } from '$lib/utils/studentizedRange.js';
 	import tQuantile from '@stdlib/stats-base-dists-t-quantile';
+	import { pairedTTest, wilcoxonSignedRank, pairedDifferences } from '$lib/utils/pairedTests.js';
 
 	const displayName = 'Compare groups (stats)';
 
@@ -31,16 +33,24 @@
 		['xIN', { val: -1 }],
 		['yIN', { val: [] }],
 		['method', { val: 'auto' }], // auto | ttest | anova | mannwhitney | kruskal
+		// The design. 'independent' (the default, and what every session saved before the
+		// option existed gets): the groups are separate subjects, tested with `method`.
+		// 'paired': exactly two y columns of MATCHED rows (row i is the same subject in both),
+		// tested with `pairedMethod` on the row differences (first - second); the group column
+		// is not used. The paired test is always the user's choice: nothing switches between
+		// the two paired methods from a normality pre-test.
+		['design', { val: 'independent' }], // independent | paired
+		['pairedMethod', { val: 'pairedt' }], // pairedt | wilcoxon
 		['alpha', { val: 0.05 }],
 		['postHocEnabled', { val: true }],
 		// Scalar-metric output ports (one value per y input, in yIN order; a
 		// single value in the no-group multi-Y fallback mode). `statistic` is the
 		// chosen test's statistic (t / F / U / H), `pvalue` its p-value.
 		// effectSize: the effect size belonging to whichever test ran — Cohen's d
-		// (Welch t), eta-squared (ANOVA), r = |z|/sqrt(n) (Mann-Whitney) or
-		// epsilon-squared (Kruskal-Wallis). All four were already computed and shown
-		// in the panel; without a port they could not be plotted, corrected or
-		// compared downstream.
+		// (Welch t), eta-squared (ANOVA), r = |z|/sqrt(n) (Mann-Whitney),
+		// epsilon-squared (Kruskal-Wallis), Cohen's d_z (paired t) or the matched-pairs
+		// rank-biserial r (Wilcoxon signed-rank). Without a port they could not be
+		// plotted, corrected or compared downstream.
 		['out', { statistic: { val: -1 }, pvalue: { val: -1 }, effectSize: { val: -1 } }],
 		['valid', { val: false }],
 		['forcollected', { val: false }],
@@ -157,8 +167,9 @@
 		return pairs.map((p, i) => ({ ...p, pAdjusted: adjusted[i] }));
 	}
 
+	// "= 0.0123" or "< 1e-300": the app's one p-value rule (utils/formatNumber.js).
 	function formatPValue(pValue) {
-		return Number.isFinite(pValue) ? pValue.toPrecision(3) : 'NaN';
+		return pEqualsText(pValue, { missing: 'NaN' });
 	}
 
 	export function jarqueBeraNormality(values) {
@@ -218,7 +229,7 @@
 				}
 				if (normality.normal === false) {
 					warnings.push(
-						`Group "${group.name}" appears non-normal by Jarque-Bera (p = ${formatPValue(normality.pValue)}). ${chosen === 'ttest' ? 'Welch t-test' : 'ANOVA'} assumes approximately normal data within each group.`
+						`Group "${group.name}" appears non-normal by Jarque-Bera (p ${formatPValue(normality.pValue)}). ${chosen === 'ttest' ? 'Welch t-test' : 'ANOVA'} assumes approximately normal data within each group.`
 					);
 				}
 			}
@@ -620,9 +631,9 @@
 		};
 	}
 
-	/** The chosen test's statistic, whichever field it used (t / F / U / H). */
+	/** The chosen test's statistic, whichever field it used (t / F / U / H / V). */
 	function statisticOf(comp) {
-		return comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? NaN;
+		return comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? comp?.v ?? NaN;
 	}
 
 	/**
@@ -641,7 +652,149 @@
 		if (Number.isFinite(comp.etaSquared)) return comp.etaSquared; // one-way ANOVA
 		if (Number.isFinite(comp.rEffect)) return comp.rEffect; // Mann-Whitney
 		if (Number.isFinite(comp.epsilonSquared)) return comp.epsilonSquared; // Kruskal-Wallis
+		if (Number.isFinite(comp.dz)) return comp.dz; // paired t
+		if (Number.isFinite(comp.rankBiserial)) return comp.rankBiserial; // Wilcoxon signed-rank
 		return NaN;
+	}
+
+	export const PAIRED_T_TEST = 'Paired t-test';
+	export const WILCOXON_SIGNED_RANK = 'Wilcoxon signed-rank';
+
+	/**
+	 * What the reported effect size IS, by the test that ran: each test has its own measure,
+	 * and an unnamed "Effect size" cannot go into a methods sentence.
+	 */
+	export function effectSizeNameOf(comp) {
+		switch (comp?.test) {
+			case 'Welch t-test':
+				return "Cohen's d (pooled SD)";
+			case 'One-way ANOVA':
+				return 'eta squared (η²)';
+			case 'Mann-Whitney U':
+				return 'r = |z| / √N';
+			case 'Kruskal-Wallis':
+				return 'epsilon squared (ε²)';
+			case PAIRED_T_TEST:
+				return "Cohen's d_z (mean difference / SD of the differences)";
+			case WILCOXON_SIGNED_RANK:
+				return 'matched-pairs rank-biserial r';
+			default:
+				return '';
+		}
+	}
+
+	/** The symbol of the reported statistic, by the test that ran. */
+	export function statisticNameOf(comp) {
+		switch (comp?.test) {
+			case 'Welch t-test':
+			case PAIRED_T_TEST:
+				return 't';
+			case 'One-way ANOVA':
+				return 'F';
+			case 'Mann-Whitney U':
+				return 'U';
+			case 'Kruskal-Wallis':
+				return 'H';
+			case WILCOXON_SIGNED_RANK:
+				return 'V';
+			default:
+				return '';
+		}
+	}
+
+	/** "exact p" or the approximation actually used, for the two rank tests. */
+	function pMethodText(comp) {
+		return comp?.pMethod === 'exact'
+			? 'exact p'
+			: 'normal approximation with continuity correction';
+	}
+
+	/**
+	 * One line saying exactly what was computed, for a methods sentence: the test, that it is
+	 * two-sided, and, for the rank tests, whether the p is exact or the normal approximation
+	 * and how zeros and ties were handled.
+	 */
+	export function methodLineOf(comp) {
+		switch (comp?.test) {
+			case 'Welch t-test':
+				return 'Welch t-test (unequal variances), two-sided';
+			case 'One-way ANOVA':
+				return 'One-way ANOVA (equal variances assumed)';
+			case 'Mann-Whitney U':
+				return `Mann-Whitney U, two-sided, ${pMethodText(comp)}${comp.pMethod === 'exact' ? '' : ', corrected for ties'}; U is the smaller of U1 and U2`;
+			case 'Kruskal-Wallis':
+				return 'Kruskal-Wallis, chi-squared approximation, corrected for ties';
+			case PAIRED_T_TEST:
+				return 'Paired t-test, two-sided, on the row differences';
+			case WILCOXON_SIGNED_RANK: {
+				const zeros =
+					comp.nZeros > 0
+						? `${comp.nZeros} zero ${comp.nZeros === 1 ? 'difference' : 'differences'} dropped`
+						: 'no zero differences';
+				const ties = comp.hasTies ? 'tied |differences| given their average rank' : 'no ties';
+				return `Wilcoxon signed-rank, two-sided, ${pMethodText(comp)}; ${zeros}, ${ties}`;
+			}
+			default:
+				return '';
+		}
+	}
+
+	/**
+	 * The hint shown when two y columns with the same number of rows are compared as
+	 * independent groups with no group column: before/after columns of the same subjects are
+	 * the commonest two-column layout, and an independent test on them is the wrong test.
+	 */
+	export const PAIRED_HINT =
+		'These two columns have the same number of rows. If each row is the same subject measured twice, choose Paired.';
+
+	/**
+	 * The paired design: exactly two y columns of matched rows, tested on their differences
+	 * (first - second) with the method the user chose. Returns the comparison (under the same
+	 * `multiY` key as the no-group comparison, so the metric ports carry one value).
+	 */
+	function runPairedComparison(yINs, pairedMethod, alpha, groupWired, nameOf) {
+		const cols = yINs
+			.filter((id) => id != null && id !== -1)
+			.map((id) => getColumnById(id))
+			.filter(Boolean);
+		if (cols.length !== 2) {
+			return {
+				valid: false,
+				design: 'paired',
+				columnName: 'Paired columns',
+				groups: [],
+				warnings: [],
+				reason: `The paired design needs exactly 2 value columns, one row per subject (found ${cols.length}).`
+			};
+		}
+		const [a, b] = cols.map((c) => c.getData() ?? []);
+		const [nameA, nameB] = cols.map((c) => nameOf(c));
+		const res = pairedMethod === 'wilcoxon' ? wilcoxonSignedRank(a, b) : pairedTTest(a, b, alpha);
+		const warnings = [];
+		if (a.length !== b.length) {
+			warnings.push(
+				`The two columns have different numbers of rows (${a.length} and ${b.length}). Pairs are matched by row, so check that row 1 of each is the same subject.`
+			);
+		}
+		if (groupWired) {
+			warnings.push('The paired design does not use the group column.');
+		}
+		// The two columns as they enter the test (complete pairs only), for the summary.
+		const { x: xs, y: ys } = pairedDifferences(a, b);
+		const groups = [
+			{ name: nameA, values: xs, n: xs.length, mean: mean(xs), sd: sampleStd(xs) },
+			{ name: nameB, values: ys, n: ys.length, mean: mean(ys), sd: sampleStd(ys) }
+		];
+		return {
+			...res,
+			design: 'paired',
+			test: pairedMethod === 'wilcoxon' ? WILCOXON_SIGNED_RANK : PAIRED_T_TEST,
+			columnName: `${nameA} - ${nameB}`,
+			groupCount: 2,
+			nTotal: res.nPairs,
+			groups,
+			warnings
+		};
 	}
 
 	function writeGroupComparisonMetrics(argsIN, result) {
@@ -691,6 +844,21 @@
 		const alpha = Number.isFinite(argsIN.alpha) ? argsIN.alpha : 0.05;
 		const postHocEnabled = argsIN.postHocEnabled !== false;
 
+		// Paired design: two y columns of matched rows, with or without a group column wired.
+		if (argsIN.design === 'paired') {
+			const comp = runPairedComparison(
+				yINs,
+				argsIN.pairedMethod === 'wilcoxon' ? 'wilcoxon' : 'pairedt',
+				alpha,
+				!!groupCol,
+				nameOf
+			);
+			result.warnings.push(...(comp.warnings ?? []));
+			result.comparisons.multiY = comp;
+			writeGroupComparisonMetrics(argsIN, result);
+			return [result, !!comp.valid];
+		}
+
 		// Boxplot-like fallback: with multiple Y columns, allow no group column and
 		// treat each Y column as one group distribution.
 		if ((xIN == null || xIN === -1 || !groupCol) && yINs.length > 1) {
@@ -702,6 +870,16 @@
 				columnName: 'Selected Y columns',
 				...comp
 			};
+			// Two columns with the same number of rows may be the same subjects measured
+			// twice. A hint, not a warning: the independent test is right for separate groups.
+			const wired = yINs
+				.filter((id) => id != null && id !== -1)
+				.map((id) => getColumnById(id))
+				.filter(Boolean);
+			if (wired.length === 2) {
+				const [la, lb] = wired.map((c) => (c.getData() ?? []).length);
+				if (la === lb && la > 1) result.hint = PAIRED_HINT;
+			}
 			writeGroupComparisonMetrics(argsIN, result);
 			return [result, !!comp.valid];
 		}
@@ -835,6 +1013,7 @@
 		saveStaticDataAsCSV
 	} from '$lib/components/plotbits/helpers/save.svelte.js';
 	import { useNodeResultTables } from '$lib/core/nodeResultTables.svelte.js';
+	import { formatNumber, pEquals } from '$lib/utils/formatNumber.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -868,6 +1047,7 @@
 		out += groupCol?.getDataHash ?? '';
 		for (const col of yCols) out += col?.getDataHash ?? '';
 		out += p.args.method ?? 'auto';
+		out += `|${p.args.design ?? 'independent'}|${p.args.pairedMethod ?? 'pairedt'}|`;
 		out += p.args.alpha ?? 0.05;
 		out += p.args.postHocEnabled ? '1' : '0';
 		return out;
@@ -927,17 +1107,42 @@
 	const STAT_READOUT_LABELS = {
 		column: 'Column',
 		test: 'Test',
+		method: 'Method',
 		group_count: 'Group count',
 		n_total: 'N total',
+		n1: 'n1',
+		n2: 'n2',
+		n_pairs: 'Complete pairs',
+		pairs_dropped: 'Rows dropped (missing value)',
 		statistic: 'Statistic',
 		df1: 'df1',
 		df2: 'df2',
 		p_value: 'p-value',
 		effect_size: 'Effect size',
+		difference: 'Mean difference',
+		ci_level: 'CI level',
 		ci_low: 'CI low',
 		ci_high: 'CI high',
 		warnings: 'Warnings'
 	};
+	// Shown inside another line's label (the statistic's symbol, the effect size's name), so
+	// they get no line of their own in the readout. They stay columns of the table and CSV.
+	const STAT_READOUT_HIDDEN = new Set(['statistic_name', 'effect_size_name']);
+
+	/**
+	 * A stats row's label in the readout. The statistic and the effect size are NAMED ("Statistic
+	 * (t)", "Effect size, Cohen's d (pooled SD)"), and a single df is "df", not "df1".
+	 */
+	function statRowLabel(header, headers, row) {
+		const at = (key) => row[headers.indexOf(key)];
+		if (header === 'statistic' && at('statistic_name'))
+			return `Statistic (${at('statistic_name')})`;
+		if (header === 'effect_size' && at('effect_size_name'))
+			return `Effect size, ${at('effect_size_name')}`;
+		if (header === 'df1') return at('df2') == null ? 'df' : 'df1 (between groups)';
+		if (header === 'df2') return 'df2 (within groups)';
+		return formatValueLabel(header);
+	}
 
 	function formatValueLabel(label) {
 		const key = String(label ?? '');
@@ -946,8 +1151,11 @@
 		return text.charAt(0).toUpperCase() + text.slice(1);
 	}
 
-	function formatValueDisplay(value) {
+	// `header` names the value's column: a p-value column (`p_value`, `p_adjusted`, `jb_p`)
+	// uses the app's p rule and never shows as 0.
+	function formatValueDisplay(value, header) {
 		if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+		if (isPValueLabel(header) && Number.isFinite(value)) return formatP(value);
 		// Counts and degrees of freedom are whole numbers: "4", not "4.000".
 		if (Number.isInteger(value)) return String(value);
 		if (Number.isFinite(value)) return Number(value).toPrecision(4);
@@ -955,124 +1163,159 @@
 		return String(value);
 	}
 
+	/** The level of the intervals, 1 - alpha, as a fraction (0.95) and as text ("95%"). */
+	function ciLevel() {
+		const alpha = Number.isFinite(p.args.alpha) ? p.args.alpha : 0.05;
+		return 1 - alpha;
+	}
+	let ciLevelText = $derived(`${Number((ciLevel() * 100).toPrecision(4))}%`);
+
+	const STATS_HEADERS = [
+		'column',
+		'test',
+		'method',
+		'group_count',
+		'n_total',
+		'n1',
+		'n2',
+		'n_pairs',
+		'pairs_dropped',
+		'statistic_name',
+		'statistic',
+		'df1',
+		'df2',
+		'p_value',
+		'effect_size_name',
+		'effect_size',
+		'difference',
+		'ci_level',
+		'ci_low',
+		'ci_high',
+		'warnings'
+	];
+
+	/**
+	 * One row per comparison. Group sizes go in n1 / n2 (a rank test has no degrees of freedom,
+	 * so they are never written under df1 / df2), and the statistic and the effect size carry
+	 * their names.
+	 */
 	function getStatsData() {
-		const headers = [
-			'column',
-			'test',
-			'group_count',
-			'n_total',
-			'statistic',
-			'df1',
-			'df2',
-			'p_value',
-			'effect_size',
-			'ci_low',
-			'ci_high',
-			'warnings'
-		];
+		const headers = STATS_HEADERS;
 		const rows = [];
 		for (const result of Object.values(comparisonData?.comparisons ?? {})) {
 			if (!result?.valid) continue;
-			const warningText = (result.warnings ?? []).join(' | ');
-			if (result.test === 'Welch t-test') {
-				rows.push([
-					result.columnName,
-					result.test,
-					result.groupCount,
-					result.nTotal,
-					result.t,
-					result.df,
-					null,
-					result.pValue,
-					result.cohenD,
-					result.ciLow,
-					result.ciHigh,
-					warningText
-				]);
-			} else if (result.test === 'One-way ANOVA') {
-				rows.push([
-					result.columnName,
-					result.test,
-					result.groupCount,
-					result.nTotal,
-					result.f,
-					result.dfBetween,
-					result.dfWithin,
-					result.pValue,
-					result.etaSquared,
-					null,
-					null,
-					warningText
-				]);
-			} else if (result.test === 'Mann-Whitney U') {
-				rows.push([
-					result.columnName,
-					result.test,
-					result.groupCount,
-					result.nTotal,
-					result.u,
-					result.n1,
-					result.n2,
-					result.pValue,
-					result.rEffect,
-					null,
-					null,
-					warningText
-				]);
-			} else {
-				rows.push([
-					result.columnName,
-					result.test,
-					result.groupCount,
-					result.nTotal,
-					result.h,
-					result.df,
-					null,
-					result.pValue,
-					result.epsilonSquared,
-					null,
-					null,
-					warningText
-				]);
+			const twoGroups = result.groupCount === 2 && result.design !== 'paired';
+			const paired = result.design === 'paired';
+			const hasInterval = Number.isFinite(result.ciLow) && Number.isFinite(result.ciHigh);
+			const byHeader = {
+				column: result.columnName,
+				test: result.test,
+				method: methodLineOf(result),
+				group_count: result.groupCount,
+				n_total: paired ? null : result.nTotal,
+				n1: twoGroups ? result.groups?.[0]?.n : null,
+				n2: twoGroups ? result.groups?.[1]?.n : null,
+				n_pairs: paired ? result.nPairs : null,
+				pairs_dropped: paired ? result.nDropped : null,
+				statistic_name: statisticNameOf(result),
+				statistic: statisticOf(result),
+				df1: result.dfBetween ?? result.df ?? null,
+				df2: result.dfWithin ?? null,
+				p_value: result.pValue,
+				effect_size_name: effectSizeNameOf(result),
+				effect_size: effectSizeOf(result),
+				difference: result.difference ?? null,
+				ci_level: hasInterval ? ciLevel() : null,
+				ci_low: hasInterval ? result.ciLow : null,
+				ci_high: hasInterval ? result.ciHigh : null,
+				warnings: (result.warnings ?? []).join(' | ')
+			};
+			rows.push(headers.map((h) => byHeader[h] ?? null));
+		}
+		return { headers, rows };
+	}
+
+	const POSTHOC_HEADERS = [
+		'column',
+		'family',
+		'group_a',
+		'group_b',
+		'difference',
+		'statistic_name',
+		'statistic',
+		'p_unadjusted',
+		'p_adjusted',
+		'adjustment',
+		'p_method',
+		'significant',
+		'ci_level',
+		'ci_low',
+		'ci_high'
+	];
+
+	/**
+	 * One row per post-hoc pair. Tukey-Kramer: the difference of means (A - B), q, the
+	 * unadjusted p (that pair's pooled-variance t-test), the studentized-range p and the
+	 * simultaneous interval of the difference. Pairwise Mann-Whitney: U, its p and the Holm p.
+	 */
+	function getPostHocData() {
+		const headers = POSTHOC_HEADERS;
+		const rows = [];
+		for (const result of Object.values(comparisonData?.comparisons ?? {})) {
+			const tukey = result?.test === 'One-way ANOVA';
+			for (const pair of result?.postHoc ?? []) {
+				const hasInterval = Number.isFinite(pair.ciLow) && Number.isFinite(pair.ciHigh);
+				const byHeader = {
+					column: result.columnName,
+					family: result.postHocLabel,
+					group_a: pair.groupA,
+					group_b: pair.groupB,
+					difference: pair.diff ?? null,
+					statistic_name: tukey ? 'q' : 'U',
+					statistic: pair.statistic,
+					p_unadjusted: pair.pValue,
+					p_adjusted: pair.pAdjusted,
+					adjustment: tukey ? 'Tukey-Kramer (studentized range)' : 'Holm',
+					p_method: tukey ? null : pMethodLabel(pair.pMethod),
+					significant: pair.significant,
+					// Tukey-Kramer only: simultaneous (1 - alpha) interval for mean A - mean B.
+					ci_level: hasInterval ? ciLevel() : null,
+					ci_low: hasInterval ? pair.ciLow : null,
+					ci_high: hasInterval ? pair.ciHigh : null
+				};
+				rows.push(headers.map((h) => byHeader[h] ?? null));
 			}
 		}
 		return { headers, rows };
 	}
 
-	function getPostHocData() {
-		const headers = [
-			'column',
-			'family',
-			'group_a',
-			'group_b',
-			'difference_or_stat',
-			'test_statistic',
-			'p_raw',
-			'p_adjusted',
-			'significant',
-			'ci_low',
-			'ci_high'
-		];
-		const rows = [];
-		for (const result of Object.values(comparisonData?.comparisons ?? {})) {
-			for (const p of result?.postHoc ?? []) {
-				rows.push([
-					result.columnName,
-					result.postHocLabel,
-					p.groupA,
-					p.groupB,
-					p.diff ?? p.statistic,
-					p.statistic,
-					p.pValue,
-					p.pAdjusted,
-					p.significant,
-					// Tukey-Kramer only: simultaneous (1 - alpha) interval for mean A - mean B.
-					p.ciLow ?? null,
-					p.ciHigh ?? null
-				]);
-			}
-		}
-		return { headers, rows };
+	/** "n = 37 complete pairs (3 rows left out for a missing value)". */
+	function pairsText(res) {
+		const pairs = `n = ${res.nPairs} complete ${res.nPairs === 1 ? 'pair' : 'pairs'}`;
+		if (!(res.nDropped > 0)) return pairs;
+		return `${pairs} (${res.nDropped} ${res.nDropped === 1 ? 'row' : 'rows'} left out for a missing value)`;
+	}
+
+	/** A rank test's p method in words. */
+	function pMethodLabel(pMethod) {
+		return pMethod === 'exact' ? 'exact' : 'normal approximation with continuity correction';
+	}
+
+	/**
+	 * Everything the node reports, as one CSV: the test rows, then the post-hoc pairs and the
+	 * group summary, each under its own title and header line. "Download CSV" used to hold
+	 * the omnibus row only, so the pairwise results never reached a report.
+	 */
+	function getDownloadData() {
+		const stats = getStatsData();
+		const rows = [...stats.rows];
+		const section = (title, data) => {
+			if (!data.rows.length) return;
+			rows.push([], [title], data.headers, ...data.rows);
+		};
+		section('Post-hoc comparisons', getPostHocData());
+		section('Group summary', getGroupSummaryData());
+		return { headers: stats.headers, rows };
 	}
 
 	function getGroupSummaryData() {
@@ -1137,11 +1380,16 @@
 
 	{#if !hideInputs}
 		<div class="control-input-vertical">
-			<ControlInput label="Group column (optional with 2+ Y columns)" associate={false}>
-				<ColumnSelector bind:value={p.args.xIN} />
-			</ControlInput>
+			{#if p.args.design !== 'paired'}
+				<ControlInput label="Group column (optional with 2+ Y columns)" associate={false}>
+					<ColumnSelector bind:value={p.args.xIN} />
+				</ControlInput>
+			{/if}
 
-			<ControlInput label="Values (y)" associate={false}>
+			<ControlInput
+				label={p.args.design === 'paired' ? 'Two matched columns (y)' : 'Values (y)'}
+				associate={false}
+			>
 				<ColumnSelector bind:value={p.args.yIN} multiple={true} excludeColIds={yExcludeIds} />
 			</ControlInput>
 		</div>
@@ -1150,30 +1398,58 @@
 	<!-- Method gets a row to itself: its option names are long, and beside two
 	     other fields in a node's editor panel the select was ~60px wide. -->
 	<div class="control-input-horizontal">
-		<ControlInput label="Method">
-			<select bind:value={p.args.method} onchange={doComparison}>
-				<option value="auto">Auto (2 groups: t-test, 3+ groups: ANOVA)</option>
-				<option value="ttest">Welch t-test (exactly 2 groups)</option>
-				<option value="anova">One-way ANOVA (+ Tukey-Kramer post-hoc)</option>
-				<option value="mannwhitney">Mann-Whitney U (exactly 2 groups)</option>
-				<option value="kruskal">Kruskal-Wallis (+ pairwise Mann-Whitney)</option>
+		<ControlInput label="Design">
+			<select bind:value={p.args.design} onchange={doComparison}>
+				<option value="independent">Independent groups</option>
+				<option value="paired">Paired (matched rows)</option>
 			</select>
 		</ControlInput>
 	</div>
 	<div class="control-input-horizontal">
+		{#if p.args.design === 'paired'}
+			<ControlInput label="Method">
+				<select bind:value={p.args.pairedMethod} onchange={doComparison}>
+					<option value="pairedt">Paired t-test</option>
+					<option value="wilcoxon">Wilcoxon signed-rank</option>
+				</select>
+			</ControlInput>
+		{:else}
+			<ControlInput label="Method">
+				<select bind:value={p.args.method} onchange={doComparison}>
+					<option value="auto">Auto (2 groups: t-test, 3+ groups: ANOVA)</option>
+					<option value="ttest">Welch t-test (exactly 2 groups)</option>
+					<option value="anova">One-way ANOVA (+ Tukey-Kramer post-hoc)</option>
+					<option value="mannwhitney">Mann-Whitney U (exactly 2 groups)</option>
+					<option value="kruskal">Kruskal-Wallis (+ pairwise Mann-Whitney)</option>
+				</select>
+			</ControlInput>
+		{/if}
+	</div>
+	{#if p.args.design === 'paired'}
+		<p class="design-hint">
+			Row 1 of each column is the same subject. The test is on the differences, first column minus
+			second; a row with a missing value in either column is left out.
+		</p>
+	{/if}
+	<div class="control-input-horizontal">
 		<ControlInput label="Alpha">
 			<NumberWithUnits min="0.001" max="0.5" step="0.001" bind:value={p.args.alpha} />
 		</ControlInput>
-		<label
-			class="control-input-checkbox posthoc-toggle"
-			title="Run pairwise post-hoc tests when there are 3+ groups"
-		>
-			<input type="checkbox" bind:checked={p.args.postHocEnabled} />
-			<span class="ci-label">Post-hoc</span>
-		</label>
+		{#if p.args.design !== 'paired'}
+			<label
+				class="control-input-checkbox posthoc-toggle"
+				title="Run pairwise post-hoc tests when there are 3+ groups"
+			>
+				<input type="checkbox" bind:checked={p.args.postHocEnabled} />
+				<span class="ci-label">Post-hoc</span>
+			</label>
+		{/if}
 	</div>
 
 	{#if p.args.valid}
+		{#if comparisonData.hint}
+			<p class="design-hint" data-testid="paired-hint">{comparisonData.hint}</p>
+		{/if}
 		{#if comparisonData.warnings.length > 0}
 			<div class="data-warning" style="margin-top: var(--space-4);">
 				{#each comparisonData.warnings as warning, i (i)}
@@ -1189,10 +1465,12 @@
 					<div class="control-input-horizontal">
 						<div class="control-input">
 							{#each statsTableData.headers as header, idx (idx)}
-								{#if row[idx] != null && row[idx] !== ''}
+								{#if row[idx] != null && row[idx] !== '' && !STAT_READOUT_HIDDEN.has(header)}
 									<p>
-										<strong>{formatValueLabel(header)}:</strong>
-										{formatValueDisplay(row[idx])}
+										<strong>{statRowLabel(header, statsTableData.headers, row)}:</strong>
+										{header === 'ci_level'
+											? `${Number((row[idx] * 100).toPrecision(4))}%`
+											: formatValueDisplay(row[idx], header)}
 									</p>
 								{/if}
 							{/each}
@@ -1215,8 +1493,9 @@
 				</button>
 				<button
 					class="tp-stat-btn"
+					title="The test results, the post-hoc comparisons and the group summary in one file"
 					onclick={() => {
-						const { headers, rows } = getStatsData();
+						const { headers, rows } = getDownloadData();
 						saveStaticDataAsCSV('group_comparison_stats', headers, rows);
 					}}
 				>
@@ -1239,7 +1518,7 @@
 							<p><strong>Min:</strong> {formatValueDisplay(row[5])}</p>
 							<p><strong>Max:</strong> {formatValueDisplay(row[6])}</p>
 							<p><strong>Median:</strong> {formatValueDisplay(row[7])}</p>
-							<p><strong>JB p:</strong> {formatValueDisplay(row[8])}</p>
+							<p><strong>JB p:</strong> {formatValueDisplay(row[8], 'jb_p')}</p>
 						</div>
 					</div>
 				{/each}
@@ -1265,22 +1544,40 @@
 				<summary class="tp-output-summary">Post-hoc comparisons</summary>
 				{#if postHocTableData.rows.length > 0}
 					{#each getPreviewRows(postHocTableData.rows, postHocPreviewStart) as row, i (i)}
+						{@const cell = (key) => row[postHocTableData.headers.indexOf(key)]}
 						<div class="control-input-horizontal">
 							<div class="control-input">
 								<p>
-									<strong>{formatValueDisplay(row[0])}:</strong>
-									{formatValueDisplay(row[2])} vs {formatValueDisplay(row[3])}
+									<strong>{formatValueDisplay(cell('column'))}:</strong>
+									{formatValueDisplay(cell('group_a'))} vs {formatValueDisplay(cell('group_b'))}
 								</p>
-								<p><strong>Family:</strong> {formatValueDisplay(row[1])}</p>
-								<p><strong>Difference/Stat:</strong> {formatValueDisplay(row[4])}</p>
-								<p><strong>Test statistic:</strong> {formatValueDisplay(row[5])}</p>
-								<p><strong>p raw:</strong> {formatValueDisplay(row[6])}</p>
-								<p><strong>p adjusted:</strong> {formatValueDisplay(row[7])}</p>
-								<p><strong>Significant:</strong> {formatValueDisplay(row[8])}</p>
-								{#if row[9] != null}
+								<p><strong>Family:</strong> {formatValueDisplay(cell('family'))}</p>
+								{#if cell('difference') != null}
 									<p>
-										<strong>Simultaneous CI:</strong>
-										[{formatValueDisplay(row[9])}, {formatValueDisplay(row[10])}]
+										<strong>Difference of means (A - B):</strong>
+										{formatValueDisplay(cell('difference'))}
+									</p>
+								{/if}
+								<p>
+									<strong>Statistic ({cell('statistic_name')}):</strong>
+									{formatValueDisplay(cell('statistic'))}
+								</p>
+								<p>
+									<strong>p (unadjusted):</strong>
+									{formatValueDisplay(cell('p_unadjusted'), 'p_unadjusted')}
+								</p>
+								<p>
+									<strong>p ({cell('adjustment')} adjusted):</strong>
+									{formatValueDisplay(cell('p_adjusted'), 'p_adjusted')}
+								</p>
+								{#if cell('p_method')}
+									<p><strong>p method:</strong> {cell('p_method')}</p>
+								{/if}
+								<p><strong>Significant:</strong> {formatValueDisplay(cell('significant'))}</p>
+								{#if cell('ci_low') != null}
+									<p>
+										<strong>{ciLevelText} simultaneous CI of the difference:</strong>
+										[{formatValueDisplay(cell('ci_low'))}, {formatValueDisplay(cell('ci_high'))}]
 									</p>
 								{/if}
 							</div>
@@ -1319,6 +1616,10 @@
 				style="margin-top: var(--space-4); border: 1px solid var(--stroke2); padding: var(--space-4); border-radius: 0.375rem;"
 			>
 				<p><strong>{res.columnName || 'Column ' + yId}</strong></p>
+				{#if res.valid}
+					<!-- What was computed, in words a methods sentence can use. -->
+					<p class="method-line" data-testid="method-line">{methodLineOf(res)}</p>
+				{/if}
 				{#if !res.valid}
 					<p>{res.reason || 'Not enough valid grouped data.'}</p>
 				{:else if res.test === 'Welch t-test'}
@@ -1331,7 +1632,7 @@
 							getter={() => res.t}
 							{...storedValueNames('groupcmp_ttest_t', yId)}
 							source="GroupComparison"
-						/>, p = <span class="num">{res.pValue.toPrecision(4)}</span><StoreValueButton
+						/>, p <span class="num">{pEquals(res.pValue)}</span><StoreValueButton
 							label="p-value"
 							getter={() => res.pValue}
 							{...storedValueNames('groupcmp_ttest_p', yId)}
@@ -1341,40 +1642,97 @@
 					<p>
 						Mean difference ({res.groups[0].name} - {res.groups[1].name}) =
 						<span class="num">{res.difference.toFixed(4)}</span>
-						(95% CI <span class="num">{res.ciLow.toFixed(4)}</span> to
+						({ciLevelText} CI <span class="num">{res.ciLow.toFixed(4)}</span> to
 						<span class="num">{res.ciHigh.toFixed(4)}</span>)
 					</p>
+					<p>
+						{effectSizeNameOf(res)} =
+						<span class="num">{Number.isFinite(res.cohenD) ? res.cohenD.toFixed(4) : 'NaN'}</span>
+					</p>
+				{:else if res.test === PAIRED_T_TEST}
+					<p>
+						{res.test}: t(<span class="num">{res.df}</span>) =
+						<span class="num">{Number.isFinite(res.t) ? res.t.toFixed(4) : String(res.t)}</span
+						><StoreValueButton
+							label="t-stat"
+							getter={() => res.t}
+							{...storedValueNames('groupcmp_paired_t', yId)}
+							source="GroupComparison"
+						/>, p <span class="num">{pEquals(res.pValue, { sig: 4 })}</span><StoreValueButton
+							label="p-value"
+							getter={() => res.pValue}
+							{...storedValueNames('groupcmp_paired_p', yId)}
+							source="GroupComparison"
+						/>
+					</p>
+					<p>
+						Mean difference ({res.groups[0].name} - {res.groups[1].name}) =
+						<span class="num">{res.difference.toFixed(4)}</span>
+						({ciLevelText} CI <span class="num">{res.ciLow.toFixed(4)}</span> to
+						<span class="num">{res.ciHigh.toFixed(4)}</span>)
+					</p>
+					<p>
+						{effectSizeNameOf(res)} =
+						<span class="num">{Number.isFinite(res.dz) ? res.dz.toFixed(4) : 'NaN'}</span>
+					</p>
+					<p>{pairsText(res)}</p>
+				{:else if res.test === WILCOXON_SIGNED_RANK}
+					<p>
+						{res.test}: V = <span class="num">{formatNumber(res.v)}</span><StoreValueButton
+							label="V"
+							getter={() => res.v}
+							{...storedValueNames('groupcmp_wilcoxon_v', yId)}
+							source="GroupComparison"
+						/>, z = <span class="num">{res.z.toFixed(3)}</span>, p
+						<span class="num">{pEquals(res.pValue, { sig: 4 })}</span><StoreValueButton
+							label="p-value"
+							getter={() => res.pValue}
+							{...storedValueNames('groupcmp_wilcoxon_p', yId)}
+							source="GroupComparison"
+						/>
+						({res.pMethod === 'exact' ? 'exact' : 'normal approximation'})
+					</p>
+					<p>
+						V is the sum of the ranks of the positive differences ({res.groups[0].name} - {res
+							.groups[1].name}); median difference =
+						<span class="num">{formatNumber(res.medianDifference)}</span>
+					</p>
+					<p>
+						{effectSizeNameOf(res)} =
+						<span class="num">{res.rankBiserial.toFixed(4)}</span>
+					</p>
+					<p>{pairsText(res)}</p>
 				{:else if res.test === 'One-way ANOVA'}
 					<p>
 						{res.test}: F({res.dfBetween}, {res.dfWithin}) =
-						<span class="num">{res.f.toFixed(4)}</span>, p =
-						<span class="num">{res.pValue.toPrecision(4)}</span>
+						<span class="num">{res.f.toFixed(4)}</span>, p
+						<span class="num">{pEquals(res.pValue)}</span>
 					</p>
 					<p>
-						Eta squared = <span class="num"
+						Effect size, {effectSizeNameOf(res)} =
+						<span class="num"
 							>{Number.isFinite(res.etaSquared) ? res.etaSquared.toFixed(4) : 'NaN'}</span
 						>
 					</p>
 				{:else if res.test === 'Mann-Whitney U'}
 					<p>
 						{res.test}: U = <span class="num">{res.u.toFixed(3)}</span>, z =
-						<span class="num">{res.z.toFixed(3)}</span>, p =
-						<span class="num">{res.pValue.toPrecision(4)}</span>{res.pMethod === 'exact'
-							? ' (exact)'
-							: ''}
+						<span class="num">{res.z.toFixed(3)}</span>, p
+						<span class="num">{pEquals(res.pValue)}</span>
+						({res.pMethod === 'exact' ? 'exact' : 'normal approximation'})
 					</p>
 					<p>
-						Effect size r = <span class="num"
-							>{Number.isFinite(res.rEffect) ? res.rEffect.toFixed(4) : 'NaN'}</span
-						>
+						Effect size, {effectSizeNameOf(res)} =
+						<span class="num">{Number.isFinite(res.rEffect) ? res.rEffect.toFixed(4) : 'NaN'}</span>
 					</p>
 				{:else}
 					<p>
-						{res.test}: H({res.df}) = <span class="num">{res.h.toFixed(4)}</span>, p =
-						<span class="num">{res.pValue.toPrecision(4)}</span>
+						{res.test}: H({res.df}) = <span class="num">{res.h.toFixed(4)}</span>, p
+						<span class="num">{pEquals(res.pValue)}</span>
 					</p>
 					<p>
-						Epsilon squared = <span class="num"
+						Effect size, {effectSizeNameOf(res)} =
+						<span class="num"
 							>{Number.isFinite(res.epsilonSquared) ? res.epsilonSquared.toFixed(4) : 'NaN'}</span
 						>
 					</p>
@@ -1390,16 +1748,24 @@
 
 				{#if (res.postHoc?.length ?? 0) > 0}
 					<p style="margin-top: 0.35rem;"><strong>{res.postHocLabel}</strong></p>
+					{@const tukey = res.test === 'One-way ANOVA'}
 					{#each res.postHoc as pair (pair.groupA + '\u0000' + pair.groupB)}
 						{@const n = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : 'NaN')}
-						{@const pr = (v) => (Number.isFinite(v) ? v.toPrecision(4) : 'NaN')}
+						{@const pr = (v) => pEquals(v, { missing: 'NaN' })}
 						<p>
-							<strong>{pair.groupA}</strong> vs <strong>{pair.groupB}</strong>: stat =
-							<span class="num">{n(pair.statistic, 4)}</span>, p =
-							<span class="num">{pr(pair.pValue)}</span>, p adj =
-							<span class="num">{pr(pair.pAdjusted)}</span>{#if Number.isFinite(pair.ciLow)}, CI =
-								<span class="num">[{pair.ciLow.toFixed(4)},</span>
-								<span class="num">{pair.ciHigh.toFixed(4)}]</span>{/if}, significant = {pair.significant
+							<strong>{pair.groupA}</strong> vs <strong>{pair.groupB}</strong>:
+							{#if tukey}difference (A - B) =
+								<span class="num">{n(pair.diff, 4)}</span>{Number.isFinite(pair.ciLow)
+									? ` (${ciLevelText} simultaneous CI ${pair.ciLow.toFixed(4)} to ${pair.ciHigh.toFixed(4)})`
+									: ''},
+							{/if}
+							{tukey ? 'q' : 'U'} =
+							<span class="num">{n(pair.statistic, 4)}</span>, unadjusted p
+							<span class="num">{pr(pair.pValue)}</span>{tukey
+								? ''
+								: ` (${pMethodLabel(pair.pMethod)})`},
+							{tukey ? 'Tukey-adjusted' : 'Holm-adjusted'} p
+							<span class="num">{pr(pair.pAdjusted)}</span>, significant = {pair.significant
 								? 'Yes'
 								: 'No'}
 						</p>
@@ -1407,7 +1773,7 @@
 				{/if}
 
 				{#if (res.groups?.length ?? 0) > 0}
-					{#each res.groups as g (g.name)}
+					{#each res.groups as g, gi (gi)}
 						<p>
 							<strong>{g.name}</strong>: n = <span class="num">{g.n}</span>, mean =
 							<span class="num">{Number.isFinite(g.mean) ? g.mean.toFixed(4) : 'NaN'}</span>, sd =
@@ -1417,6 +1783,11 @@
 				{/if}
 			</div>
 		{/each}
+	{:else if p.args.design === 'paired'}
+		<p>
+			{comparisonData?.comparisons?.multiY?.reason ??
+				'Select two numeric Y columns, one row per subject.'}
+		</p>
 	{:else}
 		<p>Select a grouping column and one or more numeric Y columns.</p>
 	{/if}
@@ -1460,6 +1831,16 @@
 	.result-card {
 		font-size: var(--font-xs);
 		line-height: 1.2;
+	}
+
+	.design-hint {
+		margin: var(--space-2) 0 var(--space-3);
+		font-size: var(--font-xs);
+		color: var(--color-text-muted);
+	}
+
+	.method-line {
+		color: var(--color-text-muted);
 	}
 
 	.result-card p {

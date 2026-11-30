@@ -8,6 +8,7 @@
 // ROB-11: a fit that threw left the spinner up forever over the previous result, and the
 // claimed memo hash meant the same inputs were never retried.
 /* global $state */
+import { formatP } from '$lib/utils/formatNumber.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
@@ -112,8 +113,8 @@ describe('Fit waveform model panel: permutation p', () => {
 			{ ...perm, permutationStatistic: 'rSquared' }
 		);
 		expect(expected.pValue).toBeGreaterThan(0.05);
-		expect(container.textContent).toContain(`Perm p-value: ${expected.pValue.toFixed(4)}`);
-		expect(container.textContent).not.toContain('Perm p-value: 0.0100');
+		expect(container.textContent).toContain(`Perm p-value: ${formatP(expected.pValue)}`);
+		expect(container.textContent).not.toContain('Perm p-value: 0.01 ');
 		expect(container.textContent).toMatch(/99 permutations \(single values shuffled\)/);
 	});
 });

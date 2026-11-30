@@ -206,14 +206,15 @@
 	/**
 	 * Start instant of an AWD recording, from its header date + time lines.
 	 *
-	 * The header time is 24-hour wall clock as written by the device, so "12:00"
-	 * is midday. It is anchored in UTC — the app's default display zone — rather
-	 * than the machine's local zone; building it locally stored a midday start as
-	 * the previous midnight in UTC, so the column read 00:00 for anyone east of
-	 * Greenwich.
+	 * The header time is wall clock as written by the device: 24-hour ("12:00" is midday,
+	 * "16:22:05") or 12-hour with AM / PM ("09:38:00 AM"); see parseAwdStartTime. It is
+	 * anchored in UTC (the app's default display zone) rather than the machine's local zone;
+	 * building it locally stored a midday start as the previous midnight in UTC, so the column
+	 * read 00:00 for anyone east of Greenwich.
 	 *
 	 * Returns a dayjs (UTC) instance, or null if the date line is unusable.
-	 * An unusable TIME line degrades to midnight of that date.
+	 * An unusable TIME line degrades to midnight of that date; awdTocsv then warns in the
+	 * preview (awdStartWarning), because a silent midnight shifts every time in the record.
 	 */
 	export function awdStartInstant(dateStr, timeStr) {
 		const date = String(dateStr ?? '').trim();
@@ -221,14 +222,9 @@
 		if (!day.isValid()) day = dayjs.utc(date, 'DD-MMM-YY', 'en', true);
 		if (!day.isValid()) return null;
 
-		const m = String(timeStr ?? '')
-			.trim()
-			.match(/^(\d{1,2}):(\d{2})$/);
-		if (!m) return day.startOf('day');
-		const hh = Number(m[1]);
-		const mm = Number(m[2]);
-		if (hh > 23 || mm > 59) return day.startOf('day');
-		return day.hour(hh).minute(mm).second(0).millisecond(0);
+		const time = parseAwdStartTime(timeStr);
+		if (!time) return day.startOf('day');
+		return day.hour(time.hour).minute(time.minute).second(time.second).millisecond(0);
 	}
 
 	export function splitAwdMarker(field) {
@@ -241,7 +237,7 @@
 	}
 	import { binOnSharedGrid } from '$lib/components/plotbits/helpers/wrangleData.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
-	import { awdEpochSeconds } from '$lib/utils/awdInterval.js';
+	import { awdEpochSeconds, parseAwdStartTime, awdStartWarning } from '$lib/utils/awdInterval.js';
 	import { fetchAppAsset, describeAssetError } from '$lib/start/offline.js';
 	import {
 		deriveLabelsFromNames,
@@ -309,6 +305,8 @@
 	let awaitingLoad = $state(false);
 	let awdMeta = $state(null); // { startMs, stepMs, count } for AWD time compression
 	let awdMarkerCount = 0; // event-marker ("M") epochs seen in the last AWD parse
+	// Why the AWD start date or time could not be read ('' when both were): shown in the preview.
+	let awdHeaderWarning = $state('');
 	let enspireMultiplatePayload = $state(null);
 	let dataUrl = $state('');
 	let isUrlMode = $state(false);
@@ -1517,6 +1515,7 @@
 		specialRecognised = false;
 		loadProgress = { stage: '', detail: '' };
 		awdMeta = null;
+		awdHeaderWarning = '';
 		enspireMultiplatePayload = null;
 		totalRowCount = 0;
 		binUserEnabled = null;
@@ -1969,6 +1968,7 @@
 			unknownFallback,
 			errorInfile,
 			emptyFileReason,
+			awdHeaderWarning: targetKind === 'awd' ? awdHeaderWarning : '',
 			raggedRows,
 			raggedByFile: raggedByFile.map((r) => ({ ...r })),
 			importReady,
@@ -2328,7 +2328,9 @@
 				if (isAWD) {
 					// AWD rows are read by position, not against a header row.
 					raggedRows = 0;
-					const lineCount = text.split(/\r\n|\r|\n/).length;
+					// The line break that ends the last row is not one more (empty) row: a file
+					// of 300 readings said "301 rows to import".
+					const lineCount = text.replace(/[\r\n]+$/, '').split(/\r\n|\r|\n/).length;
 					totalRowCount = Math.max(0, lineCount - 7); // AWD has 7-line header
 				} else {
 					const counted = countTextRows(text, {
@@ -3571,6 +3573,7 @@
 		// Line 6: SEX (ignored)
 		// Line 7+: Activity , Light  (comma-separated data), optionally with a
 		//          trailing "M" marking a participant event-button press.
+		awdHeaderWarning = '';
 		if (data.length < 8) return data;
 
 		awdMarkerCount = 0;
@@ -3590,15 +3593,18 @@
 			);
 		}
 
-		// Start instant from the header date + 24-hour time, anchored in UTC (the
-		// app's display zone) so "12:00" reads as midday everywhere.
+		// Start instant from the header date + time, anchored in UTC (the app's display zone) so
+		// "12:00" reads as midday everywhere. A line that cannot be read is never a silent
+		// midnight: the preview shows awdHeaderWarning, and the import repeats it as a toast.
 		let startDT = awdStartInstant(dateStr, timeStr);
-		if (!startDT) {
-			console.warn('Invalid AWD start date:', dateStr);
-			startDT = dayjs.utc().startOf('day');
-		} else if (!/^(\d{1,2}):(\d{2})$/.test(timeStr)) {
-			console.warn('Invalid AWD start time:', timeStr);
-		}
+		awdHeaderWarning = awdStartWarning({
+			dateStr,
+			timeStr,
+			dateOk: startDT != null,
+			timeOk: parseAwdStartTime(timeStr) != null
+		});
+		if (!startDT) startDT = dayjs.utc().startOf('day');
+		if (awdHeaderWarning && !awaitingPreview) addNotification(awdHeaderWarning, 'warning');
 
 		const dataRows = data.slice(7);
 		if (dataRows.length === 0) return data;
@@ -4147,6 +4153,14 @@
 								<p class="import-error-detail">{emptyFileReason}</p>
 							</div>
 						{:else}
+							{#if awdHeaderWarning && targetKind === 'awd'}
+								<!-- An AWD start date or time that could not be read is never a silent
+								     midnight (review 2026-11-30): say what was assumed, before the import. -->
+								<div class="import-warning" role="alert" data-testid="import-awd-start-warning">
+									<p class="import-warning-title">Check the start of this recording</p>
+									<p class="import-warning-detail">{awdHeaderWarning}</p>
+								</div>
+							{/if}
 							{#if raggedByFile.some((r) => r.count > 0)}
 								<!-- Several files: one line per file that has any, in the same note. -->
 								<div class="import-note" data-testid="import-ragged-note">
@@ -5352,6 +5366,26 @@
 	}
 	/* ─────────────────────────────────────────────────────────────────────────── */
 
+	/* A problem that does not stop the import but changes what it means (an AWD start time
+	   that could not be read). Wraps inside the dialog. */
+	.import-warning {
+		margin: 0.5em 0;
+		padding: 0.5em 0.75em;
+		border: 1px solid var(--color-warning);
+		border-radius: var(--radius-sm);
+		background: var(--color-warning-bg);
+		color: var(--color-warning-text);
+		font-size: var(--font-sm);
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	.import-warning-title {
+		margin: 0 0 0.25em 0;
+		font-weight: 600;
+	}
+	.import-warning-detail {
+		margin: 0;
+	}
 	.binning-panel {
 		margin: 0.5em 0;
 		padding: 0.5em 0.75em;

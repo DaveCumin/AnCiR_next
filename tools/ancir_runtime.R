@@ -1771,6 +1771,130 @@ chi_squared_short_record_warning <- function(length, period_max, hours = TRUE, p
          " (at least ", CHI_SQUARED_MIN_CYCLES, " cycles).")
 }
 
+# Input sanity warnings (utils/inputSanityWarnings.js): the same texts the app shows on the
+# Rhythmicity Analysis node (review 2026-11-30). A short record: under 3 cycles of the reported
+# period the period is indicative, under 7 approximate (the thresholds and the simulation
+# behind them are in the JS file). The wrong kind of column: a text column is refused, a time
+# column on y is warned about. Printed with node_warning; nothing computed changes.
+SHORT_RECORD_INDICATIVE_CYCLES <- 3
+SHORT_RECORD_RELIABLE_CYCLES <- 7
+cycles_in_record <- function(length, period) {
+  L <- if (is.null(length)) NaN else .js_number(length)
+  P <- if (is.null(period)) NaN else .js_number(period)
+  if (!(is.finite(L) && is.finite(P) && L > 0 && P > 0)) return(NaN)
+  L / P
+}
+short_record_level <- function(cycles) {
+  if (!(is.numeric(cycles) && length(cycles) == 1 && is.finite(cycles) && cycles > 0)) return("")
+  shown <- as.numeric(sprintf("%.1f", cycles))  # judged as printed (one decimal), as in the app
+  if (shown < SHORT_RECORD_INDICATIVE_CYCLES) return("indicative")
+  if (shown < SHORT_RECORD_RELIABLE_CYCLES) return("approximate")
+  ""
+}
+short_record_warning <- function(length, period, hours = TRUE, period_label = "peak period",
+                                 has_p = FALSE, no_peak = FALSE) {
+  cycles <- cycles_in_record(length, period)
+  level <- short_record_level(cycles)
+  if (!nzchar(level) || (no_peak && level != "indicative")) return("")
+  c1 <- .num_text(cycles, 1)
+  n_cycles <- paste(c1, if (c1 == "1") "cycle" else "cycles")
+  label <- if (no_peak) "longest period tested" else period_label
+  at <- paste0("the ", label, " (", .num_text(.js_number(period), 1), if (hours) " h" else "", ")")
+  have <- if (hours) {
+    d <- .num_text(.js_number(length) / 24, 1)
+    paste0(d, if (d == "1") " day" else " days", " of data")
+  } else "this record"
+  verb <- if (hours) "is" else "holds"
+  need <- paste0("Record at least ", SHORT_RECORD_RELIABLE_CYCLES,
+                 " cycles for a period you can report.")
+  if (no_peak) {
+    return(paste0("Short recording: ", have, " ", verb, " only ", n_cycles, " of ", at,
+                  ". With fewer than ", SHORT_RECORD_INDICATIVE_CYCLES,
+                  " cycles, finding no peak does not show there is no rhythm. ", need))
+  }
+  if (level == "indicative") {
+    return(paste0("Short recording: ", have, " ", verb, " only ", n_cycles, " of ", at,
+                  ". With fewer than ", SHORT_RECORD_INDICATIVE_CYCLES,
+                  " cycles the period should be read as indicative, not quantitative",
+                  if (has_p) ", and a small p-value does not make it accurate" else "", ". ",
+                  need))
+  }
+  paste0("Short recording: ", have, " ", verb, " ", n_cycles, " of ", at,
+         ". Treat the period as approximate: estimates settle at about ",
+         SHORT_RECORD_RELIABLE_CYCLES, " cycles or more.")
+}
+# RhythmicityAnalysis.svelte periodogramShortRecordNote: Chi-squared has its own warning from
+# 3 to 7 cycles, so only the under-3-cycles step is added to it.
+periodogram_short_record_note <- function(length, peak_period, method, hours = TRUE,
+                                          has_p = FALSE) {
+  if (identical(method, "Chi-squared") &&
+      short_record_level(cycles_in_record(length, peak_period)) != "indicative") return("")
+  short_record_warning(length, peak_period, hours = hours, has_p = has_p)
+}
+# inputSanityWarnings.js periodRangeTested / peakAtRangeEdgeWarning: the note for a peak at the
+# first or last period searched (the true peak may lie outside the range), or "".
+period_range_tested <- function(periods) {
+  v <- suppressWarnings(as.numeric(unlist(periods)))
+  v <- v[is.finite(v)]
+  if (!length(v)) return(c(NaN, NaN))
+  c(min(v), max(v))
+}
+peak_at_range_edge_warning <- function(period, lo, hi, hours = TRUE) {
+  for (v in list(period, lo, hi)) {
+    if (!(is.numeric(v) && length(v) == 1 && is.finite(v))) return("")
+  }
+  if (!(hi > lo)) return("")
+  tol <- 1e-9 * max(1, abs(hi))
+  if (!(period <= lo + tol) && !(period >= hi - tol)) return("")
+  u <- if (hours) " h" else ""
+  paste0("The peak (", .num_text(period, 2), u, ") is at the edge of the period range searched (",
+         .num_text(lo, 2), " to ", .num_text(hi, 2), u,
+         "), so the true peak may lie outside it. Widen the range.")
+}
+column_kind <- function(col) {
+  type <- if (is.null(col)) NULL else col$type
+  if (identical(type, "time")) return("time")
+  if (identical(type, "category")) return("text")
+  if (identical(type, "number") || identical(type, "bin")) return("number")
+  "none"
+}
+input_kind_problems <- function(x_col, y_col, x_port = "x", y_port = "y") {
+  x_kind <- column_kind(x_col); y_kind <- column_kind(y_col)
+  given <- function(col) if (is.null(col) || is.null(col$name)) "" else as.character(col$name)
+  x_given <- given(x_col); y_given <- given(y_col)
+  x_name <- if (nzchar(x_given)) x_given else "The x column"
+  y_name <- if (nzchar(y_given)) y_given else "The y column"
+  if (x_kind == "text" && y_kind == "text") {
+    short <- if (nzchar(x_given) && identical(x_given, y_given))
+      paste0(x_name, " is a text column, so there are no numbers to analyse.")
+    else paste0(x_name, " and ", y_name, " are text columns, so there are no numbers to analyse.")
+    return(list(refusal = paste0(short, " Connect a time column to ", x_port,
+                                 " and a number column to ", y_port, "."),
+                warnings = character(0), short = short))
+  }
+  if (y_kind == "text") {
+    short <- paste0(y_name, " is a text column, so there are no numbers to analyse.")
+    return(list(refusal = paste0(short, " Connect a number column to ", y_port, "."),
+                warnings = character(0), short = short))
+  }
+  if (x_kind == "text") {
+    short <- paste0(x_name, " is a text column, so it cannot be the time axis.")
+    return(list(refusal = paste0(short, " Connect a time column (or a number column) to ",
+                                 x_port, "."),
+                warnings = character(0), short = short))
+  }
+  if (y_kind == "time") {
+    short <- paste0(y_name, " is a time column. Did you mean to connect it to ", x_port, "?")
+    tail <- paste0("As wired, the clock times are being analysed as if they were ",
+                   "measurements, so the numbers here are not a result.")
+    rest <- if (x_kind == "number")
+      paste0(" ", x_name, " looks like the measurements: connect it to ", y_port, ". ", tail)
+    else paste0(" ", y_port, " needs the measurements (a number column). ", tail)
+    return(list(refusal = "", warnings = paste0(short, rest), short = short))
+  }
+  list(refusal = "", warnings = character(0), short = "")
+}
+
 # utils/time/dstCountWarnings.js: what a zoned column's repeated and skipped hours
 # say (a clean in-order repeat says nothing: that is what a DST-following logger writes).
 .FIXED_OFFSET_ADVICE <- "This logger may not follow daylight saving: try a fixed offset."
@@ -3448,7 +3572,8 @@ cohens_w <- function(statistic, n) {
 # wired columns are read per `dataFormat`: "groups" (the DEFAULT, also for sessions saved
 # without it) treats each column as one independent group's outcomes; "paired"
 # cross-tabulates them row by row. Like the app, a result it cannot compute (too few
-# categories, an NA p-value) is VALID but writes nothing.
+# categories, counts that are not counts, a table Fisher's test cannot take, an NA p-value)
+# is VALID and BLANKS the ports (one NaN each).
 tp_chisquared <- function(args, env) {
   x_in <- if (is.null(args$xIN)) -1 else args$xIN
   y_in <- args$yIN
@@ -3459,8 +3584,15 @@ tp_chisquared <- function(args, env) {
   data_format <- if (is.null(args$dataFormat)) "groups" else args$dataFormat
   correction <- !identical(args$correction, FALSE)
   is_ref <- function(id) !is.null(id) && id != -1 && !is.null(env$cols[[as.character(id)]])
+  # ChiSquared.svelte clearChiOutputs: every refusal blanks every port (one NaN each), so
+  # none keeps a number from an earlier run.
+  blank <- function() {
+    .write_result_rows(args, env, list(statistic = NaN, pvalue = NaN, df = NaN,
+                                       effectSize = NaN, ciLow = NaN, ciHigh = NaN))
+    TRUE
+  }
   write <- function(stat, p, df, effect, ci_low = NA_real_, ci_high = NA_real_) {
-    if (is.null(p) || is.na(p)) return(TRUE)  # the app gates the write on the p-value
+    if (is.null(p) || is.na(p)) return(blank())  # the app gates the write on the p-value
     .write_result_rows(args, env, list(statistic = stat, pvalue = p, df = df,
                                        effectSize = effect, ciLow = ci_low, ciHigh = ci_high))
     TRUE
@@ -3470,20 +3602,35 @@ tp_chisquared <- function(args, env) {
     if (!is_ref(x_in) || !is_ref(y_in)) return(FALSE)
     rc <- env$cols[[as.character(x_in)]]; cc <- env$cols[[as.character(y_in)]]
     a <- col_data(rc, env$cols, env$raw_data); b <- col_data(cc, env$cols, env$raw_data)
+    # ChiSquared.svelte pairedLookingGroups (utils/chisquare.js disjointCategories): read as
+    # one column per group, two columns that each hold at least two values and share none are
+    # two VARIABLES of the same subjects; the groups table is block-diagonal and its
+    # chi-squared (n x (k - 1)) means nothing. Refused, and the ports are blanked (one NaN
+    # each) so they never carry that number.
+    if (identical(data_format, "groups")) {
+      vals <- function(v) {
+        v <- unlist(v, use.names = FALSE)
+        unique(js_string(v[!is_missing_category(v)]))
+      }
+      va <- vals(a); vb <- vals(b)
+      if (length(va) >= 2 && length(vb) >= 2 && !length(intersect(va, vb))) {
+        return(blank())
+      }
+    }
     built <- if (identical(data_format, "groups"))
       groups_to_table(list(a, b), c(if (is.null(rc$name)) "Group 1" else rc$name,
                                     if (is.null(cc$name)) "Group 2" else cc$name))
       else contingency_table(a, b)
     tab <- built$table
     if (identical(test_type, "fisher")) {
-      if (!(nrow(tab) == 2 && ncol(tab) == 2)) return(TRUE)
+      if (!(nrow(tab) == 2 && ncol(tab) == 2)) return(blank())
       alt <- if (is.null(args$alternative)) "two-sided" else args$alternative
       fx <- fisher_exact_full(tab, alt)
-      if (is.null(fx)) return(TRUE)
+      if (is.null(fx)) return(blank())
       return(write(NA_real_, fx$pvalue, NA_real_, fx$conditionalOddsRatio, fx$ciLow, fx$ciHigh))
     }
     if (length(built$rowLabels) < 2 || length(built$colLabels) < 2 || sum(tab) <= 0) {
-      return(TRUE)
+      return(blank())
     }
     res <- chi_square_independence_effects(tab, correction)
     return(write(res$statistic, res$pvalue, res$df, res$cramersV))
@@ -3493,7 +3640,7 @@ tp_chisquared <- function(args, env) {
   # counts and anything else as categories (tabulated by first appearance), tested against a
   # uniform expectation; "counts" / "categories" force one reading (STAT-13). Missing cells
   # (NULL/NA, blank, NaN) are dropped first, and counts must be non-negative whole numbers,
-  # else nothing is written (ChiSquared.svelte countsProblem).
+  # else the ports are blanked (ChiSquared.svelte countsProblem).
   if (!is_ref(x_in)) return(FALSE)
   raw <- unlist(col_data(env$cols[[as.character(x_in)]], env$cols, env$raw_data),
                 use.names = FALSE)
@@ -3505,13 +3652,13 @@ tp_chisquared <- function(args, env) {
   as_counts <- identical(gof_input, "counts") ||
     (identical(gof_input, "auto") && length(present) > 0 && all(is.finite(nums)))
   if (as_counts && (!all(is.finite(nums)) || any(nums < 0) || any(nums != floor(nums)))) {
-    return(TRUE)
+    return(blank())
   }
   observed <- if (as_counts) nums else {
     keys <- js_string(present)
     as.numeric(table(factor(keys, levels = unique(keys))))
   }
-  if (length(observed) < 2) return(TRUE)
+  if (length(observed) < 2) return(blank())
   res <- chi_square_goodness_of_fit(observed)
   write(res$statistic, res$pvalue, res$df, cohens_w(res$statistic, sum(observed)))
 }
@@ -3889,22 +4036,26 @@ circular_mean <- function(angles_rad) {
   list(meanAngle = ma, R = sqrt(C * C + S * S), n = n, C = C, S = S)
 }
 
-# Rayleigh test of uniformity, with the second-order p-value expansion of circular::rayleigh.test
-# and astropy.stats.rayleightest (both use it only for n < 50; here at every n, as the app).
-# Not Zar (1999) eq. 27.4, which is exp(sqrt(1 + 4n + 4(n^2 - (n R)^2)) - (1 + 2n)).
+# Upper-tail p of Rayleigh's z (circular.js rayleighPValue): Zar (1999) eq. 27.4 (Greenwood and
+# Durand 1955; as CircStat circ_rtest and pingouin circ_rayleigh),
+# p = exp(sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n)) with Rn^2 = n z, in the equal form that does
+# not cancel at large n. Always in (0, 1]; the second-order series used before (the one in
+# circular::rayleigh.test) went negative for a tight small sample and was clamped to p = 0.
+rayleigh_p_value <- function(n, z) {
+  if (!is.finite(n) || !(n > 0) || !is.finite(z)) return(NA_real_)
+  m <- 1 + 2 * n
+  root <- sqrt(max(0, m * m - 4 * n * z))
+  min(1, exp((-4 * n * z) / (root + m)))
+}
+
+# Rayleigh test of uniformity; p from rayleigh_p_value (Zar 1999, eq. 27.4).
 rayleigh_test <- function(angles_rad) {
   cm <- circular_mean(angles_rad)
   n <- cm$n
   if (!n) return(list(n = 0, R = NA_real_, meanAngle = NA_real_, z = NA_real_, pValue = NA_real_))
   R <- cm$R
   z <- n * R * R
-  inner <- (1 + (2 * z - z * z) / (4 * n)
-            - (24 * z - 132 * z * z + 76 * z^3 - 9 * z^4) / (288 * n * n))
-  p <- exp(-z) * inner
-  # The expansion can overshoot outside its useful range; fall back to the leading term and
-  # clamp, exactly as the JS and Python do, so a p-value is never negative or above 1.
-  if (!is.finite(p)) p <- exp(-z)
-  p <- min(1, max(0, p))
+  p <- rayleigh_p_value(n, z)
   list(n = n, R = R, meanAngle = cm$meanAngle, z = z, pValue = p)
 }
 
@@ -4023,11 +4174,7 @@ weighted_rayleigh <- function(angles_rad, weights) {
   }
   n_eff <- (W * W) / sum_sq
   z <- n_eff * R * R
-  inner <- (1 + (2 * z - z * z) / (4 * n_eff)
-            - (24 * z - 132 * z * z + 76 * z^3 - 9 * z^4) / (288 * n_eff * n_eff))
-  p <- exp(-z) * inner
-  if (!is.finite(p)) p <- exp(-z)
-  p <- min(1, max(0, p))
+  p <- rayleigh_p_value(n_eff, z)
   list(n = n, nEff = n_eff, R = R, meanAngle = cm$meanAngle, z = z, pValue = p, W = W)
 }
 
@@ -6216,6 +6363,15 @@ tp_rhythmicityanalysis <- function(args, env) {
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
+    # The wrong kind of column (inputSanityWarnings.js): a text column is refused (the app
+    # computes and writes nothing for that y and says why on the node); a time column on y is
+    # computed as before, with the app's warning.
+    kind <- input_kind_problems(env$cols[[as.character(x_in)]], env$cols[[yk]])
+    if (nzchar(kind$refusal)) {
+      node_warning("Rhythmicity Analysis", paste0("No result: ", kind$refusal))
+      next
+    }
+    for (text in kind$warnings) node_warning("Rhythmicity Analysis", text)
     y <- col_data(env$cols[[yk]], env$cols, env$raw_data)
 
     if (identical(analysis, "periodogram")) {
@@ -6267,6 +6423,26 @@ tp_rhythmicityanalysis <- function(args, env) {
       if (i > 0) {
         st <- list(peak_period = pg$x[i], peak_power = pg$y[i])
         if (!identical(args$pgMethod, "Enright")) st$peak_pvalue <- .peak_familywise_p(pg, i)
+      }
+      # The app's short-record note under the series (not beside a time column on y, whose
+      # peak means nothing; not for a flat y, which has its own note in the app).
+      if (!length(kind$warnings)) {
+        ok <- !vapply(as.list(t), .js_invalid, logical(1)) &
+              !vapply(as.list(y), .js_invalid, logical(1))
+        len <- chi_squared_record_length(t[ok])
+        hours <- identical(env$cols[[as.character(x_in)]]$type, "time")
+        if (i > 0) {
+          node_warning("Rhythmicity Analysis", periodogram_short_record_note(
+            len, st$peak_period, if (is.null(args$pgMethod)) "Lomb-Scargle" else args$pgMethod,
+            hours = hours,
+            has_p = !is.null(st$peak_pvalue) && is.finite(st$peak_pvalue)))
+          rng <- period_range_tested(pg$x)
+          node_warning("Rhythmicity Analysis", peak_at_range_edge_warning(
+            st$peak_period, rng[1], rng[2], hours = hours))
+        } else if (length(unique(unlist(y[ok]))) > 1) {
+          node_warning("Rhythmicity Analysis", short_record_warning(
+            len, args$periodMax, hours = hours, no_peak = TRUE))
+        }
       }
     } else if (identical(analysis, "fft")) {
       pk <- if (length(f$frequencies)) fft_peak(f) else NULL
@@ -6784,6 +6960,128 @@ gc_one_way_anova <- function(groups) {
 # 'auto' picks by GROUP COUNT, not by a normality test: two groups get a t-test, more get
 # ANOVA. An explicitly requested method that does not suit the group count returns NULL
 # rather than silently falling back to one that does.
+# ---- Paired tests (utils/pairedTests.js; Python paired_t_test, wilcoxon_signed_rank): the
+# Compare groups node's "paired" design. Two columns of matched rows; the difference is first
+# minus second; a pair with a missing value in either column is dropped. Written out rather
+# than calling t.test / wilcox.test so the result carries the same fields as the app (d_z, the
+# rank-biserial r, the counts); the JS tests pin the numbers to those two R functions.
+WILCOXON_EXACT_MAX_N <- 50  # wilcox.test: exact p for fewer than 50 non-zero differences
+
+paired_differences <- function(a, b) {
+  a <- as.list(a); b <- as.list(b)
+  rows <- max(length(a), length(b))
+  xs <- numeric(0); ys <- numeric(0)
+  for (i in seq_len(rows)) {
+    av <- if (i <= length(a)) a[[i]] else NULL
+    bv <- if (i <= length(b)) b[[i]] else NULL
+    if (.js_invalid(av) || .js_invalid(bv)) next
+    xs <- c(xs, .js_number(av)); ys <- c(ys, .js_number(bv))
+  }
+  list(x = xs, y = ys, diffs = xs - ys, nPairs = length(xs), nDropped = rows - length(xs))
+}
+
+paired_t_test <- function(a, b, alpha = 0.05) {
+  pd <- paired_differences(a, b)
+  d <- pd$diffs; n <- pd$nPairs
+  if (n < 2) {
+    return(list(valid = FALSE, nPairs = n, nDropped = pd$nDropped, reason = sprintf(
+      "A paired t-test needs at least 2 complete pairs (found %d).", n)))
+  }
+  mean_diff <- sum(d) / n
+  sd_diff <- sqrt(sum((d - mean_diff)^2) / (n - 1))
+  se <- sd_diff / sqrt(n)
+  if (!is.finite(mean_diff) || !is.finite(se)) {
+    return(list(valid = FALSE, nPairs = n, nDropped = pd$nDropped, t = NaN, pValue = NaN,
+                reason = paste0("The test statistic could not be computed: a column contains ",
+                                "a non-finite value.")))
+  }
+  df <- n - 1
+  t <- if (se == 0) { if (mean_diff == 0) 0 else sign(mean_diff) * Inf } else mean_diff / se
+  p_value <- if (is.finite(t)) gc_p_upper_from_f(t * t, 1, df) else 0
+  half <- qt(1 - alpha / 2, df) * se
+  list(valid = TRUE, t = t, df = df, pValue = p_value, difference = mean_diff,
+       sdDiff = sd_diff, seDiff = se, ciLow = mean_diff - half, ciHigh = mean_diff + half,
+       dz = if (sd_diff > 0) mean_diff / sd_diff else NaN,
+       nPairs = n, nDropped = pd$nDropped)
+}
+
+# 2 P(V <= min(V, M - V)), at most 1, from the count of subsets of 1..n with each sum (the same
+# passes as the JS and Python; psignrank gives the same number).
+wilcoxon_signed_rank_exact_p <- function(v, n) {
+  if (n < 1 || n >= 53) return(NaN)
+  total <- n * (n + 1) / 2
+  if (!(v >= 0 && v <= total)) return(NaN)
+  lo <- min(v, total - v)
+  k <- round(lo)
+  if (abs(lo - k) > 1e-7) return(NaN)
+  counts <- numeric(k + 1); counts[1] <- 1
+  for (i in seq_len(n)) {
+    if (k >= i) for (j in k:i) counts[j + 1] <- counts[j + 1] + counts[j - i + 1]
+  }
+  min(1, 2 * sum(counts) / 2^n)
+}
+
+wilcoxon_signed_rank <- function(a, b) {
+  pd <- paired_differences(a, b)
+  d <- pd$diffs
+  if (pd$nPairs < 1) {
+    return(list(valid = FALSE, nPairs = pd$nPairs, nDropped = pd$nDropped, reason =
+      "The Wilcoxon signed-rank test needs at least 1 complete pair (found 0)."))
+  }
+  if (any(!is.finite(d))) {
+    return(list(valid = FALSE, nPairs = pd$nPairs, nDropped = pd$nDropped, v = NaN, pValue = NaN,
+                reason = paste0("The test statistic could not be computed: a column contains ",
+                                "a non-finite value.")))
+  }
+  nz <- d[d != 0]
+  n_zeros <- length(d) - length(nz)
+  n <- length(nz)
+  if (n == 0) {
+    return(list(valid = FALSE, nPairs = pd$nPairs, nDropped = pd$nDropped, nZeros = n_zeros,
+                reason = "Every difference is zero, so there is nothing to rank."))
+  }
+  rt <- gc_rank_with_ties(abs(nz))
+  v <- sum(rt$ranks[nz > 0])
+  total <- n * (n + 1) / 2
+  has_ties <- length(rt$tieCounts) > 0
+  sigma <- sqrt(n * (n + 1) * (2 * n + 1) / 24 - sum(rt$tieCounts^3 - rt$tieCounts) / 48)
+  centred <- v - total / 2
+  z <- if (sigma > 0) (centred - sign(centred) * 0.5) / sigma else 0
+  p_method <- if (n < WILCOXON_EXACT_MAX_N && !has_ties && n_zeros == 0) "exact" else "asymptotic"
+  p <- if (p_method == "exact") wilcoxon_signed_rank_exact_p(v, n)
+       else pchisq(z * z, 1, lower.tail = FALSE)
+  list(valid = TRUE, v = v, vMinus = total - v, z = z, pValue = p, pMethod = p_method,
+       rankBiserial = 2 * v / total - 1, medianDifference = stats::median(d),
+       nPairs = pd$nPairs, nDropped = pd$nDropped, nUsed = n, nZeros = n_zeros,
+       hasTies = has_ties)
+}
+
+# GroupComparison.svelte runPairedComparison: exactly two y columns of matched rows.
+gc_run_paired <- function(y_ins, paired_method, alpha, env) {
+  wired <- Filter(Negate(is.null), lapply(y_ins, function(y) {
+    if (is.null(y) || y == -1) NULL else env$cols[[as.character(y)]]
+  }))
+  if (length(wired) != 2) {
+    return(list(valid = FALSE, design = "paired", columnName = "Paired columns", reason = sprintf(
+      "The paired design needs exactly 2 value columns, one row per subject (found %d).",
+      length(wired))))
+  }
+  a <- col_data(wired[[1]], env$cols, env$raw_data)
+  b <- col_data(wired[[2]], env$cols, env$raw_data)
+  res <- if (identical(paired_method, "wilcoxon")) wilcoxon_signed_rank(a, b)
+         else paired_t_test(a, b, alpha)
+  pd <- paired_differences(a, b)
+  nm <- function(c1, i) if (is.null(c1$name)) as.character(y_ins[[i]]) else c1$name
+  grp <- function(name, v) list(name = name, values = v, n = length(v), mean = gc_mean(v),
+                                sd = gc_sample_std(v))
+  c(res, list(design = "paired",
+              test = if (identical(paired_method, "wilcoxon")) "Wilcoxon signed-rank"
+                     else "Paired t-test",
+              columnName = paste(nm(wired[[1]], 1), "-", nm(wired[[2]], 2)),
+              groupCount = 2, nTotal = res$nPairs,
+              groups = list(grp(nm(wired[[1]], 1), pd$x), grp(nm(wired[[2]], 2), pd$y))))
+}
+
 gc_resolve_method <- function(requested, groups_count) {
   if (identical(requested, "ttest")) return(if (groups_count == 2) "ttest" else NULL)
   if (identical(requested, "anova")) return(if (groups_count >= 2) "anova" else NULL)
@@ -6945,6 +7243,13 @@ compute_group_comparison <- function(args, env) {
   # `argsIN.postHocEnabled !== false`: only an explicit false turns the post-hoc off.
   post_hoc <- !identical(args$postHocEnabled, FALSE)
 
+  # Paired design: two y columns of matched rows (the group column is not used).
+  if (identical(args$design, "paired")) {
+    comp <- gc_run_paired(y_ins, if (identical(args$pairedMethod, "wilcoxon")) "wilcoxon"
+                                 else "pairedt", alpha, env)
+    return(list(result = list(multiY = comp), anyValid = isTRUE(comp$valid)))
+  }
+
   # Boxplot-like fallback: several Y columns and NO group column means each column IS a group.
   if (is.null(group_col) && length(y_ins) > 1) {
     groups <- lapply(y_ins, function(y) {
@@ -6977,17 +7282,17 @@ compute_group_comparison <- function(args, env) {
 
 # GroupComparison.svelte writeGroupComparisonMetrics (Python: _gc_write_metrics): the scalar
 # metric ports, one value per y input in yIN order (one in the no-group multi-Y mode): the
-# test's statistic (t / F / U / H), its p and the effect size that belongs with that test.
+# test's statistic (t / F / U / H / V), its p and the effect size that belongs with that test.
 .gc_write_metrics <- function(args, env, result) {
   ids <- c(out_id(args, "statistic"), out_id(args, "pvalue"), out_id(args, "effectSize"))
   if (all(ids == -1)) return(invisible(NULL))
   num1 <- function(v) if (is.numeric(v) && length(v) == 1) as.numeric(v) else NULL
   statistic_of <- function(c) {
-    for (k in c("t", "f", "u", "h")) if (!is.null(c[[k]])) return(as.numeric(c[[k]]))
+    for (k in c("t", "f", "u", "h", "v")) if (!is.null(c[[k]])) return(as.numeric(c[[k]]))
     NaN
   }
   effect_of <- function(c) {
-    for (k in c("cohenD", "etaSquared", "rEffect", "epsilonSquared")) {
+    for (k in c("cohenD", "etaSquared", "rEffect", "epsilonSquared", "dz", "rankBiserial")) {
       v <- num1(c[[k]])
       if (!is.null(v) && is.finite(v)) return(v)
     }

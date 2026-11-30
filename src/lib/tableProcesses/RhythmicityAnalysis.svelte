@@ -13,6 +13,17 @@
 	import { periodogramPeakIndex, peakFamilywiseP } from '$lib/utils/periodogramPeak.js';
 	import { computeAutocorrelation, findAutocorrelationPeak } from '$lib/utils/correlogram.js';
 	import { chiSquaredShortRecordWarning, recordLength } from '$lib/utils/chiSquaredShortRecord.js';
+	import {
+		inputKindProblems,
+		columnKind,
+		emptyInputProblem,
+		shortRecordWarning,
+		peakAtRangeEdgeWarning,
+		periodRangeTested,
+		shortRecordLevel,
+		cyclesInRecord
+	} from '$lib/utils/inputSanityWarnings.js';
+	import { displayNameOf } from '$lib/core/columnLabels.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'periodogram.compute' on the main thread so sync fallback works.
@@ -149,7 +160,24 @@
 		return [];
 	}
 
-	async function runAnalysis(tt, yy, args, { hours = true } = {}) {
+	/**
+	 * The short-record warning under a periodogram's peak (utils/inputSanityWarnings.js): the
+	 * record holds fewer than 3 (indicative) or 7 (approximate) cycles of the peak period.
+	 * Chi-squared already warns from 3 to 7 cycles (chiSquaredShortRecordWarning), so only the
+	 * under-3-cycles step is added to it. The Periodogram plot applies the same rule.
+	 */
+	export function periodogramShortRecordNote({ length, peakPeriod, method, hours, hasP }) {
+		if (
+			method === 'Chi-squared' &&
+			shortRecordLevel(cyclesInRecord(length, peakPeriod)) !== 'indicative'
+		)
+			return '';
+		return shortRecordWarning({ length, period: peakPeriod, hours, hasP });
+	}
+
+	const NO_KIND_PROBLEM = Object.freeze({ refusal: '', warnings: [], short: '' });
+
+	async function runAnalysis(tt, yy, args, { hours = true, flat = false } = {}) {
 		const outputs = {};
 		const stats = {};
 		for (const k of getOutputKeys(args)) outputs[k] = [];
@@ -189,11 +217,39 @@
 			// positive power anywhere (flat or all-zero data) is no rhythm: NaN, not the first
 			// trial period (ROB-13; MovingAnalysis used to report 18 h on off-wrist windows).
 			const bestIdx = periodogramPeakIndex(res);
-			if (bestIdx < 0) return { outputs, stats, notice };
+			if (bestIdx < 0) {
+				// No peak on a record under 3 cycles of the longest period tested is not "no rhythm".
+				const shortNote = flat
+					? ''
+					: shortRecordWarning({
+							length: recordLength(tt),
+							period: args.periodMax,
+							hours,
+							noPeak: true
+						});
+				return { outputs, stats, notice, shortNote };
+			}
 			stats.peak_period = res.x[bestIdx];
 			stats.peak_power = res.y[bestIdx];
 			if ('peak_pvalue' in stats) stats.peak_pvalue = peakFamilywiseP(res, bestIdx);
-			return { outputs, stats, notice };
+			return {
+				outputs,
+				stats,
+				notice,
+				shortNote: periodogramShortRecordNote({
+					length: recordLength(tt),
+					peakPeriod: stats.peak_period,
+					method: args.pgMethod ?? 'Lomb-Scargle',
+					hours,
+					hasP: Number.isFinite(stats.peak_pvalue)
+				}),
+				// A peak at the first or last period tested may only be the edge of a rise.
+				edgeNote: peakAtRangeEdgeWarning({
+					period: stats.peak_period,
+					...periodRangeTested(res.x),
+					hours
+				})
+			};
 		}
 
 		if (args.analysis === 'fft') {
@@ -253,12 +309,31 @@
 		const outputKeys = getOutputKeys(argsIN);
 		const statKeys = getStatKeys(argsIN);
 		const y_results = {};
+		// Why a wired y has NO result (a text column, no rows with numbers): shown on the node
+		// instead of a blank Output section. Keyed by y id; each value is a list of sentences.
+		const y_notes = {};
 		let anyValid = false;
 
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
 			if (!yCol) continue;
+			// The wrong KIND of column (utils/inputSanityWarnings.js): text is refused before
+			// anything is computed; a time column on y is computed as before, with a warning.
+			// The names are looked up only when there is something to say: a display name costs
+			// a pass over the session, and a node with many y columns must stay linear in them
+			// (mcp/test/guard.scaling.test.js).
+			const suspect = columnKind(tCol) === 'text' || ['text', 'time'].includes(columnKind(yCol));
+			const kind = suspect
+				? inputKindProblems({
+						x: { type: tCol.type, name: displayNameOf(tCol) },
+						y: { type: yCol.type, name: displayNameOf(yCol) }
+					})
+				: NO_KIND_PROBLEM;
+			if (kind.refusal) {
+				y_notes[yId] = [kind.refusal];
+				continue;
+			}
 			const yData = yCol.getData();
 
 			const tt = [];
@@ -270,12 +345,27 @@
 				tt.push(ti);
 				yy.push(yi);
 			}
-			if (tt.length < 3) continue;
+			let empty = emptyInputProblem({ x: tt, y: yy });
+			// Only a flat y is named in its sentence.
+			if (empty.kind === 'flat')
+				empty = emptyInputProblem({ x: tt, y: yy, yName: displayNameOf(yCol) });
+			if (tt.length < 3) {
+				y_notes[yId] = [...kind.warnings, empty.text];
+				continue;
+			}
 
-			const { outputs, stats, notice } = await runAnalysis(tt, yy, argsIN, {
-				hours: tCol.type === 'time'
+			const { outputs, stats, notice, shortNote, edgeNote } = await runAnalysis(tt, yy, argsIN, {
+				hours: tCol.type === 'time',
+				flat: empty.kind === 'flat'
 			});
-			y_results[yId] = { outputs, stats, notice: notice ?? '' };
+			// `warnings`: the input-kind warning, a flat y, the short-record note and the
+			// peak-at-the-edge note, in that order. A time column on y makes the peak meaningless, so its record length is not
+			// discussed.
+			const warnings = [...kind.warnings];
+			if (empty.kind === 'flat') warnings.push(empty.text);
+			if (shortNote && kind.warnings.length === 0) warnings.push(shortNote);
+			if (edgeNote && kind.warnings.length === 0) warnings.push(edgeNote);
+			y_results[yId] = { outputs, stats, notice: notice ?? '', warnings };
 			if (outputKeys.some((k) => (outputs[k]?.length ?? 0) > 0)) anyValid = true;
 		}
 
@@ -345,12 +435,28 @@
 			}
 		}
 
-		return [{ y_results, outputKeys, statKeys }, anyValid];
+		// Everything the node says about its inputs and results, for the badge on the canvas
+		// node (tp.warnings): each y's notice (a short chi-squared record, an FFT gap), its
+		// warnings, and why a y has no result. Named by y when there are several.
+		const warnings = [];
+		for (const yId of yINs) {
+			const lines = [
+				...(y_results[yId]?.notice ? [y_results[yId].notice] : []),
+				...(y_results[yId]?.warnings ?? []),
+				...(y_notes[yId] ?? []).map((n) => `No result: ${n}`)
+			];
+			if (lines.length === 0) continue;
+			const name = yINs.length > 1 ? `${displayNameOf(getColumnById(yId)) || yId}: ` : '';
+			for (const line of lines) warnings.push(name + line);
+		}
+
+		return [{ y_results, y_notes, outputKeys, statKeys, warnings }, anyValid];
 	}
 </script>
 
 <script>
 	// @ts-nocheck
+	import { formatP, isPValueLabel } from '$lib/utils/formatNumber.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import ColumnComponent from '$lib/core/Column.svelte';
 	import StoreValueButton from '$lib/components/inputs/StoreValueButton.svelte';
@@ -453,6 +559,9 @@
 	});
 	function restore(cached) {
 		result = cached;
+		// The memo carries the warnings the compute produced; the badge on the canvas node
+		// must come back with the panel (the compute effect will not fire to re-set it).
+		p.warnings = cached?.warnings ?? [];
 	}
 	// Every mounted instance follows the shared result: with the node expanded on
 	// the canvas AND selected in the control panel there are two, and only the
@@ -499,11 +608,15 @@
 			() => untrack(() => rhythmicityanalysis(p.args)),
 			([data, valid]) => {
 				result = data;
+				// On the canvas node too (CompactNode / TableProcessNode read tp.warnings):
+				// derived from THIS compute, never saved, so it cannot go stale.
+				p.warnings = data?.warnings ?? [];
 				p.args.valid = valid;
 			},
 			() => {
 				// Nothing stale may survive a failure: not the panel, not the output columns.
 				result = undefined;
+				p.warnings = [];
 				p.args.valid = false;
 				clearOutputColumns(p.args.out);
 			}
@@ -729,8 +842,22 @@
 		mounted = true;
 	});
 
-	function formatStat(v) {
+	// The wired y inputs that produced no result, with why (rhythmicityanalysis y_notes).
+	let noResultNotes = $derived.by(() =>
+		(p.args.yIN ?? [])
+			.filter((yId) => (result?.y_notes?.[yId]?.length ?? 0) > 0)
+			.map((yId) => ({
+				yId,
+				name: displayNameById(Number(yId), String(yId)),
+				notes: result.y_notes[yId]
+			}))
+	);
+
+	// A p-value (peak_pvalue) uses the app's p rule and never shows as 0; other statistics
+	// keep three decimals (utils/formatNumber.js).
+	function formatStat(v, key) {
 		if (v == null || !Number.isFinite(v)) return '—';
+		if (isPValueLabel(key)) return formatP(v);
 		const a = Math.abs(v);
 		if (a !== 0 && (a < 0.01 || a >= 1e4)) return v.toExponential(3);
 		return v.toFixed(3);
@@ -916,7 +1043,7 @@
 								<div class="tp-stats">
 									{#each currentStatKeys as k (k)}
 										<p>
-											{k}: {formatStat(yResult.stats[k])}
+											{k}: {formatStat(yResult.stats[k], k)}
 											{#if Number.isFinite(yResult.stats[k])}
 												<StoreValueButton
 													label={k}
@@ -932,9 +1059,26 @@
 							{#if yResult?.notice}
 								<p class="tp-notice">{yResult.notice}</p>
 							{/if}
+							{#each yResult?.warnings ?? [] as warning, wi (wi)}
+								<p class="tp-notice" data-testid="rhythmicity-warning">{warning}</p>
+							{/each}
+							{#each result?.y_notes?.[yId] ?? [] as note, ni (ni)}
+								<p class="tp-notice" data-testid="rhythmicity-no-result">No result: {note}</p>
+							{/each}
 						</div>
 					{/each}
 				</div>
+			{:else if noResultNotes.length > 0}
+				<!-- Nothing could be computed, and the node says why (a text column, no rows with
+				     numbers) instead of asking for columns that are already wired. -->
+				{#each noResultNotes as n (n.yId)}
+					<div class="tp-output-block">
+						<p><strong>{n.name}</strong></p>
+						{#each n.notes as note, ni (ni)}
+							<p class="tp-notice" data-testid="rhythmicity-no-result">No result: {note}</p>
+						{/each}
+					</div>
+				{/each}
 			{:else}
 				<p>Select X and Y columns to run the analysis.</p>
 			{/if}
@@ -983,6 +1127,8 @@
 		border-radius: var(--radius-sm);
 		padding: var(--space-1) var(--space-2);
 		margin: var(--space-1) 0 0;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
 	}
 	.tp-stats {
 		margin-top: var(--space-2);

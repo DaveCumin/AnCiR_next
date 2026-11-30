@@ -125,9 +125,31 @@ function tpViz(tp) {
 	}
 
 	// GroupComparison: category x + value y → boxplot with pairwise sig bars.
+	// Paired design: the two matched columns against each other, one point per subject (the
+	// second column on y, the first on x). Not the boxplot: it would hide the pairing, and its
+	// significance bars run an independent-samples test, the wrong one for paired rows.
 	if (tp.name === 'GroupComparison') {
 		const x = tp.args?.xIN;
 		const y = yINs[0];
+		if (tp.args?.design === 'paired') {
+			const [a, b] = yINs.filter(isRef);
+			if (yINs.filter(isRef).length === 2) {
+				return {
+					type: 'scatterplot',
+					title: `${nodeTitle(tp)}: paired values`,
+					series: [
+						{
+							x: a,
+							y: b,
+							label: `${colName(b)} vs ${colName(a)}`,
+							kind: 'points',
+							colour: RAW_COLOUR
+						}
+					]
+				};
+			}
+			return tableFallback(tp, yINs);
+		}
 		if (isRef(x) && isRef(y)) {
 			return {
 				type: 'boxplot',

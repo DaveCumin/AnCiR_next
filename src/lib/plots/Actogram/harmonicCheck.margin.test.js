@@ -170,7 +170,9 @@ describe('tauReadout tooltip explains the margin', () => {
 		expect(t.disagree).toBe(false);
 		expect(t.note).toMatch(/more power at 12\.00 h \(τ\/2\)/);
 		expect(t.note).toMatch(/keeps the slope/);
-		expect(t.note).toMatch(/two halves of each τ cycle differ significantly \(p < 0\.001\)/);
+		expect(t.note).toMatch(
+			/two halves of each τ cycle differ significantly \(p = \d(\.\d+)?e-\d+\)/
+		);
 	});
 	it('when the check switches, the note gives the test that allowed it', () => {
 		const r = mulberry(8);

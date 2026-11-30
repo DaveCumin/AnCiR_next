@@ -158,7 +158,7 @@
 		return { perY, anyValid, yINs };
 	}
 
-	// Smallest n at which the Rayleigh p-value's series approximation is
+	// Smallest n at which the Rayleigh p-value's approximation (Zar 1999, eq. 27.4) is
 	// considered dependable. Zar (1999, ch. 27) and Batschelet (1981) both put the
 	// usable range at roughly n >= 8-10 and refer smaller samples to published
 	// critical values. Below it the node still computes — refusing would be worse,
@@ -188,7 +188,7 @@
 			.map(([yId, r]) => `${displayNameById(Number(yId), yId, namer)} (n = ${r.n})`)
 			.join(', ');
 		warnings.push(
-			`Small sample: ${describe}. The Rayleigh p-value uses a series approximation recommended for n ≥ ${RAYLEIGH_MIN_N} (Zar 1999); below that, published critical values are the correct reference.`
+			`Small sample: ${describe}. The Rayleigh p-value uses an approximation recommended for n ≥ ${RAYLEIGH_MIN_N} (Zar 1999); below that, published critical values are the correct reference.`
 		);
 		if (small.some(([, r]) => Number.isFinite(r.pValue) && r.pValue >= 0.05)) {
 			warnings.push(
@@ -283,6 +283,7 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import StoreValueButton from '$lib/components/inputs/StoreValueButton.svelte';
 	import { storedValueNames } from '$lib/core/storedValueNames.js';
+	import { formatP, pEquals, exactNumberText } from '$lib/utils/formatNumber.js';
 	import { provideStoredValueOwner } from '$lib/core/storedValueClaims.js';
 	import { getColumnById as getColumnByIdLocal } from '$lib/core/Column.svelte';
 	import { syncMetricOutColumns } from '$lib/tableProcesses/metricOutputs.js';
@@ -498,7 +499,7 @@
 							</td>
 							<td>{fmt(r.z, 2)}</td>
 							<td>
-								{Number.isFinite(r.pValue) ? r.pValue.toPrecision(3) : '—'}
+								<span title={exactNumberText(r.pValue)}>{formatP(r.pValue)}</span>
 								<StoreValueButton
 									label="p"
 									getter={() => r.pValue}
@@ -561,7 +562,7 @@
 					/></span
 				>
 				<span class="ww-stat"
-					>p = {Number.isFinite(ww.pValue) ? ww.pValue.toPrecision(4) : '—'}<StoreValueButton
+					>p {pEquals(ww.pValue)}<StoreValueButton
 						label="p-value"
 						getter={() => ww.pValue}
 						defaultName="watson_williams_p"

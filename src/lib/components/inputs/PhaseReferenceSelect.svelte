@@ -15,6 +15,10 @@
 	 *  - xIsTime: whether the node's x column is a time column
 	 *  - xCol: the node's x column, whose clock zone the hint names (core/columnTimeZone.js)
 	 *  - onchange: called after the value changes
+	 *  - owner: the table process the control belongs to. A NEW node follows its x (clock
+	 *      time on a time column; tableProcesses/phaseReferenceAuto.svelte.js) until the
+	 *      user picks a reference here; that pick and the end of the following are then one
+	 *      undo step.
 	 *  - numericOrigin: what hour 0 is when x is a plain number column. The fit
 	 *      nodes model the x values as given, so their phases are measured from
 	 *      x = 0; the folding nodes (NPCRA, Average Profile) measure from the first
@@ -28,11 +32,13 @@
 	} from '$lib/utils/phaseReference.js';
 	import { columnClock } from '$lib/core/columnTimeZone.js';
 	import { zoneLabel } from '$lib/utils/time/zones.js';
+	import { takeOverPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	let {
 		value = $bindable(),
 		xIsTime = false,
 		xCol = null,
+		owner = null,
 		onchange = () => {},
 		numericOrigin = 'x = 0'
 	} = $props();
@@ -48,7 +54,9 @@
 		<select
 			value={value ?? PHASE_REFERENCE_START}
 			onchange={(e) => {
-				value = e.currentTarget.value;
+				const next = e.currentTarget.value;
+				if (owner?.args?.phaseReferenceAuto) takeOverPhaseReference(owner, next);
+				else value = next;
 				onchange();
 			}}
 			title="What hour 0 means for this node's phase outputs"

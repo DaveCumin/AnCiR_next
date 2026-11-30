@@ -11,6 +11,14 @@
 		FREE_PERIOD_DEFAULTS
 	} from '$lib/utils/cosinor.js';
 	import { periodRangeWarnings } from '$lib/utils/periodRangeWarnings.js';
+	// Short-record and wrong-column wording shared with the Periodogram and Rhythmicity
+	// Analysis (review 2026-11-30, items 4 and 5).
+	import {
+		inputKindProblems,
+		shortRecordWarning,
+		columnKind,
+		recordLength
+	} from '$lib/utils/inputSanityWarnings.js';
 	import {
 		periodUnitForColumn,
 		periodInputProps,
@@ -47,6 +55,7 @@
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { applyPhaseReference, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import {
 		resolveOutputX,
@@ -192,7 +201,8 @@
 		outputShapingArgs: ['useFixedPeriod', 'Ncurves'],
 		defaults,
 		// Only a new node's period range follows its x (periodRangeAuto.svelte.js).
-		newNodeArgs: newPeriodRangeArgs,
+		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
+		newNodeArgs: withNewPhaseReference(newPeriodRangeArgs),
 		func: cosinor,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'cosinorx',
@@ -386,7 +396,10 @@
 				label: seriesLabel(yCol, yId)
 			});
 			if (tooFew) {
-				result.validityWarnings.push(tooFew);
+				// A text column has no numbers at all: the wrong-column warning (cosinor(),
+				// utils/inputSanityWarnings.js) says so and names the fix, which "0 rows" does not.
+				const text = columnKind(tCol) === 'text' || columnKind(yCol) === 'text';
+				if (!text) result.validityWarnings.push(tooFew);
 				continue;
 			}
 
@@ -762,6 +775,19 @@
 	}
 
 	/**
+	 * The longest finite period among one series' fitted cosine curves, or NaN: the curve the
+	 * record holds the fewest cycles of decides whether the record is long enough.
+	 */
+	function longestFittedPeriod(yr) {
+		let best = NaN;
+		for (const c of yr?.fittedData?.parameters?.cosines ?? []) {
+			const period = c?.frequency ? (2 * Math.PI) / c.frequency : NaN;
+			if (Number.isFinite(period) && period > 0 && !(period <= best)) best = period;
+		}
+		return best;
+	}
+
+	/**
 	 * The sampling warnings. A fixed period is judged on `fixedPeriod`, over the whole x. A
 	 * free period has no fixed number to judge: each series is judged on the period its fit
 	 * found (the shortest of its curves) over the rows it was fitted on, and a series with no
@@ -795,6 +821,16 @@
 				if (own.finite.length < 2) continue;
 				const name = nameOf ? nameOf(yId) : displayNameById(Number(yId), yId);
 				const label = fitted.length > 1 ? ` for "${name}"` : '';
+				// A period FOUND from a few cycles is indicative (under 3) or approximate (under
+				// 7): the shared short-record warning, counted at the fitted period (review
+				// 2026-11-30, item 4). The fixed-period branch above has its own.
+				const short = shortRecordWarning({
+					length: recordLength(yr.t),
+					period: longestFittedPeriod(yr),
+					hours: unit === PERIOD_UNIT_HOURS,
+					periodLabel: 'fitted period'
+				});
+				if (short) warnings.push(short.replace(/^Short recording:/, `Short recording${label}:`));
 				const sparse = sparseSamplingWarning(own.finite.length, own.span, period, 1, unit, label);
 				if (sparse) warnings.push(sparse);
 			}
@@ -833,7 +869,25 @@
 			result: yr?.fittedData ?? null,
 			t: yr?.t
 		}));
+		// A column of the wrong kind on a port (a time column on y, text anywhere), naming the
+		// fix. A text column leaves nothing to fit, so there is no result beside the message.
+		const described = (col, id) => (col ? { type: col.type, name: nameOf(id) } : null);
+		const wrongInputs = [];
+		for (const yId of normalizeYInputs(argsIN.yIN)) {
+			const yCol = yId != null && yId !== -1 ? getColumnById(yId) : null;
+			if (!xCol || !yCol) continue;
+			const { refusal, warnings } = inputKindProblems({
+				x: described(xCol, argsIN.xIN),
+				y: described(yCol, yId)
+			});
+			for (const w of [refusal, ...warnings]) {
+				if (w && !wrongInputs.includes(w)) wrongInputs.push(w);
+			}
+		}
+		// Kept on their own too: the panel shows them above the numbers they make meaningless.
+		result.inputWarnings = wrongInputs;
 		result.warnings = [
+			...wrongInputs,
 			...checkFitResultsFinite(fitEntries, 'The cosinor fit'),
 			...(argsIN.useFixedPeriod
 				? []
@@ -994,6 +1048,7 @@
 
 <script>
 	// @ts-nocheck
+	import { formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { RESIDUAL_SE } from '$lib/core/outputLabels.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import OutputXControl from '$lib/components/inputs/OutputXControl.svelte';
@@ -1023,6 +1078,8 @@
 	import { createComputeRunner, computeErrorMessage } from '$lib/core/asyncCompute.js';
 	import ErrorBox from '$lib/components/reusables/ErrorBox.svelte';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { clockHHMM, formatClockHours } from '$lib/utils/clockTimeFormat.js';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -1075,6 +1132,8 @@
 
 	// for reactivity -----------
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	let outputX_col = $derived.by(() => {
 		const id = outputXColumnId(p.args);
 		return id >= 0 ? getColumnById(id) : null;
@@ -1351,6 +1410,35 @@
 	let phaseNote = $derived(
 		cosinorData?.phaseRef?.clock ? 'clock time' : `${periodUnit} after start`
 	);
+	// A phase as the panel prints it: clock time reads as a clock does, beside the decimal
+	// hours the port carries ("16:38 (16.63 h)"); otherwise "5.31 h".
+	const phaseText = (v) =>
+		cosinorData?.phaseRef?.clock ? formatClockHours(v) : `${Number(v).toFixed(2)} ${periodUnit}`;
+	// The ends of a phase CI: "16:19 to 16:56" in clock time, else "5.10, 5.52".
+	const phaseCIText = (lo, hi) =>
+		cosinorData?.phaseRef?.clock
+			? `${clockHHMM(lo)} to ${clockHHMM(hi)}`
+			: `${lo.toFixed(2)}, ${hi.toFixed(2)}`;
+
+	// What the empty Output section asks for: the port that still needs a column.
+	let emptyStateText = $derived.by(() => {
+		const hasX = p.args.xIN >= 0 && !!xIN_col;
+		const hasY = normalizeYInputs(p.args.yIN).some((id) => id >= 0 && getColumnById(id));
+		if (!hasX && !hasY) {
+			return 'Nothing to fit yet. Connect a time column to x and the values to fit (one or more number columns) to y.';
+		}
+		if (!hasX) return 'Connect a time column (or a number column) to x.';
+		if (!hasY) return 'Connect the values to fit (one or more number columns) to y.';
+		return (
+			'No cosinor could be fitted to these columns.' +
+			((cosinorData?.warnings?.length ?? 0) > 0 ? ' The notes below say why.' : '')
+		);
+	});
+	// Wrong-column warnings go above the results; every other warning stays below them.
+	let inputWarnings = $derived(cosinorData?.inputWarnings ?? []);
+	let otherWarnings = $derived(
+		(cosinorData?.warnings ?? []).filter((w) => !inputWarnings.includes(w))
+	);
 
 	// Publish this node's result tables live, for the Tables that "View stats" (and "View
 	// permutations") open; see core/nodeResultTables.
@@ -1462,6 +1550,7 @@
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
+			owner={p}
 			xIsTime={xIN_col?.type === 'time'}
 			xCol={xIN_col}
 			onchange={() => getCosinor()}
@@ -1578,7 +1667,7 @@
 						? 'var(--color-success)'
 						: 'var(--color-warning-text)'}; font-weight: 600;"
 				>
-					Permutation p: {yResult.pValue.toFixed(4)}
+					Permutation p: {formatP(yResult.pValue)}
 					{#if yResult.significant}
 						✓ Significant (p &lt; 0.05)
 					{:else}
@@ -1628,11 +1717,9 @@
 				</p>
 				{#if !yResult?.fixedStats}
 					<p>
-						Acrophase (time of peak, {phaseNote}): {refPhase(
-							wrapToPeriod(-cosine.phase / cosine.frequency, period),
-							period
-						).toFixed(2)}
-						{periodUnit}
+						Acrophase (time of peak, {phaseNote}): {phaseText(
+							refPhase(wrapToPeriod(-cosine.phase / cosine.frequency, period), period)
+						)}
 						<StoreValueButton
 							label={`Acrophase (time of peak, ${phaseNote})`}
 							getter={() => {
@@ -1704,15 +1791,11 @@
 					</p>
 					{@const hPeriod = s.period / h.k}
 					<p>
-						H{h.k} Acrophase (time of peak, {phaseNote}): {refPhase(
-							h.acrophase_hrs,
-							hPeriod
-						).toFixed(2)}
-						{periodUnit} &nbsp;{#if Number.isFinite(h.CI_acrophase[0])}[CI: {refPhase(
-								wrapToPeriod(h.CI_acrophase[0], hPeriod),
-								hPeriod
-							).toFixed(2)}, {refPhase(wrapToPeriod(h.CI_acrophase[1], hPeriod), hPeriod).toFixed(
-								2
+						H{h.k} Acrophase (time of peak, {phaseNote}): {phaseText(
+							refPhase(h.acrophase_hrs, hPeriod)
+						)} &nbsp;{#if Number.isFinite(h.CI_acrophase[0])}[CI: {phaseCIText(
+								refPhase(wrapToPeriod(h.CI_acrophase[0], hPeriod), hPeriod),
+								refPhase(wrapToPeriod(h.CI_acrophase[1], hPeriod), hPeriod)
 							)}]{:else}<span
 								title="No acrophase CI: the amplitude is not significantly different from zero, or the interval would span a full cycle (Bingham et al. 1982)."
 								>[CI: not determined]</span
@@ -1744,8 +1827,7 @@
 						/>
 					</p>
 					<p>
-						Orthophase (time of overall peak, {phaseNote}): {m.acrophase.toFixed(2)}
-						{periodUnit}
+						Orthophase (time of overall peak, {phaseNote}): {phaseText(m.acrophase)}
 						<StoreValueButton
 							label={`Orthophase (time of overall peak, ${phaseNote})`}
 							getter={() => cosinorMetrics(yResult, p.args, cosinorData?.phaseRef).acrophase}
@@ -1754,8 +1836,7 @@
 						/>
 					</p>
 					<p>
-						Bathyphase (time of overall trough, {phaseNote}): {m.bathyphase.toFixed(2)}
-						{periodUnit}
+						Bathyphase (time of overall trough, {phaseNote}): {phaseText(m.bathyphase)}
 						<StoreValueButton
 							label={`Bathyphase (time of overall trough, ${phaseNote})`}
 							getter={() => cosinorMetrics(yResult, p.args, cosinorData?.phaseRef).bathyphase}
@@ -1765,9 +1846,7 @@
 					</p>
 				{/if}
 				<p>
-					F({s.df[0]}, {s.df[1]}) = {s.F_stat.toFixed(3)}, p {s.pF < 0.001
-						? '< 0.001'
-						: '= ' + s.pF.toFixed(3)}
+					F({s.df[0]}, {s.df[1]}) = {s.F_stat.toFixed(3)}, p {pEquals(s.pF)}
 					<StoreValueButton
 						label="p-value"
 						getter={() => yResult?.fixedStats?.pF}
@@ -1779,6 +1858,10 @@
 		</div>
 	{/if}
 {/snippet}
+
+{#each inputWarnings as w (w)}
+	<p class="warn">{w}</p>
+{/each}
 
 <!-- Output Section -->
 <details open>
@@ -1865,11 +1948,20 @@
 					/> to {Math.min(previewStart + 5, totalRows)} of {totalRows}
 				</p>
 			{:else}
-				<p>Need to have valid inputs to create columns.</p>
+				<p>{emptyStateText}</p>
 			{/if}
 		</div>
 	</div>
 </details>
+{#if !calculating && !calcError && p.args.valid && !p.args.useFixedPeriod}
+	<!-- Why the free-period fit has no p-value (review 2026-11-30, item 8). -->
+	<p class="hint">
+		No p-value or confidence intervals: these need a fixed period. Tick "Use fixed period" to get
+		them{p.args.permuteTest
+			? ''
+			: ', or tick "Test significance (model vs chance)" for a permutation p-value'}.
+	</p>
+{/if}
 {#if !calculating && p.args.valid && p.args.out.cosinorx != -1}
 	<div class="tp-stat-actions">
 		<button
@@ -1892,7 +1984,7 @@
 	</div>
 {/if}
 
-{#each cosinorData?.warnings ?? [] as w (w)}
+{#each otherWarnings as w (w)}
 	<p class="warn">{w}</p>
 {/each}
 

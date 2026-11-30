@@ -124,8 +124,11 @@ describe('ChiSquared exposes the Input format control', () => {
 		twoGroups();
 		const { container } = render(ChiSquared, { props: { p: mkProcess() } });
 		const opts = [...container.querySelectorAll('option')].map((o) => o.textContent.trim());
-		expect(opts).toContain('Paired (one row per subject)');
-		expect(opts).toContain('Two independent groups');
+		expect(opts).toContain('Two variables, one row per subject');
+		expect(opts).toContain('Two columns, one per group');
+		expect(opts).toContain('Independence (2 variables)');
+		// "Paired" would mean McNemar's test here.
+		expect(opts.join(' ')).not.toMatch(/[Pp]aired/);
 	});
 
 	it('groups mode renders the full 35-observation table, not a 10-row one', () => {

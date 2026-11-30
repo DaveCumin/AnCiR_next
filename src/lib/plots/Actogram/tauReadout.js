@@ -1,19 +1,15 @@
 // The τ a readout shows, beside the line's slope (pure; no Svelte state, no imports beyond
-// the port definitions, so PhaseMarker.svelte and MarkerRuleBlock.svelte can both use it
+// the port definitions and the dependency-free number formatter, so PhaseMarker.svelte and MarkerRuleBlock.svelte can both use it
 // without the markerRules <-> PhaseMarker import cycle).
 import { ruleOutputValues } from '../plotMetricDefs.js';
+import { pEquals } from '$lib/utils/formatNumber.js';
 
 // How the harmonic check's pick relates to the line's slope, in words.
 /** @type {Record<string, string>} */
 const PICK_WORDS = { 'τ/2': 'half the slope', '2τ': 'twice the slope' };
 
 /** @param {number|undefined} p */
-const fmtP = (p) =>
-	typeof p !== 'number' || !Number.isFinite(p)
-		? 'n/a'
-		: p < 0.001
-			? '< 0.001'
-			: `= ${p.toFixed(3)}`;
+const fmtP = (p) => (typeof p !== 'number' || !Number.isFinite(p) ? 'n/a' : pEquals(p));
 
 /**
  * The two periods a block carries, side by side, for any readout that shows τ:

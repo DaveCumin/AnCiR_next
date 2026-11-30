@@ -19,6 +19,9 @@
 // same cached getData() the renderers use, so this adds no recompute — and must
 // never write $state (the state_unsafe_mutation trap).
 
+import { inputKindProblems, columnKind } from '$lib/utils/inputSanityWarnings.js';
+import { displayNameOf } from '$lib/core/columnLabels.js';
+
 /** The column-bearing fields a plot series may carry, with the label the
  *  warning calls each one. `column` is the single-input family
  *  (Histogram / QQPlot / PairsPlot / CorrelationHeatmap). */
@@ -84,6 +87,27 @@ export function seriesComputeWarning(datum, name = 'this series') {
 
 	return null;
 }
+
+/**
+ * What is wrong with the KIND of column wired to a rhythm plot's series (review 2026-11-30):
+ * a time column on y, or a text column on either input. Only for plots whose class declares
+ * `static rhythmInputs = true` (Periodogram, FFT, Correlogram, Actogram, Wavelet): time or a
+ * number on x, numbers on y. Elsewhere a time or text column can be a fair input (a
+ * scatterplot, a boxplot), so nothing is said. The texts are utils/inputSanityWarnings.js's.
+ *
+ * @param {any} inner  the plot's inner object (its class carries the flag)
+ * @param {any} datum  one entry of its `data`
+ * @returns {{ refusal: string, warnings: string[], short: string }}
+ */
+export function seriesInputKindProblems(inner, datum) {
+	if (!inner?.constructor?.rhythmInputs || !datum) return NO_KIND_PROBLEM;
+	// Names are looked up only when there is something to say (a display name is not free).
+	const kind = (col) => (isColumnLike(col) ? columnKind(col) : 'none');
+	if (kind(datum.x) !== 'text' && !['text', 'time'].includes(kind(datum.y))) return NO_KIND_PROBLEM;
+	const side = (col) => (isColumnLike(col) ? { type: col.type, name: displayNameOf(col) } : null);
+	return inputKindProblems({ x: side(datum.x), y: side(datum.y) });
+}
+const NO_KIND_PROBLEM = Object.freeze({ refusal: '', warnings: [], short: '' });
 
 /**
  * Why a density curve (Gaussian KDE) is not drawn for these values, or null when it can be.

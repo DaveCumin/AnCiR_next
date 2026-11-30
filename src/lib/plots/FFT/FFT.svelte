@@ -247,6 +247,10 @@
 	}
 
 	export class FFTclass {
+		// Time (or a number) on x, numbers on y: the Data tab names a time column wired to y or
+		// a text column on either input (seriesHealth.js seriesInputKindProblems).
+		static rhythmInputs = true;
+
 		// The overlay host contract (components/plotbits/overlayHost.js): reference lines (a
 		// vertical line at 24 h, or at the peak_period this plot outputs) and shaded bands (a 20
 		// to 28 h circadian window, a magnitude range). A vertical position is STORED as a period

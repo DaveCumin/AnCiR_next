@@ -73,11 +73,11 @@
 		data="A time column and a value column. Sparse or unevenly sampled data are fine; fix the period if you already know it."
 		steps={[
 			'<strong>Remove Trend</strong> (Filtering, linear) first if there is a slow baseline drift; a trend biases the MESOR and inflates the amplitude.',
-			'<strong>Cosinor</strong> (Fitting): tick <strong>Use fixed period</strong> and enter 24 h (or your measured τ), <strong>N harmonics</strong> = 1, and <strong>CI level</strong> 95%. For a time of day, set <strong>Phase reference</strong> to <strong>Clock time of day</strong> (it needs a time column as x).',
+			'<strong>Cosinor</strong> (Fitting): tick <strong>Use fixed period</strong> and enter 24 h (or your measured τ), <strong>N harmonics</strong> = 1, and <strong>CI level</strong> 95% (the last two appear once <strong>Use fixed period</strong> is ticked; without it the node has no p-value or confidence intervals, and says so). With a time column as x a new node reports <strong>Clock time of day</strong>; check <strong>Phase reference</strong> on a session saved earlier.',
 			'Read the <strong>acrophase</strong>, <strong>amplitude</strong>, <strong>MESOR</strong> and F-test p-value from the node; overlay the fitted curve on a scatterplot to sanity-check it.'
 		]}
-		readoff="Acrophase as the time of peak in hours (already in hours, no conversion needed): by default hours after the first sample, or clock time of day with the clock phase reference. Amplitude and MESOR with their 95% CIs, plus an F-test p-value for whether a rhythm is present at all."
-		pitfall="Always state the <strong>reference time</strong> the acrophase is measured from: with the default phase reference it is the first sample, so a record starting at 07:00 that peaks at 14:00 reads 7 h, not 14 h. Remember the F-test assumes independent residuals, so dense, autocorrelated data make its p-value optimistic."
+		readoff="Acrophase as the time of peak in hours (already in hours, no conversion needed). With a time column as x a new node gives it as clock time of day, shown as a clock reading beside the decimal hours, for example 16:38 (16.63 h); with <strong>Phase reference</strong> set to <strong>Since first sample</strong> (and on any number x) it is hours after the first sample. Amplitude and MESOR with their 95% CIs, plus an F-test p-value for whether a rhythm is present at all."
+		pitfall="Always state the <strong>reference time</strong> the acrophase is measured from, which the node names in each label: <strong>clock time, h</strong> or <strong>h after start</strong>. Measured from the first sample, a record starting at 07:00 that peaks at 14:00 reads 7 h, not 14 h; sessions saved before clock time became the default for new nodes still report it that way. Remember the F-test assumes independent residuals, so dense, autocorrelated data make its p-value optimistic."
 		session="sessions/demos/demo-tp-cosinor.json"
 		sessionLabel="Open the Cosinor example"
 	/>
@@ -90,11 +90,11 @@
 		when="The canonical &lsquo;does the treatment shift the clock?&rsquo; question: comparing acrophases (or onset times) between two groups."
 		data="Repeated recordings from several subjects per group (the example uses 8 per group over 4 days)."
 		steps={[
-			"One <strong>Cosinor</strong> node per group (fixed 24 h). Because a scalar metric port emits one value per Y input, the <strong>acrophase</strong> port becomes that group's whole distribution of per-subject peak times. If the recordings start at different clock times, set <strong>Phase reference</strong> to <strong>Clock time of day</strong>, or the peak times are not on a common clock.",
+			"One <strong>Cosinor</strong> node per group (fixed 24 h). Because a scalar metric port emits one value per Y input, the <strong>acrophase</strong> port becomes that group's whole distribution of per-subject peak times. Keep <strong>Phase reference</strong> on <strong>Clock time of day</strong> (what a new node uses on a time column): measured from each recording's first sample instead, peak times from recordings that start at different clock times are not on a common clock.",
 			'Wire both acrophase columns into the <strong>Circular phase plot</strong> (Plots). Each group appears as a coloured cluster on a 24 h clock with its mean-resultant vector.',
 			'Wire the same two columns into the <strong>Rayleigh test</strong> (Analysis), with <strong>Also run Watson-Williams test</strong> ticked.'
 		]}
-		readoff="Rayleigh R and p per group (is each group clustered at all?), and a Watson-Williams F and p for whether they share a mean phase. In the example, group A peaks ≈ 7.4 h and B ≈ 14.2 h; R ≈ 0.97/0.99; Watson-Williams F ≈ 292, p ≈ 0, so the groups differ."
+		readoff="Rayleigh R and p per group (is each group clustered at all?), and a Watson-Williams F and p for whether they share a mean phase. In the example, group A peaks ≈ 7.4 h and B ≈ 14.2 h; R ≈ 0.97/0.99; Watson-Williams F ≈ 292, p ≈ 9e-11, so the groups differ."
 		pitfall="Never compare acrophases with an ordinary t-test: 23:00 and 01:00 are two hours apart on the clock but 22 hours apart to a linear test. Use Watson-Williams (the circular analogue)."
 		session="sessions/demos/demo-workflow-phase-groups.json"
 		sessionLabel="Open the group phase-comparison example"

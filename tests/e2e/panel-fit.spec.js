@@ -180,3 +180,52 @@ for (const width of [250, 200]) {
 		});
 	}
 }
+
+// The Table's number format (2026-11-30): a mode select and ONE number box whose label follows
+// the mode. Both modes fit the panel at both widths, and the box edits what its label says.
+for (const width of [250, 200]) {
+	test(`Table: the number format controls fit a ${width} px panel in both modes`, async ({
+		page
+	}) => {
+		await page.routeWebSocket(/.*/, () => {});
+		await page.goto(
+			`/?loadFromURL=${encodeURIComponent('/sessions/demos/demo-tp-correlation.json')}`
+		);
+		await page.waitForFunction(
+			() => window.__core?.plots?.length && !window.__appState.loadingState.isLoading,
+			null,
+			{ timeout: 60_000 }
+		);
+		await page.evaluate((w) => (window.__appState.widthControlPanel = w), width);
+		const node = page.locator('.workflow-node-wrapper[data-node-id="plot_132"]');
+		await node.locator('.tp-th').first().click();
+		await page.locator('button[aria-label="Open control panel"]').click();
+		const panel = page.locator('.control-display');
+		await expect(panel).toBeVisible();
+
+		const mode = panel.getByLabel('Number format');
+		await expect(mode).toHaveValue('significant');
+		await expect(panel.getByRole('spinbutton', { name: 'Significant figures' })).toHaveValue('4');
+		await expect(panel.getByRole('spinbutton', { name: 'Decimal places' })).toHaveCount(0);
+		await expectNoOverflow(panel);
+		await panel.screenshot({ path: path.join(SHOTS, `table-significant-${width}.png`) });
+
+		// First row: an ordinary column (10) and the p-value column, found by its header.
+		const headers = await node.locator('.tp-th').allInnerTexts();
+		const pAt = headers.findIndex((h) => h.trim() === 'p-value');
+		expect(pAt).toBeGreaterThan(0);
+		const cell = (i) => node.locator('.tp-tr').first().locator('.tp-td').nth(i);
+		await expect(cell(0)).toHaveText('10');
+		const pText = (await cell(pAt).innerText()).trim();
+		expect(pText).not.toMatch(/^0(\.0+)?$/);
+
+		await mode.selectOption('fixed');
+		await expect(panel.getByRole('spinbutton', { name: 'Decimal places' })).toHaveValue('2');
+		await expect(panel.getByRole('spinbutton', { name: 'Significant figures' })).toHaveCount(0);
+		await expect(cell(0)).toHaveText('10.00');
+		// The p-value column keeps the p rule in fixed mode: the same text, never 0.00.
+		await expect(cell(pAt)).toHaveText(pText);
+		await expectNoOverflow(panel);
+		await panel.screenshot({ path: path.join(SHOTS, `table-fixed-${width}.png`) });
+	});
+}

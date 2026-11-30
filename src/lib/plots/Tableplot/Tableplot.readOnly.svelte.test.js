@@ -52,10 +52,10 @@ describe('Columns Table: computed cells are read-only', () => {
 	it('marks only the imported column as an editable control', () => {
 		const { container } = mount();
 		const [a, b] = firstRowSpans(container);
-		expect(a.textContent.trim()).toBe('1.00');
+		expect(a.textContent.trim()).toBe('1');
 		expect(a.getAttribute('role')).toBe('button');
 		expect(a.classList.contains('editable')).toBe(true);
-		expect(b.textContent.trim()).toBe('10.00');
+		expect(b.textContent.trim()).toBe('10');
 		expect(b.getAttribute('role')).toBeNull();
 		expect(b.getAttribute('tabindex')).toBeNull();
 		expect(b.classList.contains('editable')).toBe(false);

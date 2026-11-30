@@ -842,6 +842,7 @@
 </script>
 
 <script>
+	import { formatP, pEquals } from '$lib/utils/formatNumber.js';
 	import { appState } from '$lib/core/core.svelte';
 	import { editPlotInners } from '$lib/plots/pairedEdits.js';
 	import { tick } from 'svelte';
@@ -866,7 +867,8 @@
 	const labelUid = $props.id();
 
 	const fmt = (v, dp = 3) => (Number.isFinite(v) ? v.toFixed(dp) : '—');
-	const fmtP = (p) => (Number.isFinite(p) ? (p < 1e-4 ? '< 0.0001' : p.toFixed(4)) : '—');
+	// p-values use the app's one rule (utils/formatNumber.js): 3 s.f., never 0.
+	const fmtP = formatP;
 	// Value-unit suffix for the placement bin-width control.
 	const unitSuffix = (u) => (u === 'hours' ? 'h' : u === 'degrees' ? '°' : 'rad');
 
@@ -1247,7 +1249,7 @@
 			<div class="cp-ww">
 				{#if theData.ww.valid}
 					<p>
-						F({theData.ww.df1}, {theData.ww.df2}) = {fmt(theData.ww.F, 3)}, p = {fmtP(
+						F({theData.ww.df1}, {theData.ww.df2}) = {fmt(theData.ww.F, 3)}, p {pEquals(
 							theData.ww.pValue
 						)}
 					</p>

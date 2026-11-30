@@ -11,6 +11,7 @@
 	// each port's node-local centre Y via groupPortPositions (a node-id-keyed
 	// store, not Group-specific) so WorkflowEditor.getPortAnchorY anchors wires
 	// on the right row even when a preview expands it.
+	import { formatCellNumber } from '$lib/utils/formatNumber.js';
 	import { onDestroy, tick, createEventDispatcher } from 'svelte';
 	import Editable from '$lib/components/reusables/Editable.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
@@ -34,6 +35,13 @@
 	import { portTooltip, portAriaLabel, portLabel } from './portLabels.js';
 	import { PORT_KEYS_HELP_ID, NODE_KEYS_HELP_ID } from './keyboardWiring.js';
 	import { describeNodePort, portEnv } from '$lib/core/portDescriptions.js';
+	import {
+		metricRowHidden,
+		metricEmptyReason,
+		metricEmptyNotes,
+		metricIsClockTime
+	} from '$lib/core/metricDisplay.js';
+	import { clockHHMM, formatClockHours } from '$lib/utils/clockTimeFormat.js';
 
 	let {
 		node,
@@ -109,7 +117,16 @@
 	// Scalar-metric outputs (one value per y input) render in their own Metrics
 	// section below the series rows; everything else is an ordinary series row.
 	const seriesColumns = $derived(outputColumns.filter((c) => !c.metric));
-	const metricColumns = $derived(outputColumns.filter((c) => c.metric));
+	// A metric row that only repeats another under the node's settings (core/metricDisplay.js:
+	// Cosinor's H1 rows with one curve) is left out, unless a wire is attached to it. Its port
+	// and column stay, so saved wiring keeps working.
+	const metricColumns = $derived(
+		outputColumns.filter(
+			(c) =>
+				c.metric &&
+				(wiredOutPorts?.[c.port] === true || !metricRowHidden(tp?.name, c.key, tp?.args))
+		)
+	);
 
 	// Metrics section collapse (ephemeral UI state, like rowExpanded). Wired
 	// metric rows stay rendered when collapsed so edges keep a real anchor.
@@ -128,20 +145,51 @@
 		})
 	);
 
-	function formatMetricValue(v) {
+	// One metric value, by the app's shared rule (utils/formatNumber.js): a p-value metric
+	// (named by its output key, e.g. `pvalue`, `stat_peak_pvalue`) to 3 significant figures
+	// and never "0"; anything else to 4, with integers whole.
+	function formatMetricValue(v, key) {
 		if (typeof v !== 'number' || !Number.isFinite(v)) return '–';
-		const a = Math.abs(v);
-		if (a !== 0 && (a >= 1e6 || a < 1e-4)) return v.toExponential(2);
-		return Number(v.toPrecision(4)).toString();
+		return formatCellNumber(v, { label: key });
+	}
+
+	// A phase reported as clock time of day reads as a clock does, beside the decimal hours
+	// the port carries: "16:38 (16.63 h)".
+	const isClockRow = (key) => metricIsClockTime(tp?.name, key, tp?.args);
+	function formatRowValue(key, v) {
+		return isClockRow(key) && Number.isFinite(v) ? formatClockHours(v) : formatMetricValue(v, key);
 	}
 
 	/** Inline summary next to the metric name: value, `a · b`, or `×N`. */
-	function metricSummary(values) {
+	function metricSummary(key, values) {
 		if (!values.length) return '–';
-		if (values.length === 1) return formatMetricValue(values[0]);
-		if (values.length === 2) return values.map(formatMetricValue).join(' · ');
+		if (values.length === 1) return formatRowValue(key, values[0]);
+		if (values.length === 2) {
+			// Two clock times: HH:MM only, so the pair still fits the row (the tooltip and the
+			// per-series rows give the decimal hours).
+			const short = (v) =>
+				isClockRow(key) && Number.isFinite(v) ? clockHHMM(v) : formatMetricValue(v, key);
+			return values.map(short).join(' · ');
+		}
 		return `×${values.length}`;
 	}
+
+	/** The row's hover text: every value, or why the row has none under these settings. */
+	function metricValueTitle(key, values) {
+		const anyValue = values.some((v) => typeof v === 'number' && Number.isFinite(v));
+		const reason = anyValue ? null : metricEmptyReason(tp?.name, key, tp?.args);
+		return reason ? `No value: ${reason}` : values.map((v) => formatRowValue(key, v)).join(', ');
+	}
+
+	// One line per reason for the dashes among the rows shown (e.g. a free-period cosinor has
+	// no p-value), under the metric rows.
+	const emptyNotes = $derived(
+		metricEmptyNotes(
+			tp?.name,
+			visibleMetricColumns.map((c) => c.key),
+			tp?.args
+		)
+	);
 
 	/** Breakdown row label: the series name when counts line up, else an index. */
 	function breakdownLabel(values, i) {
@@ -522,9 +570,19 @@
 											onCommit={(v) => renameOutput(col, v)}
 										/>
 									</div>
-									<span class="metric-value" title={values.map(formatMetricValue).join(', ')}>
-										{metricSummary(values)}
-									</span>
+									{#if values.length === 1 && isClockRow(key) && clockHHMM(values[0])}
+										<!-- One clock time: the clock reading over the decimal hours (the label
+										     carries the "h"), no wider than any other value, so both
+										     fit beside a two-line name; the hover text reads "16:38 (16.63 h)". -->
+										<span class="metric-value clock-value" title={metricValueTitle(key, values)}>
+											<span>{clockHHMM(values[0])}</span>
+											<span class="clock-decimal">{values[0].toFixed(2)}</span>
+										</span>
+									{:else}
+										<span class="metric-value" title={metricValueTitle(key, values)}>
+											{metricSummary(key, values)}
+										</span>
+									{/if}
 									<button
 										type="button"
 										class="port-dot dot-output inline-port row-port metric-port"
@@ -566,7 +624,7 @@
 											{@const byY = values.length === seriesLabels.length}
 											<div class="metric-bd-row">
 												<span class="bd-label">{breakdownLabel(values, i)}</span>
-												<span class="bd-value">{formatMetricValue(v)}</span>
+												<span class="bd-value">{formatRowValue(key, v)}</span>
 												<MetricTagButton
 													{tp}
 													outKey={key}
@@ -584,6 +642,11 @@
 								{/if}
 							</div>
 						{/each}
+						{#if metricsOpen}
+							{#each emptyNotes as note (note)}
+								<div class="metrics-note">{note}</div>
+							{/each}
+						{/if}
 						{#if !metricsOpen && visibleMetricColumns.length < metricColumns.length}
 							<div class="metrics-collapsed-hint">
 								{metricColumns.length - visibleMetricColumns.length} hidden
@@ -963,6 +1026,16 @@
 		white-space: nowrap;
 		text-align: right;
 	}
+	/* A clock time on two lines inside the 24 px row, like a two-line metric name. */
+	.clock-value {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		line-height: 11px;
+	}
+	.clock-decimal {
+		color: var(--color-text-muted);
+	}
 	/* Metric port dot: a "target" (ring + centre point) so wireable metrics read
 	   differently from series dots while acting identically. */
 	.metric-port::after {
@@ -1019,6 +1092,15 @@
 		padding: 0 8px 4px 22px;
 		font-size: var(--font-2xs);
 		color: var(--color-text-muted);
+	}
+	/* Why some rows show a dash (core/metricDisplay.js). Wraps inside the card. */
+	.metrics-note {
+		padding: 2px 8px 4px 22px;
+		font-size: var(--font-2xs);
+		line-height: 1.3;
+		color: var(--color-text-muted);
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	/* Bundle output row (Column Set `set` port): a labelled output dot, no data

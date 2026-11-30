@@ -409,6 +409,7 @@
 
 <script>
 	// @ts-nocheck
+	import { formatP } from '$lib/utils/formatNumber.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import OutputXControl from '$lib/components/inputs/OutputXControl.svelte';
 	import ColumnComponent from '$lib/core/Column.svelte';
@@ -1091,7 +1092,7 @@
 						? 'var(--color-success)'
 						: 'var(--color-warning-text)'}; font-weight: 600;"
 				>
-					Perm p-value: {yResult?.fittedData?.pValue?.toFixed(4)}
+					Perm p-value: {formatP(yResult?.fittedData?.pValue)}
 					{#if yResult.fittedData.significant}
 						✓ Significant (p &lt; 0.05)
 					{:else}

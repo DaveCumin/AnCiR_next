@@ -12,6 +12,7 @@
 	import { averageDailyProfile } from '$lib/utils/averageProfile.js';
 	import { relabelFoldedProfile, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
+	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 
 	const displayName = 'Average Profile';
@@ -44,6 +45,9 @@
 	export const definition = {
 		displayName,
 		defaults,
+		// A new node's phase reference follows its x: clock time on a time column
+		// (phaseReferenceAuto.svelte.js). A loaded node keeps what it stored.
+		newNodeArgs: withNewPhaseReference(),
 		func: averageProfile,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'avgprofx',
@@ -156,6 +160,7 @@
 	import { createComputeRunner } from '$lib/core/asyncCompute.js';
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
+	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 
@@ -183,6 +188,8 @@
 	}
 
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
+	// A new node reports clock time on a time x until the user picks a reference.
+	usePhaseReferenceAuto(p, () => xIN_col);
 	let getHash = $derived.by(() => {
 		let out = '';
 		out += xIN_col?.getDataHash;
@@ -346,6 +353,7 @@
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
+			owner={p}
 			xIsTime={xIN_col?.type === 'time'}
 			xCol={xIN_col}
 			numericOrigin="the first sample"

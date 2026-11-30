@@ -61,7 +61,12 @@ const INTENDED = {
 	// Exploratory analysis: income is right-skewed on purpose.
 	'demo-workflow-stats-eda.json': [/^NormalityTest: Non-normal at α=0\.05: income\./],
 	// Twelve noise records and Anscombe's 11-point sets are small samples for shape statistics.
-	'demo-workflow-noise-peak.json': [/^DescribeData: Skewness and kurtosis need about n ≥ 20/],
+	// Pure-noise records: a spurious peak can land anywhere, including on the edge of the
+	// 20 to 28 h range, which is part of what the example shows.
+	'demo-workflow-noise-peak.json': [
+		/^DescribeData: Skewness and kurtosis need about n ≥ 20/,
+		/^RhythmicityAnalysis: noise \d+: The peak \(\d+\) is at the edge of the period range searched/
+	],
 	'demo-workflow-stats-anscombe.json': [/^DescribeData: Skewness and kurtosis need about n ≥ 20/],
 	// Small counts: the example then runs Fisher's exact test beside chi-square.
 	'demo-workflow-stats-fisher-exact.json': [/^ChiSquared: \d of 4 expected counts are below 5/],
