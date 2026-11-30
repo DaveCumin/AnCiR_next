@@ -665,6 +665,25 @@ const meta = new Map([
 		}
 	],
 	[
+		'PopulationCosinor',
+		{
+			family: 'Analysis',
+			keywords: [
+				'population',
+				'group cosinor',
+				'mean cosinor',
+				'zero amplitude',
+				'Bingham',
+				'Halberg',
+				'individuals',
+				'acrophase'
+			], // search-only synonyms; never rendered
+			nodeIcon: 'circular-stats',
+			description:
+				'Population-mean cosinor: one rhythm for a population from one cosinor per individual. Wire columns with one row per individual (the MESOR, amplitude and acrophase outputs of a Cosinor node fitted at one fixed period). Reports the population MESOR, amplitude and acrophase with confidence limits and the zero-amplitude F test (Bingham et al. 1982). Nothing is refitted.'
+		}
+	],
+	[
 		'CircadianFunctionIndex',
 		{
 			family: 'Analysis',

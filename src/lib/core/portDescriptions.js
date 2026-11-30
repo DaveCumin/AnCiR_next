@@ -637,6 +637,44 @@ export const NODE_PORT_DESCRIPTIONS = {
 				'Watson-Williams p (do the groups share a mean direction), one value for the node. Blank when off or weighted, under 2 groups, or one angle per group.'
 		}
 	},
+	PopulationCosinor: {
+		inputs: {
+			mesorIN:
+				"Optional number column, one row per individual: each individual's MESOR (a Cosinor node's mesor output). Empty: no population MESOR is reported.",
+			amplitudeIN:
+				"Number column, one row per individual: each individual's amplitude (a Cosinor node's amplitude output). Required.",
+			acrophaseIN:
+				"Number column, one row per individual: each individual's acrophase, in the panel's unit (hours on the period, radians or degrees). Required. A row with any wired value missing is left out.",
+			periodIN:
+				"Optional number column: the period each individual was fitted at (a Cosinor node's period output). Wired: the periods are checked for agreement and their mean is used. Empty: the panel's period."
+		},
+		outputs: {
+			k: 'How many individuals were used (rows with every wired value present), one value for the node.',
+			mesor:
+				'Mean of the individual MESORs, in y units, one value for the node. Blank when no MESOR column is wired.',
+			mesor_ciLow:
+				'Lower confidence limit of the population MESOR (t interval on k - 1 degrees of freedom, level 1 - alpha), one value for the node.',
+			mesor_ciHigh:
+				'Upper confidence limit of the population MESOR (t interval on k - 1 degrees of freedom, level 1 - alpha), one value for the node.',
+			amplitude:
+				'Length of the mean of the individual amplitude-and-acrophase vectors, in y units, one value for the node. Smaller than the average individual amplitude when the individuals peak at different times.',
+			amplitude_ciLow:
+				'Lower conservative confidence limit of the population amplitude, one value for the node. Blank when the joint confidence region includes zero amplitude (test not significant at alpha).',
+			amplitude_ciHigh:
+				'Upper conservative confidence limit of the population amplitude, one value for the node.',
+			acrophase:
+				'The population peak time (direction of the mean vector), in the unit and reference of the acrophase input; signed when an input is negative. One value for the node.',
+			acrophase_ciLow:
+				'Lower conservative confidence limit of the population acrophase, same unit; not wrapped, so it can fall below 0. One value for the node. Blank when the confidence region includes zero amplitude.',
+			acrophase_ciHigh:
+				'Upper conservative confidence limit of the population acrophase, same unit; not wrapped, so it can pass the period. One value for the node. Blank when the confidence region includes zero amplitude.',
+			F: 'F of the zero-amplitude test (is the population amplitude above zero), from the variation between individuals only. One value for the node. Blank when every individual vector lies on one line.',
+			df1: 'Numerator degrees of freedom of the F test: always 2. One value for the node.',
+			df2: 'Denominator degrees of freedom of the F test: k - 2. One value for the node.',
+			pvalue:
+				'p of the zero-amplitude F test, one value for the node. Small: the individuals agree in timing well enough to show a population rhythm at this period.'
+		}
+	},
 	SurrogateTest: {
 		inputs: {
 			xIN: `${X_TIME_OR_NUMBERS} ${NEED_X}`,

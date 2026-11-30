@@ -34432,6 +34432,340 @@
 				}
 			},
 			"compareOutputs": ["statistic", "pvalue", "df", "effectSize", "ciLow", "ciHigh"]
+		},
+		{
+			"id": "tp-populationcosinor-hours",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "Population-mean cosinor (Bingham 1982; Cornelissen 2014 Eq. 20 to 24) on ten individuals, acrophase in hours, period from the wired period column. The same data as the cosinor2 / Hotelling cross-check in utils/populationCosinor.test.js: F 92.5504115100866 on (2, 8).",
+			"inputs": [
+				{
+					"ref": "mesor",
+					"type": "number",
+					"values": [10.2, 11.5, 9.8, 10.9, 12.1, 10.4, 9.5, 11.0, 10.7, 11.8]
+				},
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [3.1, 2.4, 3.8, 2.9, 3.3, 1.9, 2.7, 3.5, 2.2, 3.0]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [14.2, 15.1, 13.0, 16.4, 14.8, 12.5, 15.9, 13.6, 17.2, 14.0]
+				},
+				{
+					"ref": "per",
+					"type": "number",
+					"values": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24]
+				}
+			],
+			"args": {
+				"mesorIN": "@mesor",
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"periodIN": "@per",
+				"unit": "hours",
+				"period": 99,
+				"alpha": 0.05,
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-populationcosinor-not-significant",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "Acrophases spread round the cycle, no MESOR and no period column (period 25 h from the setting): the confidence ellipse covers the pole, so the lower amplitude limit and both acrophase limits are blank while the upper amplitude limit, F and p are reported.",
+			"inputs": [
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [3, 3.1, 2.9, 3, 3.2, 2.8, 3.4]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [0, 4, 8, 12, 16, 20.5, 23]
+				}
+			],
+			"args": {
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"unit": "hours",
+				"period": 25,
+				"alpha": 0.05,
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-populationcosinor-degrees-missing",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "Negative degrees (peak as a lag), alpha 0.01, and three individuals dropped for a missing MESOR, amplitude or acrophase: the acrophase comes back in (-180, 180] and k counts the complete rows only.",
+			"inputs": [
+				{
+					"ref": "mesor",
+					"type": "number",
+					"values": [10.2, 11.5, 9.8, 10.9, 12.1, 10.4, 9.5, 11.0, 10.7, 11.8, 10, null, 11]
+				},
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [3.1, 2.4, 3.8, 2.9, 3.3, 1.9, 2.7, 3.5, 2.2, 3.0, null, 3, 3]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [
+						-213.0,
+						-226.5,
+						-195.0,
+						-246.0,
+						-222.0,
+						-187.5,
+						-238.5,
+						-204.0,
+						-258.0,
+						-210.0,
+						-200,
+						-210,
+						""
+					]
+				}
+			],
+			"args": {
+				"mesorIN": "@mesor",
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"unit": "degrees",
+				"period": 24,
+				"alpha": 0.01,
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-populationcosinor-k3",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "The smallest sample, k = 3: F on (2, 1) degrees of freedom, radians.",
+			"inputs": [
+				{
+					"ref": "mesor",
+					"type": "number",
+					"values": [5, 6, 7.5]
+				},
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [2, 2.5, 3]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [2.6, 2.9, 3.3]
+				}
+			],
+			"args": {
+				"mesorIN": "@mesor",
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"unit": "radians",
+				"period": 24,
+				"alpha": 0.05,
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-populationcosinor-refused-k2",
+			"kind": "tableProcess",
+			"jsName": "PopulationCosinor",
+			"pyFunc": "populationcosinor",
+			"rFunc": "populationcosinor",
+			"note": "Two complete individuals: refused in every language (valid false), every port blank except k.",
+			"inputs": [
+				{
+					"ref": "amp",
+					"type": "number",
+					"values": [2, 2.5, null]
+				},
+				{
+					"ref": "acro",
+					"type": "number",
+					"values": [10, 11, 12]
+				}
+			],
+			"args": {
+				"amplitudeIN": "@amp",
+				"acrophaseIN": "@acro",
+				"unit": "hours",
+				"period": 24,
+				"alpha": 0.05,
+				"out": {
+					"k": -1,
+					"mesor": -1,
+					"mesor_ciLow": -1,
+					"mesor_ciHigh": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"F": -1,
+					"df1": -1,
+					"df2": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"k",
+				"mesor",
+				"mesor_ciLow",
+				"mesor_ciHigh",
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"F",
+				"df1",
+				"df2",
+				"pvalue"
+			],
+			"recordValid": true
 		}
 	]
 }

@@ -247,6 +247,10 @@ const fitPhaseLabel = (name, ctx) =>
 // (meanAngle / 2π × period, RayleighTest.svelte evaluateRayleigh), in both modes and whatever
 // the input angle `unit` is; the unit only says how the y angles are read.
 const rayleighAcrophase = () => 'Acrophase (h)';
+// The Population cosinor's acrophase comes back in the unit it was given in (its `unit` arg).
+const POPULATION_UNIT = { hours: 'h', radians: 'rad', degrees: '°' };
+const populationAcrophase = (label) => (ctx) =>
+	`${label} (${POPULATION_UNIT[ctx?.args?.unit] ?? 'h'})`;
 
 const GROUP_STAT = { ttest: 't', anova: 'F', mannwhitney: 'U', kruskal: 'H' };
 const GROUP_EFFECT = {
@@ -501,6 +505,24 @@ export const NODE_OUTPUT_LABELS = {
 			pvalue: 'p-value',
 			n: 'n',
 			normal: 'Normality not rejected (1 = yes)'
+		}
+	},
+	PopulationCosinor: {
+		keys: {
+			k: 'Individuals (k)',
+			mesor: 'Population MESOR',
+			mesor_ciLow: 'MESOR CI low',
+			mesor_ciHigh: 'MESOR CI high',
+			amplitude: 'Population amplitude',
+			amplitude_ciLow: 'Amplitude CI low',
+			amplitude_ciHigh: 'Amplitude CI high',
+			acrophase: populationAcrophase('Population acrophase'),
+			acrophase_ciLow: populationAcrophase('Acrophase CI low'),
+			acrophase_ciHigh: populationAcrophase('Acrophase CI high'),
+			F: 'Zero-amplitude F',
+			df1: 'F numerator df',
+			df2: 'F denominator df',
+			pvalue: 'Zero-amplitude p-value'
 		}
 	},
 	Random: { keys: { result: 'Random values' } },

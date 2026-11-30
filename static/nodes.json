@@ -1,7 +1,7 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.82.71",
-  "count": 62,
+  "generatedFromVersion": "β.82.72",
+  "count": 63,
   "nodes": [
     {
       "id": "actogram",
@@ -3380,6 +3380,169 @@
         }
       ],
       "demo": "sessions/demos/demo-workflow-stats-eda.json"
+    },
+    {
+      "id": "PopulationCosinor",
+      "displayName": "Population cosinor",
+      "kind": "tableProcess",
+      "family": "Analysis",
+      "description": "Population-mean cosinor: one rhythm for a population from one cosinor per individual. Wire columns with one row per individual (the MESOR, amplitude and acrophase outputs of a Cosinor node fitted at one fixed period). Reports the population MESOR, amplitude and acrophase with confidence limits and the zero-amplitude F test (Bingham et al. 1982). Nothing is refitted.",
+      "keywords": [
+        "population",
+        "group cosinor",
+        "mean cosinor",
+        "zero amplitude",
+        "Bingham",
+        "Halberg",
+        "individuals",
+        "acrophase"
+      ],
+      "hideFromPalette": false,
+      "inputs": [
+        {
+          "name": "mesorIN",
+          "display": "mesor",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Optional number column, one row per individual: each individual's MESOR (a Cosinor node's mesor output). Empty: no population MESOR is reported."
+        },
+        {
+          "name": "amplitudeIN",
+          "display": "amplitude",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Number column, one row per individual: each individual's amplitude (a Cosinor node's amplitude output). Required."
+        },
+        {
+          "name": "acrophaseIN",
+          "display": "acrophase",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Number column, one row per individual: each individual's acrophase, in the panel's unit (hours on the period, radians or degrees). Required. A row with any wired value missing is left out."
+        },
+        {
+          "name": "periodIN",
+          "display": "period",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Optional number column: the period each individual was fitted at (a Cosinor node's period output). Wired: the periods are checked for agreement and their mean is used. Empty: the panel's period."
+        }
+      ],
+      "params": [
+        {
+          "name": "unit",
+          "default": "hours"
+        },
+        {
+          "name": "period",
+          "default": 24
+        },
+        {
+          "name": "alpha",
+          "default": 0.05
+        }
+      ],
+      "outputs": [
+        {
+          "name": "k",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "How many individuals were used (rows with every wired value present), one value for the node."
+        },
+        {
+          "name": "mesor",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Mean of the individual MESORs, in y units, one value for the node. Blank when no MESOR column is wired."
+        },
+        {
+          "name": "mesor_ciLow",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Lower confidence limit of the population MESOR (t interval on k - 1 degrees of freedom, level 1 - alpha), one value for the node."
+        },
+        {
+          "name": "mesor_ciHigh",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Upper confidence limit of the population MESOR (t interval on k - 1 degrees of freedom, level 1 - alpha), one value for the node."
+        },
+        {
+          "name": "amplitude",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Length of the mean of the individual amplitude-and-acrophase vectors, in y units, one value for the node. Smaller than the average individual amplitude when the individuals peak at different times."
+        },
+        {
+          "name": "amplitude_ciLow",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Lower conservative confidence limit of the population amplitude, one value for the node. Blank when the joint confidence region includes zero amplitude (test not significant at alpha)."
+        },
+        {
+          "name": "amplitude_ciHigh",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Upper conservative confidence limit of the population amplitude, one value for the node."
+        },
+        {
+          "name": "acrophase",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "The population peak time (direction of the mean vector), in the unit and reference of the acrophase input; signed when an input is negative. One value for the node."
+        },
+        {
+          "name": "acrophase_ciLow",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Lower conservative confidence limit of the population acrophase, same unit; not wrapped, so it can fall below 0. One value for the node. Blank when the confidence region includes zero amplitude."
+        },
+        {
+          "name": "acrophase_ciHigh",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Upper conservative confidence limit of the population acrophase, same unit; not wrapped, so it can pass the period. One value for the node. Blank when the confidence region includes zero amplitude."
+        },
+        {
+          "name": "F",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "F of the zero-amplitude test (is the population amplitude above zero), from the variation between individuals only. One value for the node. Blank when every individual vector lies on one line."
+        },
+        {
+          "name": "df1",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Numerator degrees of freedom of the F test: always 2. One value for the node."
+        },
+        {
+          "name": "df2",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Denominator degrees of freedom of the F test: k - 2. One value for the node."
+        },
+        {
+          "name": "pvalue",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "p of the zero-amplitude F test, one value for the node. Small: the individuals agree in timing well enough to show a population rhythm at this period."
+        }
+      ],
+      "demo": "sessions/demos/demo-tp-populationcosinor.json"
     },
     {
       "id": "Random",

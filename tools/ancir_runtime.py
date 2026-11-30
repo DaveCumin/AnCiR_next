@@ -8807,6 +8807,8 @@ DISPLAY_TO_TP = {
     'NonparametricRA': 'nonparametricra',
     'Normality Test': 'normalitytest',
     'NormalityTest': 'normalitytest',
+    'Population cosinor': 'populationcosinor',
+    'PopulationCosinor': 'populationcosinor',
     'Random': 'random',
     'Rayleigh test': 'rayleightest',
     'RayleighTest': 'rayleightest',
@@ -9396,6 +9398,309 @@ def tp_rayleightest(args, cols, raw_data, _sv):
     _set_col(raw_data, cols, _out_id(args, 'F'), [ww_F], type_='number')
     _set_col(raw_data, cols, _out_id(args, 'ww_pvalue'), [ww_p], type_='number')
     return True
+
+
+# --- Population-mean cosinor (src/lib/utils/populationCosinor.js) ---
+#
+# One rhythm for a population from one cosinor per individual; no refit. Line-for-line port of
+# populationCosinor.js (the derivation and the references are in that file's header):
+# Bingham et al. 1982 (Chronobiologia 9:397-439); Cornelissen 2014 (Theor Biol Med Model 11:16),
+# Eq. 20 to 24. The F quantile is scipy's (the JS uses the closed form for 2 numerator df), so
+# the parity fixtures check one against the other.
+
+POPULATION_COSINOR_MIN_K = 3
+_PC_PERIOD_TOLERANCE = 1e-3
+_PC_SINGULAR_TOLERANCE = 1e-12
+_PC_GRID_STEPS = 360
+_PC_GOLDEN_ITERATIONS = 80
+_PC_INV_PHI = (math.sqrt(5) - 1) / 2
+
+
+def _pc_clean_number(v):
+    """A cell as a number; None, blank and non-numeric cells are NaN (a missing value)."""
+    if v is None or isinstance(v, bool):
+        return _NAN
+    if isinstance(v, str):
+        if v.strip() == '':
+            return _NAN
+        try:
+            v = float(v)
+        except ValueError:
+            return _NAN
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return _NAN
+    return n if math.isfinite(n) else _NAN
+
+
+def _pc_golden_min(fn, lo, hi):
+    a, b = lo, hi
+    c = b - _PC_INV_PHI * (b - a)
+    d = a + _PC_INV_PHI * (b - a)
+    fc, fd = fn(c), fn(d)
+    for _ in range(_PC_GOLDEN_ITERATIONS):
+        if fc < fd:
+            b = d
+            d = c
+            fd = fc
+            c = b - _PC_INV_PHI * (b - a)
+            fc = fn(c)
+        else:
+            a = c
+            c = d
+            fc = fd
+            d = a + _PC_INV_PHI * (b - a)
+            fd = fn(d)
+    return min(fc, fd)
+
+
+def ellipse_pole_distances(m1, m2, w11, w12, w22):
+    """Nearest and farthest distance from the pole to the ellipse (x - m)' W^-1 (x - m) = 1."""
+    l11 = math.sqrt(w11)
+    l21 = w12 / l11
+    l22 = math.sqrt(max(0.0, w22 - l21 * l21))
+
+    def dist2(theta):
+        ct, st = math.cos(theta), math.sin(theta)
+        x1 = m1 + l11 * ct
+        x2 = m2 + l21 * ct + l22 * st
+        return x1 * x1 + x2 * x2
+
+    def neg_dist2(theta):
+        return -dist2(theta)
+
+    step = 2 * math.pi / _PC_GRID_STEPS
+    i_min = i_max = 0
+    f_min, f_max = math.inf, -math.inf
+    for i in range(_PC_GRID_STEPS):
+        f = dist2(i * step)
+        if f < f_min:
+            f_min, i_min = f, i
+        if f > f_max:
+            f_max, i_max = f, i
+    min2 = min(f_min, _pc_golden_min(dist2, (i_min - 1) * step, (i_min + 1) * step))
+    max2 = max(f_max, -_pc_golden_min(neg_dist2, (i_max - 1) * step, (i_max + 1) * step))
+    return {'min': math.sqrt(max(0.0, min2)), 'max': math.sqrt(max2)}
+
+
+def ellipse_pole_tangents(m1, m2, w11, w12, w22):
+    """The two rays from the pole that touch the ellipse, as angles from the direction of m."""
+    amp = math.sqrt(m1 * m1 + m2 * m2)
+    u1, u2 = m1 / amp, m2 / amp
+    w_along = u1 * u1 * w11 + 2 * u1 * u2 * w12 + u2 * u2 * w22
+    w_across = u2 * u2 * w11 - 2 * u1 * u2 * w12 + u1 * u1 * w22
+    w_cross = u1 * u2 * (w22 - w11) + (u1 * u1 - u2 * u2) * w12
+    disc = w_cross * w_cross + (amp * amp - w_along) * w_across
+    q = math.sqrt(disc) if disc >= 0 else _NAN
+    return {'low': math.atan2(-w_across, q - w_cross), 'high': math.atan2(w_across, w_cross + q)}
+
+
+def _pc_wrap_turn(value, full, signed):
+    if not math.isfinite(value) or not (full > 0):
+        return _NAN
+    w = value - math.floor(value / full) * full
+    # A mean a rounding error below zero would otherwise read as a full turn (24 h, not 0).
+    if w >= full or full - w < 1e-9 * full:
+        w = 0.0
+    if signed and w > full / 2:
+        w -= full
+    return w
+
+
+def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours', period=24,
+                       alpha=0.05):
+    """populationCosinor.js populationCosinor. `mesor` and `period_col` may be None."""
+    unit = unit if unit in ('radians', 'degrees') else 'hours'
+    try:
+        alpha_in = float(alpha)
+    except (TypeError, ValueError):
+        alpha_in = _NAN
+    alpha = alpha_in if (alpha_in > 0 and alpha_in < 1) else 0.05
+    try:
+        period_arg = float(period)
+    except (TypeError, ValueError):
+        period_arg = _NAN
+    period_arg = period_arg if period_arg > 0 else 24.0
+
+    amp_in = list(amplitude or [])
+    acr_in = list(acrophase or [])
+    mes_in = list(mesor) if mesor is not None else None
+    per_in = list(period_col) if period_col is not None else None
+    n_rows = max(len(amp_in), len(acr_in), len(mes_in) if mes_in is not None else 0)
+
+    def cell(arr, i):
+        return _pc_clean_number(arr[i]) if i < len(arr) else _NAN
+
+    M, A, PHI, P = [], [], [], []
+    for i in range(n_rows):
+        a = cell(amp_in, i)
+        ph = cell(acr_in, i)
+        mm = cell(mes_in, i) if mes_in is not None else 0.0
+        pp = cell(per_in, i) if per_in is not None else 0.0
+        if a != a or ph != ph or mm != mm or pp != pp:
+            continue
+        A.append(a)
+        PHI.append(ph)
+        M.append(mm)
+        P.append(pp)
+    k = len(A)
+
+    out = {
+        'ok': False, 'reason': None, 'k': k, 'nRows': n_rows, 'nDropped': n_rows - k,
+        'unit': unit, 'alpha': alpha, 'hasMesor': mes_in is not None,
+        'periodUsed': _NAN, 'periodMin': _NAN, 'periodMax': _NAN, 'periodsDiffer': False,
+        'mesor': _NAN, 'mesorCI': [_NAN, _NAN],
+        'amplitude': _NAN, 'amplitudeCI': [_NAN, _NAN],
+        'acrophase': _NAN, 'acrophaseCI': [_NAN, _NAN],
+        'beta': _NAN, 'gamma': _NAN, 'sBeta': _NAN, 'sGamma': _NAN, 'r': _NAN,
+        'F': _NAN, 'df1': 2, 'df2': k - 2, 'pValue': _NAN, 'fCrit': _NAN,
+        'singular': False, 'coversPole': False, 'signedPhase': False,
+    }
+    if k < POPULATION_COSINOR_MIN_K:
+        out['reason'] = 'tooFew'
+        return out
+
+    # The period: the period column's mean when one is given, else the setting.
+    per = period_arg
+    if per_in is not None:
+        p_sum, p_min, p_max = 0.0, math.inf, -math.inf
+        for i in range(k):
+            p_sum += P[i]
+            if P[i] < p_min:
+                p_min = P[i]
+            if P[i] > p_max:
+                p_max = P[i]
+        p_mean = p_sum / k
+        out['periodMin'] = p_min
+        out['periodMax'] = p_max
+        out['periodsDiffer'] = (p_max - p_min) > _PC_PERIOD_TOLERANCE * abs(p_mean)
+        if p_mean > 0:
+            per = p_mean
+    out['periodUsed'] = per
+    full = 360.0 if unit == 'degrees' else (per if unit == 'hours' else 2 * math.pi)
+    to_rad = 2 * math.pi / full
+
+    # 1-2. Vectors and their means.
+    sum_m = sum_b = sum_g = 0.0
+    any_negative = False
+    B, G = [0.0] * k, [0.0] * k
+    for i in range(k):
+        ang = PHI[i] * to_rad
+        B[i] = A[i] * math.cos(ang)
+        G[i] = A[i] * math.sin(ang)
+        sum_m += M[i]
+        sum_b += B[i]
+        sum_g += G[i]
+        if PHI[i] < 0:
+            any_negative = True
+    m_bar, b_bar, g_bar = sum_m / k, sum_b / k, sum_g / k
+    amp = math.sqrt(b_bar * b_bar + g_bar * g_bar)
+    phi = math.atan2(g_bar, b_bar)
+
+    # 3. Variances and covariance, divisor k - 1.
+    ss_m = ss_b = ss_g = ss_bg = 0.0
+    for i in range(k):
+        dm, db, dg = M[i] - m_bar, B[i] - b_bar, G[i] - g_bar
+        ss_m += dm * dm
+        ss_b += db * db
+        ss_g += dg * dg
+        ss_bg += db * dg
+    var_m, var_b, var_g = ss_m / (k - 1), ss_b / (k - 1), ss_g / (k - 1)
+    cov_bg = ss_bg / (k - 1)
+
+    out['ok'] = True
+    out['signedPhase'] = any_negative
+    out['beta'] = b_bar
+    out['gamma'] = g_bar
+    out['amplitude'] = amp
+    out['acrophase'] = _pc_wrap_turn(phi / to_rad, full, any_negative) if amp > 0 else _NAN
+    out['sBeta'] = math.sqrt(var_b)
+    out['sGamma'] = math.sqrt(var_g)
+
+    # 5. MESOR and its t interval.
+    if mes_in is not None:
+        half = float(sp_stats.t.ppf(1 - alpha / 2, k - 1)) * math.sqrt(var_m / k)
+        out['mesor'] = m_bar
+        out['mesorCI'] = [m_bar - half, m_bar + half]
+
+    # 4. Zero-amplitude F test.
+    det = var_b * var_g - cov_bg * cov_bg
+    if not (det > _PC_SINGULAR_TOLERANCE * var_b * var_g):
+        out['singular'] = True
+        return out
+    s_b, s_g = math.sqrt(var_b), math.sqrt(var_g)
+    r = cov_bg / (s_b * s_g)
+    quad = (b_bar * b_bar) / var_b - (2 * r * b_bar * g_bar) / (s_b * s_g) + (g_bar * g_bar) / var_g
+    F = ((k * (k - 2)) / (2 * (k - 1))) * (1 / (1 - r * r)) * quad
+    f_crit = float(sp_stats.f.ppf(1 - alpha, 2, k - 2))
+    out['r'] = r
+    out['F'] = F
+    out['pValue'] = _p_upper_from_f(F, 2, k - 2)
+    out['fCrit'] = f_crit
+
+    # 6. Limits from the confidence ellipse (x - m)' W^-1 (x - m) = 1, W = c2 S.
+    c2 = (2 * (k - 1) * f_crit) / (k * (k - 2))
+    w11, w12, w22 = c2 * var_b, c2 * cov_bg, c2 * var_g
+    dist = ellipse_pole_distances(b_bar, g_bar, w11, w12, w22)
+    out['coversPole'] = not (F > f_crit)
+    if out['coversPole']:
+        out['amplitudeCI'] = [_NAN, dist['max']]
+        return out
+    out['amplitudeCI'] = [dist['min'], dist['max']]
+    tan = ellipse_pole_tangents(b_bar, g_bar, w11, w12, w22)
+    # Not wrapped, so low <= acrophase <= high even across the cycle's seam (as Cosinor's CI).
+    out['acrophaseCI'] = [out['acrophase'] + tan['low'] / to_rad,
+                          out['acrophase'] + tan['high'] / to_rad]
+    return out
+
+
+_PC_OUT_KEYS = ('k', 'mesor', 'mesor_ciLow', 'mesor_ciHigh', 'amplitude', 'amplitude_ciLow',
+                'amplitude_ciHigh', 'acrophase', 'acrophase_ciLow', 'acrophase_ciHigh',
+                'F', 'df1', 'df2', 'pvalue')
+
+
+def tp_populationcosinor(args, cols, raw_data, _sv):
+    # Mirrors PopulationCosinor.svelte populationcosinor: every port is one value; a refusal
+    # (fewer than 3 complete individuals) blanks them all.
+    def wired(key):
+        cid = args.get(key, -1)
+        return cols.get(cid) if cid is not None and cid != -1 else None
+
+    amp_col, acr_col = wired('amplitudeIN'), wired('acrophaseIN')
+    res = None
+    if amp_col is not None and acr_col is not None:
+        mes_col, per_col = wired('mesorIN'), wired('periodIN')
+        res = population_cosinor(
+            mes_col.get_data() if mes_col is not None else None,
+            amp_col.get_data(),
+            acr_col.get_data(),
+            per_col.get_data() if per_col is not None else None,
+            unit=args.get('unit', 'hours'),
+            period=args.get('period', 24),
+            alpha=args.get('alpha', 0.05),
+        )
+    ok = bool(res and res['ok'])
+    has_f = ok and math.isfinite(res['F'])
+    value = {
+        'k': res['k'] if res else _NAN,
+        'mesor': res['mesor'] if ok else _NAN,
+        'mesor_ciLow': res['mesorCI'][0] if ok else _NAN,
+        'mesor_ciHigh': res['mesorCI'][1] if ok else _NAN,
+        'amplitude': res['amplitude'] if ok else _NAN,
+        'amplitude_ciLow': res['amplitudeCI'][0] if ok else _NAN,
+        'amplitude_ciHigh': res['amplitudeCI'][1] if ok else _NAN,
+        'acrophase': res['acrophase'] if ok else _NAN,
+        'acrophase_ciLow': res['acrophaseCI'][0] if ok else _NAN,
+        'acrophase_ciHigh': res['acrophaseCI'][1] if ok else _NAN,
+        'F': res['F'] if ok else _NAN,
+        'df1': res['df1'] if has_f else _NAN,
+        'df2': res['df2'] if has_f else _NAN,
+        'pvalue': res['pValue'] if ok else _NAN,
+    }
+    for key in _PC_OUT_KEYS:
+        _set_col(raw_data, cols, _out_id(args, key), [value[key]], type_='number')
+    return ok
 
 
 # --- L: Cosinor add-ons (src/lib/utils/cosinorAddons.js) ---
@@ -10811,6 +11116,7 @@ TABLE_PROCESS_MAP = {
     'averageprofile': tp_averageprofile,
     'circadianfunctionindex': tp_circadianfunctionindex,
     'rayleightest': tp_rayleightest,
+    'populationcosinor': tp_populationcosinor,
     'binneddata': tp_binneddata,
     'blankcolumn': tp_blankcolumn,
     'collectcolumns': tp_collectcolumns,

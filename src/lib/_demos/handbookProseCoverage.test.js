@@ -94,6 +94,12 @@ const CONCEPT = {
 	amplitude_ciHigh: /confidence interval|95%/,
 	acrophase_ciLow: /confidence interval|95%/,
 	acrophase_ciHigh: /confidence interval|95%/,
+	// Population cosinor: the MESOR's t interval, the individuals used, and the F test's df.
+	mesor_ciLow: /confidence interval|95%/,
+	mesor_ciHigh: /confidence interval|95%/,
+	k: /individuals/,
+	df1: /degrees of freedom|\bdf\b/,
+	df2: /degrees of freedom|\bdf\b/,
 	r2: /R²|R\^2|r-?squared|variance/,
 	rsquared: /R²|R\^2|r-?squared|variance/,
 	rmse: /RMSE|root.mean|residual/,

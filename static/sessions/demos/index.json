@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 116,
+  "count": 117,
   "sessions": [
     {
       "id": "workflow-rest-activity",
@@ -1252,6 +1252,19 @@
         "CircadianFunctionIndex"
       ],
       "keywords": "circadian function index circadian function index (0–1) summarising rest-activity rhythm robustness from nonparametric is, iv and ra (ortiz-tudela et al. 2010). analysis circadianfunctionindex"
+    },
+    {
+      "id": "tp-populationcosinor",
+      "name": "Population cosinor",
+      "family": "Analysis",
+      "description": "Population-mean cosinor: one rhythm for a population from one cosinor per individual. Wire columns with one row per individual (the MESOR, amplitude and acrophase outputs of a Cosinor node fitted at one fixed period). Reports the population MESOR, amplitude and acrophase with confidence limits and the zero-amplitude F test (Bingham et al. 1982). Nothing is refitted.",
+      "summary": "Population-mean cosinor: one rhythm for a population from one cosinor per individual.",
+      "url": "sessions/demos/demo-tp-populationcosinor.json",
+      "kind": "tableProcess",
+      "showcases": [
+        "PopulationCosinor"
+      ],
+      "keywords": "population cosinor population-mean cosinor: one rhythm for a population from one cosinor per individual. wire columns with one row per individual (the mesor, amplitude and acrophase outputs of a cosinor node fitted at one fixed period). reports the population mesor, amplitude and acrophase with confidence limits and the zero-amplitude f test (bingham et al. 1982). nothing is refitted. analysis populationcosinor"
     },
     {
       "id": "process-editvalue",

@@ -113,6 +113,7 @@ export const R_IMPLEMENTED = [
 	'movinganalysis',
 	'nonparametricra',
 	'normalitytest',
+	'populationcosinor',
 	'rayleightest',
 	'rectangularwave',
 	'rhythmicityanalysis',

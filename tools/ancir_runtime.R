@@ -4332,6 +4332,296 @@ tp_rayleightest <- function(args, env) {
 }
 
 # ---------------------------------------------------------------------------
+# Population-mean cosinor (src/lib/utils/populationCosinor.js)
+# ---------------------------------------------------------------------------
+#
+# One rhythm for a population from one cosinor per individual; no refit. Line-for-line port of
+# populationCosinor.js (the derivation and the references are in that file's header):
+# Bingham et al. 1982 (Chronobiologia 9:397-439); Cornelissen 2014 (Theor Biol Med Model 11:16),
+# Eq. 20 to 24. The F quantile is qf (the JS uses the closed form for 2 numerator df), so the
+# parity fixtures check one against the other.
+
+POPULATION_COSINOR_MIN_K <- 3
+PC_PERIOD_TOLERANCE <- 1e-3
+PC_SINGULAR_TOLERANCE <- 1e-12
+PC_GRID_STEPS <- 360
+PC_GOLDEN_ITERATIONS <- 80
+PC_INV_PHI <- (sqrt(5) - 1) / 2
+
+# A column as numbers, one per row; NULL, blank and non-numeric cells are NA (a missing value).
+pc_clean_numbers <- function(d) {
+  if (is.null(d) || !length(d)) return(numeric(0))
+  vapply(as.list(d), function(v) {
+    if (is.null(v) || length(v) != 1 || is.logical(v)) return(NA_real_)
+    if (is.character(v) && grepl("^\\s*$", v, perl = TRUE)) return(NA_real_)
+    n <- suppressWarnings(as.numeric(v))
+    if (is.finite(n)) n else NA_real_
+  }, numeric(1))
+}
+
+pc_golden_min <- function(fn, lo, hi) {
+  a <- lo; b <- hi
+  c <- b - PC_INV_PHI * (b - a)
+  d <- a + PC_INV_PHI * (b - a)
+  fc <- fn(c); fd <- fn(d)
+  for (i in seq_len(PC_GOLDEN_ITERATIONS)) {
+    if (fc < fd) {
+      b <- d
+      d <- c
+      fd <- fc
+      c <- b - PC_INV_PHI * (b - a)
+      fc <- fn(c)
+    } else {
+      a <- c
+      c <- d
+      fc <- fd
+      d <- a + PC_INV_PHI * (b - a)
+      fd <- fn(d)
+    }
+  }
+  min(fc, fd)
+}
+
+# Nearest and farthest distance from the pole to the ellipse (x - m)' W^-1 (x - m) = 1.
+ellipse_pole_distances <- function(m1, m2, w11, w12, w22) {
+  l11 <- sqrt(w11)
+  l21 <- w12 / l11
+  l22 <- sqrt(max(0, w22 - l21 * l21))
+  dist2 <- function(theta) {
+    ct <- cos(theta); st <- sin(theta)
+    x1 <- m1 + l11 * ct
+    x2 <- m2 + l21 * ct + l22 * st
+    x1 * x1 + x2 * x2
+  }
+  neg_dist2 <- function(theta) -dist2(theta)
+  step <- 2 * pi / PC_GRID_STEPS
+  i_min <- 0; i_max <- 0
+  f_min <- Inf; f_max <- -Inf
+  for (i in 0:(PC_GRID_STEPS - 1)) {
+    f <- dist2(i * step)
+    if (f < f_min) { f_min <- f; i_min <- i }
+    if (f > f_max) { f_max <- f; i_max <- i }
+  }
+  min2 <- min(f_min, pc_golden_min(dist2, (i_min - 1) * step, (i_min + 1) * step))
+  max2 <- max(f_max, -pc_golden_min(neg_dist2, (i_max - 1) * step, (i_max + 1) * step))
+  list(min = sqrt(max(0, min2)), max = sqrt(max2))
+}
+
+# The two rays from the pole that touch the ellipse, as angles from the direction of m.
+ellipse_pole_tangents <- function(m1, m2, w11, w12, w22) {
+  amp <- sqrt(m1 * m1 + m2 * m2)
+  u1 <- m1 / amp; u2 <- m2 / amp
+  w_along <- u1 * u1 * w11 + 2 * u1 * u2 * w12 + u2 * u2 * w22
+  w_across <- u2 * u2 * w11 - 2 * u1 * u2 * w12 + u1 * u1 * w22
+  w_cross <- u1 * u2 * (w22 - w11) + (u1 * u1 - u2 * u2) * w12
+  disc <- w_cross * w_cross + (amp * amp - w_along) * w_across
+  q <- if (disc >= 0) sqrt(disc) else NaN
+  list(low = atan2(-w_across, q - w_cross), high = atan2(w_across, w_cross + q))
+}
+
+pc_wrap_turn <- function(value, full, signed) {
+  if (!is.finite(value) || !(full > 0)) return(NA_real_)
+  w <- value - floor(value / full) * full
+  # A mean a rounding error below zero would otherwise read as a full turn (24 h, not 0).
+  if (w >= full || full - w < 1e-9 * full) w <- 0
+  if (signed && w > full / 2) w <- w - full
+  w
+}
+
+# populationCosinor.js populationCosinor. `mesor` and `period_col` may be NULL.
+population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
+                               unit = "hours", period = 24, alpha = 0.05) {
+  unit <- if (identical(unit, "radians") || identical(unit, "degrees")) unit else "hours"
+  alpha_in <- suppressWarnings(as.numeric(if (is.null(alpha)) NA else alpha))
+  alpha <- if (length(alpha_in) == 1 && is.finite(alpha_in) && alpha_in > 0 && alpha_in < 1)
+    alpha_in else 0.05
+  period_arg <- suppressWarnings(as.numeric(if (is.null(period)) NA else period))
+  period_arg <- if (length(period_arg) == 1 && is.finite(period_arg) && period_arg > 0)
+    period_arg else 24
+
+  amp_in <- pc_clean_numbers(amplitude)
+  acr_in <- pc_clean_numbers(acrophase)
+  has_mesor <- !is.null(mesor)
+  has_period <- !is.null(period_col)
+  mes_in <- if (has_mesor) pc_clean_numbers(mesor) else numeric(0)
+  per_in <- if (has_period) pc_clean_numbers(period_col) else numeric(0)
+  n_rows <- max(length(amp_in), length(acr_in), length(mes_in))
+
+  cell <- function(arr, i) if (i <= length(arr)) arr[[i]] else NA_real_
+  M <- numeric(0); A <- numeric(0); PHI <- numeric(0); P <- numeric(0)
+  for (i in seq_len(n_rows)) {
+    a <- cell(amp_in, i)
+    ph <- cell(acr_in, i)
+    mm <- if (has_mesor) cell(mes_in, i) else 0
+    pp <- if (has_period) cell(per_in, i) else 0
+    if (is.na(a) || is.na(ph) || is.na(mm) || is.na(pp)) next
+    A <- c(A, a); PHI <- c(PHI, ph); M <- c(M, mm); P <- c(P, pp)
+  }
+  k <- length(A)
+
+  out <- list(
+    ok = FALSE, reason = NULL, k = k, nRows = n_rows, nDropped = n_rows - k,
+    unit = unit, alpha = alpha, hasMesor = has_mesor,
+    periodUsed = NA_real_, periodMin = NA_real_, periodMax = NA_real_, periodsDiffer = FALSE,
+    mesor = NA_real_, mesorCI = c(NA_real_, NA_real_),
+    amplitude = NA_real_, amplitudeCI = c(NA_real_, NA_real_),
+    acrophase = NA_real_, acrophaseCI = c(NA_real_, NA_real_),
+    beta = NA_real_, gamma = NA_real_, sBeta = NA_real_, sGamma = NA_real_, r = NA_real_,
+    F = NA_real_, df1 = 2, df2 = k - 2, pValue = NA_real_, fCrit = NA_real_,
+    singular = FALSE, coversPole = FALSE, signedPhase = FALSE
+  )
+  if (k < POPULATION_COSINOR_MIN_K) {
+    out$reason <- "tooFew"
+    return(out)
+  }
+
+  # The period: the period column's mean when one is given, else the setting.
+  per <- period_arg
+  if (has_period) {
+    p_sum <- 0; p_min <- Inf; p_max <- -Inf
+    for (i in seq_len(k)) {
+      p_sum <- p_sum + P[i]
+      if (P[i] < p_min) p_min <- P[i]
+      if (P[i] > p_max) p_max <- P[i]
+    }
+    p_mean <- p_sum / k
+    out$periodMin <- p_min
+    out$periodMax <- p_max
+    out$periodsDiffer <- (p_max - p_min) > PC_PERIOD_TOLERANCE * abs(p_mean)
+    if (p_mean > 0) per <- p_mean
+  }
+  out$periodUsed <- per
+  full <- if (unit == "degrees") 360 else if (unit == "hours") per else 2 * pi
+  to_rad <- 2 * pi / full
+
+  # 1-2. Vectors and their means.
+  sum_m <- 0; sum_b <- 0; sum_g <- 0
+  any_negative <- FALSE
+  B <- numeric(k); G <- numeric(k)
+  for (i in seq_len(k)) {
+    ang <- PHI[i] * to_rad
+    B[i] <- A[i] * cos(ang)
+    G[i] <- A[i] * sin(ang)
+    sum_m <- sum_m + M[i]
+    sum_b <- sum_b + B[i]
+    sum_g <- sum_g + G[i]
+    if (PHI[i] < 0) any_negative <- TRUE
+  }
+  m_bar <- sum_m / k; b_bar <- sum_b / k; g_bar <- sum_g / k
+  amp <- sqrt(b_bar * b_bar + g_bar * g_bar)
+  phi <- atan2(g_bar, b_bar)
+
+  # 3. Variances and covariance, divisor k - 1.
+  ss_m <- 0; ss_b <- 0; ss_g <- 0; ss_bg <- 0
+  for (i in seq_len(k)) {
+    dm <- M[i] - m_bar; db <- B[i] - b_bar; dg <- G[i] - g_bar
+    ss_m <- ss_m + dm * dm
+    ss_b <- ss_b + db * db
+    ss_g <- ss_g + dg * dg
+    ss_bg <- ss_bg + db * dg
+  }
+  var_m <- ss_m / (k - 1); var_b <- ss_b / (k - 1); var_g <- ss_g / (k - 1)
+  cov_bg <- ss_bg / (k - 1)
+
+  out$ok <- TRUE
+  out$signedPhase <- any_negative
+  out$beta <- b_bar
+  out$gamma <- g_bar
+  out$amplitude <- amp
+  out$acrophase <- if (amp > 0) pc_wrap_turn(phi / to_rad, full, any_negative) else NA_real_
+  out$sBeta <- sqrt(var_b)
+  out$sGamma <- sqrt(var_g)
+
+  # 5. MESOR and its t interval.
+  if (has_mesor) {
+    half <- qt(1 - alpha / 2, k - 1) * sqrt(var_m / k)
+    out$mesor <- m_bar
+    out$mesorCI <- c(m_bar - half, m_bar + half)
+  }
+
+  # 4. Zero-amplitude F test.
+  det <- var_b * var_g - cov_bg * cov_bg
+  if (!(det > PC_SINGULAR_TOLERANCE * var_b * var_g)) {
+    out$singular <- TRUE
+    return(out)
+  }
+  s_b <- sqrt(var_b); s_g <- sqrt(var_g)
+  r <- cov_bg / (s_b * s_g)
+  quad <- (b_bar * b_bar) / var_b - (2 * r * b_bar * g_bar) / (s_b * s_g) + (g_bar * g_bar) / var_g
+  F <- ((k * (k - 2)) / (2 * (k - 1))) * (1 / (1 - r * r)) * quad
+  f_crit <- qf(1 - alpha, 2, k - 2)
+  out$r <- r
+  out$F <- F
+  out$pValue <- p_upper_from_f(F, 2, k - 2)
+  out$fCrit <- f_crit
+
+  # 6. Limits from the confidence ellipse (x - m)' W^-1 (x - m) = 1, W = c2 S.
+  c2 <- (2 * (k - 1) * f_crit) / (k * (k - 2))
+  w11 <- c2 * var_b; w12 <- c2 * cov_bg; w22 <- c2 * var_g
+  dist <- ellipse_pole_distances(b_bar, g_bar, w11, w12, w22)
+  out$coversPole <- !(F > f_crit)
+  if (out$coversPole) {
+    out$amplitudeCI <- c(NA_real_, dist$max)
+    return(out)
+  }
+  out$amplitudeCI <- c(dist$min, dist$max)
+  tan <- ellipse_pole_tangents(b_bar, g_bar, w11, w12, w22)
+  # Not wrapped, so low <= acrophase <= high even across the cycle's seam (as Cosinor's CI).
+  out$acrophaseCI <- c(out$acrophase + tan$low / to_rad, out$acrophase + tan$high / to_rad)
+  out
+}
+
+PC_OUT_KEYS <- c("k", "mesor", "mesor_ciLow", "mesor_ciHigh", "amplitude", "amplitude_ciLow",
+                 "amplitude_ciHigh", "acrophase", "acrophase_ciLow", "acrophase_ciHigh",
+                 "F", "df1", "df2", "pvalue")
+
+# Mirrors PopulationCosinor.svelte populationcosinor: every port is one value; a refusal
+# (fewer than 3 complete individuals) blanks them all.
+tp_populationcosinor <- function(args, env) {
+  wired <- function(key) {
+    cid <- args[[key]]
+    if (is.null(cid) || cid == -1) NULL else env$cols[[as.character(cid)]]
+  }
+  data_of <- function(col) col_data(col, env$cols, env$raw_data)
+  amp_col <- wired("amplitudeIN"); acr_col <- wired("acrophaseIN")
+  res <- NULL
+  if (!is.null(amp_col) && !is.null(acr_col)) {
+    mes_col <- wired("mesorIN"); per_col <- wired("periodIN")
+    res <- population_cosinor(
+      if (is.null(mes_col)) NULL else data_of(mes_col),
+      data_of(amp_col),
+      data_of(acr_col),
+      if (is.null(per_col)) NULL else data_of(per_col),
+      unit = if (is.null(args$unit)) "hours" else args$unit,
+      period = if (is.null(args$period)) 24 else args$period,
+      alpha = if (is.null(args$alpha)) 0.05 else args$alpha
+    )
+  }
+  ok <- !is.null(res) && isTRUE(res$ok)
+  has_f <- ok && is.finite(res$F)
+  value <- list(
+    k = if (is.null(res)) NA_real_ else res$k,
+    mesor = if (ok) res$mesor else NA_real_,
+    mesor_ciLow = if (ok) res$mesorCI[1] else NA_real_,
+    mesor_ciHigh = if (ok) res$mesorCI[2] else NA_real_,
+    amplitude = if (ok) res$amplitude else NA_real_,
+    amplitude_ciLow = if (ok) res$amplitudeCI[1] else NA_real_,
+    amplitude_ciHigh = if (ok) res$amplitudeCI[2] else NA_real_,
+    acrophase = if (ok) res$acrophase else NA_real_,
+    acrophase_ciLow = if (ok) res$acrophaseCI[1] else NA_real_,
+    acrophase_ciHigh = if (ok) res$acrophaseCI[2] else NA_real_,
+    F = if (ok) res$F else NA_real_,
+    df1 = if (has_f) res$df1 else NA_real_,
+    df2 = if (has_f) res$df2 else NA_real_,
+    pvalue = if (ok) res$pValue else NA_real_
+  )
+  for (key in PC_OUT_KEYS) {
+    set_col(env, env$cols, out_id(args, key), as.numeric(value[[key]]), type = "number")
+  }
+  ok
+}
+
+# ---------------------------------------------------------------------------
 # Rectangular-wave fit
 # ---------------------------------------------------------------------------
 
@@ -8473,6 +8763,7 @@ TABLE_PROCESS_MAP = list(
   movinganalysis = tp_movinganalysis,
   nonparametricra = tp_nonparametricra,
   normalitytest = tp_normalitytest,
+  populationcosinor = tp_populationcosinor,
   rayleightest = tp_rayleightest,
   rhythmicityanalysis = tp_rhythmicityanalysis,
   rectangularwave = tp_rectangularwave,

@@ -57,6 +57,7 @@ const SAMPLE_SIZE_POLICY = {
 	GroupComparison: 'checked', // per-group n < 5 for rank tests; normality screen reports a skip
 	LogisticRegression: 'checked', // rows per predictor; separation
 	NormalityTest: 'checked', // D'Agostino below n ~ 20; Shapiro-Wilk's n <= 5000 ceiling
+	PopulationCosinor: 'checked', // refuses k < 3; below 6 individuals says the test has little power
 	RayleighTest: 'checked', // n < 8 (Zar 1999), and says a null result is uninformative too
 	RectangularWave: 'checked',
 	SurrogateTest: 'refuses', // returns invalid with 'need at least 8 samples'

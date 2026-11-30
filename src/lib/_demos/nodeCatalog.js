@@ -826,6 +826,29 @@ export const TP_SPECS = [
 			preProcesses: [],
 			out: { CFI: -1, IS: -1, IV: -1, RA: -1 }
 		})
+	},
+	{
+		// LAST on purpose: the demo generator's id counter runs across demos, so a spec added
+		// anywhere else renumbers every later demo. The gallery demo is a small workflow of its
+		// own (nodeDemoBuilders.js buildPopulationCosinorDemo); these columns are the
+		// per-individual cosinor results that workflow's Cosinor node would hand over.
+		name: 'PopulationCosinor',
+		inputs: [
+			T('number', () => [10.2, 11.5, 9.8, 10.9, 12.1, 10.4, 9.5, 11.0, 10.7, 11.8], 'mesor'),
+			T('number', () => [3.1, 2.4, 3.8, 2.9, 3.3, 1.9, 2.7, 3.5, 2.2, 3.0], 'amplitude'),
+			T('number', () => [14.2, 15.1, 13.0, 16.4, 14.8, 12.5, 15.9, 13.6, 17.2, 14.0], 'acrophase'),
+			T('number', () => seq(10, () => 24), 'period')
+		],
+		args: ([mesor, amplitude, acrophase, period]) => ({
+			mesorIN: mesor,
+			amplitudeIN: amplitude,
+			acrophaseIN: acrophase,
+			periodIN: period,
+			unit: 'hours',
+			period: 24,
+			alpha: 0.05,
+			out: {}
+		})
 	}
 ];
 

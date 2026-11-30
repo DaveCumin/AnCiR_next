@@ -20,7 +20,9 @@ import {
 	pushObj,
 	createOrphanProcess,
 	getProcessNodeGraph,
-	createNote
+	createNote,
+	createGroup,
+	absorbColumnIntoGroup
 } from '$lib/core/core.svelte.js';
 import { Column } from '$lib/core/Column.svelte';
 import { Plot } from '$lib/core/Plot.svelte';
@@ -352,6 +354,7 @@ export async function buildProcessDemo(spec, display) {
  */
 export async function buildTPDemo(spec, entry, display) {
 	if (spec.name === 'JoinData') return buildJoinDataDemo(display);
+	if (spec.name === 'PopulationCosinor') return buildPopulationCosinorDemo(display);
 	const isFit = FIT_ANALYSES.has(spec.name);
 	const analysis = isAnalysisTP(spec.name);
 
@@ -667,4 +670,123 @@ async function buildJoinDataDemo(display) {
 	bakeLayoutFromGraph();
 	addDemoNote('JoinData');
 	return { tp: join };
+}
+
+/**
+ * The Population cosinor demo: ten simulated individuals, each a noisy 24 h rhythm sampled
+ * hourly for four days, with their own MESOR, amplitude and peak time (peaks scattered around
+ * hour 14). ONE Cosinor node fits all ten at a fixed 24 h period, so its mesor / amplitude /
+ * acrophase / period ports each hold one value per individual; the Population cosinor node is
+ * wired to those four ports and a table shows its result. Synthetic, seeded, deterministic.
+ */
+async function buildPopulationCosinorDemo(display) {
+	const N_INDIVIDUALS = 10;
+	const DAYS = 4;
+	const rng = mulberry32(1982);
+	const hours = seq(24 * DAYS, (i) => i);
+	const hourId = mkCol('number', hours, 'hour');
+	const yIds = seq(N_INDIVIDUALS, (s) => {
+		const mesor = normal(rng, 10, 1);
+		const amplitude = normal(rng, 3, 0.5);
+		const peak = normal(rng, 14, 1.5);
+		const values = hours.map(
+			(h) =>
+				Math.round(
+					(mesor + amplitude * Math.cos((2 * Math.PI * (h - peak)) / 24) + normal(rng, 0, 1)) * 100
+				) / 100
+		);
+		return mkCol('number', values, `individual ${s + 1}`);
+	});
+	const groupId = createGroup({ name: 'Ten individuals' });
+	for (const id of [hourId, ...yIds]) absorbColumnIntoGroup(id, groupId);
+
+	const cosinor = new TableProcess(
+		{
+			name: 'Cosinor',
+			args: {
+				xIN: hourId,
+				yIN: [...yIds],
+				Ncurves: 1,
+				useFixedPeriod: true,
+				fixedPeriod: 24,
+				nHarmonics: 1,
+				outputX: -1,
+				// The metric out-keys this demo consumes (the constructor mints one column per key
+				// present; the rest are added by the component when the session opens).
+				out: { cosinorx: -1, mesor: -1, amplitude: -1, acrophase: -1, period: -1 }
+			}
+		},
+		null
+	);
+	cosinor.displayName = 'Cosinor: each individual at 24 h';
+	pushObj(cosinor);
+	await cosinor.doProcess();
+
+	// Every port a node added from the palette has (the constructor mints one column per key).
+	const outKeys = Object.fromEntries(
+		[
+			'k',
+			'mesor',
+			'mesor_ciLow',
+			'mesor_ciHigh',
+			'amplitude',
+			'amplitude_ciLow',
+			'amplitude_ciHigh',
+			'acrophase',
+			'acrophase_ciLow',
+			'acrophase_ciHigh',
+			'F',
+			'df1',
+			'df2',
+			'pvalue'
+		].map((key) => [key, -1])
+	);
+	const population = new TableProcess(
+		{
+			name: 'PopulationCosinor',
+			args: {
+				mesorIN: cosinor.args.out.mesor,
+				amplitudeIN: cosinor.args.out.amplitude,
+				acrophaseIN: cosinor.args.out.acrophase,
+				periodIN: cosinor.args.out.period,
+				unit: 'hours',
+				period: 24,
+				alpha: 0.05,
+				out: outKeys
+			}
+		},
+		null
+	);
+	pushObj(population);
+	await population.doProcess();
+
+	const out = population.args.out;
+	tablePlot(`${display} result`, [
+		out.k,
+		out.mesor,
+		out.amplitude,
+		out.amplitude_ciLow,
+		out.amplitude_ciHigh,
+		out.acrophase,
+		out.acrophase_ciLow,
+		out.acrophase_ciHigh,
+		out.F,
+		out.pvalue
+	]);
+
+	prewarmWrapperNames();
+	// Left to right: the data, the per-individual fits, the population result, the table.
+	const { nodes } = getProcessNodeGraph();
+	const layout = {};
+	const COL = { data: 60, cosinor: 440, population: 860, plot: 1280 };
+	let dataRow = 0;
+	for (const n of nodes) {
+		if (n.id === `tableprocess_${cosinor.id}`) layout[n.id] = { x: COL.cosinor, y: 60 };
+		else if (n.id === `tableprocess_${population.id}`) layout[n.id] = { x: COL.population, y: 60 };
+		else if (n.type === 'plot') layout[n.id] = { x: COL.plot, y: 60 };
+		else layout[n.id] = { x: COL.data, y: 60 + 500 * dataRow++ };
+	}
+	core.nodeLayout = layout;
+	addDemoNote('PopulationCosinor');
+	return { tp: population };
 }
