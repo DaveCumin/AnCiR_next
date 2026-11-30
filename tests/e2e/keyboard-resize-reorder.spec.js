@@ -131,7 +131,9 @@ test('a Table plot column resizes from the keyboard, one undo step per run', asy
 	await page.keyboard.press('Shift+ArrowRight');
 	await expect(resizer).toHaveAttribute('aria-valuenow', String(start + 70));
 	const header = resizer.locator('xpath=..');
-	expect(Math.round((await header.boundingBox()).width)).toBe(start + 70);
+	// Its layout width: the example opens fitted to the window (zoomed out when it does not fit
+	// at 100%), so the on-screen box is scaled by the canvas zoom.
+	expect(await header.evaluate((el) => el.offsetWidth)).toBe(start + 70);
 	await page.screenshot({ path: path.join(SHOTS, 'table-resizer-focused.png') });
 	// A quick run of presses on one column is one step.
 	expect(await page.evaluate(() => window.__history.undoCount)).toBe(undosBefore + 1);

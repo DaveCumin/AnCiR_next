@@ -10,6 +10,7 @@ import {
 	binnedOutElForAxis,
 	cosinorOutElForAxis,
 	sourceOutElForAxis,
+	sourceColumnNameForAxis,
 	firstSourceOutEl
 } from './tourWiring.js';
 
@@ -210,6 +211,22 @@ describe('sourceOutElForAxis — pick the demo-edge source by column TYPE, not D
 		dot('group_1', 1); // Activity
 		expect(sourceOutElForAxis('x').dataset.testTag).toBe('group_1:0');
 		expect(sourceOutElForAxis('y').dataset.testTag).toBe('group_1:1');
+	});
+
+	it('names the row to drag from, so a tour step matches what is on the node', () => {
+		expect(sourceColumnNameForAxis('x')).toBeNull(); // no dots drawn yet
+		dot('group_1', 0);
+		dot('group_1', 1);
+		expect(sourceColumnNameForAxis('x')).toBe('Time');
+		expect(sourceColumnNameForAxis('y')).toBe('Activity');
+		// A numeric x column (the free-running example's "hour") is named, not called "time".
+		core.data = [
+			{ id: 0, type: 'number', name: 'hour' },
+			{ id: 1, type: 'number', name: '<b>act</b>' }
+		];
+		expect(sourceColumnNameForAxis('x')).toBe('hour');
+		// Tour bodies are rendered as HTML: a column name is escaped.
+		expect(sourceColumnNameForAxis('y')).toBe('&#60;b&#62;act&#60;/b&#62;');
 	});
 
 	it("ignores a plot's own output dot, even when it sorts first in the DOM", () => {

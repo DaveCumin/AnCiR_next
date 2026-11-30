@@ -542,6 +542,25 @@ describe('every plot control panel edit is one exact undo step', () => {
 		expect(find('| properties | Method').map(([, v]) => v)).toEqual(['ok']);
 	});
 
+	// The controls under "Significance bars" only show once the bars are on, so audit the
+	// Boxplot again with them on: the bracket labels (p-value or stars, 2026-11-30), Show ns
+	// and the bars' look are each one exact undo step.
+	it('boxplot with significance bars on (Bracket labels, Show ns, the bar settings)', async () => {
+		const results = await auditType('boxplot', (plot) => {
+			plot.plot.showSigBars = true;
+		});
+		const failures = Object.fromEntries(
+			Object.entries(results).filter(
+				([k, v]) => v !== 'ok' && !(k in EXCLUSIONS) && !(k in NO_SAVED_CHANGE)
+			)
+		);
+		expect(failures).toEqual({});
+		const find = (want) => Object.entries(results).filter(([k]) => k.includes(want));
+		expect(find('| properties | Bracket labels').map(([, v]) => v)).toEqual(['ok']);
+		expect(find('| properties | Show ns').map(([, v]) => v)).toEqual(['ok']);
+		expect(find('| properties | Spread').map(([, v]) => v)).toEqual(['ok']);
+	}, 240000);
+
 	it('EXCLUSIONS and NO_SAVED_CHANGE only shrink: every entry still applies', () => {
 		const result = (k) => RESULTS[k.split(' | ')[0]]?.[k];
 		const stale = [

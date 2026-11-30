@@ -232,18 +232,29 @@ describe('every result names its statistic, effect size and method (review item 
 
 	it('Mann-Whitney: says exact or normal approximation, and that U is the smaller U', () => {
 		two();
-		const big = run('mannwhitney'); // 9 v 10: both above 8, so the normal approximation
-		expect(big.pMethod).toBe('asymptotic');
-		expect(methodLineOf(big)).toBe(
-			'Mann-Whitney U, two-sided, normal approximation with continuity correction, corrected for ties; U is the smaller of U1 and U2'
+		// 9 v 10 without ties: exact, as R wilcox.test(a, b) (W = 6, p-value = 0.0006495).
+		const untied = run('mannwhitney');
+		expect(untied.pMethod).toBe('exact');
+		expect(untied.pValue).toBeCloseTo(0.0006495052934681417, 14);
+		expect(methodLineOf(untied)).toBe(
+			'Mann-Whitney U, two-sided, exact p (both groups have fewer than 50 values and there are no ties); U is the smaller of U1 and U2'
 		);
-		expect(effectSizeNameOf(big)).toBe('r = |z| / √N');
+		expect(effectSizeNameOf(untied)).toBe('r = |z| / √N');
+		// One tied value (6.2 in both groups) sends it to the normal approximation.
+		mockColumns[7].getData = () => [
+			5.1, 6.2, 4.3, 7.4, 5.5, 6.6, 4.7, 5.8, 6.9, 7.1, 8.2, 6.2, 9.4, 7.5, 8.6, 6.7, 7.8, 8.9, 9.9
+		];
+		const tied = run('mannwhitney');
+		expect(tied.pMethod).toBe('asymptotic');
+		expect(methodLineOf(tied)).toBe(
+			'Mann-Whitney U, two-sided, normal approximation with continuity correction, corrected for ties (the exact p needs both groups under 50 values and no ties); U is the smaller of U1 and U2'
+		);
 		col(6, 'grp', ['a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'b', 'b']);
 		col(7, 'val', [1.1, 2.3, 3.2, 4.8, 5.0, 6.1, 7.2, 8.3, 9.4, 10.5, 11.6]);
 		const small = run('mannwhitney'); // 5 v 6, no ties: exact
 		expect(small.pMethod).toBe('exact');
 		expect(methodLineOf(small)).toBe(
-			'Mann-Whitney U, two-sided, exact p; U is the smaller of U1 and U2'
+			'Mann-Whitney U, two-sided, exact p (both groups have fewer than 50 values and there are no ties); U is the smaller of U1 and U2'
 		);
 	});
 

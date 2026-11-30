@@ -7849,15 +7849,16 @@ def tukey_kramer_of(*args):
     return _gc_tukey_kramer_post_hoc(groups, an['msWithin'], an['dfWithin'], alpha)
 
 
-MW_EXACT_MAX_N = 8  # utils/mannWhitneyExact.js: scipy mannwhitneyu(method='auto') goes exact at n <= 8
+MW_EXACT_BELOW_N = 50  # utils/mannWhitneyExact.js: R wilcox.test goes exact when both n < 50
 
 
 def _mw_uses_exact(n1, n2, has_ties):
-    """mannWhitneyExact.js mannWhitneyUsesExact: scipy's 'auto' rule, exact when either sample
-    has at most 8 values and the pooled sample has no ties (STAT-28)."""
+    """mannWhitneyExact.js mannWhitneyUsesExact: R wilcox.test's default rule, exact when both
+    samples have fewer than 50 values and the pooled sample has no ties (STAT-28). Note that
+    scipy.stats.mannwhitneyu(method='auto') switches differently (either n <= 8)."""
     if not (n1 >= 1 and n2 >= 1):
         return False
-    if n1 > MW_EXACT_MAX_N and n2 > MW_EXACT_MAX_N:
+    if n1 >= MW_EXACT_BELOW_N or n2 >= MW_EXACT_BELOW_N:
         return False
     return not has_ties
 
@@ -7865,8 +7866,10 @@ def _mw_uses_exact(n1, n2, has_ties):
 def _mw_exact_p(u, n1, n2):
     """mannWhitneyExact.js mannWhitneyExactP: two-sided exact p, 2 P(U <= min(U1, U2)) capped at
     1, from the Gaussian binomial generating function prod (1 - q^(n+i)) / (1 - q^i) (Mann and
-    Whitney 1947; Andrews 1976 ch. 3). The same float passes as the JS, so the numbers agree to
-    rounding; the tests pin it to scipy's exact distribution."""
+    Whitney 1947; Andrews 1976 ch. 3). The same float passes as the JS, in the same order, so
+    the numbers agree to the last bit; the counts are floats (rounded above 2^53, e.g. 49 v 49),
+    measured at 1.2e-15 relative against exact integers. The tests pin it to R's pwilcox and to
+    scipy's exact distribution."""
     if not (n1 >= 1 and n2 >= 1):
         return float('nan')
     mn = n1 * n2
@@ -7917,7 +7920,7 @@ def _gc_mann_whitney_two_groups(group_a, group_b):       # JS mannWhitneyTwoGrou
     mean_u = (n1 * n2) / 2
     cc = 0.5 if u > mean_u else -0.5
     z = (u - mean_u - cc) / sigma if sigma > 0 else 0.0
-    # STAT-28: exact for small samples without ties, as scipy mannwhitneyu(method='auto').
+    # STAT-28: exact when both n < 50 without ties, as R wilcox.test's default.
     p_method = 'exact' if _mw_uses_exact(n1, n2, len(tie_counts) > 0) else 'asymptotic'
     p_value = (_mw_exact_p(u, n1, n2) if p_method == 'exact'
                else _gc_p_upper_from_chisq(z * z, 1))
@@ -9406,7 +9409,9 @@ def tp_rayleightest(args, cols, raw_data, _sv):
 # populationCosinor.js (the derivation and the references are in that file's header):
 # Bingham et al. 1982 (Chronobiologia 9:397-439); Cornelissen 2014 (Theor Biol Med Model 11:16),
 # Eq. 20 to 24. The F quantile is scipy's (the JS uses the closed form for 2 numerator df), so
-# the parity fixtures check one against the other.
+# the parity fixtures check one against the other. `limits` 'separate' gives the one-at-a-time
+# limits of R cosinor2 0.2.1 (attributed there to Bingham et al. 1982), with the three
+# deliberate departures listed in the JS header (step 7).
 
 POPULATION_COSINOR_MIN_K = 3
 _PC_PERIOD_TOLERANCE = 1e-3
@@ -9509,9 +9514,10 @@ def _pc_wrap_turn(value, full, signed):
 
 
 def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours', period=24,
-                       alpha=0.05):
+                       alpha=0.05, limits='joint'):
     """populationCosinor.js populationCosinor. `mesor` and `period_col` may be None."""
     unit = unit if unit in ('radians', 'degrees') else 'hours'
+    limits = 'separate' if limits == 'separate' else 'joint'
     try:
         alpha_in = float(alpha)
     except (TypeError, ValueError):
@@ -9548,14 +9554,15 @@ def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours
 
     out = {
         'ok': False, 'reason': None, 'k': k, 'nRows': n_rows, 'nDropped': n_rows - k,
-        'unit': unit, 'alpha': alpha, 'hasMesor': mes_in is not None,
+        'unit': unit, 'alpha': alpha, 'limits': limits, 'hasMesor': mes_in is not None,
         'periodUsed': _NAN, 'periodMin': _NAN, 'periodMax': _NAN, 'periodsDiffer': False,
         'mesor': _NAN, 'mesorCI': [_NAN, _NAN],
         'amplitude': _NAN, 'amplitudeCI': [_NAN, _NAN],
         'acrophase': _NAN, 'acrophaseCI': [_NAN, _NAN],
         'beta': _NAN, 'gamma': _NAN, 'sBeta': _NAN, 'sGamma': _NAN, 'r': _NAN,
         'F': _NAN, 'df1': 2, 'df2': k - 2, 'pValue': _NAN, 'fCrit': _NAN,
-        'singular': False, 'coversPole': False, 'signedPhase': False,
+        'singular': False, 'coversPole': False, 'amplitudeLowerTruncated': False,
+        'signedPhase': False,
     }
     if k < POPULATION_COSINOR_MIN_K:
         out['reason'] = 'tooFew'
@@ -9638,12 +9645,33 @@ def population_cosinor(mesor, amplitude, acrophase, period_col=None, unit='hours
     out['F'] = F
     out['pValue'] = _p_upper_from_f(F, 2, k - 2)
     out['fCrit'] = f_crit
+    out['coversPole'] = not (F > f_crit)
+
+    # 7. Separate limits: the smaller ellipse W = (t^2 / k) S (cosinor2's limits, except the
+    # departures in the JS header).
+    if limits == 'separate':
+        tq = float(sp_stats.t.ppf(1 - alpha / 2, k - 1))
+        s = (tq * tq) / k
+        w11, w12, w22 = s * var_b, s * cov_bg, s * var_g
+        u1, u2 = b_bar / amp, g_bar / amp
+        # t sqrt(u' S u / k): the ellipse's half-extent along the mean direction.
+        half = math.sqrt(u1 * u1 * w11 + 2 * u1 * u2 * w12 + u2 * u2 * w22)
+        low = amp - half
+        if low < 0:
+            low = 0.0
+            out['amplitudeLowerTruncated'] = True
+        out['amplitudeCI'] = [low, amp + half]
+        if out['coversPole']:
+            return out
+        tan = ellipse_pole_tangents(b_bar, g_bar, w11, w12, w22)
+        out['acrophaseCI'] = [out['acrophase'] + tan['low'] / to_rad,
+                              out['acrophase'] + tan['high'] / to_rad]
+        return out
 
     # 6. Limits from the confidence ellipse (x - m)' W^-1 (x - m) = 1, W = c2 S.
     c2 = (2 * (k - 1) * f_crit) / (k * (k - 2))
     w11, w12, w22 = c2 * var_b, c2 * cov_bg, c2 * var_g
     dist = ellipse_pole_distances(b_bar, g_bar, w11, w12, w22)
-    out['coversPole'] = not (F > f_crit)
     if out['coversPole']:
         out['amplitudeCI'] = [_NAN, dist['max']]
         return out
@@ -9679,6 +9707,7 @@ def tp_populationcosinor(args, cols, raw_data, _sv):
             unit=args.get('unit', 'hours'),
             period=args.get('period', 24),
             alpha=args.get('alpha', 0.05),
+            limits=args.get('limits', 'joint'),
         )
     ok = bool(res and res['ok'])
     has_f = ok and math.isfinite(res['F'])
@@ -15239,6 +15268,22 @@ def legend_placed_box(legend_json, layout, plot_w, plot_h):
             'corner': corner}
 
 
+def reserve_axes_bottom(axes, reserve):
+    """Take `reserve` px off the bottom of every axes in `axes` (the room a key under the plot
+    takes from the plot area); the top edge stays where it is."""
+    if not reserve or reserve <= 0:
+        return
+    axes = [a for a in axes if a is not None]
+    targets = []
+    for a in axes:
+        pos = a.get_position()
+        fh = a.figure.get_size_inches()[1] * _FIG_PX_PER_IN
+        height = max(1.0, pos.height * fh - reserve) / fh
+        targets.append([pos.x0, pos.y0 + pos.height - height, pos.width, height])
+    for a, t in zip(axes, targets):
+        a.set_position(t)
+
+
 def reserve_axes_right(axes, reserve):
     """Take `reserve` px off the right of every axes in `axes` (the room an outside legend or
     a key beside the plot takes from the plot area)."""
@@ -16271,7 +16316,8 @@ _BOXPLOT_DEFAULTS = {'showPoints': False, 'pointJitter': 0.35, 'pointSize': 2.5,
                      'pointOpacity': 0.6, 'pointColour': None, 'showViolin': False,
                      'showBox': True, 'violinBandwidth': None, 'violinWidth': 0.8,
                      'violinOpacity': 0.3, 'showSigBars': False, 'sigMethod': 'auto',
-                     'sigAlpha': 0.05, 'showNs': False, 'sigBarThickness': 1,
+                     'sigAlpha': 0.05, 'showNs': False, 'sigLabelMode': 'pvalue',
+                     'sigBarThickness': 1,
                      'sigBarColor': '#000000', 'sigBarFontSize': None, 'sigBarYOffset': 0,
                      'sigBarSpacing': 1}
 # Boxplot.svelte LEGACY_SIG_BAR_FONT_SIZE: a saved 11 was the old hard-coded size, released to
@@ -16426,6 +16472,90 @@ def format_sig_label(p_adjusted):
     d = Decimal(float(p_adjusted))
     q = d.quantize(Decimal(1).scaleb(d.adjusted() - 1), rounding=ROUND_HALF_UP)
     return 'p = ' + format(q.normalize(), 'f')
+
+
+# plots/Boxplot/sigLabels.js: the bracket says the p-value (the default) or stars with a key.
+SIG_STAR_THRESHOLDS = (0.05, 0.01, 0.001)
+SIG_KEY_CHAR_EM = 0.6
+SIG_KEY_LINE_EM = 1.25
+SIG_KEY_SIDE_PX = 6
+SIG_KEY_BOTTOM_PX = 4
+_SIG_KEY_SEPARATOR = ',  '
+
+
+def normalise_sig_label_mode(mode):
+    """sigLabels.js normaliseSigLabelMode: 'stars' or (anything else) 'pvalue'."""
+    return mode if mode in ('pvalue', 'stars') else 'pvalue'
+
+
+def _sig_alpha(alpha):
+    ok = isinstance(alpha, (int, float)) and not isinstance(alpha, bool) and \
+        math.isfinite(alpha) and alpha > 0
+    return float(alpha) if ok else 0.05
+
+
+def sig_star_label(p_adjusted, alpha=0.05):
+    """sigLabels.js sigStarLabel: '*', '**' or '***' (the conventional counts, at least one)
+    for a pair significant at alpha, else 'ns'; 'n/a' with no p."""
+    if p_adjusted is None or not math.isfinite(p_adjusted):
+        return 'n/a'
+    if not (p_adjusted < _sig_alpha(alpha)):
+        return 'ns'
+    return '*' * max(1, sum(1 for t in SIG_STAR_THRESHOLDS if p_adjusted < t))
+
+
+def sig_bracket_label(p_adjusted, mode, alpha=0.05):
+    """sigLabels.js sigBracketLabel: the bracket text in the plot's label mode."""
+    if normalise_sig_label_mode(mode) == 'stars':
+        return sig_star_label(p_adjusted, alpha)
+    return format_sig_label(p_adjusted)
+
+
+def sig_label_dy(label, font_px):
+    """sigLabels.js sigLabelDy: stars are drawn 0.3 of their size below the usual baseline (an
+    asterisk sits high in its line), text is not moved."""
+    return font_px * 0.3 if label and set(label) == {'*'} else 0
+
+
+def _sig_threshold_text(t):
+    return _js_number_to_string(_js_to_precision_number(t, 3))
+
+
+def sig_star_key(alpha=0.05, show_ns=False):
+    """sigLabels.js sigStarKey: the key's entries, the star tiers that can occur at this alpha
+    with the thresholds actually used, then 'ns' when such a bracket is drawn."""
+    a = _sig_alpha(alpha)
+    lowest = max(1, sum(1 for t in SIG_STAR_THRESHOLDS if a <= t))
+    entries = [f"{'*' * lowest} p < {_sig_threshold_text(a)}"]
+    for stars in range(lowest + 1, len(SIG_STAR_THRESHOLDS) + 1):
+        entries.append(f"{'*' * stars} p < {_sig_threshold_text(SIG_STAR_THRESHOLDS[stars - 1])}")
+    if show_ns:
+        entries.append(f'ns p \u2265 {_sig_threshold_text(a)}')
+    return entries
+
+
+def sig_key_lines(entries, font_px, figure_width):
+    """sigLabels.js sigKeyLines: the entries packed into lines no wider than the figure, on
+    an ESTIMATED width (characters x 0.6 of the type size) so the breaks match the app's."""
+    limit = max(0, figure_width - 2 * SIG_KEY_SIDE_PX)
+    lines, line = [], ''
+    for e in entries:
+        joined = line + _SIG_KEY_SEPARATOR + e if line else e
+        if line and len(joined) * font_px * SIG_KEY_CHAR_EM > limit:
+            lines.append(line)
+            line = e
+        else:
+            line = joined
+    if line:
+        lines.append(line)
+    return lines
+
+
+def sig_key_height(line_count, font_px):
+    """sigLabels.js sigKeyHeight: the px the key takes under the plot area."""
+    if line_count <= 0:
+        return 0
+    return math.ceil(line_count * font_px * SIG_KEY_LINE_EM + SIG_KEY_BOTTOM_PX)
 
 
 def _boxplot_series_frames(p, columns_index):
@@ -16616,11 +16746,14 @@ def _boxplot_category_colours(plot, frames, categories, monochrome):
     return dict(zip(categories, pal))
 
 
-def boxplot_layout(plot, columns_index, plot_w, plot_h, overlay_extent=None):
+def boxplot_layout(plot, columns_index, plot_w, plot_h, overlay_extent=None, figure_width=None):
     """Everything the Boxplot draws, in px from the plot area's top left (y down): the
     categories, the x and y domains (Boxplotclass.xlims / ylims, the latter with room for the
     significance brackets), each series' boxes, points and violins (Box.svelte, Violin.svelte),
-    the brackets and the pairwise table behind them, and the legend entries."""
+    the brackets and the pairwise table behind them, and the legend entries. `figure_width` is
+    the whole figure's width in px: the key to star labels is laid out on it (`sig_key`: its
+    lines, type size, the height it takes under the plot area, and each line's centre x and
+    its baseline's height above the figure's bottom edge, px)."""
     p = plot.get('plot', {}) or {}
     opt = {k: _nn_default(p, k, d) for k, d in _BOXPLOT_DEFAULTS.items()}
     look = plot_look(plot)
@@ -16670,6 +16803,13 @@ def boxplot_layout(plot, columns_index, plot_w, plot_h, overlay_extent=None):
             needed = base + step * (n_levels + 1)
             if needed > top:
                 top = nice_domain(bot, needed, n_ticks)[1]
+            # The brackets are drawn a tenth of the FINAL axis apart per level, so the widened
+            # axis is widened again until it holds its own top bar (Boxplotclass.ylims).
+            k = 0.1 * opt['sigBarSpacing'] * n_levels
+            if 0 < k < 1:
+                fits = (base - k * bot) / (1 - k)
+                if fits > top + 1e-9 * abs(top - bot):
+                    top = nice_domain(bot, fits, n_ticks)[1]
         yd = clear_ends(bot, top, lo, hi, 4, plot_h, auto_lo=yin[0] is None,
                         auto_hi=yin[1] is None)
 
@@ -16761,25 +16901,43 @@ def boxplot_layout(plot, columns_index, plot_w, plot_h, overlay_extent=None):
     # level, shifted by the saved offset; the label's baseline a third of its size below the
     # bar, less 2 px.
     sig_bars = []
+    sig_key = {'lines': [], 'fontPx': 0, 'height': 0, 'texts': []}
     if opt['showSigBars'] and levels:
         saved_px = p.get('sigBarFontSize')
         saved_px = None if (not _style_valid(saved_px, 'number') or
                             saved_px == _LEGACY_SIG_BAR_FONT_SIZE) else saved_px
         font_px = saved_px if saved_px is not None else look['px']['sigBar']
+        # Star labels come with a key under the plot (Boxplotclass.sigKey), centred on the
+        # figure, the last line SIG_KEY_BOTTOM_PX and a quarter of its size above the edge.
+        if normalise_sig_label_mode(opt['sigLabelMode']) == 'stars' and figure_width:
+            fig_w = figure_width
+            entries = sig_star_key(opt['sigAlpha'],
+                                   show_ns=any(not e['pair']['significant'] for e in levels))
+            lines = sig_key_lines(entries, font_px, fig_w)
+            sig_key = {'lines': lines, 'fontPx': font_px,
+                       'height': sig_key_height(len(lines), font_px),
+                       'texts': [{'text': line, 'x': fig_w / 2,
+                                  'bottom': SIG_KEY_BOTTOM_PX + font_px * 0.25 +
+                                  (len(lines) - 1 - li) * font_px * SIG_KEY_LINE_EM,
+                                  'px': font_px, 'fill': opt['sigBarColor']}
+                                 for li, line in enumerate(lines)]}
         step = (yd[1] - yd[0]) * 0.1 * opt['sigBarSpacing']
         base = data_max if math.isfinite(data_max) else yd[1]
         for e in levels:
             y = ys(base + step * (e['level'] + 1)) + opt['sigBarYOffset']
             x1, x2 = xs(e['i']), xs(e['j'])
+            text = sig_bracket_label(e['pair']['pAdjusted'], opt['sigLabelMode'],
+                                     opt['sigAlpha'])
             sig_bars.append({'x1': x1, 'x2': x2, 'y': y, 'tick': y + SIG_BAR_TICK_PX,
                              'stroke': opt['sigBarColor'], 'strokeWidth': opt['sigBarThickness'],
-                             'label': format_sig_label(e['pair']['pAdjusted']),
-                             'labelX': (x1 + x2) / 2, 'labelY': y + font_px / 3 - 2,
+                             'label': text, 'labelX': (x1 + x2) / 2,
+                             'labelY': y + font_px / 3 - 2 + sig_label_dy(text, font_px),
                              'labelPx': font_px, 'level': e['level'], 'i': e['i'],
                              'j': e['j']})
     return {'categories': cats, 'x_domain': xd, 'y_domain': yd, 'plot_w': plot_w,
             'plot_h': plot_h, 'category_coloured': category_coloured, 'boxes': boxes,
-            'points': points, 'violins': violins, 'sig_bars': sig_bars, 'sig_table': table,
+            'points': points, 'violins': violins, 'sig_bars': sig_bars, 'sig_key': sig_key,
+            'sig_table': table,
             'sig_levels': levels, 'legend': legend}
 
 
@@ -16841,7 +16999,14 @@ def plot_boxplot(plot, columns_index, ax):
     ov = _draw_overlays(ax, plot, columns_index)
     w_px, h_px = _axes_px(ax)
     oy = ov.get('extent', {}).get('y')
-    lay = boxplot_layout(plot, columns_index, w_px, h_px, oy)
+    fig_w, fig_h = (v * _FIG_PX_PER_IN for v in ax.figure.get_size_inches())
+    lay = boxplot_layout(plot, columns_index, w_px, h_px, oy, fig_w)
+    # The key to star labels takes its lines off the bottom of the plot area, under the x
+    # axis and its title (Boxplotclass.plotheight), so the boxes are laid out again without.
+    if lay['sig_key']['height'] > 0:
+        reserve_axes_bottom((ax,), lay['sig_key']['height'])
+        w_px, h_px = _axes_px(ax)
+        lay = boxplot_layout(plot, columns_index, w_px, h_px, oy, fig_w)
     # The legend: 'auto' avoids every category's span of values and the brackets, decided
     # over the plot area before an outside legend takes its room (legend_layout); the boxes
     # are then laid out over the plot area that is left.
@@ -16854,7 +17019,7 @@ def plot_boxplot(plot, columns_index, ax):
     if layout['reserveW'] > 0:
         reserve_axes_right((ax,), layout['reserveW'])
         w_px, h_px = _axes_px(ax)
-        lay = boxplot_layout(plot, columns_index, w_px, h_px, oy)
+        lay = boxplot_layout(plot, columns_index, w_px, h_px, oy, fig_w)
     xd, yd = lay['x_domain'], lay['y_domain']
     if yd[0] == yd[1]:
         yd = (yd[0] - 0.5, yd[1] + 0.5)
@@ -16958,6 +17123,13 @@ def plot_boxplot(plot, columns_index, ax):
         from matplotlib import patheffects as _pe
         sb['text'].set_path_effects([_pe.withStroke(linewidth=4 * _PX_TO_PT,
                                                     foreground=ax.get_facecolor())])
+    # The key to the stars, centred on the figure, measured up from its bottom edge (the
+    # export's title band is above the plot, so the bottom edge is the app's).
+    for k, kt in enumerate(lay['sig_key']['texts']):
+        kt['artist'] = ax.figure.text(
+            kt['x'] / fig_w, kt['bottom'] / fig_h, kt['text'], ha='center',
+            va='baseline', fontsize=kt['px'] * _PX_TO_PT, fontfamily=family,
+            color=colour(kt['fill']), gid=f'sig-key-{k}')
     y_axis = p.get('yAxis') or {}
     x_axis = p.get('xAxis') or {}
     cats = lay['categories']

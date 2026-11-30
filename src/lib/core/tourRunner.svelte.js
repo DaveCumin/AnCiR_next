@@ -82,6 +82,9 @@ export async function loadTourList() {
 }
 
 export function openPicker() {
+	// Looking at the tours is engagement too: the "New here?" hint that points at them must
+	// not appear under the picker, or after it is closed.
+	dismissHelpHint();
 	tourState.pickerOpen = true;
 }
 export function closePicker() {

@@ -121,6 +121,31 @@ const CASES = [
 			p.plot.xAxis.gridlines = true;
 		}
 	},
+	{
+		// Stars instead of p-values, with the non-significant pairs shown: every label and
+		// the key under the plot (its lines, size and place), which takes room from the plot.
+		name: 'anovaStars',
+		demo: 'demo-workflow-stats-anova',
+		plot: 'Measure by condition',
+		edit: (p) => {
+			p.plot.sigLabelMode = 'stars';
+			p.plot.showNs = true;
+		}
+	},
+	{
+		// Stars at alpha = 0.01 on a narrow figure: the key starts at two stars, has no
+		// "ns" entry (no such bracket is drawn) and its own size and colour.
+		name: 'anovaStarsAlpha',
+		demo: 'demo-workflow-stats-anova',
+		plot: 'Measure by condition',
+		edit: (p) => {
+			p.plot.sigLabelMode = 'stars';
+			p.plot.sigAlpha = 0.01;
+			p.plot.sigBarFontSize = 14;
+			p.plot.sigBarColor = '#aa0000';
+			p.width = 220;
+		}
+	},
 	{ name: 'twoGroup', demo: 'demo-workflow-stats-two-group', plot: 'Response by group' },
 	{
 		name: 'twoGroupMannWhitneyPinned',
@@ -377,6 +402,15 @@ function drawn(container, inner, style) {
 			labelAnchor: t ? attr(t, 'text-anchor') : null
 		});
 	}
+	// The key to star labels: its lines, each centred on the figure, in svg px.
+	const sigKey = [...svg.querySelectorAll('g.sig-key > text')].map((t) => ({
+		text: t.textContent.trim(),
+		x: R(n(t, 'x')),
+		y: R(n(t, 'y')),
+		px: n(t, 'font-size'),
+		fill: attr(t, 'fill'),
+		anchor: attr(t, 'text-anchor')
+	}));
 	const legend = [...svg.querySelectorAll('text[dy="0.35em"]')].map((t) => {
 		const rect = t.parentElement.querySelector('rect');
 		return {
@@ -419,6 +453,8 @@ function drawn(container, inner, style) {
 		points,
 		violins,
 		sigBars,
+		sigKey,
+		figureSize: [R(inner.viewWidth), R(inner.viewHeight)],
 		sigTable,
 		sigLevels: inner.sigBarLevels.map((e) => ({ i: e.i, j: e.j, level: e.level })),
 		legend,
@@ -504,11 +540,27 @@ describe('Python export Boxplot: what the app draws', () => {
 		]) {
 			expect(byName[name].expected.sigBars.length, name).toBeGreaterThan(0);
 		}
-		// The bracket text is the adjusted p itself (no stars, so no key is needed); this case
-		// shows the non-significant pairs too.
+		// The bracket text is the adjusted p itself by default (no stars, so no key is needed);
+		// this case shows the non-significant pairs too.
 		const styledLabels = byName.anovaKruskalStyled.expected.sigBars.map((b) => b.label);
 		expect(styledLabels.every((l) => /^p (= \d|< 0\.001$)/.test(l))).toBe(true);
 		expect(styledLabels.some((l) => l.startsWith('p = ') && Number(l.slice(4)) >= 0.05)).toBe(true);
+		// Every other case keeps the p-value (the default) and so draws no key.
+		for (const c of cases) {
+			if (!c.name.startsWith('anovaStars')) expect(c.expected.sigKey, c.name).toEqual([]);
+		}
+		const stars = byName.anovaStars.expected;
+		expect(stars.sigBars.map((b) => b.label).every((l) => /^(\*{1,3}|ns)$/.test(l))).toBe(true);
+		expect(stars.sigBars.some((b) => b.label === 'ns')).toBe(true);
+		expect(stars.sigKey.map((k) => k.text)).toEqual([
+			'* p < 0.05,  ** p < 0.01,  *** p < 0.001,  ns p ≥ 0.05'
+		]);
+		// The key takes its height from the plot area, not from the figure.
+		expect(stars.plotSize[1]).toBeLessThan(byName.anova.expected.plotSize[1]);
+		expect(stars.figureSize).toEqual(byName.anova.expected.figureSize);
+		const narrow = byName.anovaStarsAlpha.expected;
+		expect(narrow.sigKey.map((k) => k.text)).toEqual(['** p < 0.01', '*** p < 0.001']);
+		expect(narrow.sigBars.every((b) => /^\*{2,3}$/.test(b.label))).toBe(true);
 		expect(byName.violinGroups.expected.violins.length).toBeGreaterThan(0);
 		expect(byName.violinOnly.expected.boxes).toEqual([]);
 		expect(byName.byDayPoints.expected.points.length).toBeGreaterThan(0);

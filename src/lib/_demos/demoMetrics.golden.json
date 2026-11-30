@@ -363,6 +363,50 @@
 			0.806580279
 		]
 	},
+	"demo-tp-populationcosinor.json": {
+		"PopulationCosinor.F": [
+			108.459014632
+		],
+		"PopulationCosinor.acrophase": [
+			14.362958471
+		],
+		"PopulationCosinor.acrophase_ciHigh": [
+			15.419367505
+		],
+		"PopulationCosinor.acrophase_ciLow": [
+			13.373250624
+		],
+		"PopulationCosinor.amplitude": [
+			2.853878338
+		],
+		"PopulationCosinor.amplitude_ciHigh": [
+			3.443523825
+		],
+		"PopulationCosinor.amplitude_ciLow": [
+			2.269777441
+		],
+		"PopulationCosinor.df1": [
+			2
+		],
+		"PopulationCosinor.df2": [
+			8
+		],
+		"PopulationCosinor.k": [
+			10
+		],
+		"PopulationCosinor.mesor": [
+			10.21028125
+		],
+		"PopulationCosinor.mesor_ciHigh": [
+			10.92856018
+		],
+		"PopulationCosinor.mesor_ciLow": [
+			9.49200232
+		],
+		"PopulationCosinor.pvalue": [
+			0.000001601
+		]
+	},
 	"demo-tp-rayleightest.json": {
 		"RayleighTest.F": [
 			453.736666941
@@ -835,6 +879,17 @@
 			-0.113877273,
 			3.577783846,
 			-3.154325648
+		]
+	},
+	"demo-workflow-stats-paired.json": {
+		"GroupComparison.effectSize": [
+			0.450896274
+		],
+		"GroupComparison.pvalue": [
+			0.162210177
+		],
+		"GroupComparison.statistic": [
+			1.425859214
 		]
 	},
 	"demo-workflow-stats-regression.json": {

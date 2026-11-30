@@ -183,8 +183,9 @@ describe('independent groups', () => {
 		expect(t).toMatch(/n2: 10/);
 		expect(t).not.toMatch(/df1|df2|df:/);
 		expect(t).toMatch(/Statistic \(U\):/);
-		expect(t).toMatch(
-			/normal approximation with continuity correction, corrected for ties; U is the smaller of U1 and U2/
+		// 9 v 10 without ties: the exact p, and the method line states the rule.
+		expect(t).toContain(
+			'exact p (both groups have fewer than 50 values and there are no ties); U is the smaller of U1 and U2'
 		);
 		expect(t).toMatch(/Effect size, r = \|z\| \/ √N/);
 	});

@@ -92,7 +92,10 @@ async function dragANode(page) {
 	// The label, not the header's left end, which holds the note button (not a drag handle).
 	const label = page.locator('.workflow-node .node-header .node-label').first();
 	const box = await label.boundingBox();
-	const x = box.x + box.width / 2;
+	// Near the label's left end: hovering reveals the node's action buttons, the label
+	// shrinks to make room, and its old middle can then be the gap beside a button (or, with
+	// the canvas zoomed out to fit the example, the button itself).
+	const x = box.x + Math.min(8, box.width / 4);
 	const y = box.y + box.height / 2;
 	await page.mouse.move(x, y);
 	await page.mouse.down();

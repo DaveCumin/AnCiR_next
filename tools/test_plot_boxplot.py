@@ -19,8 +19,9 @@ Pinned here, to 1e-6 px unless said otherwise:
     artists drawn for them, read back in px;
   - every jittered point (place, radius, fill and its opacity, the darker stroke);
   - every violin outline, vertex for vertex, with its fill, opacity and stroke;
-  - the significance brackets (bars, end ticks, the label, its size, colour and baseline) and
-    the pairwise statistics behind them (p and adjusted p to 1e-9 relative);
+  - the significance brackets (bars, end ticks, the label as a p-value or as stars, its size,
+    colour and baseline), the key to the stars under the plot and the room it takes, and the
+    pairwise statistics behind them (p and adjusted p to 1e-9 relative);
   - the category ticks, the x gridlines at the category centres, both domains, the legend.
 
     tools/.venv/bin/python -m pytest tools/test_plot_boxplot.py -q
@@ -304,6 +305,65 @@ def test_significance_brackets_are_the_apps(name):
         assert t.get_fontsize() == pytest.approx(e["labelPx"] * 0.75)
         assert t.get_ha() == "center" and t.get_va() == "baseline"
         assert to_rgba(t.get_color()) == to_rgba(e["labelFill"])
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_the_star_key_is_the_apps(name):
+    """Brackets labelled with stars come with a key under the plot: the same lines, at the same
+    place in the figure, in the bracket labels' size and colour, and the plot area gives up the
+    same height for it. Every other case (the p-value, the default) draws none."""
+    fig, ax, lay, case = render(name)
+    exp = case["expected"]["sigKey"]
+    got = lay["sig_key"]["texts"]
+    assert [g["text"] for g in got] == [e["text"] for e in exp]
+    assert (len(exp) > 0) == (case["plotJSON"]["plot"].get("sigLabelMode") == "stars" and
+                              len(case["expected"]["sigBars"]) > 0)
+    # The export's figure is the app's with a title band above: the same width, and the key
+    # is measured up from the bottom edge.
+    fw, fh = (v * 96 for v in fig.get_size_inches())
+    app_w, app_h = case["expected"]["figureSize"]
+    assert near(fw, app_w)
+    for g, e in zip(got, exp):
+        assert near(g["x"], e["x"]) and near(g["bottom"], app_h - e["y"])
+        assert g["px"] == pytest.approx(e["px"]) and e["anchor"] == "middle"
+        assert same_colour(g["fill"], e["fill"])
+        a = g["artist"]
+        assert a.get_text() == e["text"] and a.get_ha() == "center" and a.get_va() == "baseline"
+        ax_, ay_ = a.get_position()
+        assert near(ax_ * fw, e["x"]) and near(ay_ * fh, app_h - e["y"])
+        assert a.get_fontsize() == pytest.approx(e["px"] * 0.75)
+        assert to_rgba(a.get_color()) == to_rgba(e["fill"])
+    # The plot area the app drew on (less the key's height) is the exported axes'.
+    w_px, h_px = rt._axes_px(ax)
+    if not (ax._ancir_legend_layout or {}).get("reserveW"):
+        assert near(w_px, case["expected"]["plotSize"][0], 1e-4)
+    assert near(h_px, case["expected"]["plotSize"][1], 1e-4)
+
+
+def test_star_labels_and_key_rules():
+    """sigLabels.js, value for value (src/lib/plots/Boxplot/sigLabel.test.js)."""
+    assert rt.normalise_sig_label_mode(None) == "pvalue"
+    assert rt.normalise_sig_label_mode("stars") == "stars"
+    assert [rt.sig_star_label(p) for p in (0.0009, 0.001, 0.0099, 0.01, 0.049, 0.05, 0.7)] == \
+        ["***", "**", "**", "*", "*", "ns", "ns"]
+    assert rt.sig_star_label(float("nan")) == "n/a"
+    assert rt.sig_star_label(0.03, 0.01) == "ns" and rt.sig_star_label(0.005, 0.01) == "**"
+    assert rt.sig_star_label(0.07, 0.1) == "*" and rt.sig_star_label(0.002, 0.1) == "**"
+    assert rt.sig_star_key(0.05, True) == ["* p < 0.05", "** p < 0.01", "*** p < 0.001",
+                                           "ns p \u2265 0.05"]
+    assert rt.sig_star_key(0.01, True) == ["** p < 0.01", "*** p < 0.001", "ns p \u2265 0.01"]
+    assert rt.sig_star_key(0.1) == ["* p < 0.1", "** p < 0.01", "*** p < 0.001"]
+    assert rt.sig_star_key(0.02) == ["* p < 0.02", "** p < 0.01", "*** p < 0.001"]
+    assert rt.sig_star_key(0.005) == ["** p < 0.005", "*** p < 0.001"]
+    assert rt.sig_star_key(0.0001) == ["*** p < 0.0001"]
+    assert rt.sig_bracket_label(0.004, None, 0.05) == "p = 0.004"
+    assert rt.sig_bracket_label(0.004, "stars", 0.05) == "**"
+    assert rt.sig_label_dy("***", 10) == pytest.approx(3) and rt.sig_label_dy("ns", 10) == 0
+    assert rt.sig_label_dy("p = 0.012", 10) == 0 and rt.sig_label_dy("", 10) == 0
+    entries = rt.sig_star_key(0.05, True)
+    assert rt.sig_key_lines(entries, 11, 500) == [",  ".join(entries)]
+    assert len(rt.sig_key_lines(entries, 11, 180)) > 1
+    assert rt.sig_key_height(0, 11) == 0 and rt.sig_key_height(2, 11) == math.ceil(2 * 11 * 1.25 + 4)
 
 
 @pytest.mark.parametrize("name", CASE_NAMES)

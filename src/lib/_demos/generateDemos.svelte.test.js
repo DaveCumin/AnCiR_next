@@ -2398,6 +2398,107 @@ const WORKFLOWS = [
 ];
 
 /**
+ * Workflows added AFTER the gallery was first shipped. They are generated LAST (after every
+ * plot, process and analysis demo), because the node and column id counter is shared across
+ * the whole run: a workflow added to WORKFLOWS would renumber every demo generated after it.
+ * In the gallery and the start screen they are still listed with the other workflows, at the
+ * end of their family. Add new workflows HERE, at the end.
+ */
+const LATE_WORKFLOWS = [
+	{
+		id: 'stats-paired',
+		summary: 'The same subjects measured twice: before and after.',
+		name: 'Workflow: before and after (paired)',
+		family: 'Workflows',
+		description:
+			'Twenty people, each measured before and after a week of morning light: how long they take to fall asleep. Because each person gives two values, the two columns are not independent groups, and Compare groups is set to Design = Paired, which runs a paired t-test on the 20 before-minus-after differences. A second Compare groups node runs the unpaired test on the same two columns, to show what the wrong test gives: people differ far more from each other than any one person changes, so the unpaired test loses the change in that spread. The scatter plots each person once, after against before, with the line of no change, and the table puts the two p-values side by side. Synthetic data.',
+		showcases: ['GroupComparison', 'scatterplot', 'tableplot'],
+		async build() {
+			// People differ a lot from each other (SD 12 min) and change a little, fairly
+			// consistently (mean 5 min sooner, SD 5): the case a paired design is for.
+			const rng = mulberry32(131);
+			const n = 20;
+			const round1 = (v) => Math.round(v * 10) / 10;
+			const before = [];
+			const after = [];
+			for (let i = 0; i < n; i++) {
+				const b = Math.max(8, 38 + normal(rng, 0, 12));
+				before.push(round1(b));
+				after.push(round1(Math.max(3, b - 5 + normal(rng, 0, 5))));
+			}
+			mkCol(
+				'category',
+				seq(n, (i) => `P${String(i + 1).padStart(2, '0')}`),
+				'person'
+			);
+			const beforeId = mkCol('number', before, 'before');
+			const afterId = mkCol('number', after, 'after');
+
+			const compare = (displayName, extra) => {
+				const tp = new TableProcess(
+					{
+						name: 'GroupComparison',
+						args: {
+							xIN: -1,
+							yIN: [beforeId, afterId],
+							method: 'auto',
+							alpha: 0.05,
+							postHocEnabled: true,
+							out: { statistic: -1, pvalue: -1, effectSize: -1 },
+							...extra
+						}
+					},
+					null
+				);
+				tp.displayName = displayName;
+				pushObj(tp);
+				return tp;
+			};
+			const paired = compare('Paired t-test (the right test)', {
+				design: 'paired',
+				pairedMethod: 'pairedt'
+			});
+			await paired.doProcess();
+			const unpaired = compare('Unpaired test (wrong for this design)', {
+				design: 'independent'
+			});
+			await unpaired.doProcess();
+			// Both nodes call their p "p-value"; named apart so the table's two columns can be
+			// told from each other.
+			const nameOutput = (id, name) => {
+				core.data.find((c) => c.id === id).customName = name;
+			};
+			nameOutput(paired.args.out.pvalue, 'p (paired t-test)');
+			nameOutput(unpaired.args.out.pvalue, 'p (unpaired test)');
+
+			// One point per person, on axes that share one range, with the line of no change
+			// (before plotted against itself, so no extra column): a person who fell asleep
+			// sooner afterwards sits below it.
+			const lo = Math.floor(Math.min(...before, ...after) / 10) * 10;
+			const hi = Math.ceil(Math.max(...before, ...after) / 10) * 10;
+			const scatter = scatterPlot(
+				'After against before, one point per person',
+				[
+					{ x: beforeId, y: afterId, label: 'each person', kind: 'points', colour: RAW_COLOUR },
+					{
+						x: beforeId,
+						y: beforeId,
+						label: 'no change (after = before)',
+						kind: 'line',
+						colour: FIT_COLOUR
+					}
+				],
+				{ x: 'Before (min to fall asleep)', y: 'After (min to fall asleep)' },
+				{ xlims: [lo, hi], ylims: [lo, hi] }
+			);
+			// Below the line of no change, where no point is (top right covered one).
+			scatter.plot.legend.position = 'bottomright';
+			tablePlot('Paired and unpaired p-values', [paired.args.out.pvalue, unpaired.args.out.pvalue]);
+		}
+	}
+];
+
+/**
  * Colour by on a hysteresis loop (colour-by plan 2026-10-20, use case 1; phase 1c). Synthetic,
  * seeded: hourly air temperature (weather station) and a hive logger every 15 min whose
  * temperature follows the air 3 h late, damped, so hive against air is a loop each day. The
@@ -3056,13 +3157,27 @@ const START_SCREEN_NODE_DEMOS = {
  * GEN_ONLY: put freshly generated workflow entries (and their dataset entries) into the existing
  * index.json at the place a full run would: a full run lists, per family, in generation order,
  * which for workflows is WORKFLOWS order (datasets: DATASETS, then one per workflow in the same
- * order). An entry already present is replaced in place.
+ * order, then LATE_WORKFLOWS, which a full run generates last and so lists last in the family).
+ * An entry already present is replaced in place.
  */
 function mergeIntoIndex(entries) {
 	const path = join(OUT_DIR, 'index.json');
 	const index = JSON.parse(readFileSync(path, 'utf8'));
 	const list = index.sessions;
-	const wfOrder = WORKFLOWS.map((w) => w.id);
+	placeWorkflowEntries(list, entries);
+	index.count = list.length;
+	writeFileSync(path, JSON.stringify(index, null, 2), 'utf8');
+	console.log(`MERGED ${entries.length} entries into index.json (${list.length} demos)`);
+}
+
+/**
+ * Put workflow entries (and their dataset entries) into a manifest list where they belong: by
+ * WORKFLOWS order, then LATE_WORKFLOWS, among the listed entries of the same kind and family.
+ * A full run uses it for LATE_WORKFLOWS (generated last, listed with the other workflows), and
+ * GEN_ONLY for whatever it regenerated, so the two always agree on the order.
+ */
+function placeWorkflowEntries(list, entries) {
+	const wfOrder = [...WORKFLOWS, ...LATE_WORKFLOWS].map((w) => w.id);
 	const wfIdOf = (id) => /^(?:dataset-)?workflow-(.+)$/.exec(id)?.[1];
 	for (const e of entries) {
 		const at = list.findIndex((x) => x.id === e.id);
@@ -3084,9 +3199,6 @@ function mergeIntoIndex(entries) {
 		}
 		list.splice(pos, 0, e);
 	}
-	index.count = list.length;
-	writeFileSync(path, JSON.stringify(index, null, 2), 'utf8');
-	console.log(`MERGED ${entries.length} entries into index.json (${list.length} demos)`);
 }
 
 /** First sentence of a description, for entries with no explicit `summary`. */
@@ -3103,10 +3215,12 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 		appConsts.tableProcessMap = await loadTableProcesses();
 
 		const manifest = [...DATASETS]; //make sure not to lose datasets
+		// Entries of the workflows generated last (LATE_WORKFLOWS), placed after the sort.
+		const lateEntries = [];
 		const only = process.env.GEN_ONLY ? new Set(process.env.GEN_ONLY.split(',')) : null;
-		const write = (file, entry) => {
+		const write = (file, entry, into = manifest) => {
 			writeFileSync(join(OUT_DIR, file), outputCoreAsJson(), 'utf8');
-			manifest.push(entry);
+			into.push(entry);
 		};
 
 		// --- Workflow templates (canonical multi-node pipelines) -------------
@@ -3115,8 +3229,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 		// demos.validate.test.js (which require an EXACT match against the
 		// process / tableProcess registries) stay driven by the single-node
 		// reference demos below.
-		for (const wf of WORKFLOWS) {
-			if (only && !only.has(wf.id)) continue;
+		const writeWorkflow = async (wf, into = manifest) => {
 			resetCore();
 			await wf.build();
 			addDemoNote(`workflow-${wf.id}`);
@@ -3133,7 +3246,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 			const { csv, cols, rows } = sourceColumnsCsv();
 			const csvFile = `${datasetSlug(wf.name)}.csv`;
 			writeFileSync(join(OUT_DIR, csvFile), csv, 'utf8');
-			manifest.push(
+			into.push(
 				manifestEntry({
 					id: `dataset-workflow-${wf.id}`,
 					name: datasetName(wf.name),
@@ -3163,11 +3276,17 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 					file,
 					kind: 'workflow',
 					showcases: wf.showcases
-				})
+				}),
+				into
 			);
+		};
+		for (const wf of WORKFLOWS) {
+			if (only && !only.has(wf.id)) continue;
+			await writeWorkflow(wf);
 		}
 
 		if (only) {
+			for (const wf of LATE_WORKFLOWS) if (only.has(wf.id)) await writeWorkflow(wf);
 			mergeIntoIndex(manifest.filter((e) => !DATASETS.some((d) => d.id === e.id)));
 			return;
 		}
@@ -3269,9 +3388,14 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 			);
 		}
 
+		// --- Workflows added later -------------------------------------------
+		// Generated last so the shared id counter leaves every demo above as it was.
+		for (const wf of LATE_WORKFLOWS) await writeWorkflow(wf, lateEntries);
+
 		// Order the gallery like the palette (Sources → … → Plots), keeping each
 		// family's members in their generation order.
 		manifest.sort((a, b) => familyRank(a.family) - familyRank(b.family));
+		placeWorkflowEntries(manifest, lateEntries);
 
 		const index = { version: 1, count: manifest.length, sessions: manifest };
 		writeFileSync(join(OUT_DIR, 'index.json'), JSON.stringify(index, null, 2), 'utf8');

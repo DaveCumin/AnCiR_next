@@ -74,7 +74,7 @@ describe('filterCapabilities — the discovery projection that keeps list_capabi
 		expect(plot.ports.inputs.values).toBeTruthy();
 		expect(plot.ports.outputs.peak_pvalue).toMatch(/Family-wise/);
 		const tr = filterCapabilities(full(), { name: 'Multiply' }).capability;
-		expect(tr.ports.inputs.input).toBe('A number column.');
+		expect(tr.ports.inputs.input).toBe('A number column; a time column is refused.');
 		// The default summary (and every prompt built from it) does not grow.
 		const summary = filterCapabilities(full());
 		expect(JSON.stringify(summary)).not.toContain('"ports"');

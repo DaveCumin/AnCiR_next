@@ -6,7 +6,8 @@ import {
 	anyPlotStatus,
 	axisHint,
 	anyPlotInPortEl,
-	sourceOutElForAxis
+	sourceOutElForAxis,
+	sourceColumnNameForAxis
 } from '$lib/core/tourWiring.js';
 import { iconHtml } from '$lib/icons/iconRegistry.js';
 import { expandSection } from '$lib/components/views/collapsibleSections.svelte.js';
@@ -140,13 +141,18 @@ export const tour = {
 			title: 'Connect data: the x axis',
 			// The overlay rings the highlighted dots and animates a demo edge (see
 			// `wire`). x first; advances as soon as x is wired.
-			body: () =>
-				axisHint(
-					'The actogram has an <strong>x</strong> and a <strong>y</strong> input. Drag from your data node’s <strong>output dot</strong> (right edge) onto the highlighted <strong>x</strong> dot (the time column).',
-					'a column',
+			// The row is named from the data (the example's is "hour", a number of hours, not a
+			// date and time), so the text matches what is on the node.
+			body: () => {
+				const name = sourceColumnNameForAxis('x', null);
+				const row = name ? `the <strong>${name}</strong> row` : 'the time row';
+				return axisHint(
+					`The actogram has an <strong>x</strong> and a <strong>y</strong> input. Drag from the <strong>output dot</strong> at the right end of ${row} of your data node onto the highlighted <strong>x</strong> dot (x takes the times).`,
+					name ?? 'the time row',
 					'x',
 					anyPlotStatus().xOk
-				),
+				);
+			},
 			beforeShow: () => {
 				appState.view = 'canvas';
 			},
@@ -161,13 +167,16 @@ export const tour = {
 			dim: false,
 			placement: 'screen-bottom',
 			title: 'Connect data: the y axis',
-			body: () =>
-				axisHint(
-					'Now drag a column onto the <strong>y</strong> dot (the values to plot). The <strong>y</strong> shows a <strong>*</strong> because it can take several columns at once to overlay series.',
-					'a column',
+			body: () => {
+				const name = sourceColumnNameForAxis('y', null);
+				const row = name ? `the <strong>${name}</strong> row` : 'a values row';
+				return axisHint(
+					`Now drag from the dot on ${row} onto the <strong>y</strong> dot (the values to plot). The <strong>y</strong> shows a <strong>*</strong> because it can take several columns at once to overlay series.`,
+					name ?? 'a values row',
 					'y',
 					anyPlotStatus().yOk
-				),
+				);
+			},
 			beforeShow: () => {
 				appState.view = 'canvas';
 			},
@@ -247,9 +256,20 @@ export const tour = {
 			}
 		},
 		{
+			// Where the results are and how to keep them, so the tour does not end on a resize.
+			target: () => document.querySelector('[data-testid="nav-save-session"]'),
+			placement: 'right',
+			title: 'Read the result, then save',
+			body: 'The plot is your result. An analysis such as <strong>Cosinor</strong> or <strong>Periodogram</strong> shows its numbers on its node and in the control panel’s <strong>Data</strong> tab. To keep a figure, use <strong>Save plot</strong> at the top of the control panel (PNG or SVG). To keep everything (data, wiring and plots), save the session with this button.',
+			beforeShow: () => {
+				appState.showNavbar = true;
+			},
+			advance: { on: 'next' }
+		},
+		{
 			target: null,
 			title: 'You did it! 🎉',
-			body: 'You loaded an example dataset, plotted an actogram, wired it up, and resized it. Double-click any node to edit it, and explore the <strong>+</strong> menu for analyses like <strong>Cosinor</strong> and <strong>Periodogram</strong>. You can reopen this tour anytime from the <strong>?</strong> menu.',
+			body: 'You loaded an example dataset, plotted an actogram, wired it up, resized it, and saw where to save. Double-click any node to edit it, and explore the <strong>+</strong> menu for analyses like <strong>Cosinor</strong> and <strong>Periodogram</strong>. A new node lands to the right of the node you have selected, ready to wire. You can reopen this tour anytime from the <strong>?</strong> menu.',
 			advance: { on: 'next' }
 		}
 	]

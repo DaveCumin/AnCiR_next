@@ -38,6 +38,7 @@
 	import { resolveCssVar } from '$lib/plots/exportStyle.js';
 	import { LegendAutoLayout, rightOfPlot } from '$lib/components/plotbits/legendAuto.svelte.js';
 	import { clearEnds, niceDomain } from '$lib/plots/axisDomain.js';
+	import { resolveStyle } from '$lib/plots/figureStyle.js';
 	import { orderCategories, numericGroupsWarning } from '$lib/plots/categoryOrder.js';
 	import {
 		SIG_METHODS,
@@ -47,6 +48,20 @@
 		normaliseSigMethod,
 		isNonParametricSigMethod
 	} from './sigMethods.js';
+	import {
+		SIG_LABEL_MODES,
+		SIG_LABEL_MODE_VALUES,
+		SIG_LABEL_MODE_LABELS,
+		SIG_LABEL_MODE_DEFAULT,
+		SIG_KEY_BOTTOM_PX,
+		SIG_KEY_LINE_EM,
+		normaliseSigLabelMode,
+		sigBracketLabel,
+		sigLabelDy,
+		sigStarKey,
+		sigKeyLines,
+		sigKeyHeight
+	} from './sigLabels.js';
 	import { seriesDisplayLabel } from '$lib/components/plotbits/helpers/seriesLabel.js';
 	import { OverlayClass } from '$lib/components/plotbits/Overlay.svelte';
 	import {
@@ -218,18 +233,6 @@
 	}
 
 	/**
-	 * The text on a significance bracket: the (adjusted) p-value itself, "p = 0.012" to two
-	 * significant figures, or "p < 0.001". It used to be stars ("***") with no key on the
-	 * figure, so a reader could not tell which thresholds they stood for; the p-value needs no
-	 * key and says more. tools/ancir_runtime.py format_sig_label prints the same text.
-	 */
-	export function formatSigLabel(pAdjusted) {
-		if (!Number.isFinite(pAdjusted)) return 'p = n/a';
-		if (pAdjusted < 0.001) return 'p < 0.001';
-		return `p = ${Number(pAdjusted.toPrecision(2))}`;
-	}
-
-	/**
 	 * Assign each pair to the lowest bracket level with no x-range overlap.
 	 * Returns entries with { pair, i, j, level }.
 	 */
@@ -391,6 +394,14 @@
 			},
 			sigAlpha: { group: 'Sig bars', label: 'Alpha', step: 0.01 },
 			showNs: { group: 'Sig bars', label: 'Show n.s.' },
+			sigLabelMode: {
+				group: 'Sig bars',
+				label: 'Bracket labels',
+				input: 'select',
+				// The one list (./sigLabels.js), also behind this plot's own dropdown.
+				options: SIG_LABEL_MODE_VALUES,
+				optionLabels: SIG_LABEL_MODE_LABELS
+			},
 			sigBarThickness: { group: 'Sig bars', label: 'Thickness' },
 			sigBarColor: { group: 'Sig bars', label: 'Colour' },
 			sigBarFontSize: { group: 'Sig bars', label: 'Font size' },
@@ -433,7 +444,11 @@
 		get figurePadding() {
 			return this.#padding;
 		}
-		plotheight = $derived(this.viewHeight - this.padding.top - this.padding.bottom);
+		// The star key (when the brackets are labelled with stars) takes its lines off the
+		// bottom of the plot area, under the x axis and its title, so it never covers the plot.
+		plotheight = $derived(
+			this.viewHeight - this.padding.top - this.padding.bottom - this.sigKey.height
+		);
 		// Width before an outside legend takes its share; see legendAuto.svelte.js.
 		basePlotWidth = $derived(this.viewWidth - this.padding.left - this.padding.right);
 		basePlotHeight = $derived(this.plotheight);
@@ -509,6 +524,9 @@
 		sigMethod = $state(SIG_METHOD_DEFAULT); // one of SIG_METHOD_VALUES (./sigMethods.js)
 		sigAlpha = $state(0.05);
 		showNs = $state(false);
+		// What a bracket says: 'pvalue' (the default, and what every session saved before the
+		// setting existed shows) or 'stars', which draws a key under the plot (./sigLabels.js).
+		sigLabelMode = $state(SIG_LABEL_MODE_DEFAULT);
 		sigBarThickness = $state(1);
 		sigBarColor = $state('#000000');
 		// null = follow the figure's sig-bar type size. A number is a deliberate
@@ -563,6 +581,29 @@
 			const groups = buildSigBarGroups(this.data, this.uniqueXValues);
 			// Always include non-significant rows in the table, independent of bar plotting.
 			return runSigBarStats(groups, this.sigMethod, this.sigAlpha, true);
+		});
+
+		// The bracket labels' type size, px: the plot's own override, else the figure style's,
+		// drawn smaller in a view that draws the figure smaller (a canvas node), like the axes'
+		// and the legend's type. It used to stay at full size there, so a node's labels ran
+		// into each other.
+		sigLabelPx = $derived(
+			(this.sigBarFontSize ?? resolveStyle(this.parentBox?.style).sizes.sigBar) * this.fontScale
+		);
+
+		// The key for star labels: its lines (packed to the figure's width), their size, and the
+		// height they take under the plot area. Empty unless stars are drawn on a bracket.
+		sigKey = $derived.by(() => {
+			const none = { lines: [], fontPx: 0, height: 0 };
+			if (!this.showSigBars || normaliseSigLabelMode(this.sigLabelMode) !== 'stars') return none;
+			const levels = this.sigBarLevels;
+			if (levels.length === 0) return none;
+			const fontPx = this.sigLabelPx;
+			const entries = sigStarKey(this.sigAlpha, {
+				showNs: levels.some((e) => !e.pair.significant)
+			});
+			const lines = sigKeyLines(entries, fontPx, this.viewWidth);
+			return { lines, fontPx, height: sigKeyHeight(lines.length, fontPx) };
 		});
 
 		// The bars are the table's rows, less the non-significant ones unless "Show ns"
@@ -672,6 +713,18 @@
 					const levelStep = dataRange * 0.1 * this.sigBarSpacing;
 					const topNeeded = base + levelStep * (numLevels + 1);
 					if (topNeeded > yTop) yTop = niceDomain(yBot, topNeeded, this.yAxis?.nticks ?? 5)[1];
+					// The brackets are DRAWN a tenth of the FINAL axis apart per level, not of the
+					// range it had before it was widened above, so with five or more levels the top
+					// bracket landed above the axis and its label was cut off at the figure's edge.
+					// Widen until the axis holds its top bar: with k = that share of the axis, the bar
+					// is at base + k (yTop - yBot), which is within the axis from the yTop below on.
+					const k = 0.1 * this.sigBarSpacing * numLevels;
+					if (k > 0 && k < 1) {
+						const fits = (base - k * yBot) / (1 - k);
+						if (fits > yTop + 1e-9 * Math.abs(yTop - yBot)) {
+							yTop = niceDomain(yBot, fits, this.yAxis?.nticks ?? 5)[1];
+						}
+					}
 				}
 			}
 
@@ -1033,6 +1086,7 @@
 				sigMethod: this.sigMethod,
 				sigAlpha: this.sigAlpha,
 				showNs: this.showNs,
+				sigLabelMode: this.sigLabelMode,
 				sigBarThickness: this.sigBarThickness,
 				sigBarColor: this.sigBarColor,
 				sigBarFontSize: this.sigBarFontSize,
@@ -1100,6 +1154,8 @@
 			chart.sigMethod = normaliseSigMethod(json.sigMethod);
 			chart.sigAlpha = json.sigAlpha ?? 0.05;
 			chart.showNs = json.showNs ?? false;
+			// Absent before v82.74: those sessions showed the p-value, and still do.
+			chart.sigLabelMode = normaliseSigLabelMode(json.sigLabelMode);
 			chart.sigBarThickness = json.sigBarThickness ?? 1;
 			chart.sigBarColor = json.sigBarColor ?? '#000000';
 			chart.sigBarFontSize = releaseLegacySigBarFontSize(json.sigBarFontSize);
@@ -1127,7 +1183,6 @@
 	import ColourPicker from '$lib/components/inputs/ColourPicker.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { appState } from '$lib/core/core.svelte';
-	import { resolveStyle } from '$lib/plots/figureStyle.js';
 
 	// Mirror for the sig-bar size control: shows the size actually drawn (inherited
 	// from the figure, or overridden) and only writes an override on a real edit. See
@@ -1468,6 +1523,13 @@
 					<ControlInput label="Show ns">
 						<input type="checkbox" bind:checked={theData.showNs} />
 					</ControlInput>
+					<ControlInput label="Bracket labels">
+						<select bind:value={theData.sigLabelMode} data-testid="sig-label-mode">
+							{#each SIG_LABEL_MODES as m (m.value)}
+								<option value={m.value}>{m.label}</option>
+							{/each}
+						</select>
+					</ControlInput>
 					<div class="control-input-horizontal">
 						<ControlInput label="Bar colour" class="control-input-swatch" associate={false}>
 							<ColourPicker bind:value={theData.sigBarColor} />
@@ -1763,15 +1825,20 @@
 					stroke={theData.plot.sigBarColor}
 					stroke-width={theData.plot.sigBarThickness}
 				/>
-				<!-- The p-value sits ON its bracket, where the stars sat (so the bracket levels keep
-				     their spacing), with a halo in the plot's own background colour (paint-order:
-				     stroke first) that parts the bar behind the text. The halo colour is a CSS
-				     variable, which the export resolves like every other paint (exportStyle.js). -->
-				{@const sigFont =
-					theData.plot.sigBarFontSize ?? resolveStyle(theData.plot.parentBox?.style).sizes.sigBar}
+				<!-- The label (the p-value, or stars: ./sigLabels.js) sits ON its bracket (so the
+				     bracket levels keep their spacing), with a halo in the plot's own background
+				     colour (paint-order: stroke first) that parts the bar behind the text. The halo
+				     colour is a CSS variable, which the export resolves like every other paint
+				     (exportStyle.js). -->
+				{@const sigFont = theData.plot.sigLabelPx}
+				{@const sigText = sigBracketLabel(
+					entry.pair.pAdjusted,
+					theData.plot.sigLabelMode,
+					theData.plot.sigAlpha
+				)}
 				<text
 					x={(xi + xj) / 2}
-					y={barY + sigFont / 3 - 2}
+					y={barY + sigFont / 3 - 2 + sigLabelDy(sigText, sigFont)}
 					text-anchor="middle"
 					font-size={sigFont}
 					fill={theData.plot.sigBarColor}
@@ -1780,9 +1847,28 @@
 					stroke-linejoin="round"
 					paint-order="stroke"
 				>
-					{formatSigLabel(entry.pair.pAdjusted)}</text
+					{sigText}</text
 				>
 			{/each}
+			<!-- The key to the stars, under the x axis and its title (the plot area gave up
+			     sigKey.height for it), so it is in every export and covers nothing. -->
+			{#if theData.plot.sigKey.lines.length > 0}
+				{@const key = theData.plot.sigKey}
+				<g class="sig-key" data-testid="sig-key">
+					{#each key.lines as line, li (li)}
+						<text
+							x={theData.plot.viewWidth / 2}
+							y={theData.plot.viewHeight -
+								SIG_KEY_BOTTOM_PX -
+								key.fontPx * 0.25 -
+								(key.lines.length - 1 - li) * key.fontPx * SIG_KEY_LINE_EM}
+							text-anchor="middle"
+							font-size={key.fontPx}
+							fill={theData.plot.sigBarColor}>{line}</text
+						>
+					{/each}
+				</g>
+			{/if}
 		{/if}
 	</svg>
 

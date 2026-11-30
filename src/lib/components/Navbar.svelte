@@ -15,7 +15,7 @@
 	import LoadSessionModal from './workflow/LoadSessionModal.svelte';
 	import AiPrompt from './views/modals/AiPrompt.svelte';
 	import { NL_CONFIGURED, checkNlHealth } from '$lib/utils/nlSession.js';
-	import { helpHint, dismissHelpHint } from '$lib/core/helpHint.svelte.js';
+	import { helpHint, dismissHelpHint, hideHelpHint } from '$lib/core/helpHint.svelte.js';
 	import { isOfflineFile } from '$lib/start/offline.js';
 	import { tick } from 'svelte';
 	import { menuKeyAction, menuIndex, menuItems } from '$lib/utils/menuKeys.js';
@@ -406,6 +406,14 @@
 <svelte:window
 	onclick={(e) => {
 		if (showHelpMenu && helpAnchor && !helpAnchor.contains(e.target)) showHelpMenu = false;
+	}}
+	onpointerdowncapture={(e) => {
+		// A press on the canvas or the workspace (the app's <main>) means the user has started
+		// working where the "New here?" callout sits: it gives way rather than cover a node.
+		// Presses in a dialog, the start screen or a tour card are not that.
+		if (helpHint.visible && e.target?.closest?.('main') && !e.target.closest('dialog')) {
+			hideHelpHint();
+		}
 	}}
 />
 

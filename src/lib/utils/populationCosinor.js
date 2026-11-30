@@ -35,7 +35,8 @@
 //      This is Hotelling's one-sample T^2 for two variables: T^2 = k m' S^-1 m,
 //      F = (k - 2) / (2 (k - 1)) T^2.
 //   5. MESOR confidence interval (Eq. 22): M* +/- t_{1-alpha/2}(k - 1) s_M / sqrt(k).
-//   6. Amplitude and acrophase limits come from the joint 1 - alpha confidence ellipse of
+//   6. JOINT LIMITS (the default, opts.limits = 'joint'; step 7 gives the other kind).
+//      Amplitude and acrophase limits come from the joint 1 - alpha confidence ellipse of
 //      (beta*, gamma*) (Eq. 23): the points x with
 //        (x - m)' S^-1 (x - m) <= c2,   c2 = 2 (k - 1) F_{1-alpha}(2, k - 2) / (k (k - 2)).
 //      Cornelissen 2014 gives the limits in words, not formulas: the amplitude limits are
@@ -66,6 +67,29 @@
 //      significant at alpha). Then there is no lower amplitude limit and no acrophase limit
 //      (every direction is inside the region), and those are returned as NaN. The upper
 //      amplitude limit (the farthest point of the ellipse) is still defined and is returned.
+//   7. SEPARATE LIMITS (opts.limits = 'separate'; the default 'joint' is step 6). One-at-a-time
+//      limits for the amplitude and for the acrophase, as R cosinor2 0.2.1
+//      population.cosinor.lm computes them; its help page attributes them to Bingham et al.
+//      1982, and Cornelissen 2014 (Figure 4 caption) describes them as limits drawn to a
+//      smaller ellipse. With t = t_{1-alpha/2}(k - 1) and u = m / A* the unit vector along the
+//      mean:
+//        amplitude:  A* +/- t sqrt(c22),  c22 = u' S u / k   (cosinor2's c22)
+//        acrophase:  the two tangents from the pole (the formulas of step 6) to the smaller
+//                    ellipse (x - m)' S^-1 (x - m) <= t^2 / k, that is W = (t^2 / k) S.
+//      cosinor2 writes the acrophase limits as phi* + atan[(c23 t^2 +/- t sqrt(c33)
+//      sqrt(A*^2 - (c22 c33 - c23^2) t^2 / c33)) / (A*^2 - c22 t^2)], which is the same pair of
+//      tangents (checked numerically in populationCosinor.test.js). They are Fieller-type limits
+//      for a direction. The amplitude limits are approximate: the direction they project onto
+//      is itself estimated. The MESOR limits and the F test are the same in both modes.
+//      DELIBERATE DEPARTURES from cosinor2, so the limits never contradict the test:
+//      (a) when the F test is not significant at alpha (F <= F crit), no acrophase limits are
+//          given (NaN), as in joint mode; cosinor2 still reports them;
+//      (b) a lower amplitude limit below zero is reported as 0 (amplitudeLowerTruncated is
+//          set): an amplitude cannot be negative, so cutting the interval at 0 drops no
+//          possible value and keeps its coverage; cosinor2 reports the negative number;
+//      (c) whenever the test IS significant the acrophase limits are given. The pole is then
+//          outside the joint ellipse, which contains the smaller one, so the tangents exist.
+//          cosinor2 instead blanks them whenever its lower amplitude limit is below zero.
 //
 // The test uses only the variation BETWEEN individuals. How well each individual's own
 // cosinor fitted does not enter it.
@@ -79,6 +103,12 @@ const TWO_PI = 2 * Math.PI;
 
 /** Fewest individuals the test can be computed for (the F test has k - 2 denominator df). */
 export const POPULATION_COSINOR_MIN_K = 3;
+
+/**
+ * The kinds of amplitude and acrophase limits: 'joint' (the joint confidence ellipse, Cornelissen
+ * 2014 Eq. 23; the default) or 'separate' (one at a time, Bingham et al. 1982, as cosinor2).
+ */
+export const POPULATION_COSINOR_LIMITS = ['joint', 'separate'];
 
 /** Periods "differ" when their range exceeds this fraction of their mean (0.1 %). */
 export const PERIOD_TOLERANCE = 1e-3;
@@ -225,10 +255,13 @@ function wrapTurn(value, full, signed) {
  * @param {number} [opts.period=24]  the cycle length for an hours acrophase when no period
  *   column is given
  * @param {number} [opts.alpha=0.05]  1 - alpha is the confidence level
+ * @param {'joint'|'separate'} [opts.limits='joint']  which amplitude and acrophase limits
+ *   (steps 6 and 7 above); anything else is 'joint'
  * @returns {object} see the fields set below; `ok` is false when nothing could be computed
  */
 export function populationCosinor(input, opts = {}) {
 	const unit = opts.unit === 'radians' || opts.unit === 'degrees' ? opts.unit : 'hours';
+	const limits = opts.limits === 'separate' ? 'separate' : 'joint';
 	const alphaIn = Number(opts.alpha);
 	const alpha = alphaIn > 0 && alphaIn < 1 ? alphaIn : 0.05;
 	const periodArg = Number(opts.period) > 0 ? Number(opts.period) : 24;
@@ -265,6 +298,7 @@ export function populationCosinor(input, opts = {}) {
 		nDropped: nRows - k,
 		unit,
 		alpha,
+		limits, // 'joint' | 'separate': which amplitude and acrophase limits
 		hasMesor: !!mesIn,
 		periodUsed: NaN, // the cycle length used for an hours acrophase
 		periodMin: NaN,
@@ -288,6 +322,7 @@ export function populationCosinor(input, opts = {}) {
 		fCrit: NaN,
 		singular: false, // the individual vectors lie on one line: no test, no ellipse
 		coversPole: false, // the confidence ellipse contains zero amplitude
+		amplitudeLowerTruncated: false, // separate limits: a lower limit below 0 is reported as 0
 		signedPhase: false // acrophase reported in (-half, half] because an input was negative
 	};
 	if (k < POPULATION_COSINOR_MIN_K) {
@@ -389,6 +424,31 @@ export function populationCosinor(input, opts = {}) {
 	out.F = F;
 	out.pValue = pUpperFromF(F, 2, k - 2);
 	out.fCrit = fCrit;
+	out.coversPole = !(F > fCrit);
+
+	// 7. Separate limits: the smaller ellipse W = (t^2 / k) S (cosinor2's limits, except (a) to
+	// (c) in the header).
+	if (limits === 'separate') {
+		const tq = tQuantile(1 - alpha / 2, k - 1);
+		const s = (tq * tq) / k;
+		const w11 = s * varB;
+		const w12 = s * covBG;
+		const w22 = s * varG;
+		const u1 = bBar / amp;
+		const u2 = gBar / amp;
+		// t sqrt(u' S u / k): the ellipse's half-extent along the mean direction.
+		const half = Math.sqrt(u1 * u1 * w11 + 2 * u1 * u2 * w12 + u2 * u2 * w22);
+		let low = amp - half;
+		if (low < 0) {
+			low = 0;
+			out.amplitudeLowerTruncated = true;
+		}
+		out.amplitudeCI = [low, amp + half];
+		if (out.coversPole) return out;
+		const tan = ellipsePoleTangents(bBar, gBar, w11, w12, w22);
+		out.acrophaseCI = [out.acrophase + tan.low / toRad, out.acrophase + tan.high / toRad];
+		return out;
+	}
 
 	// 6. Limits from the confidence ellipse (x - m)' W^-1 (x - m) = 1, W = c2 S.
 	const c2 = (2 * (k - 1) * fCrit) / (k * (k - 2));
@@ -396,7 +456,6 @@ export function populationCosinor(input, opts = {}) {
 	const w12 = c2 * covBG;
 	const w22 = c2 * varG;
 	const dist = ellipsePoleDistances(bBar, gBar, w11, w12, w22);
-	out.coversPole = !(F > fCrit);
 	if (out.coversPole) {
 		out.amplitudeCI = [NaN, dist.max];
 		return out;

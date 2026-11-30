@@ -42,3 +42,48 @@ export function settleBoxes(boxes, frames = [], gap = 24) {
 	}
 	return moves;
 }
+
+/**
+ * A node grew (a plot drew its preview once wired, an analysis listed its results): move
+ * out of its way the nodes it now covers and did not cover before. One below it moves down,
+ * one to its right moves right, each only as far as it must, and a moved node pushes on what
+ * it lands on in turn. Nodes it already overlapped are left where the user put them.
+ * @param {{id: string, x: number, y: number, w: number, h: number}[]} boxes every node, at
+ *   its size now
+ * @param {string} grownId the node that grew
+ * @param {{w: number, h: number}} before its size before it grew
+ * @param {number} [gap] clear space left between the grown node and a moved one
+ * @returns {Map<string, {x: number, y: number}>} new position for each node that has to move
+ */
+export function nudgeForGrowth(boxes, grownId, before, gap = 24) {
+	const moves = new Map();
+	const cur = new Map(boxes.map((b) => [b.id, { ...b }]));
+	if (!cur.has(grownId)) return moves;
+	// Every node as it was before the growth: what overlapped then is left alone, and where
+	// a node sat (below, or to the right) decides which way it is pushed.
+	const was = new Map(boxes.map((b) => [b.id, { ...b }]));
+	was.set(grownId, { ...cur.get(grownId), w: before.w, h: before.h });
+	const overlap = (a, b) =>
+		a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+	const pushers = [grownId];
+	// A push only ever moves a node down or right, so this settles; the cap is a backstop.
+	for (let pass = 0, changed = true; changed && pass < boxes.length * boxes.length + 1; pass++) {
+		changed = false;
+		for (const pid of pushers) {
+			const by = cur.get(pid);
+			const byWas = was.get(pid);
+			for (const b of cur.values()) {
+				if (b.id === pid || b.id === grownId) continue;
+				const bWas = was.get(b.id);
+				if (!overlap(by, b) || overlap(byWas, bWas)) continue;
+				if (bWas.y >= byWas.y + byWas.h) b.y = by.y + by.h + gap;
+				else if (bWas.x >= byWas.x + byWas.w) b.x = by.x + by.w + gap;
+				else continue;
+				moves.set(b.id, { x: b.x, y: b.y });
+				if (!pushers.includes(b.id)) pushers.push(b.id);
+				changed = true;
+			}
+		}
+	}
+	return moves;
+}

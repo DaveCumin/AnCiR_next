@@ -101,8 +101,19 @@
 	import { NODE_HEADER_H, nodeRowCentreY, nodePortAreaHeight } from './nodeRows.js';
 	import { buildNodeLayout, nodeLayoutMatches, parseNodeLayout } from './nodeLayoutIO.js';
 	import { markSessionEdited } from '$lib/core/unsavedChanges.svelte.js';
-	import { settleBoxes } from './settleOverlaps.js';
-	import { registerCanvas, placeNewNodes } from '$lib/core/canvasPlacement.js';
+	import { settleBoxes, nudgeForGrowth } from './settleOverlaps.js';
+	import { helpHintMayShow, HELP_CALLOUT_ROOM } from '$lib/core/helpHint.svelte.js';
+	import {
+		registerCanvas,
+		placeNewNodes,
+		placeNode,
+		revealPan,
+		fitViewport,
+		allInView,
+		boxesTouch,
+		FIT_PAD,
+		isSinkId
+	} from '$lib/core/canvasPlacement.js';
 	import { computeNodeLayers } from './nodeLayers.js';
 	import { isEditableTarget, yieldEscapeToField } from '$lib/utils/editableTarget.js';
 	import {
@@ -430,7 +441,7 @@
 
 	// Whether the new-node effect below has run once. Nodes already in the session when the
 	// canvas first lays itself out with nothing placed take the topological default; every
-	// node that appears after that is one the user just added, and goes to the view centre.
+	// node that appears after that is one the user just added, and is placed by placeFresh.
 	let _placedOnce = false;
 
 	// Per-node stacking order so the most-recently added / selected node renders on
@@ -454,7 +465,7 @@
 		const currentIds = new Set(currentNodes.map((n) => n.id));
 		const defaults = defaultPositions.positions;
 		const prev = _knownNodeIds;
-		// Nodes the user just added, centred on the view below (canvasPlacement.js). Not during
+		// Nodes the user just added, placed below (placeFresh, canvasPlacement.js). Not during
 		// a session import (its nodes keep their saved spots, or take the topo default and
 		// its own settle pass), nor for the nodes already there when the canvas first lays
 		// itself out with nothing placed.
@@ -464,7 +475,15 @@
 				!!appState.settleLayoutRequest &&
 				appState.settleLayoutRequest !== appState.settleLayoutHandled
 		);
-		const live = !importSettling && (prev.size > 0 || _placedOnce);
+		// A canvas mounting onto a session that already has a layout (the user was in the
+		// workspace view) places the nodes that were added while it was away by the same rule.
+		const hasLayout = () =>
+			untrack(() =>
+				currentNodes.some(
+					(n) => stablePositions[n.id] || Number.isFinite(core.nodeLayout?.[n.id]?.x)
+				)
+			);
+		const live = !importSettling && (prev.size > 0 || _placedOnce || hasLayout());
 
 		// Assign positions to newly appeared nodes only. Priority order:
 		//   1. Already pinned in stablePositions before the effect ran (a paste, a column
@@ -472,7 +491,8 @@
 		//   2. Group nodes use their own persisted x/y (createGroup sets it; an add places
 		//      it by the same view-centre rule, newGroupPosition).
 		//   3. A saved session layout entry (a load, an undone delete).
-		//   4. A node the user just added: the view centre, cascading (canvasPlacement.js).
+		//   4. A node the user just added: beside the node it follows, else the middle of the
+		//      view, never on top of another node (placeFresh, canvasPlacement.js).
 		//   5. Fall back to the topo-layered default.
 		for (const node of currentNodes) {
 			if (prev.has(node.id)) continue;
@@ -524,7 +544,18 @@
 		_placedOnce = true;
 		// By their drawn size: this runs after the DOM update, so the new nodes have already
 		// rendered (at the topo fallback) and an expanded analysis is measured at its full height.
-		if (fresh.length > 0) untrack(() => placeAtViewCentre(fresh));
+		if (fresh.length > 0) untrack(() => placeFresh(fresh));
+	});
+
+	// The node a new one is placed beside when it is not wired to anything yet: the node
+	// that was selected BEFORE the add (every add selects what it made, so the live selection
+	// is no use by the time the new node is placed). Null once the user deselects.
+	let _anchorId = null;
+	$effect(() => {
+		const id = appState.canvasSelectedNodeId;
+		untrack(() => {
+			if (id == null || _knownNodeIds.has(id)) _anchorId = id;
+		});
 	});
 
 	// Hold the preview box on the plot's aspect ratio when the PLOT changes shape.
@@ -708,10 +739,19 @@
 
 	// Write-through: reflect the user's pan/zoom into appState so it persists and is
 	// saved with the session. Guarded so it only writes on an actual change.
+	// Not while a loaded session's viewport is waiting to be adopted (the effect below):
+	// this one runs first, and used to write the old pan and zoom over the session's saved
+	// viewport before it was read, so a session never reopened where it was saved.
+	let _adoptedEpoch = untrack(() => appState.viewportEpoch);
 	$effect(() => {
 		const vp = appState.workflowViewport;
-		if (!vp || vp.x !== panX || vp.y !== panY || vp.z !== zoom) {
-			appState.workflowViewport = { x: panX, y: panY, z: zoom };
+		// Read before the guard, so they stay dependencies: an effect that returned early
+		// without reading them never re-ran when the fit on load (fitLoadedSession) moved the
+		// view, and the session kept the old viewport.
+		const [x, y, z] = [panX, panY, zoom];
+		if (untrack(() => appState.viewportEpoch) !== _adoptedEpoch) return;
+		if (!vp || vp.x !== x || vp.y !== y || vp.z !== z) {
+			appState.workflowViewport = { x, y, z };
 		}
 	});
 
@@ -719,12 +759,14 @@
 	// mounted (importJson bumps viewportEpoch after restoring appState). The
 	// untracked read of workflowViewport avoids a loop with the write-through above.
 	$effect(() => {
-		appState.viewportEpoch; // dependency: fires once per session load
+		const epoch = appState.viewportEpoch; // dependency: fires once per session load
 		untrack(() => {
 			const vp = appState.workflowViewport ?? { x: 0, y: 0, z: 1 };
+			stopPanGlide();
 			panX = vp.x ?? 0;
 			panY = vp.y ?? 0;
 			zoom = vp.z ?? 1;
+			_adoptedEpoch = epoch;
 		});
 	});
 
@@ -765,8 +807,8 @@
 			return;
 		}
 		// The x/y here are the plot's WORKSHEET spot, tiled like a palette plot. On the canvas
-		// it lands in the middle of the view like every new node (the new-node effect), so
-		// there is nothing to pan to; the dashed reference edge leads back to its source.
+		// it lands to the right of its source like every new node that follows one (the
+		// new-node effect, which pans if it has to); the dashed reference edge leads back.
 		const plotData = plotDataFromSpec(spec, { ...nextPlotSpawnPosition(), sourceNodeId: node.id });
 		const p = mutationService.addPlot(plotData);
 		if (p) {
@@ -831,60 +873,148 @@
 		});
 	});
 
-	// --- New-node placement: the middle of the view (canvasPlacement.js) ---
+	// --- New-node placement (the rule is in canvasPlacement.js) ---
 	/** The canvas element's size in screen px, or null before it is laid out. */
 	function canvasViewSize() {
 		const rect = canvasViewportEl?.getBoundingClientRect();
 		return rect && rect.width > 0 && rect.height > 0 ? { w: rect.width, h: rect.height } : null;
 	}
 
+	// Pan to (x, y) over a few frames. At once when motion is reduced or the page is hidden
+	// (no frames are drawn there, so the pan would never finish).
+	let _panFrame = 0;
+	function stopPanGlide() {
+		cancelAnimationFrame(_panFrame);
+		_panFrame = 0;
+	}
+	function glidePanTo(x, y) {
+		stopPanGlide();
+		if (x === panX && y === panY) return;
+		const still =
+			document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+		if (still) {
+			panX = x;
+			panY = y;
+			return;
+		}
+		const x0 = panX;
+		const y0 = panY;
+		const t0 = performance.now();
+		const step = (t) => {
+			const k = Math.min(1, (t - t0) / 220);
+			const eased = 1 - (1 - k) ** 3;
+			// Whole pixels on the way (crisp text), the exact target at the end.
+			panX = k < 1 ? Math.round(x0 + (x - x0) * eased) : x;
+			panY = k < 1 ? Math.round(y0 + (y - y0) * eased) : y;
+			_panFrame = k < 1 ? requestAnimationFrame(step) : 0;
+		};
+		_panFrame = requestAnimationFrame(step);
+	}
+
+	/** Pan, by the smallest move, so a box placed off screen shows (canvas coordinates). */
+	function revealBox(box) {
+		const to = revealPan(box, { x: panX, y: panY, z: zoom }, canvasViewSize());
+		glidePanTo(to.x, to.y);
+	}
+
+	/** The box around several boxes. */
+	function boundsOf(boxes) {
+		const x = Math.min(...boxes.map((b) => b.x));
+		const y = Math.min(...boxes.map((b) => b.y));
+		return {
+			x,
+			y,
+			w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+			h: Math.max(...boxes.map((b) => b.y + b.h)) - y
+		};
+	}
+
 	/**
-	 * Put just-added nodes in the middle of the view, each centred by its drawn size (its
-	 * estimate if it has not rendered), cascading off any node already at the same spot and
-	 * off one another.
+	 * Place just-added nodes (canvasPlacement.js): each to the right of the node it follows,
+	 * by its drawn size, never on another node. A node follows the one it is wired to (or was
+	 * quick-plotted from); one with no wire yet follows the node selected before the add; with
+	 * neither, it takes the middle of the view. Sources (data, notes) take the middle of the view.
 	 */
-	function placeAtViewCentre(ids) {
+	function placeFresh(ids) {
+		const mine = new Set(ids);
+		const edges = layoutEdges;
 		const targets = ids.map((id) => allNodes.find((n) => n.id === id)).filter(Boolean);
 		if (targets.length === 0) return;
-		const mine = new Set(targets.map((n) => n.id));
-		const spots = placeNewNodes(targets.map(nodeSize), {
+		// Upstream first, so a node made with its source in the same step lands beside it.
+		const layers = computeNodeLayers(
+			targets,
+			edges.filter((e) => mine.has(e.fromId) && mine.has(e.toId))
+		);
+		targets.sort((a, b) => (layers.get(a.id) ?? 0) - (layers.get(b.id) ?? 0));
+		const others = drawnNodeBoxes().filter((b) => !mine.has(b.id));
+		const there = new Map(others.map((b) => [b.id, b]));
+		const selected = _anchorId != null ? (there.get(_anchorId) ?? null) : null;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and read inside this call only
+		const order = new Map();
+		const items = targets.map((node, i) => {
+			const kind = ['group', 'data', 'note'].includes(node.type) ? 'source' : 'flow';
+			let anchor = null;
+			if (kind === 'flow') {
+				// The node it was made from (a quick plot's source) before any other wire.
+				const ups = edges.filter(
+					(e) =>
+						e.toId === node.id &&
+						e.fromId !== node.id &&
+						(order.has(e.fromId) || there.has(e.fromId))
+				);
+				const up = ups.find((e) => e.type === 'reference') ?? ups[0];
+				anchor = !up
+					? selected
+					: order.has(up.fromId)
+						? order.get(up.fromId)
+						: there.get(up.fromId);
+			}
+			order.set(node.id, i);
+			return { ...nodeSize(node), kind, sink: isSinkId(node.id), anchor };
+		});
+		const spots = placeNewNodes(items, {
 			viewport: { x: panX, y: panY, z: zoom },
 			viewSize: canvasViewSize(),
-			others: drawnNodeBoxes().filter((b) => !mine.has(b.id))
+			others
 		});
+		const hidden = [];
 		targets.forEach((node, i) => {
-			stablePositions[node.id] = spots[i];
+			stablePositions[node.id] = { x: spots[i].x, y: spots[i].y };
+			if (spots[i].reveal) hidden.push({ ...spots[i], w: items[i].w, h: items[i].h });
 		});
+		if (hidden.length > 0) revealBox(boundsOf(hidden));
+		// The next add follows the node this one selected.
+		const sel = appState.canvasSelectedNodeId;
+		if (sel != null && mine.has(sel)) _anchorId = sel;
 	}
 
 	/**
 	 * Move a set of nodes that were just created together (a paste) as one block, keeping
-	 * their layout, so the block is centred in the view by the same rule as a single node.
+	 * their layout: the block is placed by the same rule as a single node (the middle of the
+	 * view, or beside what is already there).
 	 */
-	function placeBlockAtViewCentre(ids) {
+	function placeBlock(ids) {
 		const set = new Set(ids);
 		const boxes = drawnNodeBoxes();
 		const block = boxes.filter((b) => set.has(b.id));
 		if (block.length === 0) return;
-		const x0 = Math.min(...block.map((b) => b.x));
-		const y0 = Math.min(...block.map((b) => b.y));
-		const x1 = Math.max(...block.map((b) => b.x + b.w));
-		const y1 = Math.max(...block.map((b) => b.y + b.h));
-		const [spot] = placeNewNodes([{ w: x1 - x0, h: y1 - y0 }], {
+		const bounds = boundsOf(block);
+		const spot = placeNode(bounds, {
 			viewport: { x: panX, y: panY, z: zoom },
 			viewSize: canvasViewSize(),
 			others: boxes.filter((b) => !set.has(b.id))
 		});
 		for (const b of block) {
-			stablePositions[b.id] = { x: b.x + spot.x - x0, y: b.y + spot.y - y0 };
+			stablePositions[b.id] = { x: b.x + spot.x - bounds.x, y: b.y + spot.y - bounds.y };
 		}
+		if (spot.reveal) revealBox({ ...bounds, x: spot.x, y: spot.y });
 	}
 
 	/**
 	 * Palette entry point for column processes. Spawns the process as an
 	 * orphan (no parent column) so it appears disconnected; the user then
-	 * wires it to a data column's output to attach it. It lands in the middle of the view,
-	 * like every new node (placeAtViewCentre, from the new-node effect).
+	 * wires it to a data column's output to attach it. It is placed like every new node
+	 * (placeFresh, from the new-node effect).
 	 */
 	function spawnColumnProcessFromPalette(processType) {
 		// Recorded, so the spawn is one undo step like every other palette add.
@@ -899,8 +1029,8 @@
 		return { ok: true, orphanProcessId: proc.id };
 	}
 
-	// Workflow-canvas adds skip the modal: spawn the node with defaults at the
-	// viewport centre and (for editable nodes) open it inline, so the user
+	// Workflow-canvas adds skip the modal: spawn the node with defaults (placed by the
+	// new-node effect) and (for editable nodes) open it inline, so the user
 	// configures in place. Returns { ok }.
 	function spawnTableProcessFromPalette(tpType) {
 		const entry = appConsts.tableProcessMap.get(tpType);
@@ -917,8 +1047,8 @@
 
 	function spawnPlotFromPalette(plotType) {
 		const displayName = appConsts.plotMap.get(plotType)?.displayName ?? plotType;
-		// Give the plot a tiled WORKSHEET position (its canvas position is the view centre,
-		// from the new-node effect) so plots added here don't stack in workspace view.
+		// Give the plot a tiled WORKSHEET position (its canvas position comes from the
+		// new-node effect) so plots added here don't stack in workspace view.
 		const pos = nextPlotSpawnPosition();
 		const plot = mutationService.addPlot({ name: displayName, type: plotType, x: pos.x, y: pos.y });
 		if (!plot) return { ok: false };
@@ -1405,18 +1535,136 @@
 		};
 	}
 
-	// Every placed node's drawn box, groups included, for placing a new node in the middle
-	// of the view (canvasPlacement.js reads it, with the canvas size, while this is mounted).
+	// Every placed node's drawn box, groups included, for placing a new node clear of them
+	// (canvasPlacement.js reads it, with the canvas size, while this is mounted).
 	function drawnNodeBoxes() {
 		const boxes = [];
 		for (const node of allNodes) {
 			const pos = stablePositions[node.id];
 			if (!pos) continue;
-			boxes.push({ id: node.id, x: pos.x, y: pos.y, ...nodeSize(node) });
+			boxes.push({ id: node.id, x: pos.x, y: pos.y, ...nodeSize(node), sink: isSinkId(node.id) });
 		}
 		return boxes;
 	}
-	$effect(() => registerCanvas({ boxes: drawnNodeBoxes, viewSize: canvasViewSize }));
+	$effect(() =>
+		registerCanvas({ boxes: drawnNodeBoxes, viewSize: canvasViewSize, reveal: revealBox })
+	);
+
+	/**
+	 * A session that opens with the untouched viewport (every shipped example, and a session
+	 * saved before its author moved the view) is fitted to the window when its nodes do not all
+	 * show: the canvas is whatever the window and the open side panels leave, and an example
+	 * laid out for a large window otherwise opened with half its nodes off screen. A viewport
+	 * the author chose (any pan or zoom) is kept as saved.
+	 */
+	function fitLoadedSession() {
+		if (panX !== 0 || panY !== 0 || zoom !== 1) return;
+		const boxes = drawnNodeBoxes();
+		const size = canvasViewSize();
+		if (!size || boxes.length === 0) return;
+		// A new user's "New here?" callout sits over the bottom left corner of the canvas: no
+		// node may end up under it.
+		const corner = helpHintMayShow()
+			? { x: 0, y: size.h - HELP_CALLOUT_ROOM.h, w: HELP_CALLOUT_ROOM.w, h: HELP_CALLOUT_ROOM.h }
+			: null;
+		const underCallout = (vp) =>
+			!!corner &&
+			boxes.some((b) =>
+				boxesTouch(
+					{ x: b.x * vp.z + vp.x, y: b.y * vp.z + vp.y, w: b.w * vp.z, h: b.h * vp.z },
+					corner
+				)
+			);
+		const asSaved = { x: 0, y: 0, z: 1 };
+		if (allInView(boxes, asSaved, size) && !underCallout(asSaved)) return;
+		let fit = fitViewport(boxes, size);
+		// Only when the plain fit leaves a node in that corner is the whole strip kept clear
+		// (it costs zoom, and most sessions fit beside the callout).
+		if (fit && underCallout(fit)) {
+			fit = fitViewport(boxes, size, {
+				pad: { ...FIT_PAD, bottom: FIT_PAD.bottom + HELP_CALLOUT_ROOM.h }
+			});
+		}
+		if (!fit) return;
+		panX = fit.x;
+		panY = fit.y;
+		zoom = Math.max(fit.z, MIN_ZOOM);
+	}
+
+	// A node that grows (a plot draws its preview once wired, an analysis lists its results)
+	// must not cover its neighbour: the nodes it newly covers move out of its way
+	// (nudgeForGrowth). Not during a gesture (the user is resizing or dragging), nor while a
+	// session load or a tidy is still arranging the canvas (their own passes follow).
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- size bookkeeping for the ResizeObserver below; never read in markup or a $derived
+	const _drawnSizes = new Map();
+	let _pointerHeld = false;
+	function onNodesResized(entries) {
+		const grew = [];
+		for (const entry of entries) {
+			const el = entry.target;
+			const id = el.dataset?.nodeId;
+			if (!id || !el.isConnected) continue;
+			const now = { w: el.offsetWidth, h: el.offsetHeight };
+			const before = _drawnSizes.get(id);
+			_drawnSizes.set(id, now);
+			if (before && (now.h > before.h || now.w > before.w)) grew.push({ id, before });
+		}
+		// A press anywhere is the user's own gesture (a node, plot, note or group resize, a
+		// drag): what they size over a neighbour stays where they put it.
+		if (grew.length === 0 || _pointerHeld || dragInfo || resizeInfo) return;
+		if (appState.settleLayoutRequest !== appState.settleLayoutHandled) return;
+		if (performance.now() < _tidyWindowUntil) return;
+		for (const { id, before } of grew) {
+			// Members of a composite move with it, and a composite frames them: neither is pushed.
+			const boxes = drawnNodeBoxes().filter((b) => !b.id.startsWith('composite_'));
+			for (const [moved, pos] of nudgeForGrowth(boxes, id, before)) {
+				if (stablePositions[moved]) {
+					stablePositions[moved].x = pos.x;
+					stablePositions[moved].y = pos.y;
+				}
+			}
+		}
+	}
+	$effect(() => {
+		if (!canvasViewportEl || typeof ResizeObserver !== 'function') return;
+		const observer = new ResizeObserver(onNodesResized);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the observed elements, kept so each is observed once; local to this effect
+		const watched = new Set();
+		const inner = canvasViewportEl.querySelector('.canvas-inner');
+		if (!inner) return;
+		const sync = () => {
+			const drawn = new Set(inner.querySelectorAll(':scope > .workflow-node-wrapper'));
+			for (const el of drawn) {
+				if (watched.has(el)) continue;
+				watched.add(el);
+				observer.observe(el);
+			}
+			for (const el of watched) {
+				if (drawn.has(el)) continue;
+				watched.delete(el);
+				observer.unobserve(el);
+				_drawnSizes.delete(el.dataset?.nodeId);
+			}
+		};
+		// The wrappers are direct children of the canvas, so a shallow watch sees every add.
+		const added = new MutationObserver(sync);
+		added.observe(inner, { childList: true });
+		sync();
+		const held = () => (_pointerHeld = true);
+		const released = () => (_pointerHeld = false);
+		window.addEventListener('pointerdown', held, true);
+		window.addEventListener('pointerup', released, true);
+		window.addEventListener('pointercancel', released, true);
+		return () => {
+			window.removeEventListener('pointerdown', held, true);
+			window.removeEventListener('pointerup', released, true);
+			window.removeEventListener('pointercancel', released, true);
+			_pointerHeld = false;
+			added.disconnect();
+			observer.disconnect();
+			_drawnSizes.clear();
+		};
+	});
 
 	// Session import: settle overlaps once the imported nodes have rendered. Nodes
 	// arrive over several frames (plots last), so, as for the tidy request, every change
@@ -1434,6 +1682,7 @@
 			clearTimeout(_settleTimer);
 			const finish = () => {
 				settleOverlaps();
+				fitLoadedSession();
 				appState.settleLayoutHandled = req;
 				_settleWindowUntil = 0;
 			};
@@ -1593,6 +1842,7 @@
 
 	function handleCanvasPointerDown(e) {
 		if (e.button !== 0) return;
+		stopPanGlide();
 		// Track background fingers for pinch. A SECOND finger switches from single-finger pan into
 		// a pinch/zoom gesture: abandon the pan, capture the new finger, and let handlePointerMove
 		// drive zoom + pan from the pair.
@@ -3406,6 +3656,10 @@
 		// (click-to-start / click-to-drop), not a background click — ignore it so
 		// the pending wire survives and the selection isn't cleared.
 		if (e?.target?.closest?.('.port-dot')) return;
+		// The + menu sits inside the canvas, so a click on one of its entries bubbles here
+		// after the entry has added its node and selected it. That is not a click on the
+		// background: clearing the selection left every palette add unselected.
+		if (e?.target?.closest?.('.np-trigger, .np-menu, .palette-menu')) return;
 		deselectAllPlots();
 		appState.canvasSelectedNodeId = null;
 		multiSelectedNodeIds = new Set();
@@ -3964,7 +4218,7 @@
 		const newIds = new Set();
 		for (const entry of entries) {
 			// On the canvas the pasted nodes keep their copied layout, then move as one block
-			// to the middle of the view (placeBlockAtViewCentre below), like any new node.
+			// to a free spot (placeBlock below), like any new node.
 			const canvasPos = { x: entry.pos?.x ?? 80, y: entry.pos?.y ?? 80 };
 			const newPos = {
 				x: (entry.pos?.x ?? 80) + PASTE_OFFSET,
@@ -4038,9 +4292,9 @@
 			);
 			return;
 		}
-		// Once drawn (so the block is measured at its real size), into the middle of the view.
+		// Once drawn (so the block is measured at its real size), to a free spot in the view.
 		const pasted = [...newIds];
-		tick().then(() => placeBlockAtViewCentre(pasted));
+		tick().then(() => placeBlock(pasted));
 		// Focus the newly pasted set so the user sees what landed.
 		multiSelectedNodeIds = newIds;
 		appState.canvasSelectedNodeId = newIds.values().next().value;
@@ -4170,6 +4424,24 @@
 		if (target) addToComposite(target, [nodeId], { select: false });
 	}
 
+	/**
+	 * Break a composite apart. Its members come back where they were when it was made, but
+	 * nodes added since may sit there now (they kept clear of the composite's own, smaller
+	 * box): a member that lands on another node moves the whole set, as a block, to a free
+	 * spot by the placement rule (placeBlock), so uncombining never stacks nodes.
+	 */
+	function uncombineComposite(id) {
+		const members = core.composites.find((c) => c.id === id)?.memberIds ?? [];
+		removeComposite(id);
+		tick().then(() => {
+			const set = new Set(members);
+			const boxes = drawnNodeBoxes();
+			const block = boxes.filter((b) => set.has(b.id));
+			const rest = boxes.filter((b) => !set.has(b.id));
+			if (block.some((b) => rest.some((o) => boxesTouch(b, o)))) placeBlock(members);
+		});
+	}
+
 	function uncombineSelection() {
 		const composites = [...multiSelectedNodeIds].filter((id) => id?.startsWith('composite_'));
 		const target =
@@ -4181,7 +4453,7 @@
 			addNotification('Select a composite to uncombine.');
 			return;
 		}
-		removeComposite(target);
+		uncombineComposite(target);
 		appState.canvasSelectedNodeId = null;
 		multiSelectedNodeIds = new Set();
 	}
@@ -4777,7 +5049,7 @@
 									onDelete={() => confirmDeleteNode(node)}
 									deleteTooltip={node.type === 'group' ? 'Delete group' : 'Delete node'}
 									{showUncombine}
-									onUncombine={() => removeComposite(node.id)}
+									onUncombine={() => uncombineComposite(node.id)}
 									{showQuickPlot}
 									onQuickPlot={() => handleQuickPlot(node)}
 								/>

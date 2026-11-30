@@ -60,6 +60,10 @@
 		// The cycle length for an hours acrophase, used when no period column is wired.
 		['period', { val: 24 }],
 		['alpha', { val: 0.05 }],
+		// Which amplitude and acrophase limits: 'joint' (the joint confidence ellipse, Cornelissen
+		// 2014 Eq. 23; conservative) or 'separate' (one at a time, Bingham et al. 1982, as R
+		// cosinor2). Saved sessions without it read as joint. Changes values, not ports.
+		['limits', { val: 'joint' }],
 		['out', { ...Object.fromEntries(OUT_KEYS.map((key) => [key, { val: -1 }])) }],
 		['valid', { val: false }]
 	]);
@@ -93,6 +97,13 @@
 	const fmt = formatNumber;
 	const percent = (alpha) => `${formatNumber((1 - alpha) * 100)}%`;
 
+	/** The word that names the kind of amplitude and acrophase limits in every label. */
+	export const limitsWord = (limits) => (limits === 'separate' ? 'separate' : 'joint');
+
+	/** The Limits select's tooltip: which is wider, and why. */
+	export const LIMITS_TOOLTIP =
+		'Joint: one confidence region for amplitude and acrophase together (the joint ellipse, Cornelissen 2014). Wider and conservative (about 99% actual coverage at 95% in an AnCiR simulation), and it always agrees with the zero-amplitude F test. Separate: limits for amplitude and for acrophase one at a time (Bingham et al. 1982, as R cosinor2 computes them). Narrower: the acrophase limits are close to exact, the amplitude limits approximate.';
+
 	/** One acrophase value as text: "14:35" for clock time, else the number. */
 	function phaseText(value, res, clock) {
 		if (!Number.isFinite(value)) return '';
@@ -109,25 +120,29 @@
 	export function populationCosinorSentence(res, { clock = false } = {}) {
 		if (!res?.ok) return '';
 		const level = percent(res.alpha);
-		const interval = ([lo, hi], text, unit) =>
+		// The MESOR's t interval is the same in both modes; the amplitude and acrophase limits
+		// say which kind they are.
+		const kind = `${level} ${limitsWord(res.limits)} CI`;
+		const interval = ([lo, hi], text, unit, label) =>
 			Number.isFinite(lo) && Number.isFinite(hi)
-				? ` (${level} CI ${text(lo)} to ${text(hi)}${unit})`
+				? ` (${label} ${text(lo)} to ${text(hi)}${unit})`
 				: '';
 		const parts = [];
-		if (res.hasMesor) parts.push(`MESOR ${fmt(res.mesor)}${interval(res.mesorCI, fmt, '')}`);
+		if (res.hasMesor)
+			parts.push(`MESOR ${fmt(res.mesor)}${interval(res.mesorCI, fmt, '', `${level} CI`)}`);
 
 		let amp = `amplitude ${fmt(res.amplitude)}`;
-		if (Number.isFinite(res.amplitudeCI[0])) amp += interval(res.amplitudeCI, fmt, '');
+		if (Number.isFinite(res.amplitudeCI[0])) amp += interval(res.amplitudeCI, fmt, '', kind);
 		else if (Number.isFinite(res.amplitudeCI[1]))
-			amp += ` (${level} CI: no lower limit, upper limit ${fmt(res.amplitudeCI[1])})`;
+			amp += ` (${kind}: no lower limit, upper limit ${fmt(res.amplitudeCI[1])})`;
 		parts.push(amp);
 
 		const unit = clock ? '' : UNIT_SUFFIX[res.unit];
 		if (Number.isFinite(res.acrophase)) {
 			const text = (v) => phaseText(v, res, clock);
 			let acro = `acrophase ${text(res.acrophase)}${unit}`;
-			if (Number.isFinite(res.acrophaseCI[0])) acro += interval(res.acrophaseCI, text, unit);
-			else if (res.coversPole) acro += ` (no ${level} CI)`;
+			if (Number.isFinite(res.acrophaseCI[0])) acro += interval(res.acrophaseCI, text, unit, kind);
+			else if (res.coversPole) acro += ` (no ${kind})`;
 			parts.push(acro);
 		}
 
@@ -182,9 +197,18 @@
 			warnings.push(
 				'The zero-amplitude test and the amplitude and acrophase limits cannot be computed: the individual vectors all lie on one line (for example, every acrophase is the same), so their spread has no area.'
 			);
+		} else if (res.coversPole && res.limits === 'separate') {
+			warnings.push(
+				`The zero-amplitude test is not significant at alpha = ${fmt(res.alpha)} (p ${pEquals(res.pValue)}), so there are no acrophase limits: a population rhythm at this period is not shown. (R cosinor2 still reports acrophase limits here; AnCiR leaves them blank so the limits never contradict the test.)`
+			);
 		} else if (res.coversPole) {
 			warnings.push(
 				`The ${percent(res.alpha)} confidence region includes zero amplitude (p ${pEquals(res.pValue)}), so there is no lower amplitude limit and no acrophase limit: a population rhythm at this period is not shown.`
+			);
+		}
+		if (res.amplitudeLowerTruncated) {
+			warnings.push(
+				'The separate amplitude interval reaches below zero, so its lower limit is shown as 0 (an amplitude cannot be negative; R cosinor2 reports the negative number).'
 			);
 		}
 		if (res.k < SMALL_K) {
@@ -235,7 +259,12 @@
 				acrophase: acrCol.getData() ?? [],
 				period: perCol ? perCol.getData() : null
 			},
-			{ unit: argsIN.unit, period: Number(argsIN.period), alpha: Number(argsIN.alpha) }
+			{
+				unit: argsIN.unit,
+				period: Number(argsIN.period),
+				alpha: Number(argsIN.alpha),
+				limits: argsIN.limits
+			}
 		);
 		const result = {
 			...res,
@@ -337,7 +366,7 @@
 	// Recompute when input DATA changes (getDataHash), not just when the wiring does. The
 	// upstream node's phase reference and period are read for the warnings and the display.
 	let getHash = $derived.by(() => {
-		let h = `${p.args.unit}:${p.args.period}:${p.args.alpha}`;
+		let h = `${p.args.unit}:${p.args.period}:${p.args.alpha}:${p.args.limits}`;
 		for (const key of INPUT_KEYS) {
 			const id = p.args[key];
 			h += `:${id}:${id >= 0 ? (getColumnById(id)?.getDataHash ?? '') : ''}`;
@@ -378,6 +407,7 @@
 	let ok = $derived(!!result?.ok);
 	let sentence = $derived(ok ? populationCosinorSentence(result, { clock }) : '');
 	let level = $derived(percent(result?.alpha ?? p.args.alpha ?? 0.05));
+	let kindWord = $derived(limitsWord(result?.limits ?? p.args.limits));
 	let unitText = $derived(
 		p.args.unit === 'hours' ? 'h' : p.args.unit === 'degrees' ? 'degrees' : 'rad'
 	);
@@ -387,20 +417,29 @@
 	let rows = $derived.by(() => {
 		if (!ok) return [];
 		const list = [];
+		// `ciLabel` names the kind of interval: the MESOR's t interval is the same in both modes.
 		if (result.hasMesor) {
-			list.push({ key: 'mesor', label: 'MESOR', value: result.mesor, ci: result.mesorCI });
+			list.push({
+				key: 'mesor',
+				label: 'MESOR',
+				value: result.mesor,
+				ci: result.mesorCI,
+				ciLabel: `${level} CI`
+			});
 		}
 		list.push({
 			key: 'amplitude',
 			label: 'Amplitude',
 			value: result.amplitude,
-			ci: result.amplitudeCI
+			ci: result.amplitudeCI,
+			ciLabel: `${level} ${kindWord} CI`
 		});
 		list.push({
 			key: 'acrophase',
 			label: `Acrophase (${unitText})`,
 			value: result.acrophase,
 			ci: result.acrophaseCI,
+			ciLabel: `${level} ${kindWord} CI`,
 			phase: true
 		});
 		return list;
@@ -475,6 +514,17 @@
 			<NumberWithUnits bind:value={p.args.alpha} min="0.0001" max="0.9999" step="0.01" />
 		</ControlInput>
 	</div>
+	<ControlInput label="Amplitude and acrophase limits">
+		<select
+			value={p.args.limits}
+			onchange={(e) => (p.args.limits = e.currentTarget.value)}
+			title={LIMITS_TOOLTIP}
+			data-testid="popcosinor-limits"
+		>
+			<option value="joint">Joint (conservative)</option>
+			<option value="separate">Separate (narrower)</option>
+		</select>
+	</ControlInput>
 	{#if p.args.unitAuto && acrCol}
 		<p class="hint">
 			Unit read from {upstream ? 'the node the acrophases come from' : 'the values'}. Choose another
@@ -506,13 +556,17 @@
 						</dd>
 						<dd class="limits">
 							{#if Number.isFinite(row.ci[0]) && Number.isFinite(row.ci[1])}
-								{level} CI <span title={exactNumberText(row.ci[0])}>{cell(row, row.ci[0])}</span> to
-								<span title={exactNumberText(row.ci[1])}>{cell(row, row.ci[1])}</span>
+								{row.ciLabel}
+								<!-- The range wraps as one piece, never between its two numbers. -->
+								<span class="range"
+									><span title={exactNumberText(row.ci[0])}>{cell(row, row.ci[0])}</span> to
+									<span title={exactNumberText(row.ci[1])}>{cell(row, row.ci[1])}</span></span
+								>
 							{:else if Number.isFinite(row.ci[1])}
-								{level} CI: no lower limit, upper limit
+								{row.ciLabel}: no lower limit, upper limit
 								<span title={exactNumberText(row.ci[1])}>{cell(row, row.ci[1])}</span>
 							{:else}
-								no {level} CI
+								no {row.ciLabel}
 							{/if}
 						</dd>
 					</div>
@@ -571,8 +625,15 @@
 			{#if !result.hasMesor}
 				No MESOR column is wired, so no population MESOR is reported.
 			{/if}
-			The amplitude and acrophase limits are the conservative ones from the joint confidence region of
-			the mean vector.
+			{#if result.limits === 'separate'}
+				The amplitude and acrophase limits are separate (one at a time; Bingham et al. 1982, as R
+				cosinor2): narrower than the joint limits, with approximate amplitude limits. Unlike
+				cosinor2, AnCiR gives no acrophase limits when the test is not significant and shows a
+				negative lower amplitude limit as 0.
+			{:else}
+				The amplitude and acrophase limits are the conservative ones from the joint confidence
+				region of the mean vector (Cornelissen 2014).
+			{/if}
 		</p>
 	{/if}
 </div>
@@ -650,6 +711,9 @@
 	.param .limits {
 		flex-basis: 100%;
 		color: var(--color-text-muted);
+	}
+	.param .limits .range {
+		white-space: nowrap;
 	}
 	.stats {
 		display: flex;

@@ -3,6 +3,8 @@ import {
 	helpHint,
 	queueHelpHint,
 	dismissHelpHint,
+	hideHelpHint,
+	helpHintMayShow,
 	_resetHelpHintForTests,
 	HINT_DELAY_MS
 } from './helpHint.svelte.js';
@@ -102,5 +104,49 @@ describe('dismissing', () => {
 	it('is safe to call when nothing was ever queued (every Help open calls it)', () => {
 		expect(() => dismissHelpHint()).not.toThrow();
 		expect(window.localStorage.getItem(ENGAGED_KEY)).toBe('1');
+	});
+});
+
+describe('giving way to the canvas (hideHelpHint, helpHintMayShow)', () => {
+	it('hides for the rest of the page load without counting as engagement', () => {
+		queueHelpHint();
+		vi.advanceTimersByTime(HINT_DELAY_MS);
+		expect(helpHint.visible).toBe(true);
+		hideHelpHint();
+		expect(helpHint.visible).toBe(false);
+		// Not stored: a user who is still new sees it on the next visit.
+		expect(window.localStorage.getItem(ENGAGED_KEY)).toBeNull();
+		// One showing per page load.
+		queueHelpHint();
+		vi.advanceTimersByTime(HINT_DELAY_MS * 2);
+		expect(helpHint.visible).toBe(false);
+	});
+
+	it('cancels a showing that is still pending', () => {
+		queueHelpHint();
+		hideHelpHint();
+		vi.advanceTimersByTime(HINT_DELAY_MS * 2);
+		expect(helpHint.visible).toBe(false);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('may show for a new user until it has been shown and hidden, or the user engages', () => {
+		expect(helpHintMayShow()).toBe(true);
+		queueHelpHint();
+		vi.advanceTimersByTime(HINT_DELAY_MS);
+		expect(helpHintMayShow()).toBe(true); // it is up
+		hideHelpHint();
+		expect(helpHintMayShow()).toBe(false);
+	});
+
+	it('may not show for a returning user, or once the user has engaged', () => {
+		window.localStorage.setItem(ENGAGED_KEY, '1');
+		expect(helpHintMayShow()).toBe(false);
+		window.localStorage.clear();
+		_resetFirstRunForTests();
+		_resetHelpHintForTests();
+		expect(helpHintMayShow()).toBe(true);
+		dismissHelpHint();
+		expect(helpHintMayShow()).toBe(false);
 	});
 });

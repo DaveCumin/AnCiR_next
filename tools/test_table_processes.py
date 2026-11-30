@@ -143,8 +143,9 @@ def test_groupcomparison_mannwhitney_no_ties():
 
 
 def test_mann_whitney_exact_matches_scipy():
-    """STAT-28: the exact p and the 'auto' switch match scipy.stats.mannwhitneyu (the
-    reference), across exact (either n <= 8, no ties) and asymptotic (ties, or both n > 8)."""
+    """STAT-28: the switch is R wilcox.test's default (exact when both n < 50 and no ties, else
+    the normal approximation with continuity correction); the p itself is checked against
+    scipy.stats.mannwhitneyu with the method that rule picks, and against R's pwilcox."""
     from scipy.stats import mannwhitneyu
     import numpy as np
     rng = np.random.default_rng(28)
@@ -152,22 +153,38 @@ def test_mann_whitney_exact_matches_scipy():
              ([1, 2, 3], [1, 4, 5]),
              (list(range(1, 10)), [v + 0.5 for v in range(3, 12)]),
              (list(rng.normal(0.8, 1, 8)), list(rng.normal(0, 1, 600))),
-             (list(rng.normal(0, 1, 3)), list(rng.normal(0, 1, 40)))]
+             (list(rng.normal(0, 1, 3)), list(rng.normal(0, 1, 40))),
+             (list(rng.normal(0.5, 1, 49)), list(rng.normal(0, 1, 49))),
+             (list(rng.normal(0.5, 1, 49)), list(rng.normal(0, 1, 50))),
+             (list(rng.normal(3, 1, 30)), list(rng.normal(0, 1, 45)))]
     for a, b in cases:
         ga = {'name': 'A', 'values': a, 'n': len(a)}
         gb = {'name': 'B', 'values': b, 'n': len(b)}
         res = rt._gc_mann_whitney_two_groups(ga, gb)
-        ref = mannwhitneyu(a, b, method='auto')
-        assert math.isclose(res['pValue'], float(ref.pvalue), rel_tol=1e-10), (a, b)
         has_ties = len(set(a + b)) < len(a + b)
-        assert res['pMethod'] == ('exact' if (min(len(a), len(b)) <= 8 and not has_ties)
-                                  else 'asymptotic')
+        expected = 'exact' if (len(a) < 50 and len(b) < 50 and not has_ties) else 'asymptotic'
+        assert res['pMethod'] == expected, (len(a), len(b))
+        ref = mannwhitneyu(a, b, method=expected)
+        assert math.isclose(res['pValue'], float(ref.pvalue), rel_tol=1e-10), (len(a), len(b))
     # Directly against scipy's exact distribution, deep in the tail.
     from scipy.stats._mannwhitneyu import _MWU
     for u, n1, n2 in [(0, 8, 10000), (100, 8, 600), (7, 2, 9)]:
         d = _MWU(n1, n2)
         ref = min(1.0, 2 * float(d.sf(np.array(max(u, n1 * n2 - u)))))
         assert math.isclose(rt._mw_exact_p(u, n1, n2), ref, rel_tol=1e-10)
+    # R 4.x, options(digits = 17): min(1, 2 * pwilcox(u, n1, n2)) (as mannWhitneyExact.test.js).
+    for u, n1, n2, ref in [
+            (178, 19, 20, 0.74936702357508078),      # the review's 19 v 20 case (R: W = 202)
+            (0, 49, 49, 7.8500291929634016e-29),     # 2 / choose(98, 49)
+            (574, 49, 49, 4.6942366950547943e-06),
+            (1000, 49, 49, 0.15593632404685734),
+            (1200, 49, 49, 1.0),
+            (60, 8, 49, 0.00099160531428771413),
+            (400, 30, 45, 0.0026288021422476329),
+            (119, 30, 30, 1.7138933983276715e-07),   # ANOVA example, A v D
+            (146, 30, 30, 2.2394677768740553e-06)]:  # ANOVA example, A v C
+        assert math.isclose(rt._mw_exact_p(u, n1, n2), ref, rel_tol=1e-12), (u, n1, n2)
+        assert math.isclose(rt._mw_exact_p(n1 * n2 - u, n2, n1), ref, rel_tol=1e-12)
 
 
 # ----------------------------------------------------------------------

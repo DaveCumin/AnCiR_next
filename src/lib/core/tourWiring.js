@@ -123,6 +123,15 @@ export const sourceOutElForAxis = (axis, excludeNodeId) => {
 	return dots.find((d) => d !== xDot && !isTimeDot(d)) ?? dots.find((d) => d !== xDot) ?? dots[0];
 };
 
+// The name of the column that source dot stands for, escaped for a tour body (which is
+// rendered as HTML), so a step can name the row to drag from ("hour") instead of guessing
+// at its type. Null when there is no source dot or it is not a column's.
+export const sourceColumnNameForAxis = (axis, excludeNodeId) => {
+	const name = columnForDot(sourceOutElForAxis(axis, excludeNodeId))?.name;
+	if (typeof name !== 'string' || name.trim() === '') return null;
+	return name.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+};
+
 // Wiring state for a multi-Y table process: needs an x input and ≥1 y input.
 export const tpStatus = (name) => {
 	const t = findTP(name);

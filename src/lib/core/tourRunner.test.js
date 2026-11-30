@@ -81,6 +81,13 @@ describe('tourRunner', () => {
 		expect(tourState.activeTour).toBe(null);
 	});
 
+	it('opening the tour list ends the first-run hint, so it never shows under the list', () => {
+		window.localStorage.removeItem('ancir.firstRun.engaged');
+		openPicker();
+		expect(window.localStorage.getItem('ancir.firstRun.engaged')).toBe('1');
+		closePicker();
+	});
+
 	it('picker open/close toggles state and starting a tour closes it', () => {
 		openPicker();
 		expect(tourState.pickerOpen).toBe(true);

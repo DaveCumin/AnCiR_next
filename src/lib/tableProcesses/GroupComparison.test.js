@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 const mockColumns = {};
 vi.mock('$lib/core/core.svelte', () => ({
@@ -679,11 +680,13 @@ describe('welchTTest extra edge cases', () => {
 	});
 });
 
-// STAT-28: the exact null distribution for small samples without ties, chosen as
-// scipy.stats.mannwhitneyu(method='auto') chooses it (either n <= 8 and no ties), else the
-// tie-corrected normal approximation with continuity correction. Reference p from scipy 1.18
-// mannwhitneyu(a, b) with its defaults; U is the smaller of U1 and U2.
-describe('mannWhitneyTwoGroups exact vs asymptotic p (scipy method="auto")', () => {
+// STAT-28: the exact null distribution for samples without ties, chosen as R's wilcox.test
+// chooses it by default (both n < 50 and no ties), else the tie-corrected normal approximation
+// with continuity correction. Reference p from R 4.x, options(digits = 17);
+// wilcox.test(a, b)$p.value with its defaults (R's W is U1 of the first sample; U here is the
+// smaller of U1 and U2). Every value below was produced by running the call shown.
+describe('mannWhitneyTwoGroups exact vs asymptotic p (R wilcox.test default)', () => {
+	const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
 	const grp = (name, values) => ({ name, values, n: values.length });
 	const CASES = [
 		[
@@ -722,13 +725,53 @@ describe('mannWhitneyTwoGroups exact vs asymptotic p (scipy method="auto")', () 
 			0.007692307692307693,
 			'exact'
 		],
+		// wilcox.test(c(1,2,3), c(1,4,5)): W = 2.5, p = 0.5065551690490403 (warns: ties)
 		['ties: asymptotic', [1, 2, 3], [1, 4, 5], 2.5, 0.5065551690490403, 'asymptotic'],
+		// wilcox.test(1:9, c(3.5,4.5,5.5,6.5,7.5,8.5,9.5,10.5,11.5)): W = 21,
+		// p = 0.093911970382558621 (the normal approximation, used before v82.74, gave 0.0934)
 		[
-			'9 v 9: asymptotic',
+			'9 v 9: exact',
 			[1, 2, 3, 4, 5, 6, 7, 8, 9],
 			[3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5],
 			21,
-			0.09339767452879258,
+			0.093911970382558621,
+			'exact'
+		],
+		// wilcox.test((1:49)*2, (1:49)*2+21): W = 741, p = 0.00095957471529893069
+		[
+			'49 v 49: exact (the largest sizes the rule admits)',
+			seq(49, (i) => i * 2),
+			seq(49, (i) => i * 2 + 21),
+			741,
+			0.00095957471529893069,
+			'exact'
+		],
+		// wilcox.test(1:49, 50:98): W = 0, p = 7.8500291929634016e-29 = 2 / choose(98, 49)
+		[
+			'49 v 49, completely separated',
+			seq(49, (i) => i),
+			seq(49, (i) => i + 49),
+			0,
+			7.8500291929634016e-29,
+			'exact'
+		],
+		// wilcox.test((1:49)*2, (1:50)*2+21): W = 741, p = 0.00071491330070337395
+		[
+			'49 v 50: asymptotic (one group has 50 values)',
+			seq(49, (i) => i * 2),
+			seq(50, (i) => i * 2 + 21),
+			741,
+			0.00071491330070337395,
+			'asymptotic'
+		],
+		// wilcox.test(c(3.5,10.5,17.5,24.5,31.5,38.5,45.5,60.5), as.numeric(1:50)): W = 218,
+		// p = 0.69312765828004796 (was exact under the old "either n <= 8" rule)
+		[
+			'8 v 50: asymptotic',
+			[3.5, 10.5, 17.5, 24.5, 31.5, 38.5, 45.5, 60.5],
+			seq(50, (i) => i),
+			182,
+			0.69312765828004796,
 			'asymptotic'
 		]
 	];
@@ -737,7 +780,47 @@ describe('mannWhitneyTwoGroups exact vs asymptotic p (scipy method="auto")', () 
 		expect(res.valid).toBe(true);
 		expect(res.u).toBeCloseTo(u, 12);
 		expect(res.pValue).toBeCloseTo(p, 12);
+		expect(res.pValue / p).toBeCloseTo(1, 11);
 		expect(res.pMethod).toBe(method);
+	});
+
+	it('the ANOVA example, pairwise (the 2026-11-30 review): R exact tails, then Holm', () => {
+		// d <- read.csv("static/sessions/demos/compare-several-groups-anova.csv")
+		// g <- split(d$measure, d$condition); wilcox.test(g$A, g$D)$p.value  etc. (30 v 30, no ties)
+		//   A v D: W = 119, p = 1.7138933983276715e-07   A v C: W = 146, p = 2.2394677768740553e-06
+		//   A v B: W = 355, p = 0.16350804032332039      B v C: W = 191, p = 7.7394391550661426e-05
+		//   B v D: W = 171, p = 1.7732792505808942e-05   C v D: W = 472, p = 0.75235116279186032
+		// pairwise.wilcox.test(d$measure, d$condition, p.adjust.method = "holm"):
+		//   A-B 0.32701608064664078, A-C 1.1197338884370277e-05, A-D 1.0283360389966029e-06,
+		//   B-C 2.3218317465198429e-04, B-D 7.0931170023235768e-05, C-D 0.75235116279186032
+		const rows = readFileSync('static/sessions/demos/compare-several-groups-anova.csv', 'utf8')
+			.trim()
+			.split('\n')
+			.slice(1)
+			.map((l) => l.split(','));
+		const groups = ['A', 'B', 'C', 'D'].map((name) =>
+			grp(
+				name,
+				rows.filter((r) => r[0] === name).map((r) => Number(r[1]))
+			)
+		);
+		const pairs = pairwiseMannWhitney(groups, 0.05);
+		const of = (a, b) => pairs.find((x) => x.groupA === a && x.groupB === b);
+		const R = [
+			['A', 'D', 119, 1.7138933983276715e-7, 1.0283360389966029e-6],
+			['A', 'C', 146, 2.2394677768740553e-6, 1.1197338884370277e-5],
+			['A', 'B', 355, 0.16350804032332039, 0.32701608064664078],
+			['B', 'C', 191, 7.7394391550661426e-5, 2.3218317465198429e-4],
+			['B', 'D', 171, 1.7732792505808942e-5, 7.0931170023235768e-5],
+			['C', 'D', 428, 0.75235116279186032, 0.75235116279186032]
+		];
+		for (const [a, b, u, p, pHolm] of R) {
+			const pair = of(a, b);
+			expect(pair.pMethod).toBe('exact');
+			expect(pair.statistic).toBe(u);
+			expect(pair.pValue / p).toBeCloseTo(1, 11);
+			expect(pair.pAdjusted / pHolm).toBeCloseTo(1, 11);
+		}
 	});
 
 	it('the exact p never exceeds 1 (U at the centre of its distribution)', () => {

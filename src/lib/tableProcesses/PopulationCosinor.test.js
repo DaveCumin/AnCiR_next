@@ -115,8 +115,8 @@ describe('PopulationCosinor node', () => {
 		expect(res.coversPole).toBe(true);
 		expect(res.warnings.some((w) => /includes zero amplitude/.test(w))).toBe(true);
 		const text = populationCosinorSentence(res);
-		expect(text).toMatch(/no lower limit, upper limit/);
-		expect(text).toMatch(/\(no 95% CI\)/);
+		expect(text).toMatch(/95% joint CI: no lower limit, upper limit/);
+		expect(text).toMatch(/\(no 95% joint CI\)/);
 	});
 
 	it('notes a small sample below SMALL_K individuals', () => {
@@ -150,14 +150,14 @@ describe('populationCosinorSentence', () => {
 	it('reads as one plain sentence, in decimal hours', () => {
 		const [res] = populationcosinor(args());
 		expect(populationCosinorSentence(res)).toBe(
-			'Population cosinor, k = 10: MESOR 10.79 (95% CI 10.18 to 11.4), amplitude 2.703 (95% CI 2.07 to 3.41), acrophase 14.58 h (95% CI 13.32 to 16.13 h); zero-amplitude test F(2, 8) = 92.55, p = 2.95e-6.'
+			'Population cosinor, k = 10: MESOR 10.79 (95% CI 10.18 to 11.4), amplitude 2.703 (95% joint CI 2.07 to 3.41), acrophase 14.58 h (95% joint CI 13.32 to 16.13 h); zero-amplitude test F(2, 8) = 92.55, p = 2.95e-6.'
 		);
 	});
 
 	it('shows a clock-time acrophase as HH:MM', () => {
 		const [res] = populationcosinor(args());
 		expect(populationCosinorSentence(res, { clock: true })).toMatch(
-			/acrophase 14:35 \(95% CI 13:19 to 16:08\);/
+			/acrophase 14:35 \(95% joint CI 13:19 to 16:08\);/
 		);
 	});
 
@@ -168,8 +168,44 @@ describe('populationCosinorSentence', () => {
 		);
 		const [res] = populationcosinor(args({ unit: 'degrees', alpha: 0.01 }));
 		expect(populationCosinorSentence(res)).toMatch(
-			/acrophase 218\.7° \(99% CI [\d.]+ to [\d.]+°\)/
+			/acrophase 218\.7° \(99% joint CI [\d.]+ to [\d.]+°\)/
 		);
+	});
+});
+
+describe('separate limits', () => {
+	it('a saved node without the setting reads as joint', () => {
+		const a = args();
+		delete a.limits;
+		const [res] = populationcosinor(a);
+		expect(a.limits).toBe('joint');
+		expect(res.limits).toBe('joint');
+	});
+
+	it('the sentence names the separate limits; the MESOR interval is unchanged', () => {
+		const [res] = populationcosinor(args({ limits: 'separate' }));
+		// The cosinor2 values in utils/populationCosinor.test.js: 2.22959649454078 to 3.1768917910801.
+		expect(populationCosinorSentence(res)).toBe(
+			'Population cosinor, k = 10: MESOR 10.79 (95% CI 10.18 to 11.4), amplitude 2.703 (95% separate CI 2.23 to 3.177), acrophase 14.58 h (95% separate CI 13.65 to 15.67 h); zero-amplitude test F(2, 8) = 92.55, p = 2.95e-6.'
+		);
+		expect(res.warnings).toEqual([]);
+	});
+
+	it('not significant: amplitude limits, no acrophase limits, and a note on cosinor2', () => {
+		mkCol(1, [1, 2, 3, 4, 5, 6, 7, 8]);
+		mkCol(2, [1.5, 0.8, 2.1, 1.2, 0.6, 1.9, 1.0, 1.4]);
+		mkCol(3, [6, 10, 4, 15, 20, 8, 2, 12]);
+		const [res] = populationcosinor(args({ limits: 'separate' }));
+		expect(res.coversPole).toBe(true);
+		const text = populationCosinorSentence(res);
+		// The lower limit (-0.151 in cosinor2) shows as 0.
+		expect(text).toMatch(/amplitude 0\.5997 \(95% separate CI 0 to 1\.35\)/);
+		expect(text).toMatch(/\(no 95% separate CI\)/);
+		const w = res.warnings.join(' ');
+		expect(w).toMatch(/not significant at alpha = 0\.05/);
+		expect(w).toMatch(/cosinor2 still reports acrophase limits/);
+		expect(w).toMatch(/lower limit is shown as 0/);
+		expect(w).not.toMatch(/includes zero amplitude/);
 	});
 });
 

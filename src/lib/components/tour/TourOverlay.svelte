@@ -178,6 +178,10 @@
 	// only as a last resort take the spot the dialogs cover least.
 	// Returns { left, top } or { left, top, width } when the card is narrowed.
 	function pickTooltipPos(rect, s, ttW, ttH) {
+		// A wiring step has no single target, but the card must stay off the two nodes being
+		// wired and the path between their dots: place it around the box that holds both.
+		const zone = rect ? null : wireZone(s);
+		if (zone) rect = zone;
 		if (!rect) {
 			const sp = s?.placement;
 			const anchor = typeof sp === 'string' && sp.startsWith('screen') ? sp : 'center';
@@ -196,8 +200,13 @@
 			if (overlaps(box, targetBox)) return false;
 			return !obstacles.some((o) => overlaps(box, o));
 		};
-		const hint = s?.placement && s.placement !== 'auto' ? s.placement : null;
-		const order = [...new Set([hint, 'bottom', 'top', 'right', 'left'].filter(Boolean))];
+		// A screen anchor names a side too ("screen-bottom": below the target if there is room).
+		const side = String(s?.placement ?? '').replace(/^screen-/, '');
+		const hint = ['bottom', 'top', 'right', 'left'].includes(side) ? side : null;
+		// Beside a pair of nodes being wired, the sides come before the top: the nodes sit in
+		// a row, so a card above or below them is the one most likely to be squeezed.
+		const sides = zone ? ['left', 'right', 'top'] : ['bottom', 'top', 'right', 'left'];
+		const order = [...new Set([hint, ...sides].filter(Boolean))];
 		const candidates = order.map((p) => placeAdjacent(rect, p, ttW, ttH));
 		for (const pos of candidates) if (clearOf(pos)) return pos;
 		const anchors = ['screen-bottom', 'screen-top', 'screen-left', 'screen-right', 'center'];
@@ -281,25 +290,51 @@
 		return `M ${a.x},${a.y} C ${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`;
 	}
 
-	// Resolve a step's `wire` descriptor into port-dot centres (to ring) + edges
-	// (to animate). `from` is a single source dot; `to` is one dot or an array.
-	function updateWire(s) {
+	// The port dots a step's `wire` descriptor names. `from` is a single source dot; `to` is
+	// one dot or an array.
+	function wireEnds(s) {
 		const w = s?.wire;
-		if (!w) {
+		if (!w) return null;
+		try {
+			const fromEl = typeof w.from === 'function' ? w.from() : null;
+			const t = typeof w.to === 'function' ? w.to() : null;
+			return { fromEl, toEls: (Array.isArray(t) ? t : [t]).filter(Boolean) };
+		} catch {
+			return { fromEl: null, toEls: [] };
+		}
+	}
+
+	// The box (viewport coords) around the nodes a wiring step joins, so the card can keep off
+	// both nodes, both dots and the path the wire is dragged along. Null when the step wires
+	// nothing or its dots are not drawn yet.
+	function wireZone(s) {
+		const ends = wireEnds(s);
+		if (!ends) return null;
+		const boxes = [ends.fromEl, ...ends.toEls]
+			.filter(Boolean)
+			.map((dot) => (dot.closest('.workflow-node-wrapper') ?? dot).getBoundingClientRect())
+			.filter((r) => r.width > 0 && r.height > 0);
+		if (boxes.length === 0) return null;
+		const left = Math.min(...boxes.map((r) => r.left));
+		const top = Math.min(...boxes.map((r) => r.top));
+		return {
+			left,
+			top,
+			width: Math.max(...boxes.map((r) => r.right)) - left,
+			height: Math.max(...boxes.map((r) => r.bottom)) - top
+		};
+	}
+
+	// Resolve a step's `wire` descriptor into port-dot centres (to ring) + edges
+	// (to animate).
+	function updateWire(s) {
+		const ends = wireEnds(s);
+		if (!ends) {
 			if (wireRings.length) wireRings = [];
 			if (wireEdges.length) wireEdges = [];
 			return;
 		}
-		let fromEl = null;
-		let toEls = [];
-		try {
-			fromEl = typeof w.from === 'function' ? w.from() : null;
-			const t = typeof w.to === 'function' ? w.to() : null;
-			toEls = (Array.isArray(t) ? t : [t]).filter(Boolean);
-		} catch {
-			fromEl = null;
-			toEls = [];
-		}
+		const { fromEl, toEls } = ends;
 		const rings = [];
 		const edges = [];
 		const fromPt = fromEl ? elCenter(fromEl) : null;

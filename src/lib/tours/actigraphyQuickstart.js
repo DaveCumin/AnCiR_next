@@ -342,7 +342,7 @@ export const tour = {
 		{
 			target: null,
 			title: 'Pipeline complete 🎉',
-			body: 'You built and wired a full actigraphy pipeline: raw vs binned, an actogram, a periodogram, and a plotted cosinor fit. Use <strong>Tidy layout</strong> (bottom-right) to arrange it, and the <strong>Worksheet</strong> view to lay the plots out for a figure. Reopen this tour anytime from the <strong>?</strong> menu.',
+			body: 'You built and wired a full actigraphy pipeline: raw vs binned, an actogram, a periodogram, and a plotted cosinor fit. Use <strong>Tidy layout</strong> (bottom-right) to arrange it, and the <strong>Workspace</strong> view to lay the plots out for a figure. Reopen this tour anytime from the <strong>?</strong> menu.',
 			advance: { on: 'next' }
 		}
 	]

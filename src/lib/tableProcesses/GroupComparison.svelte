@@ -451,10 +451,11 @@
 		const cc = u > meanU ? 0.5 : -0.5;
 		const z = sigma > 0 ? (u - meanU - cc) / sigma : 0;
 		// STAT-28: the exact null distribution for small samples without ties (Mann and Whitney
-		// 1947), switched as scipy.stats.mannwhitneyu(method='auto') does: exact when either
-		// sample has at most 8 values and there are no ties, else the tie-corrected normal
-		// approximation with continuity correction. z (and r = |z| / sqrt(n)) stay the normal
-		// approximation's in both cases, as the effect size is defined on it.
+		// 1947), switched as R's wilcox.test does by default: exact when both samples have fewer
+		// than 50 values and there are no ties, else the tie-corrected normal approximation with
+		// continuity correction (the pairwise post-hoc comparisons go through here too). z (and
+		// r = |z| / sqrt(n)) stay the normal approximation's in both cases, as the effect size is
+		// defined on it.
 		const pMethod = mannWhitneyUsesExact(n1, n2, tieCounts.length > 0) ? 'exact' : 'asymptotic';
 		// The chi-square tail is at most 1 already; the exact sum is capped inside.
 		const pValue = pMethod === 'exact' ? mannWhitneyExactP(u, n1, n2) : pUpperFromChiSq(z * z, 1);
@@ -721,7 +722,10 @@
 			case 'One-way ANOVA':
 				return 'One-way ANOVA (equal variances assumed)';
 			case 'Mann-Whitney U':
-				return `Mann-Whitney U, two-sided, ${pMethodText(comp)}${comp.pMethod === 'exact' ? '' : ', corrected for ties'}; U is the smaller of U1 and U2`;
+				// States the rule as well as the outcome (R wilcox.test's default switch).
+				return comp.pMethod === 'exact'
+					? 'Mann-Whitney U, two-sided, exact p (both groups have fewer than 50 values and there are no ties); U is the smaller of U1 and U2'
+					: 'Mann-Whitney U, two-sided, normal approximation with continuity correction, corrected for ties (the exact p needs both groups under 50 values and no ties); U is the smaller of U1 and U2';
 			case 'Kruskal-Wallis':
 				return 'Kruskal-Wallis, chi-squared approximation, corrected for ties';
 			case PAIRED_T_TEST:

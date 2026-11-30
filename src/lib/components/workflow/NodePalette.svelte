@@ -135,8 +135,9 @@
 		return 'gear';
 	}
 
-	// Every node added here lands in the middle of the canvas view, by the one rule in
-	// canvasPlacement.js (WorkflowEditor's new-node effect, or newGroupPosition for a group).
+	// Every node added here is placed by the one rule in canvasPlacement.js (beside the node it
+	// follows, else the middle of the view; never on another node): WorkflowEditor's new-node
+	// effect, or newGroupPosition for a group.
 	let {
 		// Spawns a column process on the currently-focused data column (or the
 		// first data column if none is focused). Returns
@@ -294,8 +295,8 @@
 		}
 
 		if (item.kind === 'note') {
-			// The note's own x/y is its WORKSPACE spot; on the canvas it lands in the middle
-			// of the view like any new node. Recorded, so one undo removes the note and redo
+			// The note's own x/y is its WORKSPACE spot; on the canvas it is placed like any
+			// new node (the middle of the view, or below what is there). Recorded, so one undo removes the note and redo
 			// restores it.
 			mutationService.record(() => createNote());
 			closeMenu();
@@ -303,8 +304,8 @@
 		}
 
 		if (item.kind === 'group') {
-			// A group keeps its own x/y, so it is placed here: the middle of the view, as an
-			// imported table lands.
+			// A group keeps its own x/y, so it is placed here, as an imported table is: the
+			// middle of the view, or below the node already there.
 			const at = newGroupPosition();
 			mutationService.record(() => createGroup(at));
 			closeMenu();
@@ -329,7 +330,7 @@
 
 		// item.kind === 'process' — column-level. WorkflowEditor handles the
 		// "which column?" decision (currently: focused data node, else first
-		// non-TP-output data column). It lands in the middle of the view; the user
+		// non-TP-output data column). It is placed like any new node; the user
 		// can then drag-onto-edge to splice into a different chain if they want.
 		if (typeof onSpawnColumnProcess === 'function') {
 			const result = onSpawnColumnProcess(item.type);

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 117,
+  "count": 119,
   "sessions": [
     {
       "id": "workflow-rest-activity",
@@ -410,6 +410,22 @@
       "keywords": "workflow: a hysteresis loop coloured by hour of day hive temperature plotted against air temperature traces a loop each day, because the hive lags the air by a few hours. colour by reads the shared time column as the hour of day, on the points and on the line, so the loop direction and the time of day are visible at once. size by draws each hour’s point by the air’s relative humidity, its area growing with the value, with a size key beside the colour bar. a logger outage on day 3 leaves blank hours, and the line breaks there rather than drawing across the gap. synthetic data. workflows joindata binneddata scatterplot"
     },
     {
+      "id": "workflow-stats-paired",
+      "name": "Workflow: before and after (paired)",
+      "family": "Workflows",
+      "description": "Twenty people, each measured before and after a week of morning light: how long they take to fall asleep. Because each person gives two values, the two columns are not independent groups, and Compare groups is set to Design = Paired, which runs a paired t-test on the 20 before-minus-after differences. A second Compare groups node runs the unpaired test on the same two columns, to show what the wrong test gives: people differ far more from each other than any one person changes, so the unpaired test loses the change in that spread. The scatter plots each person once, after against before, with the line of no change, and the table puts the two p-values side by side. Synthetic data.",
+      "summary": "The same subjects measured twice: before and after.",
+      "group": "General statistics",
+      "url": "sessions/demos/demo-workflow-stats-paired.json",
+      "kind": "workflow",
+      "showcases": [
+        "GroupComparison",
+        "scatterplot",
+        "tableplot"
+      ],
+      "keywords": "workflow: before and after (paired) twenty people, each measured before and after a week of morning light: how long they take to fall asleep. because each person gives two values, the two columns are not independent groups, and compare groups is set to design = paired, which runs a paired t-test on the 20 before-minus-after differences. a second compare groups node runs the unpaired test on the same two columns, to show what the wrong test gives: people differ far more from each other than any one person changes, so the unpaired test loses the change in that spread. the scatter plots each person once, after against before, with the line of no change, and the table puts the two p-values side by side. synthetic data. workflows groupcomparison scatterplot tableplot"
+    },
+    {
       "id": "dataset-testdata",
       "name": "Test data",
       "family": "Sources",
@@ -730,6 +746,18 @@
       "kind": "dataset",
       "showcases": [],
       "keywords": "a hysteresis loop coloured by hour of day a hysteresis loop: hive against air temperature, coloured by hour of day and sized by humidity. data only: 5 columns × 360 rows, no analysis. sources"
+    },
+    {
+      "id": "dataset-workflow-stats-paired",
+      "name": "Before and after (paired)",
+      "family": "Sources",
+      "description": "The same subjects measured twice: before and after. Data only: 3 columns × 20 rows, no analysis.",
+      "summary": "The same subjects measured twice: before and after.",
+      "group": "General statistics",
+      "url": "sessions/demos/before-and-after-paired.csv",
+      "kind": "dataset",
+      "showcases": [],
+      "keywords": "before and after (paired) the same subjects measured twice: before and after. data only: 3 columns × 20 rows, no analysis. sources"
     },
     {
       "id": "tp-blankcolumn",

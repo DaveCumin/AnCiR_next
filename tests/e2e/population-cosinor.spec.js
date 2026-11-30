@@ -23,7 +23,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.p
 
 const DEMO = '/sessions/demos/demo-tp-populationcosinor.json';
 const SENTENCE =
-	/^Population cosinor, k = 10: MESOR [\d.]+ \(95% CI [\d.]+ to [\d.]+\), amplitude [\d.]+ \(95% CI [\d.]+ to [\d.]+\), acrophase [\d.]+ h \(95% CI [\d.]+ to [\d.]+ h\); zero-amplitude test F\(2, 8\) = [\d.]+, p = [\d.e-]+\.$/;
+	/^Population cosinor, k = 10: MESOR [\d.]+ \(95% CI [\d.]+ to [\d.]+\), amplitude [\d.]+ \(95% joint CI [\d.]+ to [\d.]+\), acrophase [\d.]+ h \(95% joint CI [\d.]+ to [\d.]+ h\); zero-amplitude test F\(2, 8\) = [\d.]+, p = [\d.e-]+\.$/;
 
 /** Replace the save dialog with a recorder (the dialog cannot be driven headless). */
 function stubSaveDialog() {
@@ -203,8 +203,8 @@ test('add from the palette, wire to a Cosinor, read the result, undo, redo, save
 	await expect(params.locator('dt')).toHaveText(['MESOR', 'Amplitude', 'Acrophase (h)']);
 	await expect(params.locator('.limits')).toHaveText([
 		/^95% CI [\d.]+ to [\d.]+$/,
-		/^95% CI [\d.]+ to [\d.]+$/,
-		/^95% CI [\d.]+ to [\d.]+$/
+		/^95% joint CI [\d.]+ to [\d.]+$/,
+		/^95% joint CI [\d.]+ to [\d.]+$/
 	]);
 	await expect(panel.locator('.stats .stat')).toHaveText([
 		/^k = 10$/,

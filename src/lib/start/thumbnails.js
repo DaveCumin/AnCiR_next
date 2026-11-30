@@ -392,6 +392,21 @@ function proportions() {
 	}
 	return svg(out);
 }
+/** Before and after: each subject's two values joined by a line, most of them falling. */
+function pairedLines(rng) {
+	let out = '';
+	const x0 = 34;
+	const x1 = W - 34;
+	for (let i = 0; i < 9; i++) {
+		const y0 = 12 + rng() * 44;
+		// One subject in four goes the other way.
+		const y1 = Math.min(H - 8, Math.max(8, y0 + (i % 4 === 3 ? -6 : 9 + rng() * 9)));
+		out += `<line x1="${x0}" y1="${r1(y0)}" x2="${x1}" y2="${r1(y1)}" stroke="currentColor" stroke-width="1" opacity="0.45"/>`;
+		out += `<circle cx="${x0}" cy="${r1(y0)}" r="2.2" fill="currentColor" opacity="0.85"/>`;
+		out += `<circle cx="${x1}" cy="${r1(y1)}" r="2.2" fill="currentColor" opacity="0.85"/>`;
+	}
+	return svg(out);
+}
 /** A loop traced each day (hive lagging air temperature), shaded by the hour of day. */
 function hysteresisLoop() {
 	let out = '';
@@ -469,6 +484,7 @@ const WORKFLOW_SHAPE = {
 	'workflow-colour-by-hysteresis': ['loop'],
 	'workflow-stats-fisher-exact': ['contingency', 2],
 	'workflow-stats-two-groups-counts': ['proportions'],
+	'workflow-stats-paired': ['paired'],
 	'workflow-join-data': ['join'],
 	'workflow-stats-anscombe': ['quartet'],
 	'workflow-stats-simpson': ['simpson'],
@@ -496,6 +512,8 @@ export function thumbnailForWorkflow(id) {
 			return simpson(rng);
 		case 'proportions':
 			return proportions();
+		case 'paired':
+			return pairedLines(rng);
 		case 'loop':
 			return hysteresisLoop();
 		case 'join':

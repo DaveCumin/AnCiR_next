@@ -141,9 +141,9 @@
 			</li>
 			<li>
 				<strong>Mann-Whitney U</strong><sup class="cite"><a href="#ref-46">[46]</a></sup>: two
-				groups, rank based. The p-value is exact when either group has at most 8 values and there
-				are no ties; otherwise it is the normal approximation with a tie and a continuity
-				correction. The node says which was used.
+				groups, rank based. The p-value is exact when both groups have fewer than 50 values and
+				there are no ties (the rule R's <code>wilcox.test</code> uses by default); otherwise it is the
+				normal approximation with a tie and a continuity correction. The node says which was used.
 			</li>
 			<li>
 				<strong>ANOVA</strong>: three or more groups, with a Tukey-Kramer post-hoc<sup class="cite"

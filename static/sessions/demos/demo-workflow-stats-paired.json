@@ -1,0 +1,589 @@
+{
+  "rawData": {
+    "984": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P05",
+      "P06",
+      "P07",
+      "P08",
+      "P09",
+      "P10",
+      "P11",
+      "P12",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P18",
+      "P19",
+      "P20"
+    ],
+    "985": [
+      59.6,
+      52.7,
+      43.1,
+      31.3,
+      12,
+      25.6,
+      36.2,
+      47.9,
+      50.1,
+      34.1,
+      47.4,
+      53.4,
+      24.6,
+      32.2,
+      44.4,
+      47.3,
+      21.9,
+      31.5,
+      29.8,
+      32
+    ],
+    "986": [
+      64.5,
+      38.6,
+      30.3,
+      24.2,
+      3,
+      24.5,
+      43.2,
+      42.2,
+      47.8,
+      21.9,
+      38.9,
+      53.5,
+      21.6,
+      26.2,
+      31.2,
+      38.4,
+      18.9,
+      26.1,
+      18.6,
+      23.7
+    ],
+    "987": [
+      4.613810273223177
+    ],
+    "988": [
+      0.00018944930529086015
+    ],
+    "989": [
+      1.0316793406213902
+    ],
+    "990": [
+      1.4258592138404087
+    ],
+    "991": [
+      0.162210176975482
+    ],
+    "992": [
+      0.45089627384727726
+    ]
+  },
+  "data": [
+    {
+      "id": 984,
+      "name": "person",
+      "data": 984,
+      "type": "category",
+      "tableProcessGUId": "",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 985,
+      "name": "before",
+      "data": 985,
+      "type": "number",
+      "tableProcessGUId": "",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 986,
+      "name": "after",
+      "data": 986,
+      "type": "number",
+      "tableProcessGUId": "",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 987,
+      "name": "statistic_102",
+      "data": 987,
+      "type": "number",
+      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 988,
+      "name": "p (paired t-test)",
+      "data": 988,
+      "type": "number",
+      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 989,
+      "name": "effectSize_102",
+      "data": 989,
+      "type": "number",
+      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 990,
+      "name": "statistic_103",
+      "data": 990,
+      "type": "number",
+      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 991,
+      "name": "p (unpaired test)",
+      "data": 991,
+      "type": "number",
+      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 992,
+      "name": "effectSize_103",
+      "data": 992,
+      "type": "number",
+      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    }
+  ],
+  "plots": [
+    {
+      "id": 157,
+      "name": "After against before, one point per person",
+      "x": 60,
+      "y": 255,
+      "width": 520,
+      "height": 300,
+      "type": "scatterplot",
+      "selected": false,
+      "facet": false,
+      "facetRows": 0,
+      "setRefs": {},
+      "metricOut": {},
+      "sourceNodeId": null,
+      "style": {
+        "fontFamily": "sans",
+        "fontSize": "custom",
+        "fontSizePt": 12,
+        "widthPreset": "custom",
+        "widthMm": null,
+        "exportDpi": 300,
+        "palette": null,
+        "monochrome": false,
+        "varyMarkers": false,
+        "backgroundColour": "transparent",
+        "legendBox": true,
+        "roleScale": {
+          "tick": 0.9375,
+          "legend": 0.75,
+          "sigBar": 0.6875
+        }
+      },
+      "plot": {
+        "xlimsIN": [
+          0,
+          70
+        ],
+        "xLogScale": false,
+        "xTickFormat": "",
+        "ylimsLeftIN": [
+          0,
+          70
+        ],
+        "ylimsRightIN": [
+          null,
+          null
+        ],
+        "yLogScaleLeft": false,
+        "yLogScaleRight": false,
+        "padding": {
+          "top": 15,
+          "right": 30,
+          "bottom": 30,
+          "left": 30
+        },
+        "xAxis": {
+          "label": "Before (min to fall asleep)",
+          "gridlines": true,
+          "nticks": 5,
+          "manualTicks": null
+        },
+        "yAxisLeft": {
+          "label": "After (min to fall asleep)",
+          "gridlines": true,
+          "nticks": 5,
+          "manualTicks": null
+        },
+        "yAxisRight": {
+          "label": "",
+          "gridlines": false,
+          "nticks": 5,
+          "manualTicks": null
+        },
+        "data": [
+          {
+            "x": {
+              "id": 993,
+              "name": "before",
+              "refId": 985,
+              "type": "number",
+              "tableProcessGUId": "",
+              "producerNodeId": null,
+              "producerPort": null,
+              "producerArtifactKind": null,
+              "processes": []
+            },
+            "y": {
+              "id": 994,
+              "name": "after",
+              "refId": 986,
+              "type": "number",
+              "tableProcessGUId": "",
+              "producerNodeId": null,
+              "producerPort": null,
+              "producerArtifactKind": null,
+              "processes": []
+            },
+            "label": "each person",
+            "yAxis": "left",
+            "line": {
+              "colour": "#234154",
+              "strokeWidth": 2,
+              "stroke": "solid",
+              "draw": false,
+              "joinGaps": false
+            },
+            "points": {
+              "colour": "#234154",
+              "radius": 3,
+              "shape": "circle",
+              "draw": true
+            }
+          },
+          {
+            "x": {
+              "id": 995,
+              "name": "before",
+              "refId": 985,
+              "type": "number",
+              "tableProcessGUId": "",
+              "producerNodeId": null,
+              "producerPort": null,
+              "producerArtifactKind": null,
+              "processes": []
+            },
+            "y": {
+              "id": 996,
+              "name": "before",
+              "refId": 985,
+              "type": "number",
+              "tableProcessGUId": "",
+              "producerNodeId": null,
+              "producerPort": null,
+              "producerArtifactKind": null,
+              "processes": []
+            },
+            "label": "no change (after = before)",
+            "yAxis": "left",
+            "line": {
+              "colour": "#BE796B",
+              "strokeWidth": 2.5,
+              "stroke": "solid",
+              "draw": true,
+              "joinGaps": false
+            },
+            "points": {
+              "colour": "#BE796B",
+              "radius": 3,
+              "shape": "circle",
+              "draw": false
+            }
+          }
+        ],
+        "legend": {
+          "show": true,
+          "position": "bottomright",
+          "customX": 0.02,
+          "customY": 0.02,
+          "orientation": "vertical",
+          "backgroundColor": "rgba(255, 255, 255, 0.9)",
+          "borderColor": "var(--color-lightness-25)",
+          "borderWidth": 1,
+          "padding": 8,
+          "itemSpacing": 4,
+          "fontSize": null
+        },
+        "overlays": []
+      }
+    },
+    {
+      "id": 158,
+      "name": "Paired and unpaired p-values",
+      "x": 630,
+      "y": 255,
+      "width": 520,
+      "height": 260,
+      "type": "tableplot",
+      "selected": false,
+      "facet": false,
+      "facetRows": 0,
+      "setRefs": {},
+      "metricOut": {},
+      "sourceNodeId": null,
+      "style": {
+        "fontFamily": "sans",
+        "fontSize": "custom",
+        "fontSizePt": 12,
+        "widthPreset": "custom",
+        "widthMm": null,
+        "exportDpi": 300,
+        "palette": null,
+        "monochrome": false,
+        "varyMarkers": false,
+        "backgroundColour": "transparent",
+        "legendBox": true,
+        "roleScale": {
+          "tick": 0.9375,
+          "legend": 0.75,
+          "sigBar": 0.6875
+        }
+      },
+      "plot": {
+        "columnRefs": [
+          988,
+          991
+        ],
+        "showCol": [
+          true,
+          true
+        ],
+        "colWidths": {},
+        "colCurrent": 1,
+        "showColNumber": false,
+        "numberFormat": "significant",
+        "significantFigures": 4,
+        "decimalPlaces": 2
+      }
+    }
+  ],
+  "tableProcesses": [
+    {
+      "id": 102,
+      "name": "GroupComparison",
+      "displayName": "Paired t-test (the right test)",
+      "args": {
+        "xIN": -1,
+        "yIN": [
+          985,
+          986
+        ],
+        "method": "auto",
+        "alpha": 0.05,
+        "postHocEnabled": true,
+        "out": {
+          "statistic": 987,
+          "pvalue": 988,
+          "effectSize": 989
+        },
+        "design": "paired",
+        "pairedMethod": "pairedt"
+      },
+      "refTPId": null
+    },
+    {
+      "id": 103,
+      "name": "GroupComparison",
+      "displayName": "Unpaired test (wrong for this design)",
+      "args": {
+        "xIN": -1,
+        "yIN": [
+          985,
+          986
+        ],
+        "method": "auto",
+        "alpha": 0.05,
+        "postHocEnabled": true,
+        "out": {
+          "statistic": 990,
+          "pvalue": 991,
+          "effectSize": 992
+        },
+        "design": "independent"
+      },
+      "refTPId": null
+    }
+  ],
+  "storedValues": {},
+  "chainRefs": [],
+  "nodeNotes": {},
+  "notes": [
+    {
+      "id": "note_90",
+      "text": "WORKFLOW: before and after (paired). Twenty people were each measured twice: the minutes they took to fall asleep before and after a week of morning light. Each row is one person, so the two columns are NOT two independent groups: someone who is slow to fall asleep is slow both times. Compare groups is therefore set to Design = Paired. It takes before minus after for each person and asks whether those 20 differences average zero (a paired t-test): mean difference 6.0 min (95% confidence interval 3.3 to 8.7), t = 4.61 on 19 df, p = 0.0002. 17 of the 20 people fell asleep sooner. The second node runs the unpaired (Welch) test on the same numbers, as if they came from 40 different people: p = 0.16, no detectable difference. That answer is wrong for this design. People differ from each other by far more (SD about 12 to 14 min) than any one person changes (SD of the differences 5.8 min); the unpaired test measures the change against the spread between people, the paired test against the spread of the changes. On the scatter each point is one person, and the line marks no change (after = before): a point below the line is a person who fell asleep sooner afterwards. Choose the Wilcoxon signed-rank test (Paired method) instead when the differences are clearly not normal (a few very large changes, a strongly skewed measure) or the measure is a rank or a score. Decide that from the design and the measurement, not by trying both; here it gives p = 0.001 and the same conclusion. A person missing either value is left out, and the node says how many. Student (1908); Wilcoxon (1945).",
+      "x": 40,
+      "y": 24,
+      "width": 360,
+      "height": 190
+    }
+  ],
+  "groups": [],
+  "composites": [],
+  "orphanProcesses": [],
+  "categoryColours": {},
+  "seriesAppearance": {},
+  "plotColormaps": {},
+  "figureStyle": {
+    "fontFamily": "sans",
+    "fontSize": "custom",
+    "fontSizePt": 12,
+    "widthPreset": "custom",
+    "widthMm": null,
+    "exportDpi": 300,
+    "palette": null,
+    "monochrome": false,
+    "varyMarkers": false,
+    "backgroundColour": "transparent",
+    "legendBox": true,
+    "roleScale": {
+      "tick": 0.9375,
+      "legend": 0.75,
+      "sigBar": 0.6875
+    }
+  },
+  "activeStyleName": null,
+  "nodeLayout": {
+    "data_984": {
+      "x": 60,
+      "y": 314
+    },
+    "data_985": {
+      "x": 60,
+      "y": 814
+    },
+    "data_986": {
+      "x": 60,
+      "y": 1314
+    },
+    "tableprocess_102": {
+      "x": 440,
+      "y": 314
+    },
+    "tableprocess_103": {
+      "x": 440,
+      "y": 814
+    },
+    "note_90": {
+      "x": 40,
+      "y": 24
+    },
+    "plot_157": {
+      "x": 820,
+      "y": 314
+    },
+    "plot_158": {
+      "x": 820,
+      "y": 814
+    }
+  },
+  "appState": {
+    "currentTab": "null",
+    "currentControlTab": "properties",
+    "loadingState": {
+      "isLoading": true,
+      "loadingMsg": "Warming up..."
+    },
+    "showNavbar": true,
+    "showDisplayPanel": false,
+    "showControlPanel": false,
+    "importModalOpen": false,
+    "tidyLayoutRequest": 0,
+    "settleLayoutRequest": 0,
+    "settleLayoutHandled": 0,
+    "spawnNodeRequest": null,
+    "windowWidth": 1024,
+    "windowHeight": 768,
+    "widthNavBar": 56,
+    "widthDisplayPanel": 250,
+    "widthControlPanel": 250,
+    "gridSize": 15,
+    "canvasOffset": {
+      "x": 0,
+      "y": 0
+    },
+    "canvasScale": 1,
+    "workflowViewport": {
+      "x": 0,
+      "y": 0,
+      "z": 1
+    },
+    "viewportEpoch": 0,
+    "view": "canvas",
+    "displayTimezone": "utc",
+    "showTimesIn": "column",
+    "invisiblePlotIds": [],
+    "canvasSelectedNodeId": null,
+    "canvasMultiSelectedCount": 0,
+    "canvasMultiSelectedNodeIds": [],
+    "pendingPalette": null,
+    "appColours": [
+      "#234154",
+      "#BE796B",
+      "#3E7295",
+      "#EDADAD",
+      "#A6ACD5",
+      "#83422A",
+      "#6B9FD5",
+      "#4A1E0E",
+      "#fbe67280"
+    ],
+    "showColourPicker": false,
+    "showAYSModal": false,
+    "AYStext": "",
+    "AYScallback": null,
+    "AYSoptions": [
+      "Yes",
+      "No"
+    ]
+  },
+  "version": "β.83.0"
+}

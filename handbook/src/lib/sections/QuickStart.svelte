@@ -109,6 +109,12 @@
 		data flows along it from left to right. Hovering over a port shows a short description of what it
 		takes or gives.
 	</p>
+	<p>
+		A node you add from the palette lands to the right of the node you have selected, level with it,
+		so its input ports face the output ports you will wire from. With nothing selected it lands in
+		the middle of the view, or beside the node that is already there. A new node never lands on top
+		of another one, and the view moves if it has to so that you can see it.
+	</p>
 
 	<WiringDiagram height="210px" />
 

@@ -4339,7 +4339,9 @@ tp_rayleightest <- function(args, env) {
 # populationCosinor.js (the derivation and the references are in that file's header):
 # Bingham et al. 1982 (Chronobiologia 9:397-439); Cornelissen 2014 (Theor Biol Med Model 11:16),
 # Eq. 20 to 24. The F quantile is qf (the JS uses the closed form for 2 numerator df), so the
-# parity fixtures check one against the other.
+# parity fixtures check one against the other. `limits` "separate" gives the one-at-a-time limits
+# of R cosinor2 0.2.1 (attributed there to Bingham et al. 1982), with the three deliberate
+# departures listed in the JS header (step 7).
 
 POPULATION_COSINOR_MIN_K <- 3
 PC_PERIOD_TOLERANCE <- 1e-3
@@ -4430,8 +4432,10 @@ pc_wrap_turn <- function(value, full, signed) {
 
 # populationCosinor.js populationCosinor. `mesor` and `period_col` may be NULL.
 population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
-                               unit = "hours", period = 24, alpha = 0.05) {
+                               unit = "hours", period = 24, alpha = 0.05,
+                               limits = "joint") {
   unit <- if (identical(unit, "radians") || identical(unit, "degrees")) unit else "hours"
+  limits <- if (identical(limits, "separate")) "separate" else "joint"
   alpha_in <- suppressWarnings(as.numeric(if (is.null(alpha)) NA else alpha))
   alpha <- if (length(alpha_in) == 1 && is.finite(alpha_in) && alpha_in > 0 && alpha_in < 1)
     alpha_in else 0.05
@@ -4461,14 +4465,14 @@ population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
 
   out <- list(
     ok = FALSE, reason = NULL, k = k, nRows = n_rows, nDropped = n_rows - k,
-    unit = unit, alpha = alpha, hasMesor = has_mesor,
+    unit = unit, alpha = alpha, limits = limits, hasMesor = has_mesor,
     periodUsed = NA_real_, periodMin = NA_real_, periodMax = NA_real_, periodsDiffer = FALSE,
     mesor = NA_real_, mesorCI = c(NA_real_, NA_real_),
     amplitude = NA_real_, amplitudeCI = c(NA_real_, NA_real_),
     acrophase = NA_real_, acrophaseCI = c(NA_real_, NA_real_),
     beta = NA_real_, gamma = NA_real_, sBeta = NA_real_, sGamma = NA_real_, r = NA_real_,
     F = NA_real_, df1 = 2, df2 = k - 2, pValue = NA_real_, fCrit = NA_real_,
-    singular = FALSE, coversPole = FALSE, signedPhase = FALSE
+    singular = FALSE, coversPole = FALSE, amplitudeLowerTruncated = FALSE, signedPhase = FALSE
   )
   if (k < POPULATION_COSINOR_MIN_K) {
     out$reason <- "tooFew"
@@ -4554,12 +4558,33 @@ population_cosinor <- function(mesor, amplitude, acrophase, period_col = NULL,
   out$F <- F
   out$pValue <- p_upper_from_f(F, 2, k - 2)
   out$fCrit <- f_crit
+  out$coversPole <- !(F > f_crit)
+
+  # 7. Separate limits: the smaller ellipse W = (t^2 / k) S (cosinor2's limits, except the
+  # departures in the JS header).
+  if (limits == "separate") {
+    tq <- qt(1 - alpha / 2, k - 1)
+    s <- (tq * tq) / k
+    w11 <- s * var_b; w12 <- s * cov_bg; w22 <- s * var_g
+    u1 <- b_bar / amp; u2 <- g_bar / amp
+    # t sqrt(u' S u / k): the ellipse's half-extent along the mean direction.
+    half <- sqrt(u1 * u1 * w11 + 2 * u1 * u2 * w12 + u2 * u2 * w22)
+    low <- amp - half
+    if (low < 0) {
+      low <- 0
+      out$amplitudeLowerTruncated <- TRUE
+    }
+    out$amplitudeCI <- c(low, amp + half)
+    if (out$coversPole) return(out)
+    tan <- ellipse_pole_tangents(b_bar, g_bar, w11, w12, w22)
+    out$acrophaseCI <- c(out$acrophase + tan$low / to_rad, out$acrophase + tan$high / to_rad)
+    return(out)
+  }
 
   # 6. Limits from the confidence ellipse (x - m)' W^-1 (x - m) = 1, W = c2 S.
   c2 <- (2 * (k - 1) * f_crit) / (k * (k - 2))
   w11 <- c2 * var_b; w12 <- c2 * cov_bg; w22 <- c2 * var_g
   dist <- ellipse_pole_distances(b_bar, g_bar, w11, w12, w22)
-  out$coversPole <- !(F > f_crit)
   if (out$coversPole) {
     out$amplitudeCI <- c(NA_real_, dist$max)
     return(out)
@@ -4594,7 +4619,8 @@ tp_populationcosinor <- function(args, env) {
       if (is.null(per_col)) NULL else data_of(per_col),
       unit = if (is.null(args$unit)) "hours" else args$unit,
       period = if (is.null(args$period)) 24 else args$period,
-      alpha = if (is.null(args$alpha)) 0.05 else args$alpha
+      alpha = if (is.null(args$alpha)) 0.05 else args$alpha,
+      limits = if (is.null(args$limits)) "joint" else args$limits
     )
   }
   ok <- !is.null(res) && isTRUE(res$ok)
@@ -7423,11 +7449,12 @@ gc_rank_with_ties <- function(values) {
   list(ranks = rank(v, ties.method = "average"), tieCounts = as.numeric(tc[tc > 1]))
 }
 
-# mannWhitneyExact.js mannWhitneyUsesExact: scipy mannwhitneyu(method = 'auto'), exact when either
-# sample has at most 8 values and there are no ties. (R's own wilcox.test switches at n < 50.)
+# mannWhitneyExact.js mannWhitneyUsesExact: wilcox.test's own default (exact = NULL), exact when
+# both samples have fewer than 50 values and there are no ties.
+MW_EXACT_BELOW_N <- 50
 .mw_uses_exact <- function(n1, n2, has_ties) {
   if (!(n1 >= 1 && n2 >= 1)) return(FALSE)
-  if (n1 > 8 && n2 > 8) return(FALSE)
+  if (n1 >= MW_EXACT_BELOW_N || n2 >= MW_EXACT_BELOW_N) return(FALSE)
   !has_ties
 }
 
@@ -7448,9 +7475,13 @@ gc_rank_with_ties <- function(values) {
     if (k >= shift) for (j in k:shift) cc[j + 1] <- cc[j + 1] - cc[j - shift + 1]
     if (k >= i) for (j in i:k) cc[j + 1] <- cc[j + 1] + cc[j - i + 1]
   }
+  # Summed left to right in doubles, as the JS does (sum() accumulates in long double, which
+  # would differ in the last bit).
+  cdf <- 0
+  for (v in cc) cdf <- cdf + v
   total <- 1
   for (i in seq_len(m)) total <- (total * (n + i)) / i
-  min(1, 2 * sum(cc) / total)
+  min(1, 2 * cdf / total)
 }
 
 gc_mann_whitney_two_groups <- function(a, b) {

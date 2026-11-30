@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.82.73",
+  "generatedFromVersion": "β.83.0",
   "count": 63,
   "nodes": [
     {
@@ -2670,7 +2670,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. The rank tests use an exact p for small samples without ties."
+          "description": "Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. Rank tests: exact p under 50 values per group with no ties."
         },
         {
           "name": "effectSize",
@@ -3440,6 +3440,10 @@
         {
           "name": "alpha",
           "default": 0.05
+        },
+        {
+          "name": "limits",
+          "default": "joint"
         }
       ],
       "outputs": [
@@ -3483,14 +3487,14 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Lower conservative confidence limit of the population amplitude, one value for the node. Blank when the joint confidence region includes zero amplitude (test not significant at alpha)."
+          "description": "Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank when the test is not significant. Separate limits: narrower; 0 if below zero."
         },
         {
           "name": "amplitude_ciHigh",
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Upper conservative confidence limit of the population amplitude, one value for the node."
+          "description": "Upper confidence limit of the population amplitude, one value for the node: conservative with the joint limits (the default), narrower with the separate limits."
         },
         {
           "name": "acrophase",
@@ -3504,14 +3508,14 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Lower conservative confidence limit of the population acrophase, same unit; not wrapped, so it can fall below 0. One value for the node. Blank when the confidence region includes zero amplitude."
+          "description": "Lower confidence limit of the population acrophase (same unit, not wrapped), one value for the node; joint or separate, as set. Blank when the test is not significant."
         },
         {
           "name": "acrophase_ciHigh",
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Upper conservative confidence limit of the population acrophase, same unit; not wrapped, so it can pass the period. One value for the node. Blank when the confidence region includes zero amplitude."
+          "description": "Upper confidence limit of the population acrophase (same unit, not wrapped), one value for the node; joint or separate, as set. Blank when the test is not significant."
         },
         {
           "name": "F",

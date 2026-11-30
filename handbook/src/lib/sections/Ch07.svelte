@@ -298,6 +298,28 @@
 		source file <code>src/lib/utils/populationCosinor.js</code>.
 	</p>
 	<p>
+		<strong>Joint or separate limits.</strong> The node's
+		<strong>Amplitude and acrophase limits</strong> setting chooses between two published kinds.
+		<em>Joint</em> (the default) is the one just described: limits drawn to the joint ellipse of Eq.
+		23, which Cornélissen<sup class="cite"><a href="#ref-6">[6]</a></sup> calls conservative.
+		<em>Separate</em> gives one-at-a-time limits for the amplitude and for the acrophase, the closer
+		limits Cornélissen refers to Bingham et al.<sup class="cite"><a href="#ref-8">[8]</a></sup>
+		for, and the ones the R package cosinor2 reports: the amplitude is A* ± t<sub>1−α/2</sub>(k − 1)
+		times the standard error of the mean vector along its own direction, and the acrophase limits
+		are the tangents from the pole to a smaller ellipse, with t²<sub>1−α/2</sub>(k − 1)/k in place
+		of the right-hand side of Eq. 23 (before the 1 − r² factor). In a simulation run for AnCiR (k =
+		6, 10 and 30; 100,000 samples per setting; individuals drawn from a bivariate normal; nominal
+		95%), the joint limits covered the true amplitude in 98.1 to 99.4% of samples and the true
+		acrophase in 98.6 to 99.2%, never below 95%. The separate acrophase limits covered 94.9 to 95.1%
+		once the rhythm was clear, and the separate amplitude limits 93.1 to 98.1%, close to 95% only
+		for a strong rhythm. For a clear rhythm the joint amplitude interval was 1.3 to 1.6 times as
+		wide. So the joint limits are the safe choice; the separate ones are narrower and match
+		cosinor2, with approximate amplitude limits. AnCiR departs from cosinor2 in two ways, so that
+		the limits never contradict the test: it gives no acrophase limits when the F test is not
+		significant (cosinor2 can), and it shows a lower amplitude limit below zero as 0 (an amplitude
+		cannot be negative, so the interval keeps every value it covered).
+	</p>
+	<p>
 		<strong>Why the limits are sometimes blank.</strong> If the ellipse covers the pole, zero amplitude
 		is inside the confidence region. Then there is no nearest point to measure a lower amplitude limit
 		to, and every direction from the pole passes through the ellipse, so no direction can be ruled out
@@ -334,7 +356,10 @@
 			</li>
 			<li>
 				Check <strong>Acrophase unit</strong> (Hours, Radians or Degrees; a new node reads it from
-				what is wired) and set <strong>Alpha</strong> (0.05 gives 95% limits).
+				what is wired) and set <strong>Alpha</strong> (0.05 gives 95% limits). Leave
+				<strong>Amplitude and acrophase limits</strong> at Joint (conservative), or choose Separate (narrower)
+				for the Bingham et al. limits described above, the ones cosinor2 reports; every label then says
+				which kind is shown.
 			</li>
 			<li>
 				Read the result: the number of individuals k, the population MESOR, amplitude and acrophase
@@ -365,8 +390,10 @@
 			<li>the acrophase values do not look like the unit chosen;</li>
 			<li>
 				the confidence region includes zero amplitude, so there is no lower amplitude limit and no
-				acrophase limit;
+				acrophase limit (with separate limits: the test is not significant, so there are no
+				acrophase limits);
 			</li>
+			<li>the separate amplitude interval reaches below zero, so its lower limit is shown as 0;</li>
 			<li>
 				every individual vector lies on one line (every acrophase identical, say), so the test
 				cannot be computed;
@@ -391,12 +418,15 @@
 		</p>
 		<p>
 			The Population cosinor node, wired to those results, reports k = 10; MESOR 10.21 (95% CI 9.49
-			to 10.93); amplitude 2.85 (95% CI 2.27 to 3.44); acrophase 14.36 h (95% CI 13.37 to 15.42);
-			zero-amplitude test F(2, 8) = 108.5, p = 1.6 × 10<sup>−6</sup>. The population amplitude
-			(2.85) is a little below the mean individual amplitude (2.95) because the ten individuals do
-			not peak at quite the same time. A sentence for a report: "The population-mean cosinor (k =
-			10, period 24 h) showed a rhythm (F(2, 8) = 108.5, p &lt; 0.001) with MESOR 10.2 (95% CI 9.5
-			to 10.9), amplitude 2.85 (2.27 to 3.44) and acrophase 14.4 h (13.4 to 15.4)."
+			to 10.93); amplitude 2.85 (95% joint CI 2.27 to 3.44); acrophase 14.36 h (95% joint CI 13.37
+			to 15.42); zero-amplitude test F(2, 8) = 108.5, p = 1.6 × 10<sup>−6</sup>. The population
+			amplitude (2.85) is a little below the mean individual amplitude (2.95) because the ten
+			individuals do not peak at quite the same time. A sentence for a report: "The population-mean
+			cosinor (k = 10, period 24 h) showed a rhythm (F(2, 8) = 108.5, p &lt; 0.001) with MESOR 10.2
+			(95% CI 9.5 to 10.9), amplitude 2.85 (2.27 to 3.44) and acrophase 14.4 h (13.4 to 15.4)." With
+			the separate limits the amplitude is 2.85 (95% separate CI 2.44 to 3.27) and the acrophase
+			14.36 h (13.65 to 15.11), the same as cosinor2 gives for these ten individuals; MESOR and the
+			test do not change.
 		</p>
 	</NoteBox>
 

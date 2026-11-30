@@ -659,15 +659,15 @@ export const NODE_PORT_DESCRIPTIONS = {
 			amplitude:
 				'Length of the mean of the individual amplitude-and-acrophase vectors, in y units, one value for the node. Smaller than the average individual amplitude when the individuals peak at different times.',
 			amplitude_ciLow:
-				'Lower conservative confidence limit of the population amplitude, one value for the node. Blank when the joint confidence region includes zero amplitude (test not significant at alpha).',
+				'Lower confidence limit of the population amplitude, one value for the node. Joint limits (default): blank when the test is not significant. Separate limits: narrower; 0 if below zero.',
 			amplitude_ciHigh:
-				'Upper conservative confidence limit of the population amplitude, one value for the node.',
+				'Upper confidence limit of the population amplitude, one value for the node: conservative with the joint limits (the default), narrower with the separate limits.',
 			acrophase:
 				'The population peak time (direction of the mean vector), in the unit and reference of the acrophase input; signed when an input is negative. One value for the node.',
 			acrophase_ciLow:
-				'Lower conservative confidence limit of the population acrophase, same unit; not wrapped, so it can fall below 0. One value for the node. Blank when the confidence region includes zero amplitude.',
+				'Lower confidence limit of the population acrophase (same unit, not wrapped), one value for the node; joint or separate, as set. Blank when the test is not significant.',
 			acrophase_ciHigh:
-				'Upper conservative confidence limit of the population acrophase, same unit; not wrapped, so it can pass the period. One value for the node. Blank when the confidence region includes zero amplitude.',
+				'Upper confidence limit of the population acrophase (same unit, not wrapped), one value for the node; joint or separate, as set. Blank when the test is not significant.',
 			F: 'F of the zero-amplitude test (is the population amplitude above zero), from the variation between individuals only. One value for the node. Blank when every individual vector lies on one line.',
 			df1: 'Numerator degrees of freedom of the F test: always 2. One value for the node.',
 			df2: 'Denominator degrees of freedom of the F test: k - 2. One value for the node.',
@@ -785,7 +785,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 					? 'The paired test statistic, one value for the node: t (paired t-test) or V, the sum of the positive ranks (Wilcoxon signed-rank).'
 					: `The test statistic (t, F, U or H, by method), ${ctx?.args?.xIN != null && Number(ctx.args.xIN) >= 0 ? 'one value per wired y column' : 'one value per wired y column, or one when the y columns are the groups'}.`,
 			pvalue:
-				'Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. The rank tests use an exact p for small samples without ties.',
+				'Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. Rank tests: exact p under 50 values per group with no ties.',
 			effectSize:
 				"Effect size, one value per wired y column: Cohen's d (t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
 		}
