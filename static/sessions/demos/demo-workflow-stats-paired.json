@@ -124,7 +124,7 @@
       "name": "statistic_102",
       "data": 987,
       "type": "number",
-      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -135,7 +135,7 @@
       "name": "p (paired t-test)",
       "data": 988,
       "type": "number",
-      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -146,7 +146,7 @@
       "name": "effectSize_102",
       "data": 989,
       "type": "number",
-      "tableProcessGUId": "1015102d-f9aa-4661-ba30-45ff007fe49e",
+      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -157,7 +157,7 @@
       "name": "statistic_103",
       "data": 990,
       "type": "number",
-      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -168,7 +168,7 @@
       "name": "p (unpaired test)",
       "data": 991,
       "type": "number",
-      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -179,7 +179,7 @@
       "name": "effectSize_103",
       "data": 992,
       "type": "number",
-      "tableProcessGUId": "7184e714-af85-4a9a-9100-3dec29f008f7",
+      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -585,5 +585,5 @@
       "No"
     ]
   },
-  "version": "β.83.0"
+  "version": "β.83.1"
 }
