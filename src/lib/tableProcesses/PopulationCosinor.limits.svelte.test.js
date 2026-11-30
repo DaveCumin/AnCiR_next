@@ -92,9 +92,10 @@ describe('Population cosinor limits setting', () => {
 			const { container } = render(AppViews);
 			await settle(2);
 			const json = session();
-			// The example as shipped has no `limits` (saved before the setting existed): joint.
-			expect(json.tableProcesses.find((t) => t.name === 'PopulationCosinor').args.limits).toBe(
-				undefined
+			// The example opens with joint limits: either no `limits` (saved before the setting
+			// existed, read as joint) or `limits: 'joint'` once the demos are regenerated.
+			expect([undefined, 'joint']).toContain(
+				json.tableProcesses.find((t) => t.name === 'PopulationCosinor').args.limits
 			);
 			await importJson(json);
 			await settle();

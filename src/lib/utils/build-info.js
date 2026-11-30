@@ -1,1 +1,1 @@
-export const buildInfo = { buildNumber: "bc414450" };
+export const buildInfo = { buildNumber: "36c108ad" };

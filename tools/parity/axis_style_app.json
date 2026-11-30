@@ -2963,6 +2963,7 @@
 					"sigMethod": "auto",
 					"sigAlpha": 0.05,
 					"showNs": false,
+					"sigLabelMode": "pvalue",
 					"sigBarThickness": 1,
 					"sigBarColor": "#000000",
 					"sigBarFontSize": null,
