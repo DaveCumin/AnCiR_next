@@ -520,6 +520,7 @@
         "sigMethod": "auto",
         "sigAlpha": 0.05,
         "showNs": false,
+        "sigLabelMode": "pvalue",
         "sigBarThickness": 1,
         "sigBarColor": "#000000",
         "sigBarFontSize": null,
@@ -646,5 +647,5 @@
       "No"
     ]
   },
-  "version": "β.82.73"
+  "version": "β.83.0"
 }
