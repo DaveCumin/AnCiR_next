@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "984": [
+    "997": [
       "P01",
       "P02",
       "P03",
@@ -22,7 +22,7 @@
       "P19",
       "P20"
     ],
-    "985": [
+    "998": [
       59.6,
       52.7,
       43.1,
@@ -44,7 +44,7 @@
       29.8,
       32
     ],
-    "986": [
+    "999": [
       64.5,
       38.6,
       30.3,
@@ -66,30 +66,30 @@
       18.6,
       23.7
     ],
-    "987": [
+    "1000": [
       4.613810273223177
     ],
-    "988": [
+    "1001": [
       0.00018944930529086015
     ],
-    "989": [
+    "1002": [
       1.0316793406213902
     ],
-    "990": [
+    "1003": [
       1.4258592138404087
     ],
-    "991": [
+    "1004": [
       0.162210176975482
     ],
-    "992": [
+    "1005": [
       0.45089627384727726
     ]
   },
   "data": [
     {
-      "id": 984,
+      "id": 997,
       "name": "person",
-      "data": 984,
+      "data": 997,
       "type": "category",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -98,9 +98,9 @@
       "processes": []
     },
     {
-      "id": 985,
+      "id": 998,
       "name": "before",
-      "data": 985,
+      "data": 998,
       "type": "number",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -109,9 +109,9 @@
       "processes": []
     },
     {
-      "id": 986,
+      "id": 999,
       "name": "after",
-      "data": 986,
+      "data": 999,
       "type": "number",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -120,66 +120,66 @@
       "processes": []
     },
     {
-      "id": 987,
-      "name": "statistic_102",
-      "data": 987,
-      "type": "number",
-      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 988,
-      "name": "p (paired t-test)",
-      "data": 988,
-      "type": "number",
-      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 989,
-      "name": "effectSize_102",
-      "data": 989,
-      "type": "number",
-      "tableProcessGUId": "4ab49deb-d26a-4a02-96a0-f6a0ff5f1ac6",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 990,
+      "id": 1000,
       "name": "statistic_103",
-      "data": 990,
+      "data": 1000,
       "type": "number",
-      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
+      "tableProcessGUId": "011b1231-105a-4b20-9d40-e473eae4235a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 991,
-      "name": "p (unpaired test)",
-      "data": 991,
+      "id": 1001,
+      "name": "p (paired t-test)",
+      "data": 1001,
       "type": "number",
-      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
+      "tableProcessGUId": "011b1231-105a-4b20-9d40-e473eae4235a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 992,
+      "id": 1002,
       "name": "effectSize_103",
-      "data": 992,
+      "data": 1002,
       "type": "number",
-      "tableProcessGUId": "7a017f49-7a40-48b3-87cd-ccc2f7a7f2a2",
+      "tableProcessGUId": "011b1231-105a-4b20-9d40-e473eae4235a",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 1003,
+      "name": "statistic_104",
+      "data": 1003,
+      "type": "number",
+      "tableProcessGUId": "edfe1057-7fa4-4c35-a841-29e191805776",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 1004,
+      "name": "p (unpaired test)",
+      "data": 1004,
+      "type": "number",
+      "tableProcessGUId": "edfe1057-7fa4-4c35-a841-29e191805776",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 1005,
+      "name": "effectSize_104",
+      "data": 1005,
+      "type": "number",
+      "tableProcessGUId": "edfe1057-7fa4-4c35-a841-29e191805776",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -188,7 +188,7 @@
   ],
   "plots": [
     {
-      "id": 157,
+      "id": 159,
       "name": "After against before, one point per person",
       "x": 60,
       "y": 255,
@@ -263,9 +263,9 @@
         "data": [
           {
             "x": {
-              "id": 993,
+              "id": 1006,
               "name": "before",
-              "refId": 985,
+              "refId": 998,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -274,9 +274,9 @@
               "processes": []
             },
             "y": {
-              "id": 994,
+              "id": 1007,
               "name": "after",
-              "refId": 986,
+              "refId": 999,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -302,9 +302,9 @@
           },
           {
             "x": {
-              "id": 995,
+              "id": 1008,
               "name": "before",
-              "refId": 985,
+              "refId": 998,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -313,9 +313,9 @@
               "processes": []
             },
             "y": {
-              "id": 996,
+              "id": 1009,
               "name": "before",
-              "refId": 985,
+              "refId": 998,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -357,7 +357,7 @@
       }
     },
     {
-      "id": 158,
+      "id": 160,
       "name": "Paired and unpaired p-values",
       "x": 630,
       "y": 255,
@@ -390,8 +390,8 @@
       },
       "plot": {
         "columnRefs": [
-          988,
-          991
+          1001,
+          1004
         ],
         "showCol": [
           true,
@@ -408,22 +408,22 @@
   ],
   "tableProcesses": [
     {
-      "id": 102,
+      "id": 103,
       "name": "GroupComparison",
       "displayName": "Paired t-test (the right test)",
       "args": {
         "xIN": -1,
         "yIN": [
-          985,
-          986
+          998,
+          999
         ],
         "method": "auto",
         "alpha": 0.05,
         "postHocEnabled": true,
         "out": {
-          "statistic": 987,
-          "pvalue": 988,
-          "effectSize": 989
+          "statistic": 1000,
+          "pvalue": 1001,
+          "effectSize": 1002
         },
         "design": "paired",
         "pairedMethod": "pairedt"
@@ -431,22 +431,22 @@
       "refTPId": null
     },
     {
-      "id": 103,
+      "id": 104,
       "name": "GroupComparison",
       "displayName": "Unpaired test (wrong for this design)",
       "args": {
         "xIN": -1,
         "yIN": [
-          985,
-          986
+          998,
+          999
         ],
         "method": "auto",
         "alpha": 0.05,
         "postHocEnabled": true,
         "out": {
-          "statistic": 990,
-          "pvalue": 991,
-          "effectSize": 992
+          "statistic": 1003,
+          "pvalue": 1004,
+          "effectSize": 1005
         },
         "design": "independent"
       },
@@ -458,7 +458,7 @@
   "nodeNotes": {},
   "notes": [
     {
-      "id": "note_90",
+      "id": "note_91",
       "text": "WORKFLOW: before and after (paired). Twenty people were each measured twice: the minutes they took to fall asleep before and after a week of morning light. Each row is one person, so the two columns are NOT two independent groups: someone who is slow to fall asleep is slow both times. Compare groups is therefore set to Design = Paired. It takes before minus after for each person and asks whether those 20 differences average zero (a paired t-test): mean difference 6.0 min (95% confidence interval 3.3 to 8.7), t = 4.61 on 19 df, p = 0.0002. 17 of the 20 people fell asleep sooner. The second node runs the unpaired (Welch) test on the same numbers, as if they came from 40 different people: p = 0.16, no detectable difference. That answer is wrong for this design. People differ from each other by far more (SD about 12 to 14 min) than any one person changes (SD of the differences 5.8 min); the unpaired test measures the change against the spread between people, the paired test against the spread of the changes. On the scatter each point is one person, and the line marks no change (after = before): a point below the line is a person who fell asleep sooner afterwards. Choose the Wilcoxon signed-rank test (Paired method) instead when the differences are clearly not normal (a few very large changes, a strongly skewed measure) or the measure is a rank or a score. Decide that from the design and the measurement, not by trying both; here it gives p = 0.001 and the same conclusion. A person missing either value is left out, and the node says how many. Student (1908); Wilcoxon (1945).",
       "x": 40,
       "y": 24,
@@ -492,35 +492,35 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_984": {
+    "data_997": {
       "x": 60,
       "y": 314
     },
-    "data_985": {
+    "data_998": {
       "x": 60,
       "y": 814
     },
-    "data_986": {
+    "data_999": {
       "x": 60,
       "y": 1314
     },
-    "tableprocess_102": {
+    "tableprocess_103": {
       "x": 440,
       "y": 314
     },
-    "tableprocess_103": {
+    "tableprocess_104": {
       "x": 440,
       "y": 814
     },
-    "note_90": {
+    "note_91": {
       "x": 40,
       "y": 24
     },
-    "plot_157": {
+    "plot_159": {
       "x": 820,
       "y": 314
     },
-    "plot_158": {
+    "plot_160": {
       "x": 820,
       "y": 814
     }
@@ -585,5 +585,5 @@
       "No"
     ]
   },
-  "version": "β.83.1"
+  "version": "β.83.2"
 }

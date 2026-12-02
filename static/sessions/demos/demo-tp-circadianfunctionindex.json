@@ -717,7 +717,7 @@
       "name": "CFI_99",
       "data": 940,
       "type": "number",
-      "tableProcessGUId": "36fdcc24-2d68-4a21-ae44-41b9dae16b29",
+      "tableProcessGUId": "0bda8bb3-9529-4b2e-980a-3b2b7bfee41d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -728,7 +728,7 @@
       "name": "IS_99",
       "data": 941,
       "type": "number",
-      "tableProcessGUId": "36fdcc24-2d68-4a21-ae44-41b9dae16b29",
+      "tableProcessGUId": "0bda8bb3-9529-4b2e-980a-3b2b7bfee41d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -739,7 +739,7 @@
       "name": "IV_99",
       "data": 942,
       "type": "number",
-      "tableProcessGUId": "36fdcc24-2d68-4a21-ae44-41b9dae16b29",
+      "tableProcessGUId": "0bda8bb3-9529-4b2e-980a-3b2b7bfee41d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -750,7 +750,7 @@
       "name": "RA_99",
       "data": 943,
       "type": "number",
-      "tableProcessGUId": "36fdcc24-2d68-4a21-ae44-41b9dae16b29",
+      "tableProcessGUId": "0bda8bb3-9529-4b2e-980a-3b2b7bfee41d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -847,7 +847,7 @@
   "notes": [
     {
       "id": "note_88",
-      "text": "Summarises rest-activity rhythm robustness as a single 0-1 index by combining three nonparametric variables: interdaily stability (IS), intradaily variability (IV) and relative amplitude (RA). Give it a time column and one or more activity columns; it reports CFI plus the raw IS/IV/RA per series. Higher CFI means a more stable, well-consolidated rhythm; useful for comparing individuals or conditions without assuming a sinusoidal shape (Ortiz-Tudela et al. 2010).",
+      "text": "Summarises rest-activity rhythm robustness as a single 0-1 index by combining three nonparametric variables: interdaily stability (IS), intradaily variability (IV) and relative amplitude (RA). Give it a time column and one or more activity columns; it reports CFI plus the raw IS/IV/RA per series. Higher CFI means a more stable, well-consolidated rhythm; useful for comparing individuals or conditions without assuming a sinusoidal shape (Ortiz-Tudela et al. 2010). Full days only, Day starts at and the valid-day rule (minimum valid hours per day, and a warning below 7 valid days) work as in Nonparametric RA, so the CFI folds the same IS, IV and RA; a new node starts its days at midnight and keeps days with at least 16 h of data, warns below 7 valid days and leaves the CFI blank below 2, and a saved session keeps the first sample and every day. The panel lists the days kept and gives a method text to copy.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -961,5 +961,5 @@
       "No"
     ]
   },
-  "version": "β.83.1"
+  "version": "β.83.2"
 }

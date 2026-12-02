@@ -546,7 +546,7 @@
       "name": "var_i_26",
       "data": 309,
       "type": "category",
-      "tableProcessGUId": "a432296d-87fe-4fcb-8336-e7bb14dbaa7f",
+      "tableProcessGUId": "1134e7c6-f704-4230-a7eb-cb3329ecb70a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -557,7 +557,7 @@
       "name": "var_j_26",
       "data": 310,
       "type": "category",
-      "tableProcessGUId": "a432296d-87fe-4fcb-8336-e7bb14dbaa7f",
+      "tableProcessGUId": "1134e7c6-f704-4230-a7eb-cb3329ecb70a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -568,7 +568,7 @@
       "name": "r_26",
       "data": 311,
       "type": "number",
-      "tableProcessGUId": "a432296d-87fe-4fcb-8336-e7bb14dbaa7f",
+      "tableProcessGUId": "1134e7c6-f704-4230-a7eb-cb3329ecb70a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -579,7 +579,7 @@
       "name": "pvalue_26",
       "data": 312,
       "type": "number",
-      "tableProcessGUId": "a432296d-87fe-4fcb-8336-e7bb14dbaa7f",
+      "tableProcessGUId": "1134e7c6-f704-4230-a7eb-cb3329ecb70a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -590,7 +590,7 @@
       "name": "n_26",
       "data": 313,
       "type": "number",
-      "tableProcessGUId": "a432296d-87fe-4fcb-8336-e7bb14dbaa7f",
+      "tableProcessGUId": "1134e7c6-f704-4230-a7eb-cb3329ecb70a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1224,5 +1224,5 @@
       "No"
     ]
   },
-  "version": "β.83.1"
+  "version": "β.83.2"
 }

@@ -277,7 +277,7 @@
       "name": "avgprofx_97",
       "data": 928,
       "type": "number",
-      "tableProcessGUId": "2a282708-5f90-4e4f-b0a2-e8924f22a38c",
+      "tableProcessGUId": "417a999d-46c5-48d6-9d20-1f0a33acb215",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -288,7 +288,7 @@
       "name": "avgprof_927_97",
       "data": 929,
       "type": "number",
-      "tableProcessGUId": "2a282708-5f90-4e4f-b0a2-e8924f22a38c",
+      "tableProcessGUId": "417a999d-46c5-48d6-9d20-1f0a33acb215",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -377,7 +377,7 @@
   "notes": [
     {
       "id": "note_86",
-      "text": "Folds a series onto one period (default 24 h) and reports the mean value in each phase bin with its standard error, giving the 'average day' or mean waveform of the record. Use it to visualise the typical shape and timing of a rhythm across many cycles and to smooth out day-to-day noise before or alongside a parametric fit. In the demo, read each point as the across-days mean in that phase bin and the error bars as the SEM across days (each day's samples in a bin are averaged first, so n = days, not samples). Bin times are hours after the first sample by default (time of day only when the record starts at midnight); set Phase reference to Clock time of day (needs a time column as x) to label the bins by clock hour, which reorders them without changing any value: a clear peak-and-trough shape marks a robust rhythm, while flat bins with wide bars indicate weak or noisy rhythmicity. Mean-waveform folding (Refinetti et al. 2007).",
+      "text": "Folds a series onto one period (default 24 h) and reports the mean value in each phase bin with its standard error, giving the 'average day' or mean waveform of the record. Use it to visualise the typical shape and timing of a rhythm across many cycles and to smooth out day-to-day noise before or alongside a parametric fit. In the demo, read each point as the across-days mean in that phase bin and the error bars as the SEM across days (each day's samples in a bin are averaged first, so n = days, not samples). A new node with a time column as x labels the bins by clock time of day, hours after local midnight in the time zone of the x column, which reorders them without changing any value. With Phase reference set to Since first sample (the only choice on a number x, and what a session saved before clock time became the default keeps) bin times are hours after the first sample (time of day only when the record starts at midnight). A clear peak-and-trough shape marks a robust rhythm, while flat bins with wide bars indicate weak or noisy rhythmicity. Mean-waveform folding (Refinetti et al. 2007).",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -491,5 +491,5 @@
       "No"
     ]
   },
-  "version": "β.83.1"
+  "version": "β.83.2"
 }
