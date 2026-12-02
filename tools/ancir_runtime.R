@@ -2435,8 +2435,22 @@ compute_average_profile <- function(t, y, period = 24, n_bins = 24) {
 # successive pairs are consecutive populated epochs no sample was skipped between, the grid
 # runs one sampling step past the last sample, and an onset is its window's first populated
 # bin, so a regular record scores as with an epoch equal to its sampling step.
+# day_origin / min_valid_hours / min_valid_days (npcra.js, DAYS and VALID DAYS): with a day
+# origin (hours of t) the epoch grid is laid on the day boundaries and full days run between
+# boundaries; a day with fewer valid hours (valid samples x sampling step, at most the hours the
+# record covers of it) than min_valid_hours is excluded (its epochs missing: no part in the
+# profile, the variances or any IV pair); fewer than min_valid_days kept days refuse (every
+# statistic NaN, refused TRUE). Onsets and bin centres are hours after phaseOrigin (t0 without
+# a day origin).
 compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
-                          m_window = 10, l_window = 5, full_days = FALSE) {
+                          m_window = 10, l_window = 5, full_days = FALSE,
+                          day_origin = NULL, min_valid_hours = 0, min_valid_days = 0) {
+  d_origin <- if (is.numeric(day_origin) && length(day_origin) == 1 && is.finite(day_origin))
+    day_origin else NULL
+  mvh <- if (is.numeric(min_valid_hours) && length(min_valid_hours) == 1 &&
+             isTRUE(min_valid_hours > 0)) min_valid_hours else 0
+  mvd <- if (is.numeric(min_valid_days) && length(min_valid_days) == 1 &&
+             isTRUE(min_valid_days > 0)) floor(min_valid_days) else 0
   if (!(epoch_hours > 0) || !(period > 0)) return(NULL)
   len <- min(length(t), length(y))
   tf <- suppressWarnings(as.numeric(unlist(t, use.names = FALSE))[seq_len(len)])
@@ -2452,13 +2466,21 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   # epoch gains a spurious final epoch through floating-point drift.
   dt <- sampling_step(tf)
   finer <- isTRUE(dt > 0) && e < dt * (1 - 0.01)
-  n_grid <- if (finer) max(1, ceiling((t_end - t0 + dt) / e - 1e-9))
-            else max(1, ceiling((t_end - t0) / e + 1e-9))
+  p <- max(1, js_round(period / e))
+  # The grid starts at the first sample, or on the day-boundary grid (npcra.js, DAYS).
+  grid_start <- t0; off <- 0
+  if (!is.null(d_origin)) {
+    j0 <- floor((t0 - d_origin) / e + 1e-9)
+    grid_start <- d_origin + j0 * e
+    off <- ((j0 %% p) + p) %% p
+  }
+  n_grid <- if (finer) max(1, ceiling((t_end - grid_start + dt) / e - 1e-9))
+            else max(1, ceiling((t_end - grid_start) / e + 1e-9))
   ssum <- numeric(n_grid); cnt <- integer(n_grid)
   t_sum <- numeric(n_grid)       # sample times per epoch (hours after t0), for its mean time
   # Snap to the epoch grid before flooring: a non-integer epoch (1/24 for a
   # day-unit axis) makes (tf - t0) / e land at 11.999999... for an exact bin edge.
-  k <- pmin(pmax(floor((tf - t0) / e + 1e-9), 0), n_grid - 1) + 1
+  k <- pmin(pmax(floor((tf - grid_start) / e + 1e-9), 0), n_grid - 1) + 1
   for (i in seq_along(tf)) {
     # Only a MISSING value is skipped; +-Inf is a value to the JS (isInvalidValue keeps it).
     if (is.na(yf[i])) next
@@ -2466,11 +2488,51 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
     cnt[k[i]] <- cnt[k[i]] + 1
     t_sum[k[i]] <- t_sum[k[i]] + (tf[i] - t0)
   }
-  p <- max(1, js_round(period / e))
-  # Full days: whole periods of epochs from the first sample (npcra.js, FULL DAYS).
-  full_days_kept <- if (isTRUE(full_days)) floor(n_grid / p) else NULL
-  n_epochs <- if (!is.null(full_days_kept) && full_days_kept >= 1) full_days_kept * p else n_grid
-  x <- ifelse(cnt > 0, ssum / cnt, NA_real_)[seq_len(n_epochs)]
+  # Full days: the whole days inside the grid (npcra.js, FULL DAYS and DAYS); without a day
+  # origin off is 0 and these are floor(n_grid / p) whole periods from the first sample.
+  first_full <- if (off == 0) 0 else 1
+  last_full <- floor((n_grid + off) / p) - 1
+  whole_days <- max(0, last_full - first_full + 1)
+  full_days_kept <- if (isTRUE(full_days)) whole_days else NULL
+  cut <- !is.null(full_days_kept) && full_days_kept >= 1
+  k_lo <- if (cut) first_full * p - off else 0       # 0-based first epoch used
+  n_slice <- if (cut) whole_days * p else n_grid
+
+  # The days the grid touches, and which are kept (npcra.js, VALID DAYS). 0-based epochs.
+  day_of <- function(k0) floor((k0 + off) / p)
+  n_days <- day_of(n_grid - 1) + 1
+  days <- vector("list", n_days)
+  status_of <- character(n_days)
+  for (d in seq_len(n_days) - 1) {
+    a <- max(0, d * p - off); b <- min(n_grid, (d + 1) * p - off)
+    idx <- seq_len(b - a) + a                       # 1-based epochs a..b-1
+    samples <- sum(cnt[idx]); populated <- sum(cnt[idx] > 0)
+    hours <- (b - a) * e
+    valid_hours <- if (isTRUE(dt > 0)) min(hours, samples * dt) else populated * e
+    in_slice <- a >= k_lo && b <= k_lo + n_slice
+    status <- if (!in_slice) "partial"
+              else if (mvh > 0 && valid_hours < mvh - 1e-9) "hours" else "kept"
+    status_of[d + 1] <- status
+    days[[d + 1]] <- list(start = grid_start + a * e, hours = hours, validHours = valid_hours,
+                          status = status, a = a, b = b)
+  }
+  days_kept <- sum(status_of == "kept")
+  g_idx <- k_lo + seq_len(n_slice)                  # 1-based grid epochs used
+  keep_epoch <- status_of[day_of(g_idx - 1) + 1] == "kept"
+  x <- ifelse(cnt[g_idx] > 0 & keep_epoch, ssum[g_idx] / cnt[g_idx], NA_real_)
+  n_epochs <- sum(vapply(days, function(dd) if (dd$status == "kept") dd$b - dd$a else 0,
+                         numeric(1)))
+  phase_origin <- if (is.null(d_origin)) t0 else grid_start - off * e
+  day_rows <- lapply(days, function(dd) dd[c("start", "hours", "validHours", "status")])
+  bin_centres <- (seq_len(p) - 1) * e + e / 2
+  if ((mvd > 0 && days_kept < mvd) || (any(status_of == "hours") && !any(is.finite(x)))) {
+    return(list(IS = NaN, IV = NaN, RA = NaN, M10 = NaN, L5 = NaN,
+                M10onset = NaN, L5onset = NaN, profile = rep(NaN, p), bin_centres = bin_centres,
+                n = 0, p = p, n_epochs = n_epochs, missingEpochFraction = NaN, t0 = t0,
+                fullDaysKept = full_days_kept, droppedEpochs = n_grid - n_slice,
+                samplingInterval = dt, pValid = 0, refused = TRUE,
+                days = day_rows, daysKept = days_kept, phaseOrigin = phase_origin))
+  }
 
   valid <- x[is.finite(x)]
   nn <- length(valid)
@@ -2479,11 +2541,12 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   overall_ss <- sum((valid - xbar)^2)
 
   p_sum <- numeric(p); p_cnt <- integer(p)
-  for (kk in seq_len(n_epochs)) {
+  phase0 <- k_lo + off
+  for (kk in seq_len(n_slice)) {
     if (!is.finite(x[kk])) next
-    # Epoch kk-1 sits at bin (kk-1) mod p of the folded profile; computing it through
-    # (k*e) %% period / e reintroduces floating-point error for non-integer e.
-    h <- (kk - 1) %% p
+    # Epoch kk-1 sits at its day's bin (kk-1 + phase0) mod p of the folded profile; computing
+    # it through (k*e) %% period / e reintroduces floating-point error for non-integer e.
+    h <- (kk - 1 + phase0) %% p
     p_sum[h + 1] <- p_sum[h + 1] + x[kk]
     p_cnt[h + 1] <- p_cnt[h + 1] + 1
   }
@@ -2500,10 +2563,11 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   # adjacent epochs; with an epoch finer than the sampling, also two populated epochs no
   # sample was skipped between.
   diff_ss <- 0; n_pairs <- 0; prev <- 0
-  for (kk in seq_len(n_epochs)) {
+  for (kk in seq_len(n_slice)) {
     if (!is.finite(x[kk])) next
+    g <- k_lo + kk; gp <- k_lo + prev
     if (prev > 0 && (kk - prev == 1 ||
-        (finer && t_sum[kk] / cnt[kk] - t_sum[prev] / cnt[prev] <= 1.5 * dt))) {
+        (finer && t_sum[g] / cnt[g] - t_sum[gp] / cnt[gp] <= 1.5 * dt))) {
       diff_ss <- diff_ss + (x[kk] - x[prev])^2
       n_pairs <- n_pairs + 1
     }
@@ -2544,11 +2608,12 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   fillable <- if (finer) min(n_epochs, n_epochs * e / dt) else n_epochs
   list(IS = IS, IV = IV, RA = RA, M10 = m10$value, L5 = l5$value,
        M10onset = m10$onset, L5onset = l5$onset,
-       profile = profile, bin_centres = (seq_len(p) - 1) * e + e / 2,
+       profile = profile, bin_centres = bin_centres,
        n = nn, p = p, n_epochs = n_epochs,
        missingEpochFraction = max(0, (fillable - nn) / fillable), t0 = t0,
-       fullDaysKept = full_days_kept, droppedEpochs = n_grid - n_epochs,
-       samplingInterval = dt, pValid = p_valid)
+       fullDaysKept = full_days_kept, droppedEpochs = n_grid - n_slice,
+       samplingInterval = dt, pValid = p_valid, refused = FALSE,
+       days = day_rows, daysKept = days_kept, phaseOrigin = phase_origin)
 }
 
 tp_averageprofile <- function(args, env) {
@@ -2590,6 +2655,110 @@ tp_averageprofile <- function(args, env) {
   any_valid
 }
 
+# --- Day start and valid-day rule (utils/npcraDays.js, tableProcesses/npcraDaySupport.js) ---
+
+# npcraDays.js parseDayStartTime: "06:30" (or "6:30", "06:30:00") as hours, else NaN.
+parse_day_start_time <- function(text) {
+  txt <- if (is.null(text) || length(text) != 1 || is.na(text)) "" else as.character(text)
+  m <- regmatches(txt, regexec("^\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*$", txt, perl = TRUE))[[1]]
+  if (!length(m)) return(NaN)
+  h <- as.numeric(m[2]); mi <- as.numeric(m[3])
+  sec <- if (length(m) >= 4 && nzchar(m[4])) as.numeric(m[4]) else 0
+  if (h > 23 || mi > 59 || sec > 59) return(NaN)
+  h + mi / 60 + sec / 3600
+}
+
+# npcraDays.js dayStartHour.
+day_start_hour <- function(day_start, day_start_time) {
+  if (identical(day_start, "midnight")) return(0)
+  if (identical(day_start, "noon")) return(12)
+  if (identical(day_start, "clock")) return(parse_day_start_time(day_start_time))
+  NaN
+}
+
+# npcraDays.js resolveDayOrigin: list(origin, warning). `origin` is a day boundary in the hours
+# of the x the node folds (hours since origin_ms for a time x, raw x otherwise), the last one at
+# or before the first sample on the local wall clock of `zone`; NULL = the first sample.
+resolve_day_origin <- function(day_start, day_start_time, is_time, origin_ms = NULL, zone = "utc") {
+  if (is.null(day_start) || !(day_start %in% c("midnight", "noon", "clock")))
+    return(list(origin = NULL, warning = NULL))
+  h <- day_start_hour(day_start, day_start_time)
+  if (!is.finite(h)) {
+    shown <- if (is.null(day_start_time)) "" else as.character(day_start_time)
+    return(list(origin = NULL, warning = paste0('The day start time "', shown,
+      '" is not a time of day (hh:mm), so days start at the first sample.')))
+  }
+  if (!isTRUE(is_time)) return(list(origin = h, warning = NULL))
+  if (is.null(origin_ms) || !is.finite(origin_ms)) return(list(origin = NULL, warning = NULL))
+  wall0 <- instant_to_wall_clock(origin_ms, zone)
+  wall <- floor(wall0 / .ZONE_DAY_MS) * .ZONE_DAY_MS + js_round(h * 3600000)
+  if (wall > wall0) wall <- wall - .ZONE_DAY_MS
+  list(origin = (wall_clock_to_instant(wall, zone) - origin_ms) / 3600000, warning = NULL)
+}
+
+# npcraDaySupport.js resolveNodeDayStart: the day origin for a node's x column (its clock zone
+# for a time x); a setting that cannot be used is printed as the app shows it.
+node_day_origin <- function(day_start, day_start_time, x_col, cols, raw_data, node = NULL) {
+  if (is.null(day_start) || identical(day_start, "first")) return(NULL)
+  is_time <- !is.null(x_col) && identical(x_col$type, "time")
+  zone <- if (is_time) column_clock(x_col, cols, raw_data)$zone else "utc"
+  r <- resolve_day_origin(day_start, day_start_time, is_time,
+                          if (is_time) time_origin_ms(x_col, cols, raw_data) else NULL, zone)
+  if (!is.null(node)) node_warning(node, r$warning)
+  r$origin
+}
+
+# npcraDays.js NPCRA_MIN_DAYS: with one kept day the average day IS that day, so IS is 1
+# whatever the data; fewer kept days than this leave every result blank.
+NPCRA_MIN_DAYS <- 2
+
+# npcraDays.js npcraRefuseBelowDays: the kept-day count compute_npcra refuses below for a
+# Nonparametric RA or CFI node. minValidDays is a warning threshold (few_valid_days_warning);
+# only fewer than NPCRA_MIN_DAYS are refused, and nothing with the rule off (both 0).
+npcra_refuse_below_days <- function(min_valid_hours, min_valid_days) {
+  if (isTRUE(min_valid_hours > 0) || isTRUE(min_valid_days > 0)) NPCRA_MIN_DAYS else 0
+}
+
+# npcraDays.js validDaysRefusal: the refusal text when too few days are kept, or NULL.
+valid_days_refusal <- function(name, res, min_valid_hours = 0, min_valid_days = 0) {
+  if (is.null(res) || !isTRUE(res$refused)) return(NULL)
+  h <- if (isTRUE(min_valid_hours > 0)) min_valid_hours else 0
+  ht <- paste0(.num_text(h, 2), " h")
+  kept <- if (is.null(res$daysKept)) 0 else res$daysKept
+  fix <- if (h > 0) 'Lower "Min valid hours per day", or use a longer recording.'
+         else "Use a longer recording."
+  if (kept == 0 && h > 0) {
+    return(paste0('"', name, '": no day has at least ', ht,
+                  " of data, so IS, IV, RA, M10 and L5 are left blank. ", fix))
+  }
+  which <- if (h > 0) paste0(" with at least ", ht, " of data") else ""
+  paste0('"', name, '": ', kept, if (kept == 1) " valid day" else " valid days", which,
+         ", so IS, IV, RA, M10 and L5 are left blank. At least ", NPCRA_MIN_DAYS,
+         " are needed: with one day the average day is that day, so IS is 1 whatever the data. ",
+         fix)
+}
+
+# npcraDays.js fewValidDaysWarning: fewer kept days than the "Warn below this many valid days"
+# setting (results still computed), or NULL.
+few_valid_days_warning <- function(name, res, min_valid_hours = 0, min_valid_days = 0) {
+  if (is.null(res) || isTRUE(res$refused)) return(NULL)
+  d <- if (isTRUE(min_valid_days > 0)) floor(min_valid_days) else 0
+  kept <- if (is.null(res$daysKept)) 0 else res$daysKept
+  if (d <= 0 || kept >= d) return(NULL)
+  h <- if (isTRUE(min_valid_hours > 0)) min_valid_hours else 0
+  which <- if (h > 0) paste0(" with at least ", .num_text(h, 2), " h of data") else ""
+  paste0('"', name, '": ', kept, if (kept == 1) " valid day" else " valid days", which,
+         ", fewer than the ", d, " recommended. Tonon et al. (2026, p.4) recommend at least 7 ",
+         "consecutive full days, and IS and IV may need longer records. The results are ",
+         "computed; report the number of days with them.")
+}
+
+# Number arg (NULL/NA/blank -> 0), as Number(x) || 0 in the app.
+.num_or0 <- function(v) {
+  n <- if (is.null(v)) NaN else suppressWarnings(.js_number(v))
+  if (length(n) != 1 || !is.finite(n)) 0 else n
+}
+
 tp_nonparametricra <- function(args, env) {
   x_in <- if (is.null(args$xIN)) -1 else args$xIN
   y_ins <- id_list(args$yIN)
@@ -2603,6 +2772,10 @@ tp_nonparametricra <- function(args, env) {
   x_data <- t_for_col(env$cols[[as.character(x_in)]], env$cols, env$raw_data)
   phase_ref <- node_phase_reference(args, env$cols[[as.character(x_in)]], env$cols, env$raw_data,
                                     node = "Nonparametric RA")
+  # Day start and valid-day rule (absent = first sample, every day: saved sessions).
+  day_origin <- node_day_origin(args$dayStart, args$dayStartTime, env$cols[[as.character(x_in)]],
+                                env$cols, env$raw_data, node = "Nonparametric RA")
+  mvh <- .num_or0(args$minValidHours); mvd <- .num_or0(args$minValidDays)
 
   scalar_keys <- c("IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset")
   per_y <- list(); centres <- NULL; any_valid <- FALSE
@@ -2610,11 +2783,20 @@ tp_nonparametricra <- function(args, env) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
     res <- compute_npcra(x_data, col_data(env$cols[[yk]], env$cols, env$raw_data),
-                         epoch, period, m_window, l_window, full_days = full_days)
+                         epoch, period, m_window, l_window, full_days = full_days,
+                         day_origin = day_origin, min_valid_hours = mvh,
+                         min_valid_days = npcra_refuse_below_days(mvh, mvd))
     if (is.null(res)) next
-    if (isTRUE(phase_ref$clock)) {
-      # Clock time (FIT-9): onsets and bin times are hours after the series' first sample.
-      rf <- list(clock = TRUE, offsetHours = phase_ref$offsetHours + res$t0)
+    node_warning("Nonparametric RA", valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
+    node_warning("Nonparametric RA", few_valid_days_warning(env$cols[[yk]]$name, res, mvh, mvd))
+    # Onsets and bin times are hours after phaseOrigin (t0, or a day start): clock time (FIT-9)
+    # adds it plus the origin's clock hour; "since first sample" re-measures them from t0 when a
+    # day start moved bin 0.
+    shift <- res$phaseOrigin - res$t0
+    rf <- if (isTRUE(phase_ref$clock))
+      list(clock = TRUE, offsetHours = phase_ref$offsetHours + res$phaseOrigin)
+      else if (shift != 0) list(clock = TRUE, offsetHours = shift) else NULL
+    if (!is.null(rf)) {
       res$M10onset <- apply_phase_reference(res$M10onset, rf, period)
       res$L5onset <- apply_phase_reference(res$L5onset, rf, period)
       rl <- relabel_folded_profile(res$bin_centres, list(res$profile), rf, period)
@@ -2703,6 +2885,200 @@ sort_permutation <- function(key_values, direction = "asc") {
     if (!placed) out <- c(out, i)
   }
   out
+}
+
+# Mark non-wear: utils/nonwear.js and MarkNonWear.svelte, line for line (see the Python port,
+# mark_nonwear). A run of samples at or below the threshold lasting at least minRunMinutes is
+# set to missing; spikes above it up to spikeMinutes are bridged when spikeWindowMinutes of low
+# time lies on each side; a missing value, or a step not forward or longer than 1.5 epochs,
+# breaks a run.
+.NONWEAR_EPS <- 1e-9
+
+nonwear_epoch_counts <- function(args, epoch) {
+  num <- function(v) {
+    x <- if (is.null(v)) NaN else .js_number(v)
+    if (is.finite(x)) x else 0
+  }
+  list(min_epochs = max(1, ceiling(num(args$minRunMinutes) / epoch - .NONWEAR_EPS)),
+       spike_epochs = max(0, floor(num(args$spikeMinutes) / epoch + .NONWEAR_EPS)),
+       window_epochs = max(0, ceiling(num(args$spikeWindowMinutes) / epoch - .NONWEAR_EPS)))
+}
+
+# samplingInterval.js medianSamplingInterval: the median positive gap of the sorted times.
+.nonwear_median_interval <- function(t) {
+  x <- sort(t[!is.na(t) & is.finite(t)])
+  if (length(x) < 2) return(NaN)
+  d <- diff(x)
+  d <- d[d > 0]
+  if (!length(d)) NaN else median(d)
+}
+
+mark_nonwear <- function(t_minutes, y, args, epoch) {
+  n <- length(y)
+  threshold <- .js_number(args$threshold)
+  cnt <- nonwear_epoch_counts(args, epoch)
+  state <- integer(n)      # 0 missing, 1 low, 2 high
+  brk_before <- logical(n)
+  for (i in seq_len(n)) {
+    t <- t_minutes[i]
+    t_ok <- !is.na(t) && is.finite(t)
+    v <- y[[i]]
+    state[i] <- if (!t_ok || .js_invalid(v)) 0L else if (.js_number(v) <= threshold) 1L else 2L
+    brk <- FALSE
+    if (i > 1) {
+      a <- t_minutes[i - 1]
+      if (!t_ok || is.na(a) || !is.finite(a)) brk <- TRUE
+      else {
+        step <- t - a
+        if (!(step > 0) || step > 1.5 * epoch) brk <- TRUE
+      }
+    }
+    brk_before[i] <- brk
+  }
+  # Blocks of one state, split at gaps: columns state, start, end, broken.
+  bs <- integer(0); bst <- integer(0); ben <- integer(0); bbr <- logical(0)
+  for (i in seq_len(n)) {
+    m <- length(bs)
+    if (m == 0 || bs[m] != state[i] || brk_before[i]) {
+      bs <- c(bs, state[i]); bst <- c(bst, i); ben <- c(ben, i); bbr <- c(bbr, brk_before[i])
+    } else ben[m] <- i
+  }
+  blen <- function(b) ben[b] - bst[b] + 1
+  nb <- length(bs)
+  run_start <- integer(0); run_end <- integer(0)
+  k <- 1
+  while (k <= nb) {
+    if (bs[k] != 1L) { k <- k + 1; next }
+    start <- bst[k]; end <- ben[k]; j <- k
+    while (cnt$spike_epochs > 0 && j + 2 <= nb) {
+      sp <- j + 1; af <- j + 2
+      if (bs[sp] == 2L && bs[af] == 1L && !bbr[sp] && !bbr[af] &&
+          blen(sp) <= cnt$spike_epochs && blen(j) >= cnt$window_epochs &&
+          blen(af) >= cnt$window_epochs) {
+        end <- ben[af]; j <- j + 2
+      } else break
+    }
+    if (end - start + 1 >= cnt$min_epochs) {
+      run_start <- c(run_start, start); run_end <- c(run_end, end)
+    }
+    k <- j + 1
+  }
+  in_run <- logical(n)
+  for (r in seq_along(run_start)) in_run[run_start[r]:run_end[r]] <- TRUE
+  clean <- rep(NA_real_, n); wear <- rep(NA_real_, n)
+  data_epochs <- 0; nonwear_epochs <- 0
+  for (i in seq_len(n)) {
+    v <- y[[i]]
+    valid <- !.js_invalid(v)
+    if (state[i] == 0L) {
+      clean[i] <- if (valid) .js_number(v) else NA_real_
+    } else if (in_run[i]) {
+      wear[i] <- 0; data_epochs <- data_epochs + 1; nonwear_epochs <- nonwear_epochs + 1
+    } else {
+      clean[i] <- .js_number(v); wear[i] <- 1; data_epochs <- data_epochs + 1
+    }
+  }
+  list(clean = clean, wear = wear, runs = cbind(run_start, run_end),
+       data_epochs = data_epochs, nonwear_epochs = nonwear_epochs)
+}
+
+# nonwear.js dayIndexKeys: each row's day index, days of `period` h of elapsed time from the
+# day origin (NULL = the first valid time), as Nonparametric RA counts days.
+nonwear_day_keys <- function(t_hours, origin, period = 24) {
+  o <- if (!is.null(origin) && is.finite(origin)) origin else NULL
+  if (is.null(o)) {
+    ok <- t_hours[!is.na(t_hours) & is.finite(t_hours)]
+    if (length(ok)) o <- min(ok)
+  }
+  if (is.null(o)) return(list(keys = rep(NA_real_, length(t_hours)), origin = NULL))
+  keys <- ifelse(is.na(t_hours) | !is.finite(t_hours), NA_real_,
+                 floor((t_hours - o) / period + 1e-9))
+  list(keys = keys, origin = o)
+}
+
+nonwear_day_range <- function(day_keys, next_day) {
+  ks <- day_keys[!is.na(day_keys) & is.finite(day_keys)]
+  if (!length(ks)) return(numeric(0))
+  first <- min(ks); last <- max(ks)
+  days <- numeric(0); d <- first
+  while (d <= last && length(days) < 100000) {
+    days <- c(days, d)
+    nxt <- next_day(d)
+    if (!(nxt > d)) break
+    d <- nxt
+  }
+  days
+}
+
+nonwear_per_day <- function(days, day_keys, wear, epoch) {
+  nd <- length(days)
+  data_n <- numeric(nd); worn_n <- numeric(nd)
+  for (i in seq_along(wear)) {
+    w <- wear[i]
+    if (is.na(w) || is.na(day_keys[i])) next
+    di <- match(day_keys[i], days)
+    if (is.na(di)) next
+    data_n[di] <- data_n[di] + 1
+    if (w == 1) worn_n[di] <- worn_n[di] + 1
+  }
+  h <- epoch / 60
+  list(data_h = data_n * h, worn_h = worn_n * h, off_h = (data_n - worn_n) * h,
+       pct = ifelse(data_n > 0, (worn_n / data_n) * 100, NA_real_))
+}
+
+tp_marknonwear <- function(args, env) {
+  y_ins <- id_list(args$yIN)
+  y_ins <- y_ins[y_ins >= 0]
+  x_in <- if (is.null(args$xIN)) -1 else args$xIN
+  x_col <- env$cols[[as.character(x_in)]]
+  if (x_in == -1 || is.null(x_col) || !length(y_ins)) return(FALSE)
+  x_is_time <- identical(x_col$type, "time")
+  x_raw <- as.list(col_data(x_col, env$cols, env$raw_data))
+  t_minutes <- vapply(x_raw, function(v) {
+    if (.js_invalid(v)) return(NA_real_)
+    f <- .js_number(v)
+    if (!is.finite(f)) return(NA_real_)
+    if (x_is_time) f / 60000 else f * 60
+  }, numeric(1))
+  epoch <- .nonwear_median_interval(t_minutes)
+  if (!(is.finite(epoch) && epoch > 0)) return(FALSE)
+  # Days: 24 h of elapsed time from the day start (default midnight), read on the x column's
+  # clock, exactly as Nonparametric RA counts them (nonwear.js dayIndexKeys).
+  day_origin <- node_day_origin(if (is.null(args$dayStart)) "midnight" else args$dayStart,
+                                if (is.null(args$dayStartTime)) "00:00" else args$dayStartTime,
+                                x_col, env$cols, env$raw_data, node = "Mark Non-wear")
+  origin_ms <- if (x_is_time) time_origin_ms(x_col, env$cols, env$raw_data) else NULL
+  t_hours <- vapply(seq_along(x_raw), function(i) {
+    if (is.na(t_minutes[i])) return(NA_real_)
+    v <- .js_number(x_raw[[i]])
+    if (x_is_time) (v - origin_ms) / 3600000 else v
+  }, numeric(1))
+  dk <- nonwear_day_keys(t_hours, day_origin, 24)
+  day_keys <- dk$keys
+  days <- nonwear_day_range(day_keys, function(d) d + 1)
+  day_out <- if (!length(days)) numeric(0) else if (x_is_time)
+    floor(origin_ms + (dk$origin + days * 24) * 3600000 + 0.5) else dk$origin + days * 24
+  results <- list()
+  for (y_id in y_ins) {
+    yc <- env$cols[[as.character(y_id)]]
+    if (is.null(yc)) next
+    y <- as.list(col_data(yc, env$cols, env$raw_data))
+    if (length(y) != length(x_raw)) next
+    r <- mark_nonwear(t_minutes, y, args, epoch)
+    results[[as.character(y_id)]] <- list(r = r, d = nonwear_per_day(days, day_keys, r$wear, epoch))
+  }
+  if (!length(results)) return(FALSE)
+  set_col(env, env$cols, out_id(args, "nwday"), day_out,
+          type = if (x_is_time) "time" else "number")
+  for (y_id in y_ins) {
+    res <- results[[as.character(y_id)]]
+    if (is.null(res)) next
+    outs <- list(nwclean_ = res$r$clean, nwwear_ = res$r$wear, nwdata_ = res$d$data_h,
+                 nwworn_ = res$d$worn_h, nwoff_ = res$d$off_h, nwpct_ = res$d$pct)
+    for (prefix in names(outs))
+      set_col(env, env$cols, out_id(args, paste0(prefix, y_id)), outs[[prefix]], type = "number")
+  }
+  TRUE
 }
 
 tp_sort <- function(args, env) {
@@ -4238,14 +4614,24 @@ tp_circadianfunctionindex <- function(args, env) {
   full_days <- isTRUE(args$fullDays)
   t <- t_for_col(env$cols[[as.character(x_in)]], env$cols, env$raw_data)
   if (!length(t)) return(FALSE)
+  # Day start and valid-day rule, as tp_nonparametricra (absent = first sample, every day).
+  day_origin <- node_day_origin(args$dayStart, args$dayStartTime, env$cols[[as.character(x_in)]],
+                                env$cols, env$raw_data, node = "Circadian Function Index")
+  mvh <- .num_or0(args$minValidHours); mvd <- .num_or0(args$minValidDays)
   per_y <- list(); any_valid <- FALSE
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
     y <- col_data(env$cols[[yk]], env$cols, env$raw_data)
     if (!length(y)) next
-    res <- compute_npcra(t, y, epoch, period, m_window, l_window, full_days = full_days)
+    res <- compute_npcra(t, y, epoch, period, m_window, l_window, full_days = full_days,
+                         day_origin = day_origin, min_valid_hours = mvh,
+                         min_valid_days = npcra_refuse_below_days(mvh, mvd))
     if (is.null(res)) next
+    node_warning("Circadian Function Index",
+                 valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
+    node_warning("Circadian Function Index",
+                 few_valid_days_warning(env$cols[[yk]]$name, res, mvh, mvd))
     per_y[[yk]] <- list(CFI = circadian_function_index(res$IS, res$IV, res$RA)$CFI,
                         IS = res$IS, IV = res$IV, RA = res$RA)
     any_valid <- TRUE
@@ -6927,11 +7313,17 @@ moving_stat_keys <- function(args) {
     }
   } else if (an == "npcra") {
     P <- g("npcraPeriod", 24)
+    # Days on the record's day boundaries (phase$dayOrigin) and the valid-day rule per
+    # window: too few valid days leave the window blank (movinganalysis.js).
     r <- compute_npcra(tt, yy, g("npcraEpochHours", 1), P, g("npcraMWindow", 10),
-                       g("npcraLWindow", 5), full_days = isTRUE(args$npcraFullDays))
-    if (!is.null(r)) {
+                       g("npcraLWindow", 5), full_days = isTRUE(args$npcraFullDays),
+                       day_origin = phase$dayOrigin,
+                       min_valid_hours = .num_or0(args$npcraMinValidHours),
+                       min_valid_days = .num_or0(args$npcraMinValidDays))
+    if (!is.null(r) && !isTRUE(r$refused)) {
       for (k in c("IS", "IV", "RA", "L5", "M10")) st[[k]] <- r[[k]]
-      st$M10onset <- apply_phase_reference(wrap_to_period(r$M10onset + r$t0 - rs, P), ref, P)
+      st$M10onset <- apply_phase_reference(wrap_to_period(r$M10onset + r$phaseOrigin - rs, P),
+                                           ref, P)
     }
   } else if (an == "cosinor") {
     if (isTRUE(args$useFixedPeriod)) {
@@ -7070,7 +7462,8 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
 # movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
 # sampled span (last sample + one sampling_step), with 1% of a step of slack; never a partial
 # window.
-moving_window_starts <- function(valid_x, window_size, step_size) {
+# With start_at (the rolling NPCRA's first day start) the windows are start_at + i * step.
+moving_window_starts <- function(valid_x, window_size, step_size, start_at = NULL) {
   if (!isTRUE(window_size > 0) || !isTRUE(step_size > 0)) return(c())
   x <- valid_x[is.finite(valid_x)]
   if (!length(x)) return(c())
@@ -7080,8 +7473,10 @@ moving_window_starts <- function(valid_x, window_size, step_size) {
   span_end <- x_max + st
   tol <- 0.5 * st + 1e-9 * max(1, abs(span_end))
   starts <- c(); i <- 0
+  first <- if (is.numeric(start_at) && length(start_at) == 1 && is.finite(start_at)) start_at
+           else x_min
   repeat {
-    s <- x_min + i * step_size
+    s <- first + i * step_size
     if (s + window_size > span_end + tol) break
     starts <- c(starts, s); i <- i + 1
   }
@@ -7105,7 +7500,16 @@ tp_movinganalysis <- function(args, env) {
   vx <- vapply(Filter(function(v) !.js_invalid(v), as.list(t_all)), .js_number, numeric(1))
   if (length(vx) < 3) return(FALSE)
   x_min <- min(vx)
-  starts <- moving_window_starts(vx, win, step)
+  # Rolling NPCRA days on the clock (or a value of x): windows start on the first day boundary
+  # at or after the first sample (MovingAnalysis.svelte, utils/npcraDays.js).
+  npcra_period <- .num_or0(args$npcraPeriod)
+  if (!(npcra_period > 0)) npcra_period <- 24
+  day_origin <- if (identical(args$analysis, "npcra"))
+    node_day_origin(args$npcraDayStart, args$npcraDayStartTime, x_col, env$cols, env$raw_data,
+                    node = "Moving Analysis") else NULL
+  first_start <- if (is.null(day_origin)) NULL else
+    day_origin + ceiling((x_min - day_origin) / npcra_period - 1e-9) * npcra_period
+  starts <- moving_window_starts(vx, win, step, first_start)
   if (!length(starts)) return(FALSE)
   lab <- if (is.null(args$binLabel)) "center" else args$binLabel
   off <- if (lab == "start") 0 else if (lab == "end") win else win / 2
@@ -7118,7 +7522,8 @@ tp_movinganalysis <- function(args, env) {
   ref <- node_phase_reference(args, x_col, env$cols, env$raw_data, per_window = TRUE,
                               node = "Moving Analysis")
   phase <- list(recordStart = x_min, ref = ref,
-                windowOffsetHours = if (is_time) window_clock_offsets(ref, starts + win / 2) else NULL)
+                windowOffsetHours = if (is_time) window_clock_offsets(ref, starts + win / 2) else NULL,
+                dayOrigin = day_origin)
   per_y <- compute_moving_windows(t_all, lapply(ids, function(y)
     col_data(env$cols[[as.character(y)]], env$cols, env$raw_data)), starts, win, keys, args, phase)
   names(per_y) <- as.character(ids)
@@ -8796,6 +9201,7 @@ TABLE_PROCESS_MAP = list(
   joindata = tp_joindata,
   logisticregression = tp_logisticregression,
   longtowide = tp_longtowide,
+  marknonwear = tp_marknonwear,
   movinganalysis = tp_movinganalysis,
   nonparametricra = tp_nonparametricra,
   normalitytest = tp_normalitytest,

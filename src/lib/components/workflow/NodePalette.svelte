@@ -72,6 +72,7 @@
 		'node-bin-data',
 		'node-interpolate',
 		'node-threshold',
+		'node-nonwear',
 		'node-cosinor',
 		'node-double-logistic',
 		'node-filter',

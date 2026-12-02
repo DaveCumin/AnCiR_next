@@ -117,5 +117,24 @@ check("Rhythmicity Analysis, peak at the edge of the range", identical(w, paste0
 check("Rhythmicity Analysis, peak inside the range: silent",
       !any(grepl("edge of the period range", run(10), fixed = TRUE)))
 
+# utils/npcraDays.js validDaysRefusal / fewValidDaysWarning (npcra.days.test.js pins the same
+# strings): minValidDays is a warning level; only fewer than 2 kept days refuse.
+check("NPCRA refuse below: 2 with a rule, 0 without",
+      npcra_refuse_below_days(16, 7) == 2 && npcra_refuse_below_days(0, 7) == 2 &&
+        npcra_refuse_below_days(0, 0) == 0)
+check("NPCRA 1 valid day: refusal text", identical(
+  valid_days_refusal("act", list(refused = TRUE, daysKept = 1), 13, 7), paste0(
+    '"act": 1 valid day with at least 13 h of data, so IS, IV, RA, M10 and L5 are left ',
+    "blank. At least 2 are needed: with one day the average day is that day, so IS is 1 ",
+    'whatever the data. Lower "Min valid hours per day", or use a longer recording.')))
+check("NPCRA 2 of 3 days: warning text", identical(
+  few_valid_days_warning("act", list(refused = FALSE, daysKept = 2), 13, 3), paste0(
+    '"act": 2 valid days with at least 13 h of data, fewer than the 3 recommended. Tonon et ',
+    "al. (2026, p.4) recommend at least 7 consecutive full days, and IS and IV may need ",
+    "longer records. The results are computed; report the number of days with them.")))
+check("NPCRA enough days or refused: no warning",
+      is.null(few_valid_days_warning("act", list(refused = FALSE, daysKept = 2), 13, 2)) &&
+        is.null(few_valid_days_warning("act", list(refused = TRUE, daysKept = 1), 13, 7)))
+
 cat(sprintf("\n%d failed\n", n_fail))
 quit(status = if (n_fail > 0) 1 else 0)

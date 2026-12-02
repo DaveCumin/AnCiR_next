@@ -170,3 +170,21 @@ def test_periodogram_plot_prints_them(capsys):
             2: rt.Column(id=2, name='group', type='category', data=2, raw_data=raw)}
     assert ('WARNING: Periodogram "P": No periodogram: animal and group are text columns') in \
         draw(cols)
+
+
+def test_npcra_valid_day_texts_match_the_app():
+    # utils/npcraDays.js validDaysRefusal / fewValidDaysWarning (npcra.days.test.js pins the
+    # same strings): minValidDays is a warning level; only fewer than 2 kept days refuse.
+    assert rt.npcra_refuse_below_days(16, 7) == 2
+    assert rt.npcra_refuse_below_days(0, 7) == 2
+    assert rt.npcra_refuse_below_days(0, 0) == 0
+    assert rt.valid_days_refusal('act', {'refused': True, 'daysKept': 1}, 13, 7) == (
+        '"act": 1 valid day with at least 13 h of data, so IS, IV, RA, M10 and L5 are left '
+        'blank. At least 2 are needed: with one day the average day is that day, so IS is 1 '
+        'whatever the data. Lower "Min valid hours per day", or use a longer recording.')
+    assert rt.few_valid_days_warning('act', {'refused': False, 'daysKept': 2}, 13, 3) == (
+        '"act": 2 valid days with at least 13 h of data, fewer than the 3 recommended. Tonon et '
+        'al. (2026, p.4) recommend at least 7 consecutive full days, and IS and IV may need '
+        'longer records. The results are computed; report the number of days with them.')
+    assert rt.few_valid_days_warning('act', {'refused': False, 'daysKept': 2}, 13, 2) is None
+    assert rt.few_valid_days_warning('act', {'refused': True, 'daysKept': 1}, 13, 7) is None

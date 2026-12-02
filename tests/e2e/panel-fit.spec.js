@@ -63,6 +63,27 @@ for (const width of [250, 200]) {
 	}
 }
 
+// The nonparametric rest-activity panels with their day start, valid-day rule, days report and
+// method text (review 2026-12-02).
+const NPCRA_PANELS = [
+	['Nonparametric RA', 'nonparametricra', 'tableprocess_85', '.npcra-results'],
+	['Circadian Function Index', 'circadianfunctionindex', 'tableprocess_99', '.cfi-results']
+];
+for (const width of [250, 200]) {
+	for (const [name, demo, nodeId, results] of NPCRA_PANELS) {
+		test(`${name}: day settings, days report and method text fit a ${width} px panel`, async ({
+			page
+		}) => {
+			const panel = await openExamplePanel(page, demo, nodeId, width);
+			await expect(panel.locator(`${results} .method-line`)).toBeVisible();
+			await panel.locator(`${results} .npcra-days summary`).click();
+			await page.waitForTimeout(300);
+			await expectNoOverflow(panel);
+			await panel.screenshot({ path: path.join(SHOTS, `${demo}-days-${width}.png`) });
+		});
+	}
+}
+
 test('Rayleigh: Watson-Williams F and p each sit with their store button, unbroken', async ({
 	page
 }) => {

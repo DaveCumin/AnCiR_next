@@ -202,6 +202,79 @@
 		</ol>
 	</AnCiRBox>
 
+	<h3 class="section-head" id="ch4-non-wear">Non-wear in Activity Records</h3>
+	<p>
+		An activity watch that is taken off (to shower, to charge, or forgotten on a table) keeps
+		recording, and what it records is a run of zeros. Those zeros are not rest, but every
+		rest-activity measure reads them as rest. Off-wrist time at night lowers L5 and pushes the
+		relative amplitude (RA) up; off-wrist time in the day lowers M10 and pulls RA down; and either
+		makes the affected days look unlike the others, which lowers interdaily stability (IS) and can
+		change intradaily variability (IV) (<a class="gloss" href="#gloss-npcra">NPCRA</a>, Chapter 9).
+		<a class="gloss" href="#gloss-non-wear">Non-wear</a> therefore has to be found and set to
+		<a class="gloss" href="#gloss-missing-data">missing</a> before the analysis.
+	</p>
+	<p>
+		There is no agreed way to do this: a recent review of actigraphy processing found "no documented
+		consensus" on defining or accepting non-wear<sup class="cite"><a href="#ref-68">[68]</a></sup>.
+		Count-based rules look for long runs of zero (or very low) activity. One widely cited rule
+		treats 90 minutes of zero counts as non-wear, allowing up to 2 minutes of nonzero counts when 30
+		minutes of zeros lie before or after them<sup class="cite"><a href="#ref-71">[71]</a></sup>. It
+		was checked against a 24 h stay in a room calorimeter (49 adults and 76 young people), and it is
+		one choice among several. Whatever rule you choose, the same review asks for four things: report
+		the method and the signal it used, the wear-time criteria, and how the missing data were
+		handled; exclude invalid periods rather than routinely imputing them; and use a sensitivity
+		analysis to see whether the choice changes the result<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>.
+	</p>
+	<p>
+		Non-wear is the case where interpolation (above) is the wrong tool: hours of invented activity
+		are worse than hours of missing activity. Leave the gap, and decide in advance how much wear a
+		day needs before it is used at all (a
+		<a class="gloss" href="#gloss-valid-day">valid day</a>, for example a minimum number of hours
+		worn).
+	</p>
+
+	<AnCiRBox
+		title="Marking Non-wear in AnCiR"
+		tip="Choose the rule before you look at the results, and report it. Re-run with two or three other minimum run lengths (for example 30, 60 and 90 min) and check that your conclusions hold."
+	>
+		<ol>
+			<li>
+				From the <strong>node palette</strong>, under <strong>Filtering</strong>, choose
+				<strong>Mark Non-wear</strong>. Wire your <strong>time</strong> column into its
+				<strong>x</strong> input and one or more activity columns into its <strong>y</strong> input.
+			</li>
+			<li>
+				Set the rule. <strong>Low: at or below</strong> is the activity level that counts as no
+				movement (0 for counts). <strong>Minimum run</strong> is how long, in minutes, a low stretch
+				must last to be non-wear. <strong>Allow spikes up to</strong> lets short bursts above the
+				threshold sit inside a run (0 allows none), and
+				<strong>Low time each side of a spike</strong>
+				asks for that many minutes of low values before and after each burst. Minutes are converted to
+				samples using the epoch (the median sampling interval), so a 60 min run is 6 samples of 10-minute
+				data. None of the starting values is a standard.
+			</li>
+			<li>
+				Read the panel: how many hours were marked, in how many runs, and a table of hours of data,
+				hours worn and percent worn per day. <strong>Day starts at</strong> sets where each day of that
+				table begins (midnight by default, or noon, a set time or the first sample); days are counted
+				exactly as the Nonparametric RA node counts them (Chapter 9, Non-Parametric Rest-Activity Metrics),
+				so the two agree on which day an hour belongs to. A missing value or a gap in time breaks a run,
+				existing missing values stay missing, and nothing is filled in.
+			</li>
+			<li>
+				Wire the <strong>without non-wear</strong> output (and the original time column) into
+				Nonparametric RA or any other analysis. Copy the <strong>method line</strong> into your Methods
+				section: it states the rule, the epoch and how much was marked.
+			</li>
+		</ol>
+		<DemoLink
+			session="sessions/demos/demo-workflow-nonwear-actigraphy.json"
+			label="Open the non-wear in actigraphy example in AnCiR"
+		/>
+	</AnCiRBox>
+
 	<h3 class="section-head">Binning</h3>
 	<p>
 		High-resolution data are aggregated into coarser intervals. A bin width of τ/48 to τ/96 (15–30

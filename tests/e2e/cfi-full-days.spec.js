@@ -20,7 +20,7 @@ const shot = (locator, name) => locator.screenshot({ path: path.join(SHOTS, `${n
 
 const TIME_ID = 938;
 const ACT_ID = 939;
-const TOOLTIP = 'Cut the record to whole days from the first sample, as nparACT does';
+const TOOLTIP = 'Cut the record to whole days (from the day start), as nparACT does';
 
 /**
  * The CFI example with its analysis, plot and note removed: an hourly record of `hours`
@@ -140,7 +140,14 @@ test('the CFI example: Full days only is shown with its tooltip, off as loaded',
 	await shot(page.locator('.workflow-node-wrapper[data-node-id="tableprocess_99"]'), '1-demo-node');
 });
 
-test('a new CFI node on a 7.5-day record: on by default, note, off changes CFI, undo', async ({
+// Since 2026-12-02 a new node also starts its days at midnight (x = 0 h on a number x, here the
+// first sample) with the valid-day rule (16 h, a warning below 7 days), so the days report
+// replaces the note.
+const SUMMARY = (panel) => panel.locator('.cfi-results .days-summary');
+const minHours = (panel) =>
+	panel.locator('.control-input', { hasText: 'Min valid hours per day' }).locator('input');
+
+test('a new CFI node on a 7.5-day record: on by default, days report, off and the rule, undo', async ({
 	page
 }) => {
 	await loadSession(page, '/e2e-cfi-7.5d.json', fixture(180));
@@ -148,31 +155,39 @@ test('a new CFI node on a 7.5-day record: on by default, note, off changes CFI, 
 	const panel = await openPanel(page, nodeId);
 	const box = fullDays(panel);
 	await expect(box).toBeChecked();
-	await expect(panel.locator('.cfi-results')).toContainText(
-		'Full days only: 7 whole cycles used; the last 12 h are left out.'
-	);
+	await expect(SUMMARY(panel)).toHaveText('Days: 7 kept, 1 left out: 1 partial (full days only).');
+	await expect(panel.locator('.cfi-results')).not.toContainText(NOTE);
 	await expect(cfiCell(panel)).toHaveText(/^\s*\d\.\d{3}/);
 	const cfiOn = await cfiText(panel);
 	await expectNoOverflow(panel);
-	await expectGapBelowTable(panel, '.cfi-results', 'p.cfi-hint');
+	await expectGapBelowTable(panel, '.cfi-results', 'div.npcra-days');
 	await shot(panel, '2a-new-node-on-panel');
 	await shot(
 		page.locator(`.workflow-node-wrapper[data-node-id="${nodeId}"]`),
 		'2a-new-node-on-node'
 	);
 
+	// Off: the 12 h last day is now left out by the 16 h rule instead, so the CFI stays.
 	await box.click();
 	await expect(box).not.toBeChecked();
+	await expect(SUMMARY(panel)).toHaveText(
+		'Days: 7 kept, 1 left out: 1 with less than 16 h of data.'
+	);
+	expect(await cfiText(panel)).toBe(cfiOn);
+	// With the rule off as well, the partial day is folded in and the CFI changes.
+	await minHours(panel).fill('0');
+	await minHours(panel).press('Tab');
+	await expect(SUMMARY(panel)).toHaveText('Days: 8 kept, none left out.');
 	await expect.poll(() => cfiText(panel)).not.toBe(cfiOn);
-	await expect(panel.locator('.cfi-results')).not.toContainText(NOTE);
 	const cfiOff = await cfiText(panel);
 	expect(cfiOff).toMatch(/^\d\.\d{3}/);
 	await expectNoOverflow(panel);
 	await shot(panel, '2b-new-node-off-panel');
 
 	await page.locator('button[aria-label="Undo"]').click();
+	await page.locator('button[aria-label="Undo"]').click();
 	await expect(box).toBeChecked();
-	await expect(panel.locator('.cfi-results')).toContainText('the last 12 h are left out.');
+	await expect(SUMMARY(panel)).toHaveText('Days: 7 kept, 1 left out: 1 partial (full days only).');
 	await expect.poll(() => cfiText(panel)).toBe(cfiOn);
 	await shot(panel, '2c-new-node-undo-panel');
 });
@@ -182,9 +197,12 @@ test('a record shorter than a day warns that there is no whole day to keep', asy
 	const nodeId = await addWiredCFI(page);
 	const panel = await openPanel(page, nodeId);
 	await expect(fullDays(panel)).toBeChecked();
-	await expect(panel.locator('.cfi-results .warn')).toHaveText(
-		'Full days only: the recording is shorter than one 24 h cycle, so there is no whole day to keep and every epoch is used.'
-	);
+	// A new node: no whole day between two day starts, and one valid day, from which IS cannot be
+	// computed (fewer than 2 are refused; the 7-day level only warns).
+	await expect(panel.locator('.cfi-results .warn')).toHaveText([
+		'"activity": 1 valid day with at least 16 h of data, so IS, IV, RA, M10 and L5 are left blank. At least 2 are needed: with one day the average day is that day, so IS is 1 whatever the data. Lower "Min valid hours per day", or use a longer recording.',
+		'Full days only: the recording holds no whole 24 h day from one day start to the next, so there is no whole day to keep and every epoch is used.'
+	]);
 	await expect(panel.locator('.cfi-results')).not.toContainText(NOTE);
 	await expectNoOverflow(panel);
 	await expectGapBelowTable(panel, '.cfi-results', 'p.warn');
@@ -201,7 +219,7 @@ test('Nonparametric RA: notes, warnings and the explanation stay inside the pane
 	await loadSession(page, '/sessions/demos/demo-tp-nonparametricra.json');
 	const panel = await openPanel(page, 'tableprocess_85');
 	const results = panel.locator('.npcra-results');
-	await expect(results.locator('tbody tr')).toHaveCount(1);
+	await expect(results.locator('.npcra-table tbody tr')).toHaveCount(1);
 	await expectNoOverflow(panel);
 	await shot(panel, '4a-npcra-demo-panel');
 

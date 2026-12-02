@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 119,
+  "count": 122,
   "sessions": [
     {
       "id": "workflow-rest-activity",
@@ -426,6 +426,23 @@
       "keywords": "workflow: before and after (paired) twenty people, each measured before and after a week of morning light: how long they take to fall asleep. because each person gives two values, the two columns are not independent groups, and compare groups is set to design = paired, which runs a paired t-test on the 20 before-minus-after differences. a second compare groups node runs the unpaired test on the same two columns, to show what the wrong test gives: people differ far more from each other than any one person changes, so the unpaired test loses the change in that spread. the scatter plots each person once, after against before, with the line of no change, and the table puts the two p-values side by side. synthetic data. workflows groupcomparison scatterplot tableplot"
     },
     {
+      "id": "workflow-nonwear-actigraphy",
+      "name": "Workflow: non-wear in actigraphy",
+      "family": "Workflows",
+      "description": "Fourteen days of 10-minute wrist activity in which the device was taken off three times: for 8 h on day 4, for 20 h from the afternoon of day 9, and overnight on day 12. An unworn device records zeros, which Nonparametric RA reads as deep rest: at night they lower L5 and inflate RA. Mark Non-wear sets every run of at least 60 min at or below 0 to missing (the 30 min quiet spells at night stay as data), and two Nonparametric RA nodes then run on the raw and the cleaned activity side by side, so the table shows how much the off-wrist zeros moved IS, IV, RA, M10 and L5. Mark Non-wear also gives a wear table per day and a method line for the Methods section. There is no agreed standard for non-wear (Tonon et al. 2026): report the rule and check that the results hold at two or three other settings. Synthetic data.",
+      "summary": "Remove the zeros of an unworn device before computing IS, IV and RA.",
+      "group": "Rhythm & circadian",
+      "url": "sessions/demos/demo-workflow-nonwear-actigraphy.json",
+      "kind": "workflow",
+      "showcases": [
+        "MarkNonWear",
+        "NonparametricRA",
+        "scatterplot",
+        "tableplot"
+      ],
+      "keywords": "workflow: non-wear in actigraphy fourteen days of 10-minute wrist activity in which the device was taken off three times: for 8 h on day 4, for 20 h from the afternoon of day 9, and overnight on day 12. an unworn device records zeros, which nonparametric ra reads as deep rest: at night they lower l5 and inflate ra. mark non-wear sets every run of at least 60 min at or below 0 to missing (the 30 min quiet spells at night stay as data), and two nonparametric ra nodes then run on the raw and the cleaned activity side by side, so the table shows how much the off-wrist zeros moved is, iv, ra, m10 and l5. mark non-wear also gives a wear table per day and a method line for the methods section. there is no agreed standard for non-wear (tonon et al. 2026): report the rule and check that the results hold at two or three other settings. synthetic data. workflows marknonwear nonparametricra scatterplot tableplot"
+    },
+    {
       "id": "dataset-testdata",
       "name": "Test data",
       "family": "Sources",
@@ -760,6 +777,18 @@
       "keywords": "before and after (paired) the same subjects measured twice: before and after. data only: 3 columns × 20 rows, no analysis. sources"
     },
     {
+      "id": "dataset-workflow-nonwear-actigraphy",
+      "name": "Non-wear in actigraphy",
+      "family": "Sources",
+      "description": "Remove the zeros of an unworn device before computing IS, IV and RA. Data only: 2 columns × 2016 rows, no analysis.",
+      "summary": "Remove the zeros of an unworn device before computing IS, IV and RA.",
+      "group": "Rhythm & circadian",
+      "url": "sessions/demos/non-wear-in-actigraphy.csv",
+      "kind": "dataset",
+      "showcases": [],
+      "keywords": "non-wear in actigraphy remove the zeros of an unworn device before computing is, iv and ra. data only: 2 columns × 2016 rows, no analysis. sources"
+    },
+    {
       "id": "tp-blankcolumn",
       "name": "Enter Data",
       "family": "Sources",
@@ -966,6 +995,19 @@
         "Sort"
       ],
       "keywords": "sort sort rows by a chosen column, keeping the selected columns aligned (ascending or descending). filtering sort"
+    },
+    {
+      "id": "tp-marknonwear",
+      "name": "Mark Non-wear",
+      "family": "Filtering",
+      "description": "Set long runs of zero (or low) activity, when the device was likely not worn, to missing, with a wear mask and hours worn per day.",
+      "summary": "Set long runs of zero (or low) activity, when the device was likely not worn, to missing, with a wear mask and hours worn per day.",
+      "url": "sessions/demos/demo-tp-marknonwear.json",
+      "kind": "tableProcess",
+      "showcases": [
+        "MarkNonWear"
+      ],
+      "keywords": "mark non-wear set long runs of zero (or low) activity, when the device was likely not worn, to missing, with a wear mask and hours worn per day. filtering marknonwear"
     },
     {
       "id": "tp-smootheddata",

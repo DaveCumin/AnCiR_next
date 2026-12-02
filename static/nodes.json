@@ -1,7 +1,7 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.83.1",
-  "count": 63,
+  "generatedFromVersion": "β.83.2",
+  "count": 64,
   "nodes": [
     {
       "id": "actogram",
@@ -1261,6 +1261,22 @@
         {
           "name": "fullDays",
           "default": false
+        },
+        {
+          "name": "dayStart",
+          "default": "first"
+        },
+        {
+          "name": "dayStartTime",
+          "default": "00:00"
+        },
+        {
+          "name": "minValidHours",
+          "default": 0
+        },
+        {
+          "name": "minValidDays",
+          "default": 0
         }
       ],
       "outputs": [
@@ -1269,7 +1285,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Mean of IS, (2 - IV) / 2 and RA, each clamped to 0 to 1. Higher is a stronger rhythm; blank if a part is missing. One value per wired y column."
+          "description": "Mean of IS, (2 - IV) / 2 and RA, each clamped to 0 to 1. Higher is a stronger rhythm; blank if a part is missing. Blank with fewer than 2 valid days. One value per wired y column."
         },
         {
           "name": "IS",
@@ -2997,6 +3013,117 @@
       "demo": "sessions/demos/demo-tp-longtowide.json"
     },
     {
+      "id": "MarkNonWear",
+      "displayName": "Mark Non-wear",
+      "kind": "tableProcess",
+      "family": "Filtering",
+      "description": "Set long runs of zero (or low) activity, when the device was likely not worn, to missing, with a wear mask and hours worn per day.",
+      "keywords": [
+        "non-wear",
+        "nonwear",
+        "wear time",
+        "valid day",
+        "off wrist",
+        "removed",
+        "actigraphy",
+        "missing"
+      ],
+      "hideFromPalette": false,
+      "inputs": [
+        {
+          "name": "xIN",
+          "display": "x",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Time column, or numbers read as hours. Its median sampling interval is the epoch for the rule. Days are 24 h from the day start, as in Nonparametric RA. Required."
+        },
+        {
+          "name": "yIN",
+          "display": "y",
+          "kind": "column",
+          "cardinality": "many",
+          "description": "Activity columns, one or more, each the same length as the time column. Each is checked on its own."
+        }
+      ],
+      "params": [
+        {
+          "name": "threshold",
+          "default": 0
+        },
+        {
+          "name": "minRunMinutes",
+          "default": 60
+        },
+        {
+          "name": "spikeMinutes",
+          "default": 0
+        },
+        {
+          "name": "spikeWindowMinutes",
+          "default": 0
+        },
+        {
+          "name": "dayStart",
+          "default": "midnight"
+        },
+        {
+          "name": "dayStartTime",
+          "default": "00:00"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "nwday",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "When each per-day row starts: local midnight by default, or the x value on a number x (0, 24, 48). Days are 24 h, as in Nonparametric RA. Every day is listed."
+        },
+        {
+          "name": "nwclean_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwclean_",
+          "description": "The activity with non-wear set to blank, one row per input row. Every other value is unchanged; existing blanks stay blank and nothing is filled in."
+        },
+        {
+          "name": "nwwear_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwwear_",
+          "description": "1 where the device counts as worn, 0 where the row is non-wear, blank where there is no value (or no time), one row per input row."
+        },
+        {
+          "name": "nwdata_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwdata_",
+          "description": "Hours with a value on each day (samples times the epoch). Below 24 on the first and last day of a record that starts or ends mid-day."
+        },
+        {
+          "name": "nwworn_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwworn_",
+          "description": "Hours counted as worn on each day."
+        },
+        {
+          "name": "nwoff_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwoff_",
+          "description": "Hours marked as non-wear on each day."
+        },
+        {
+          "name": "nwpct_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "nwpct_",
+          "description": "Hours worn as a percent of the hours with data on each day. Blank for a day with no data."
+        }
+      ],
+      "demo": "sessions/demos/demo-workflow-nonwear-actigraphy.json"
+    },
+    {
       "id": "MovingAnalysis",
       "displayName": "Moving Analysis",
       "kind": "tableProcess",
@@ -3064,6 +3191,22 @@
         {
           "name": "npcraFullDays",
           "default": false
+        },
+        {
+          "name": "npcraDayStart",
+          "default": "first"
+        },
+        {
+          "name": "npcraDayStartTime",
+          "default": "00:00"
+        },
+        {
+          "name": "npcraMinValidHours",
+          "default": 0
+        },
+        {
+          "name": "npcraMinValidDays",
+          "default": 0
         },
         {
           "name": "trendModel",
@@ -3246,6 +3389,22 @@
         {
           "name": "phaseReference",
           "default": "start"
+        },
+        {
+          "name": "dayStart",
+          "default": "first"
+        },
+        {
+          "name": "dayStartTime",
+          "default": "00:00"
+        },
+        {
+          "name": "minValidHours",
+          "default": 0
+        },
+        {
+          "name": "minValidDays",
+          "default": 0
         }
       ],
       "outputs": [
@@ -3260,7 +3419,7 @@
           "kind": "column",
           "cardinality": "many",
           "dynamicPrefix": "npcray_",
-          "description": "The average day: the mean of each epoch across days, in y units. Blank for an empty epoch."
+          "description": "The average day: the mean of each epoch across the kept days, in y units. Blank for an empty epoch, or all blank with fewer than 2 valid days."
         },
         {
           "name": "IS",

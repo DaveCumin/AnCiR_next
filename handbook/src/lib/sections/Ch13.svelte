@@ -161,10 +161,16 @@
 				<strong>Remove outliers</strong> (Filtering → Remove Outliers) if there are implausible spikes.
 			</li>
 			<li>
-				<strong>Handle the resulting gaps.</strong> Outlier removal leaves holes, and the χ²
-				periodogram and FFT need a complete, evenly spaced series. Interpolate short gaps (Binning →
-				Interpolate) or switch to Lomb-Scargle, and
-				<strong>record the fraction of data removed and interpolated</strong>.
+				<strong>Handle the resulting gaps.</strong> Outlier removal leaves holes, and so does a
+				device that was taken off. Treat <strong>non-wear as missing data</strong>: mark it (<strong
+					>Mark non-wear</strong
+				>) and exclude it under a rule you set in advance. Never interpolate across it, because the
+				values filled in would be rest that never happened; excluding invalid periods is preferred
+				to routine imputation (Tonon et al. 2026<sup class="cite"><a href="#ref-68">[68]</a></sup>,
+				p. 9). Only brief device dropouts (a few missing samples) may be interpolated (Binning →
+				Interpolate), and only for a method that needs a complete, evenly spaced series, such as the
+				χ² periodogram or the FFT; otherwise use Lomb-Scargle, which handles gaps.
+				<strong>Record the fraction of data removed, excluded and interpolated</strong>.
 			</li>
 			<li>
 				<strong>Detrend</strong> (Filtering → Remove Trend, linear) if there is a slow baseline drift.
@@ -297,7 +303,10 @@
 	<h3 class="section-head">Reporting Standards</h3>
 	<p>When reporting chronobiological analyses, include:</p>
 	<ul>
-		<li>Data type, recording duration, and sampling resolution.</li>
+		<li>
+			Data type, recording duration, and the sampling interval (for a wearable, the sampling
+			frequency and the epoch length as two items; see Actigraphy below).
+		</li>
 		<li>
 			Preprocessing steps (outlier removal, binning, smoothing) with parameters, and the <strong
 				>proportion of data removed or interpolated</strong
@@ -334,6 +343,55 @@
 			Statistical tests for group comparisons, named exactly (the test, paired or independent, exact
 			or approximate p), with the statistic, degrees of freedom, effect size and p-value.
 		</li>
+	</ul>
+	<p>
+		<strong>Actigraphy.</strong> Every processing step of an actigraphy record is a choice that
+		changes the numbers, and measures with the same name are not always computed the same way. For
+		actigraphy, also report the items below. They follow Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, whose Supplementary File 1 is a fillable standard operating procedure (SOP) template that
+		covers each of them.
+	</p>
+	<ul>
+		<li>Device model and firmware version, and where it was worn.</li>
+		<li>
+			The <strong>sampling frequency</strong> of the raw signal (Hz, for example 50 Hz).
+		</li>
+		<li>
+			The <strong>epoch length</strong>: the time each activity value summarises (for example 60 s).
+			It is a separate item from the sampling frequency.
+		</li>
+		<li>
+			The <strong>activity metric</strong> (for example device counts, zero-crossing, ENMO or MAD)
+			and, separately, the <strong>preprocessing</strong> of the raw signal, with the software and
+			its version (for example GGIR<sup class="cite"><a href="#ref-69">[69]</a></sup> or
+			pyActigraphy<sup class="cite"><a href="#ref-70">[70]</a></sup>).
+		</li>
+		<li>
+			<strong>Non-wear</strong>: the detection method, its input signals, the wear-time criteria,
+			and how the missing data were handled (in AnCiR, the settings of the
+			<strong>Mark non-wear</strong> node).
+		</li>
+		<li>
+			The <strong>valid-day rule</strong> (minimum wear per day, minimum number of days), and the days
+			kept and dropped for each participant.
+		</li>
+		<li>
+			The <strong>day start</strong>: where each 24 h day begins (the first sample, midnight, noon,
+			or sleep onset).
+		</li>
+		<li>
+			How the days were <strong>combined</strong>: one averaged 24 h profile (what the
+			<strong>Nonparametric RA</strong> node uses), or values for each day that are then averaged (<a
+				href="#ch9">Chapter 9</a
+			>).
+		</li>
+		<li>For NPCRA, the epoch and the M10 and L5 window lengths.</li>
+		<li>
+			For sleep variables, the sleep-scoring algorithm, its implementation and version, and any
+			change to its default settings.
+		</li>
+		<li>The dates, and so the season, of collection.</li>
 	</ul>
 	<p>
 		Report parameters as an estimate with its uncertainty, not a bare number. A complete statement

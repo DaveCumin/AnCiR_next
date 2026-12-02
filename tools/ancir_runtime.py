@@ -4482,7 +4482,7 @@ def _js_round(v):
 
 
 def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.0,
-                  full_days=False):
+                  full_days=False, day_origin=None, min_valid_hours=0, min_valid_days=0):
     """Port of src/lib/utils/npcra.js — IS, IV, RA, M10/L5 + onsets on the
     average 24 h profile. Van Someren et al. 1999, Chronobiol Int 16(4):505-518.
 
@@ -4494,7 +4494,21 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     With an epoch finer than the sampling step (npcra.js, EPOCH FINER THAN THE SAMPLING) IV's
     successive pairs are consecutive populated epochs no sample was skipped between, the grid
     runs one sampling step past the last sample, and an onset is its window's first populated
-    bin, so a regular record scores as with an epoch equal to its sampling step."""
+    bin, so a regular record scores as with an epoch equal to its sampling step.
+
+    day_origin / min_valid_hours / min_valid_days (npcra.js, DAYS and VALID DAYS): with a day
+    origin (hours of t) the epoch grid is laid on the day boundaries and full days run between
+    boundaries; a day with fewer valid hours (valid samples x sampling step, at most the hours
+    the record covers of it) than min_valid_hours is excluded (its epochs missing: no part in
+    the profile, the variances or any IV pair); fewer than min_valid_days kept days refuse
+    (every statistic NaN, 'refused' True). Onsets and bin centres are hours after
+    'phaseOrigin' (t0 without a day origin)."""
+    d_origin = day_origin if (isinstance(day_origin, (int, float)) and not isinstance(
+        day_origin, bool) and math.isfinite(day_origin)) else None
+    mvh = min_valid_hours if (isinstance(min_valid_hours, (int, float))
+                              and min_valid_hours > 0) else 0
+    mvd = int(math.floor(min_valid_days)) if (isinstance(min_valid_days, (int, float))
+                                              and min_valid_days > 0) else 0
     if not (epoch_hours > 0) or not (period > 0):
         return None
     pairs = []
@@ -4519,17 +4533,25 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     e = epoch_hours
     dt = sampling_step([pr[0] for pr in pairs])
     finer = dt > 0 and e < dt * (1 - 0.01)
+    p = max(1, _js_round(period / e))
+    # The grid starts at the first sample, or on the day-boundary grid (npcra.js, DAYS).
+    grid_start = t0
+    off = 0
+    if d_origin is not None:
+        j0 = int(math.floor((t0 - d_origin) / e + 1e-9))
+        grid_start = d_origin + j0 * e
+        off = ((j0 % p) + p) % p
     if finer:
-        n_grid = max(1, math.ceil((t_end - t0 + dt) / e - 1e-9))
+        n_grid = max(1, math.ceil((t_end - grid_start + dt) / e - 1e-9))
     else:
-        n_grid = max(1, math.ceil((t_end - t0) / e + 1e-9))
+        n_grid = max(1, math.ceil((t_end - grid_start) / e + 1e-9))
     ssum = [0.0] * n_grid
     cnt = [0] * n_grid
     t_sum = [0.0] * n_grid  # sample times per epoch (hours after t0), for its mean time
     for (ti, yi) in pairs:
         if math.isnan(yi):
             continue
-        k = int(math.floor((ti - t0) / e + 1e-9))  # snap to the epoch grid (non-integer e)
+        k = int(math.floor((ti - grid_start) / e + 1e-9))  # snap to the grid (non-integer e)
         if k < 0:
             k = 0
         elif k >= n_grid:
@@ -4537,11 +4559,54 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
         ssum[k] += yi
         cnt[k] += 1
         t_sum[k] += ti - t0
-    p = max(1, _js_round(period / e))
-    # Full days: whole periods of epochs from the first sample (npcra.js, FULL DAYS).
-    full_days_kept = (n_grid // p) if full_days else None
-    n_epochs = full_days_kept * p if (full_days_kept or 0) >= 1 else n_grid
-    x = [(ssum[k] / cnt[k]) if cnt[k] > 0 else float('nan') for k in range(n_epochs)]
+    # Full days: the whole days inside the grid (npcra.js, FULL DAYS and DAYS); without a day
+    # origin off is 0 and these are n_grid // p whole periods from the first sample.
+    first_full = 0 if off == 0 else 1
+    last_full = (n_grid + off) // p - 1
+    whole_days = max(0, last_full - first_full + 1)
+    full_days_kept = whole_days if full_days else None
+    cut = (full_days_kept or 0) >= 1
+    k_lo = first_full * p - off if cut else 0
+    n_slice = whole_days * p if cut else n_grid
+
+    # The days the grid touches, and which are kept (npcra.js, VALID DAYS).
+    def day_of(k):
+        return (k + off) // p
+    n_days = day_of(n_grid - 1) + 1
+    days = []
+    for d in range(n_days):
+        a = max(0, d * p - off)
+        b = min(n_grid, (d + 1) * p - off)
+        samples = sum(cnt[a:b])
+        populated = sum(1 for k in range(a, b) if cnt[k] > 0)
+        hours = (b - a) * e
+        valid_hours = min(hours, samples * dt) if dt > 0 else populated * e
+        in_slice = a >= k_lo and b <= k_lo + n_slice
+        status = ('partial' if not in_slice else
+                  ('hours' if (mvh > 0 and valid_hours < mvh - 1e-9) else 'kept'))
+        days.append({'start': grid_start + a * e, 'hours': hours, 'validHours': valid_hours,
+                     'status': status, '_a': a, '_b': b})
+    days_kept = sum(1 for dd in days if dd['status'] == 'kept')
+    x = []
+    for k in range(n_slice):
+        g = k_lo + k
+        x.append((ssum[g] / cnt[g]) if (cnt[g] > 0 and days[day_of(g)]['status'] == 'kept')
+                 else float('nan'))
+    n_epochs = sum(dd['_b'] - dd['_a'] for dd in days if dd['status'] == 'kept')
+    phase_origin = t0 if d_origin is None else grid_start - off * e
+    day_rows = [{k: dd[k] for k in ('start', 'hours', 'validHours', 'status')} for dd in days]
+    bin_centres = [h * e + e / 2 for h in range(p)]
+    day_fields = {'days': day_rows, 'daysKept': days_kept, 'phaseOrigin': phase_origin}
+    any_hours = any(dd['status'] == 'hours' for dd in days)
+    if (mvd > 0 and days_kept < mvd) or (any_hours and all(math.isnan(v) for v in x)):
+        nan = float('nan')
+        return {
+            'IS': nan, 'IV': nan, 'RA': nan, 'M10': nan, 'L5': nan,
+            'M10onset': nan, 'L5onset': nan, 'profile': [nan] * p, 'bin_centres': bin_centres,
+            'n': 0, 'p': p, 'n_epochs': n_epochs, 'missingEpochFraction': nan, 't0': t0,
+            'fullDaysKept': full_days_kept, 'droppedEpochs': n_grid - n_slice,
+            'samplingInterval': dt, 'pValid': 0, 'refused': True, **day_fields,
+        }
 
     valid = [v for v in x if not math.isnan(v)]
     nn = len(valid)
@@ -4552,10 +4617,11 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
 
     p_sum = [0.0] * p
     p_cnt = [0] * p
-    for k in range(n_epochs):
+    phase0 = k_lo + off
+    for k in range(n_slice):
         if math.isnan(x[k]):
             continue
-        h = ((k % p) + p) % p  # epoch k -> bin k mod p; avoids float error for non-integer e
+        h = (((k + phase0) % p) + p) % p  # epoch -> its day's bin; no float error
         p_sum[h] += x[k]
         p_cnt[h] += 1
     profile = [(p_sum[h] / p_cnt[h]) if p_cnt[h] > 0 else float('nan') for h in range(p)]
@@ -4573,11 +4639,12 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     diff_ss = 0.0
     n_pairs = 0
     prev = -1
-    for k in range(n_epochs):
+    for k in range(n_slice):
         if math.isnan(x[k]):
             continue
+        g, gp = k_lo + k, k_lo + prev
         if prev >= 0 and (k - prev == 1 or (
-                finer and t_sum[k] / cnt[k] - t_sum[prev] / cnt[prev] <= 1.5 * dt)):
+                finer and t_sum[g] / cnt[g] - t_sum[gp] / cnt[gp] <= 1.5 * dt)):
             diff_ss += (x[k] - x[prev]) ** 2
             n_pairs += 1
         prev = k
@@ -4620,7 +4687,6 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     denom = M10 + L5
     RA = ((M10 - L5) / denom
           if (not math.isnan(M10) and not math.isnan(L5) and denom != 0) else float('nan'))
-    bin_centres = [h * e + e / 2 for h in range(p)]
     fillable = min(n_epochs, n_epochs * e / dt) if finer else n_epochs
     return {
         'IS': IS, 'IV': IV, 'RA': RA, 'M10': M10, 'L5': L5,
@@ -4628,9 +4694,116 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
         'profile': profile, 'bin_centres': bin_centres, 'n': nn, 'p': p, 'n_epochs': n_epochs,
         'missingEpochFraction': max(0, (fillable - nn) / fillable),
         't0': t0,
-        'fullDaysKept': full_days_kept, 'droppedEpochs': n_grid - n_epochs,
-        'samplingInterval': dt, 'pValid': p_valid,
+        'fullDaysKept': full_days_kept, 'droppedEpochs': n_grid - n_slice,
+        'samplingInterval': dt, 'pValid': p_valid, 'refused': False, **day_fields,
     }
+
+
+# --- Day start and valid-day rule (utils/npcraDays.js, tableProcesses/npcraDaySupport.js) ---
+
+def parse_day_start_time(text):
+    """npcraDays.js parseDayStartTime: "06:30" (or "6:30", "06:30:00") as hours, else NaN."""
+    m = re.match(r'^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$', str(text if text is not None else ''))
+    if not m:
+        return _NAN
+    h, mi = int(m.group(1)), int(m.group(2))
+    sec = int(m.group(3)) if m.group(3) is not None else 0
+    if h > 23 or mi > 59 or sec > 59:
+        return _NAN
+    return h + mi / 60 + sec / 3600
+
+
+def day_start_hour(day_start, day_start_time):
+    """npcraDays.js dayStartHour."""
+    if day_start == 'midnight':
+        return 0.0
+    if day_start == 'noon':
+        return 12.0
+    if day_start == 'clock':
+        return parse_day_start_time(day_start_time)
+    return _NAN
+
+
+def resolve_day_origin(day_start, day_start_time, is_time, origin_ms=None, zone='utc'):
+    """npcraDays.js resolveDayOrigin: (origin, warning). `origin` is a day boundary in the hours
+    of the x the node folds (hours since origin_ms for a time x, raw x otherwise), the last one
+    at or before the first sample on the local wall clock of `zone`; None = the first sample."""
+    if day_start not in ('midnight', 'noon', 'clock'):
+        return None, None
+    h = day_start_hour(day_start, day_start_time)
+    if not math.isfinite(h):
+        return None, (f'The day start time "{day_start_time if day_start_time is not None else ""}" '
+                      'is not a time of day (hh:mm), so days start at the first sample.')
+    if not is_time:
+        return h, None
+    if origin_ms is None or not math.isfinite(origin_ms):
+        return None, None
+    wall0 = instant_to_wall_clock(origin_ms, zone)
+    wall = math.floor(wall0 / _ZONE_DAY_MS) * _ZONE_DAY_MS + _js_round(h * 3600000)
+    if wall > wall0:
+        wall -= _ZONE_DAY_MS
+    return (wall_clock_to_instant(wall, zone) - origin_ms) / 3600000, None
+
+
+def node_day_origin(day_start, day_start_time, x_col, node=None):
+    """npcraDaySupport.js resolveNodeDayStart: the day origin for a node's x column (its clock
+    zone for a time x); a setting that cannot be used is printed as the app shows it."""
+    if day_start in (None, 'first'):
+        return None
+    is_time = x_col is not None and x_col.type == 'time'
+    zone = column_clock(x_col)['zone'] if is_time else 'utc'
+    origin, warning = resolve_day_origin(day_start, day_start_time, is_time,
+                                         time_origin_ms(x_col) if is_time else None, zone)
+    if node:
+        node_warning(node, warning)
+    return origin
+
+
+# npcraDays.js NPCRA_MIN_DAYS: with one kept day the average day IS that day, so IS is 1
+# whatever the data; fewer kept days than this leave every result blank.
+NPCRA_MIN_DAYS = 2
+
+
+def npcra_refuse_below_days(min_valid_hours, min_valid_days):
+    """npcraDays.js npcraRefuseBelowDays: the kept-day count compute_npcra refuses below for a
+    Nonparametric RA or CFI node. minValidDays is a warning threshold (few_valid_days_warning);
+    only fewer than NPCRA_MIN_DAYS are refused, and nothing with the rule off (both 0)."""
+    return NPCRA_MIN_DAYS if ((min_valid_hours or 0) > 0 or (min_valid_days or 0) > 0) else 0
+
+
+def valid_days_refusal(name, res, min_valid_hours=0, min_valid_days=0):
+    """npcraDays.js validDaysRefusal: the refusal text when too few days are kept, or None."""
+    if not res or not res.get('refused'):
+        return None
+    h = min_valid_hours if (min_valid_hours or 0) > 0 else 0
+    ht = f'{_num_text(h, 2)} h'
+    kept = res.get('daysKept', 0) or 0
+    fix = ('Lower "Min valid hours per day", or use a longer recording.' if h > 0
+           else 'Use a longer recording.')
+    if kept == 0 and h > 0:
+        return (f'"{name}": no day has at least {ht} of data, so IS, IV, RA, M10 and L5 are left '
+                f'blank. {fix}')
+    which = f' with at least {ht} of data' if h > 0 else ''
+    return (f'"{name}": {kept} valid {"day" if kept == 1 else "days"}{which}, so IS, IV, RA, M10 '
+            f'and L5 are left blank. At least {NPCRA_MIN_DAYS} are needed: with one day the '
+            f'average day is that day, so IS is 1 whatever the data. {fix}')
+
+
+def few_valid_days_warning(name, res, min_valid_hours=0, min_valid_days=0):
+    """npcraDays.js fewValidDaysWarning: fewer kept days than the "Warn below this many valid
+    days" setting (results still computed), or None."""
+    if not res or res.get('refused'):
+        return None
+    d = int(math.floor(min_valid_days)) if (min_valid_days or 0) > 0 else 0
+    kept = res.get('daysKept', 0) or 0
+    if d <= 0 or kept >= d:
+        return None
+    h = min_valid_hours if (min_valid_hours or 0) > 0 else 0
+    which = f' with at least {_num_text(h, 2)} h of data' if h > 0 else ''
+    return (f'"{name}": {kept} valid {"day" if kept == 1 else "days"}{which}, fewer than the {d} '
+            f'recommended. Tonon et al. (2026, p.4) recommend at least 7 consecutive full days, '
+            f'and IS and IV may need longer records. The results are computed; report the '
+            f'number of days with them.')
 
 
 def tp_npcra(args, cols, raw_data, _sv):
@@ -4646,6 +4819,11 @@ def tp_npcra(args, cols, raw_data, _sv):
     full_days = args.get('fullDays') is True
     x_data = _t_for_col(cols[x_in])
     phase_ref = node_phase_reference(args, cols[x_in], node='Nonparametric RA')
+    # Day start and valid-day rule (absent = first sample, every day: saved sessions).
+    day_origin = node_day_origin(args.get('dayStart'), args.get('dayStartTime'), cols[x_in],
+                                 node='Nonparametric RA')
+    mvh = _js_number(args.get('minValidHours', 0)) or 0
+    mvd = _js_number(args.get('minValidDays', 0)) or 0
 
     scalar_keys = ['IS', 'IV', 'RA', 'M10', 'L5', 'M10onset', 'L5onset']
     per_y = {}
@@ -4655,13 +4833,21 @@ def tp_npcra(args, cols, raw_data, _sv):
         if y_id not in cols:
             continue
         res = compute_npcra(x_data, cols[y_id].get_data(), epoch, period, m_window, l_window,
-                            full_days=full_days)
+                            full_days=full_days, day_origin=day_origin,
+                            min_valid_hours=mvh,
+                            min_valid_days=npcra_refuse_below_days(mvh, mvd))
         if res is None:
             continue
-        if phase_ref['clock']:
-            # Clock time (FIT-9): onsets and bin times are hours after the series' first
-            # sample t0; add t0 plus the origin's clock hour and wrap to the period.
-            ref = {'clock': True, 'offsetHours': phase_ref['offsetHours'] + res['t0']}
+        node_warning('Nonparametric RA', valid_days_refusal(cols[y_id].name, res, mvh, mvd))
+        node_warning('Nonparametric RA', few_valid_days_warning(cols[y_id].name, res, mvh, mvd))
+        # Onsets and bin times are hours after phaseOrigin (t0, or a day start): clock time
+        # (FIT-9) adds it plus the origin's clock hour; "since first sample" re-measures them
+        # from t0 when a day start moved bin 0. Both wrap to the period.
+        shift = res['phaseOrigin'] - res['t0']
+        ref = ({'clock': True, 'offsetHours': phase_ref['offsetHours'] + res['phaseOrigin']}
+               if phase_ref['clock'] else
+               ({'clock': True, 'offsetHours': shift} if shift != 0 else None))
+        if ref is not None:
             res['M10onset'] = apply_phase_reference(res['M10onset'], ref, period)
             res['L5onset'] = apply_phase_reference(res['L5onset'], ref, period)
             bt, (res['profile'],) = relabel_folded_profile(res['bin_centres'],
@@ -5016,6 +5202,231 @@ def tp_crossing(args, cols, raw_data, _sv):
     _set_col(raw_data, cols, _out_id(args, 'crossing'), crossings,
              type_='time' if x_is_time else 'number')
     _set_col(raw_data, cols, _out_id(args, 'count'), [len(crossings)], type_='number')
+    return True
+
+
+# --- MarkNonWear ---
+# Mirrors utils/nonwear.js (markNonWear, nonWearEpochCounts, dayRange, nonWearPerDay) and
+# MarkNonWear.svelte (evaluateNonWear) line for line. A run of samples at or below the
+# threshold lasting at least minRunMinutes is non-wear and set to missing; spikes above the
+# threshold up to spikeMinutes are bridged when spikeWindowMinutes of low time lies on each
+# side; a missing value, or a time step not forward or longer than 1.5 epochs, breaks a run.
+
+NONWEAR_GAP_FACTOR = 1.5
+_NONWEAR_EPS = 1e-9
+
+
+def nonwear_epoch_counts(args, epoch):
+    """nonwear.js nonWearEpochCounts: the rule's minutes as whole epochs."""
+    def _num(key):
+        v = _js_number(args.get(key)) if args.get(key) is not None else math.nan
+        return v if math.isfinite(v) else 0.0
+    return {
+        'min_epochs': max(1, math.ceil(_num('minRunMinutes') / epoch - _NONWEAR_EPS)),
+        'spike_epochs': max(0, math.floor(_num('spikeMinutes') / epoch + _NONWEAR_EPS)),
+        'window_epochs': max(0, math.ceil(_num('spikeWindowMinutes') / epoch - _NONWEAR_EPS)),
+    }
+
+
+def mark_nonwear(t_minutes, y, args, epoch):
+    """nonwear.js markNonWear: (clean, wear, runs, data_epochs, nonwear_epochs)."""
+    n = len(y)
+    threshold = _js_number(args.get('threshold'))
+    c = nonwear_epoch_counts(args, epoch)
+    min_epochs, spike_epochs, window_epochs = c['min_epochs'], c['spike_epochs'], c['window_epochs']
+    MISSING, LOW, HIGH = 0, 1, 2
+
+    state = [MISSING] * n
+    break_before = [False] * n
+    for i in range(n):
+        t = t_minutes[i]
+        t_ok = t is not None and math.isfinite(t)
+        v = y[i]
+        if not t_ok or _js_invalid(v):
+            state[i] = MISSING
+        else:
+            state[i] = LOW if _js_number(v) <= threshold else HIGH
+        brk = False
+        if i > 0:
+            a = t_minutes[i - 1]
+            if not t_ok or a is None or not math.isfinite(a):
+                brk = True
+            else:
+                step = t - a
+                if not (step > 0) or step > NONWEAR_GAP_FACTOR * epoch:
+                    brk = True
+        break_before[i] = brk
+
+    blocks = []  # [state, start, end, broken_before]
+    for i in range(n):
+        if not blocks or blocks[-1][0] != state[i] or break_before[i]:
+            blocks.append([state[i], i, i, break_before[i]])
+        else:
+            blocks[-1][2] = i
+
+    def blen(b):
+        return b[2] - b[1] + 1
+
+    runs = []
+    k = 0
+    while k < len(blocks):
+        if blocks[k][0] != LOW:
+            k += 1
+            continue
+        start = blocks[k][1]
+        end = blocks[k][2]
+        j = k
+        while spike_epochs > 0 and j + 2 < len(blocks):
+            spike = blocks[j + 1]
+            after = blocks[j + 2]
+            if (spike[0] == HIGH and after[0] == LOW and not spike[3] and not after[3]
+                    and blen(spike) <= spike_epochs and blen(blocks[j]) >= window_epochs
+                    and blen(after) >= window_epochs):
+                end = after[2]
+                j += 2
+            else:
+                break
+        if end - start + 1 >= min_epochs:
+            runs.append((start, end))
+        k = j + 1
+
+    in_run = [False] * n
+    for (a, b) in runs:
+        for i in range(a, b + 1):
+            in_run[i] = True
+    clean = [None] * n
+    wear = [None] * n
+    data_epochs = 0
+    nonwear_epochs = 0
+    for i in range(n):
+        v = y[i]
+        valid = not _js_invalid(v)
+        if state[i] == MISSING:
+            clean[i] = _js_number(v) if valid else None
+            wear[i] = None
+        elif in_run[i]:
+            clean[i] = None
+            wear[i] = 0
+            data_epochs += 1
+            nonwear_epochs += 1
+        else:
+            clean[i] = _js_number(v)
+            wear[i] = 1
+            data_epochs += 1
+    return clean, wear, runs, data_epochs, nonwear_epochs
+
+
+def nonwear_day_keys(t_hours, origin, period=24.0):
+    """nonwear.js dayIndexKeys: each row's day index, days of `period` h of elapsed time from
+    the day origin (None = the first valid time), as Nonparametric RA counts days. Returns
+    (keys, origin)."""
+    o = origin if (origin is not None and math.isfinite(origin)) else None
+    if o is None:
+        for t in t_hours:
+            if t is not None and math.isfinite(t) and (o is None or t < o):
+                o = t
+    if o is None:
+        return [None] * len(t_hours), None
+    keys = [None if (t is None or not math.isfinite(t)) else math.floor((t - o) / period + 1e-9)
+            for t in t_hours]
+    return keys, o
+
+
+def nonwear_day_range(day_keys, next_day):
+    """nonwear.js dayRange: every day key from the first to the last."""
+    ks = [k for k in day_keys if k is not None and math.isfinite(k)]
+    if not ks:
+        return []
+    first, last = min(ks), max(ks)
+    days = []
+    d = first
+    while d <= last and len(days) < 100000:
+        days.append(d)
+        nxt = next_day(d)
+        if not (nxt > d):
+            break
+        d = nxt
+    return days
+
+
+def nonwear_per_day(days, day_keys, wear, epoch):
+    """nonwear.js nonWearPerDay: hours of data, worn, non-wear and percent worn per day."""
+    index = {d: i for i, d in enumerate(days)}
+    data_n = [0] * len(days)
+    worn_n = [0] * len(days)
+    for i, w in enumerate(wear):
+        if w is None:
+            continue
+        di = index.get(day_keys[i])
+        if di is None:
+            continue
+        data_n[di] += 1
+        if w == 1:
+            worn_n[di] += 1
+    h = epoch / 60
+    data_h = [c * h for c in data_n]
+    worn_h = [c * h for c in worn_n]
+    off_h = [(c - worn_n[i]) * h for i, c in enumerate(data_n)]
+    pct = [(worn_n[i] / c) * 100 if c > 0 else None for i, c in enumerate(data_n)]
+    return data_h, worn_h, off_h, pct
+
+
+def tp_marknonwear(args, cols, raw_data, _sv):
+    """MarkNonWear.svelte marknonwear: the day column and six columns per y."""
+    y_ins = [i for i in (args.get('yIN') or []) if i is not None and i != -1 and i >= 0]
+    x_in = args.get('xIN', -1)
+    if x_in is None or x_in == -1 or x_in not in cols or not y_ins:
+        return False
+    x_col = cols[x_in]
+    x_is_time = x_col.type == 'time'
+    x_data = x_col.get_data() or []
+
+    def _tmin(v):
+        if _js_invalid(v):
+            return None
+        f = _js_number(v)
+        if not math.isfinite(f):
+            return None
+        return f / 60000 if x_is_time else f * 60
+    t_minutes = [_tmin(v) for v in x_data]
+    epoch = median_sampling_interval(t_minutes)
+    if not (epoch > 0):
+        return False
+
+    # Days: 24 h of elapsed time from the day start (default midnight), read on the x
+    # column's clock, exactly as Nonparametric RA counts them (nonwear.js dayIndexKeys).
+    day_origin = node_day_origin(args.get('dayStart', 'midnight'),
+                                 args.get('dayStartTime', '00:00'), x_col, node='Mark Non-wear')
+    origin_ms = time_origin_ms(x_col) if x_is_time else None
+    t_hours = [None if t_minutes[i] is None else
+               ((_js_number(v) - origin_ms) / 3600000 if x_is_time else _js_number(v))
+               for i, v in enumerate(x_data)]
+    day_keys, origin = nonwear_day_keys(t_hours, day_origin, 24.0)
+    days = nonwear_day_range(day_keys, lambda d: d + 1)
+    day_out = [(_js_round(origin_ms + (origin + k * 24) * 3600000) if x_is_time
+                else origin + k * 24) for k in days]
+
+    results = {}
+    for y_id in y_ins:
+        if y_id not in cols:
+            continue
+        y = cols[y_id].get_data() or []
+        if len(y) != len(x_data):
+            continue
+        clean, wear, _runs, _d, _o = mark_nonwear(t_minutes, y, args, epoch)
+        results[y_id] = (clean, wear, nonwear_per_day(days, day_keys, wear, epoch))
+    if not results:
+        return False
+
+    _set_col(raw_data, cols, _out_id(args, 'nwday'), day_out,
+             type_='time' if x_is_time else 'number')
+    for y_id in y_ins:
+        if y_id not in results:
+            continue
+        clean, wear, (data_h, worn_h, off_h, pct) = results[y_id]
+        for prefix, values in (('nwclean_', clean), ('nwwear_', wear), ('nwdata_', data_h),
+                               ('nwworn_', worn_h), ('nwoff_', off_h), ('nwpct_', pct)):
+            _set_col(raw_data, cols, _out_id(args, f'{prefix}{y_id}'), values, type_='number')
     return True
 
 
@@ -6499,7 +6910,18 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     if len(valid_x) < 3:
         return False
     x_min = min(valid_x)
-    starts = moving_window_starts(valid_x, win, step)
+    # Rolling NPCRA days on the clock (or a value of x): windows start on the first day
+    # boundary at or after the first sample (MovingAnalysis.svelte, utils/npcraDays.js).
+    npcra_period = _js_number(args.get('npcraPeriod', 24))
+    if not (npcra_period > 0):
+        npcra_period = 24.0
+    day_origin = (node_day_origin(args.get('npcraDayStart'), args.get('npcraDayStartTime'),
+                                  x_col, node='Moving Analysis')
+                  if args.get('analysis') == 'npcra' else None)
+    first_start = (None if day_origin is None else
+                   day_origin + math.ceil((x_min - day_origin) / npcra_period - 1e-9)
+                   * npcra_period)
+    starts = moving_window_starts(valid_x, win, step, first_start)
     if not starts:
         return False
     label = args.get('binLabel') or 'center'
@@ -6514,7 +6936,8 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     phase_ref = node_phase_reference(args, x_col, per_window=True, node='Moving Analysis')
     phase = {'recordStart': x_min, 'ref': phase_ref,
              'windowOffsetHours': (window_clock_offsets(phase_ref, [v + win / 2 for v in starts])
-                                   if is_time else None)}
+                                   if is_time else None),
+             'dayOrigin': day_origin}
     per_y = compute_moving_windows(t_all, [e[1] for e in entries], starts, win, keys, args,
                                    phase)
     results = {e[0]: per_y[i] for i, e in enumerate(entries)}
@@ -8804,6 +9227,8 @@ DISPLAY_TO_TP = {
     'Long To Wide': 'longtowide',
     'Long to Wide': 'longtowide',
     'LongToWide': 'longtowide',
+    'Mark Non-wear': 'marknonwear',
+    'MarkNonWear': 'marknonwear',
     'Moving Analysis': 'movinganalysis',
     'MovingAnalysis': 'movinganalysis',
     'Nonparametric RA': 'nonparametricra',
@@ -9998,6 +10423,11 @@ def tp_circadianfunctionindex(args, cols, raw_data, _sv):
     t = _t_for_col(cols[x_in])
     if not t:
         return False
+    # Day start and valid-day rule, as tp_npcra (absent = first sample, every day).
+    day_origin = node_day_origin(args.get('dayStart'), args.get('dayStartTime'), cols[x_in],
+                                 node='Circadian Function Index')
+    mvh = _js_number(args.get('minValidHours', 0)) or 0
+    mvd = _js_number(args.get('minValidDays', 0)) or 0
     per_y = {}
     any_valid = False
     for y_id in y_ins:
@@ -10006,9 +10436,15 @@ def tp_circadianfunctionindex(args, cols, raw_data, _sv):
         y = cols[y_id].get_data()
         if not y:
             continue
-        res = compute_npcra(t, y, epoch, period, m_window, l_window, full_days=full_days)
+        res = compute_npcra(t, y, epoch, period, m_window, l_window, full_days=full_days,
+                            day_origin=day_origin, min_valid_hours=mvh,
+                            min_valid_days=npcra_refuse_below_days(mvh, mvd))
         if not res:
             continue
+        node_warning('Circadian Function Index',
+                     valid_days_refusal(cols[y_id].name, res, mvh, mvd))
+        node_warning('Circadian Function Index',
+                     few_valid_days_warning(cols[y_id].name, res, mvh, mvd))
         cfi = circadian_function_index(IS=res['IS'], IV=res['IV'], RA=res['RA'])['CFI']
         per_y[y_id] = {'CFI': cfi, 'IS': res['IS'], 'IV': res['IV'], 'RA': res['RA']}
         any_valid = True
@@ -11171,6 +11607,7 @@ TABLE_PROCESS_MAP = {
     'sort': tp_sort,
     'threshold': tp_threshold,
     'crossing': tp_crossing,
+    'marknonwear': tp_marknonwear,
     'fdrcorrection': tp_fdrcorrection,
     'surrogatetest': tp_surrogatetest,
     'split': tp_split,
@@ -20273,16 +20710,21 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
         return st
     if an == 'npcra':
         P = _a(args, 'npcraPeriod', 24)
+        # Days on the record's day boundaries (phase['dayOrigin']) and the valid-day rule per
+        # window: too few valid days leave the window blank (movinganalysis.js).
         r = compute_npcra(tt, yy, epoch_hours=_a(args, 'npcraEpochHours', 1), period=P,
                           m_window=_a(args, 'npcraMWindow', 10),
                           l_window=_a(args, 'npcraLWindow', 5),
-                          full_days=args.get('npcraFullDays') is True)
-        if not r:
+                          full_days=args.get('npcraFullDays') is True,
+                          day_origin=(phase or {}).get('dayOrigin'),
+                          min_valid_hours=_js_number(_a(args, 'npcraMinValidHours', 0)) or 0,
+                          min_valid_days=_js_number(_a(args, 'npcraMinValidDays', 0)) or 0)
+        if not r or r.get('refused'):
             return st
         for k in ('IS', 'IV', 'RA', 'L5', 'M10'):
             st[k] = r[k]
         st['M10onset'] = apply_phase_reference(
-            wrap_to_period(r['M10onset'] + r['t0'] - record_start, P), ref, P)
+            wrap_to_period(r['M10onset'] + r['phaseOrigin'] - record_start, P), ref, P)
         return st
     if an == 'cosinor':
         if args.get('useFixedPeriod'):
@@ -20408,11 +20850,12 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
     return st
 
 
-def moving_window_starts(valid_x, window_size, step_size):
+def moving_window_starts(valid_x, window_size, step_size, start_at=None):
     """movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
     sampled span (last sample + one sampling_step), with half a step of slack (rounded stored
     times); never a
-    partial window."""
+    partial window. With start_at (the rolling NPCRA's first day start) the windows are
+    start_at + i * step instead."""
     if not (window_size > 0) or not (step_size > 0):
         return []
     xs = [v for v in valid_x if math.isfinite(v)]
@@ -20424,9 +20867,10 @@ def moving_window_starts(valid_x, window_size, step_size):
     span_end = x_max + step
     tol = 0.5 * step + 1e-9 * max(1.0, abs(span_end))
     starts = []
+    first = start_at if (start_at is not None and math.isfinite(start_at)) else x_min
     i = 0
     while True:
-        s_ = x_min + i * step_size
+        s_ = first + i * step_size
         if s_ + window_size > span_end + tol:
             break
         starts.append(s_)

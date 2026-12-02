@@ -26,6 +26,13 @@ const UNCHECKED = {
 	// Phase reference: "start", or a clock time / column-derived reference the
 	// PhaseReferenceSelect control builds; open-ended, resolved by utils/phaseReference.js.
 	'*.phaseReference': 'open-ended (start or a clock reference), set by PhaseReferenceSelect',
+	// Day start of the rest-activity nodes: set by the shared NpcraDaySettings control, whose
+	// values are code constants (utils/npcraDays.js DAY_START_VALUES; anything else reads as the
+	// first sample); the time is an <input type="time">, parsed by parseDayStartTime.
+	'*.dayStart': 'set by the shared NpcraDaySettings control (DAY_START_VALUES)',
+	'*.npcraDayStart': 'set by the shared NpcraDaySettings control (DAY_START_VALUES)',
+	'*.dayStartTime': 'free hh:mm text from a time input, parsed by parseDayStartTime',
+	'*.npcraDayStartTime': 'free hh:mm text from a time input, parsed by parseDayStartTime',
 	// Output x mode: set by OutputXControl (components/inputs), whose modes are code constants,
 	// not markup the reader can follow.
 	'*.outputXMode': 'set by the OutputXControl component, not a select in the node',

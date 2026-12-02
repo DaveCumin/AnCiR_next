@@ -58,6 +58,7 @@ import { PROCESS_SPECS, TP_SPECS } from './nodeCatalog.js';
 // Column-process and table-process demos share builders (Sequence x + y → node,
 // with a scatter + table, tidy baked layout) — same as the focused generators.
 import { buildProcessDemo, buildTPDemo, addDemoNote } from './nodeDemoBuilders.js';
+import { nonWearOutKeys } from '$lib/utils/nonwear.js';
 
 const OUT_DIR = join(process.cwd(), 'static', 'sessions', 'demos');
 
@@ -2495,8 +2496,124 @@ const LATE_WORKFLOWS = [
 			scatter.plot.legend.position = 'bottomright';
 			tablePlot('Paired and unpaired p-values', [paired.args.out.pvalue, unpaired.args.out.pvalue]);
 		}
+	},
+	{
+		id: 'nonwear-actigraphy',
+		summary: 'Remove the zeros of an unworn device before computing IS, IV and RA.',
+		name: 'Workflow: non-wear in actigraphy',
+		family: 'Workflows',
+		description:
+			'Fourteen days of 10-minute wrist activity in which the device was taken off three times: for 8 h on day 4, for 20 h from the afternoon of day 9, and overnight on day 12. An unworn device records zeros, which Nonparametric RA reads as deep rest: at night they lower L5 and inflate RA. Mark Non-wear sets every run of at least 60 min at or below 0 to missing (the 30 min quiet spells at night stay as data), and two Nonparametric RA nodes then run on the raw and the cleaned activity side by side, so the table shows how much the off-wrist zeros moved IS, IV, RA, M10 and L5. Mark Non-wear also gives a wear table per day and a method line for the Methods section. There is no agreed standard for non-wear (Tonon et al. 2026): report the rule and check that the results hold at two or three other settings. Synthetic data.',
+		showcases: ['MarkNonWear', 'NonparametricRA', 'scatterplot', 'tableplot'],
+		async build() {
+			await buildNonWearWorkflow();
+		}
 	}
 ];
+
+/**
+ * Non-wear in actigraphy (Mark Non-wear, 2026-12-02). Synthetic, seeded: 14 days of 10-minute
+ * activity counts, active 07:00 to 23:00 and quiet (but rarely zero) at night, with three
+ * off-wrist episodes of zeros (day 4, 10:00 to 18:00; day 9 13:00 to day 10 09:00; the night of
+ * day 12, 22:00 to 06:00) and a few short runs of zeros at night that a 60 min rule leaves as
+ * data. The values outside the episodes are drawn exactly as before the night episode was
+ * added (the generator draws every sample, then zeros the episodes).
+ */
+async function buildNonWearWorkflow() {
+	const rng = mulberry32(1202);
+	const M10 = 600000; // 10 minutes in ms
+	const DAYS = 14;
+	const N = DAYS * 144;
+	const T0 = Date.UTC(2025, 2, 3); // Monday 3 March 2025, midnight
+	const iso = (ms) => new Date(ms).toISOString();
+	// Day 4, 10:00 to 18:00; day 9, 13:00 to day 10, 09:00; and the night of day 12, 22:00
+	// to 06:00 on day 13 (taken off at bedtime, e.g. to charge): zeros all through the rest
+	// period, read as deep rest unless marked.
+	const offWrist = (i) =>
+		(i >= 3 * 144 + 60 && i < 3 * 144 + 108) ||
+		(i >= 8 * 144 + 78 && i < 9 * 144 + 54) ||
+		(i >= 11 * 144 + 132 && i < 12 * 144 + 36);
+	// Three 30 min quiet spells at night (zeros, but too short for the rule).
+	const quiet = (i) => [1 * 144 + 18, 5 * 144 + 24, 11 * 144 + 12].some((s) => i >= s && i < s + 3);
+	const activity = seq(N, (i) => {
+		const hour = (i % 144) / 6;
+		const awake = hour >= 7 && hour < 23;
+		const v = awake
+			? Math.max(0, 260 + 90 * Math.sin((2 * Math.PI * (hour - 9)) / 16) + normal(rng, 0, 60))
+			: Math.max(0, 10 + normal(rng, 0, 6));
+		if (offWrist(i) || quiet(i)) return 0;
+		return Math.round(v);
+	});
+	const timeId = mkCol(
+		'time',
+		seq(N, (i) => iso(T0 + i * M10)),
+		'time'
+	);
+	const actId = mkCol('number', activity, 'activity');
+
+	const tp = async (name, args, displayName) => {
+		const node = new TableProcess({ name, args }, null);
+		if (displayName) node.displayName = displayName;
+		pushObj(node);
+		await node.doProcess();
+		return node;
+	};
+	const nonwear = await tp('MarkNonWear', {
+		xIN: timeId,
+		yIN: [actId],
+		threshold: 0,
+		minRunMinutes: 60,
+		spikeMinutes: 0,
+		spikeWindowMinutes: 0,
+		preProcesses: [],
+		out: Object.fromEntries(nonWearOutKeys([actId]).map((k) => [k, -1]))
+	});
+	const cleanId = nonwear.args.out[`nwclean_${actId}`];
+	core.data.find((c) => c.id === cleanId).customName = 'activity without non-wear';
+
+	const npcra = async (yId, tag) => {
+		const node = await tp(
+			'NonparametricRA',
+			{
+				xIN: timeId,
+				yIN: [yId],
+				epochHours: 1,
+				period: 24,
+				mWindow: 10,
+				lWindow: 5,
+				fullDays: true,
+				out: { IS: -1, IV: -1, RA: -1, M10: -1, L5: -1 }
+			},
+			`Nonparametric RA: ${tag}`
+		);
+		for (const k of ['IS', 'IV', 'RA', 'M10', 'L5']) {
+			const c = core.data.find((cc) => cc.id === node.args.out[k]);
+			if (c) c.customName = `${k} (${tag})`;
+		}
+		return node;
+	};
+	const raw = await npcra(actId, 'raw');
+	const clean = await npcra(cleanId, 'non-wear removed');
+
+	scatterPlot(
+		'Activity as recorded and with non-wear removed',
+		[
+			{ x: timeId, y: actId, label: 'as recorded', kind: 'points', colour: RAW_COLOUR },
+			{ x: timeId, y: cleanId, label: 'non-wear removed', kind: 'points', colour: FIT_COLOUR }
+		],
+		{ x: 'Time', y: 'Activity (counts per 10 min)' }
+	);
+	tablePlot(
+		'IS, IV and RA: raw and with non-wear removed',
+		['IS', 'IV', 'RA', 'M10', 'L5'].flatMap((k) => [raw.args.out[k], clean.args.out[k]])
+	);
+	tablePlot(
+		'Wear per day',
+		['nwday', `nwdata_${actId}`, `nwworn_${actId}`, `nwoff_${actId}`, `nwpct_${actId}`].map(
+			(k) => nonwear.args.out[k]
+		)
+	);
+}
 
 /**
  * Colour by on a hysteresis loop (colour-by plan 2026-10-20, use case 1; phase 1c). Synthetic,

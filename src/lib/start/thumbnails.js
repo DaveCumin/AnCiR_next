@@ -101,6 +101,8 @@ function actogram(rng, variant = 'entrained') {
 					[8 + sep / 2, 6]
 				];
 			}
+			case 'nonwear': // a steady rhythm, with the watch taken off from 10:00 on day 4
+				return [[8, day === 3 ? 2 : 10]];
 			case 'tidal': // two bouts a day at 12.4 h, drifting against the 24 h grid
 				return [
 					[(day * 0.9) % 24, 5],
@@ -144,6 +146,11 @@ function actogram(rng, variant = 'entrained') {
 			for (const [start, len] of runsOf(active)) {
 				const x = half * 24 * hourW + start * hourW;
 				out += `<rect x="${r1(x)}" y="${r1(row * rowH + 0.8)}" width="${r1(len * hourW - hourW * 0.1)}" height="${r1(barH)}" fill="currentColor" opacity="0.75"/>`;
+			}
+			if (variant === 'nonwear' && day === 3) {
+				// The off-wrist hours: an empty dashed box where the band should be (set to missing).
+				const x = half * 24 * hourW + 10 * hourW;
+				out += `<rect x="${r1(x)}" y="${r1(row * rowH + 1.2)}" width="${r1(8 * hourW)}" height="${r1(barH - 0.8)}" fill="none" stroke="currentColor" stroke-width="0.6" stroke-dasharray="1.5 1.5" opacity="0.6"/>`;
 			}
 		}
 	}
@@ -486,6 +493,7 @@ const WORKFLOW_SHAPE = {
 	'workflow-stats-two-groups-counts': ['proportions'],
 	'workflow-stats-paired': ['paired'],
 	'workflow-join-data': ['join'],
+	'workflow-nonwear-actigraphy': ['actogram', 'nonwear'],
 	'workflow-stats-anscombe': ['quartet'],
 	'workflow-stats-simpson': ['simpson'],
 	'tp-crossing': ['crossing']

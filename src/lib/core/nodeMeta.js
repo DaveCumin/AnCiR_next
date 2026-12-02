@@ -195,6 +195,25 @@ const meta = new Map([
 		}
 	],
 	[
+		'MarkNonWear',
+		{
+			family: 'Filtering',
+			keywords: [
+				'non-wear',
+				'nonwear',
+				'wear time',
+				'valid day',
+				'off wrist',
+				'removed',
+				'actigraphy',
+				'missing'
+			], // search-only synonyms; never rendered
+			nodeIcon: 'node-nonwear',
+			description:
+				'Set long runs of zero (or low) activity, when the device was likely not worn, to missing, with a wear mask and hours worn per day.'
+		}
+	],
+	[
 		'RemoveTrend',
 		{
 			family: 'Filtering',

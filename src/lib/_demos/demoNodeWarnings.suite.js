@@ -78,6 +78,12 @@ const INTENDED = {
 		/^Cosinor: The F-test p-value for "Consolidated\d" assumes independent/,
 		/^GroupComparison: .*Normality check skipped because n = 6/,
 		/^GroupComparison: .*Group variances differ by more than 4×/
+	],
+	// Three off-wrist episodes (36 h of 14 days) are marked on purpose: the share passes the
+	// 10% check, and the cleaned series then has that many empty epochs, which is the point.
+	'demo-workflow-nonwear-actigraphy.json': [
+		/^MarkNonWear: activity: [\d.]+% of the data were marked as non-wear/,
+		/^NonparametricRA: "activity without non-wear": \d+% of the 1 h epochs have no data/
 	]
 };
 

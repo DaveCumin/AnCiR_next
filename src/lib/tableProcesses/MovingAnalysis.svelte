@@ -33,6 +33,8 @@
 	} from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
+	import { NEW_ROLLING_DAY_ARGS } from '$lib/utils/npcraDays.js';
+	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
 	// MovingAnalysis.test.js imports getStatKeys from this component, and it is also used
 	// locally below. `export { <imported binding> }` is a re-export and assigns nothing; the
 	// rule misreads it inside a Svelte module script (the same code lints clean in a .js file).
@@ -61,6 +63,13 @@
 		// sample, as nparACT's fulldays = TRUE (utils/npcra.js, FULL DAYS). OFF for a saved
 		// session; a NEW node starts with it ON (newNodeArgs below). Decision 2026-11-01.
 		['npcraFullDays', { val: false }],
+		// Day start and valid-day rule per window (utils/npcraDays.js): first sample and no rule
+		// for a saved session (results as before); a NEW node starts its days and windows at
+		// midnight, 16 h per day, at least 1 valid day per window (newNodeArgs). Review 2026-12-02.
+		['npcraDayStart', { val: 'first' }],
+		['npcraDayStartTime', { val: '00:00' }],
+		['npcraMinValidHours', { val: 0 }],
+		['npcraMinValidDays', { val: 0 }],
 		// trend-fit params (used when analysis === 'trend')
 		// 'linear' | 'polynomial' | 'logarithmic' | 'exponential'
 		['trendModel', { val: 'linear' }],
@@ -135,7 +144,8 @@
 		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
 		newNodeArgs: withNewPhaseReference((explicit) => ({
 			...newBinSizeArgs(explicit),
-			npcraFullDays: true
+			npcraFullDays: true,
+			...NEW_ROLLING_DAY_ARGS
 		})),
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		nodeSpec: {
@@ -189,9 +199,21 @@
 		if (validX.length < 3) return [empty, false];
 		const { min: xMin } = arrayMinMax(validX);
 		if (xMin == null) return [empty, false];
+		// Rolling NPCRA days that start on the clock (or a value of x): the windows start on the
+		// first day boundary at or after the first sample (utils/npcraDays.js).
+		const npcraPeriod = Number(argsIN.npcraPeriod) > 0 ? Number(argsIN.npcraPeriod) : 24;
+		const dayStart =
+			argsIN.analysis === 'npcra'
+				? resolveNodeDayStart(argsIN.npcraDayStart, argsIN.npcraDayStartTime, tCol, npcraPeriod)
+				: null;
+		const dayOrigin = dayStart?.origin ?? null;
+		const firstStart =
+			dayOrigin == null
+				? null
+				: dayOrigin + Math.ceil((xMin - dayOrigin) / npcraPeriod - 1e-9) * npcraPeriod;
 		// Every complete window over the sampled span (last sample + one sampling step), see
 		// movingWindowStarts: judging on the last sample time dropped the last full window.
-		const starts = movingWindowStarts(validX, windowSize, stepSize);
+		const starts = movingWindowStarts(validX, windowSize, stepSize, firstStart);
 		if (starts.length === 0) return [empty, false];
 
 		const binLabel = argsIN.binLabel ?? 'center';
@@ -229,7 +251,7 @@
 			windowSize,
 			statKeys,
 			args: argsIN,
-			phase: { recordStart: xMin, ref: phaseRef, windowOffsetHours }
+			phase: { recordStart: xMin, ref: phaseRef, windowOffsetHours, dayOrigin }
 		};
 		const perY = shouldUseWorkers({ work: starts.length * yEntries.length })
 			? await runComputeTask('movingAnalysis.compute', maParams)
@@ -250,7 +272,9 @@
 			const label = yEntries.length > 1 ? displayNameById(yEntries[i].yId, `y${i + 1}`) : '';
 			warnings.push(
 				...windowSkipMessages(perY[i]?.__skips, label, {
-					polyDegree: argsIN.trendPolyDegree
+					polyDegree: argsIN.trendPolyDegree,
+					npcraMinValidHours: argsIN.npcraMinValidHours,
+					npcraMinValidDays: argsIN.npcraMinValidDays
 				})
 			);
 			// Double-logistic windows with shallow edges or a weak rhythm (decision
@@ -281,6 +305,8 @@
 		if (argsIN.analysis === 'npcra') {
 			const finer = epochFinerWarning(argsIN.npcraEpochHours ?? 1, samplingStep(validX));
 			if (finer) warnings.push(finer);
+			if (dayStart?.warning) warnings.push(dayStart.warning);
+			if (dayStart?.dstNote) warnings.push(dayStart.dstNote);
 		}
 
 		// Apply pre-processes to each stat array before writing
@@ -318,7 +344,10 @@
 			}
 		}
 
-		return [{ bins, y_results, statKeys, originTime_ms, warnings }, anyValid];
+		return [
+			{ bins, y_results, statKeys, originTime_ms, warnings, dayStartLabel: dayStart?.label },
+			anyValid
+		];
 	}
 </script>
 
@@ -339,6 +368,9 @@
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
 	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
+	import NpcraDaySettings from '$lib/components/inputs/NpcraDaySettings.svelte';
+	import NpcraDaysReport from '$lib/components/reusables/NpcraDaysReport.svelte';
+	import { npcraMethodLine } from '$lib/utils/npcraDays.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 
@@ -354,6 +386,18 @@
 	// Initialise summary-statistics args for sessions saved before the summary
 	// analysis option existed. `=== undefined` (not falsy) so a saved 0 survives.
 	if (p.args.summaryPercentile === undefined) p.args.summaryPercentile = 50;
+	// Stored explicitly: a session saved before the rolling NPCRA day start and valid-day rule
+	// keeps days from each window's first sample and every day (utils/npcraDays.js).
+	// The NPCRA settings themselves: a node saved before it ever showed NPCRA has none, and the
+	// panel's fields showed empty although the compute used these same defaults.
+	if (p.args.npcraEpochHours === undefined) p.args.npcraEpochHours = 1;
+	if (p.args.npcraPeriod === undefined) p.args.npcraPeriod = 24;
+	if (p.args.npcraMWindow === undefined) p.args.npcraMWindow = 10;
+	if (p.args.npcraLWindow === undefined) p.args.npcraLWindow = 5;
+	if (p.args.npcraDayStart === undefined) p.args.npcraDayStart = 'first';
+	if (p.args.npcraDayStartTime === undefined) p.args.npcraDayStartTime = '00:00';
+	if (p.args.npcraMinValidHours === undefined) p.args.npcraMinValidHours = 0;
+	if (p.args.npcraMinValidDays === undefined) p.args.npcraMinValidDays = 0;
 
 	let result = $state();
 	let mounted = $state(false);
@@ -455,6 +499,17 @@
 			p.args.npcraPeriod +
 			'|' +
 			(p.args.npcraFullDays === true) +
+			'|' +
+			p.args.npcraDayStart +
+			'@' +
+			p.args.npcraDayStartTime +
+			(p.args.npcraDayStart && p.args.npcraDayStart !== 'first'
+				? '@' + clockCacheKey(xIN_col)
+				: '') +
+			'|' +
+			p.args.npcraMinValidHours +
+			'|' +
+			p.args.npcraMinValidDays +
 			'|' +
 			p.args.pgAlpha +
 			'|' +
@@ -886,12 +941,20 @@
 		<div class="control-input-horizontal">
 			<label
 				class="control-input-checkbox"
-				title="Cut each window to whole periods from its first sample, as nparACT does"
+				title="Cut each window to whole periods (from the day start), as nparACT does"
 			>
 				<input type="checkbox" bind:checked={p.args.npcraFullDays} />
 				<span class="ci-label">Full days only</span>
 			</label>
 		</div>
+		<NpcraDaySettings
+			bind:dayStart={p.args.npcraDayStart}
+			bind:dayStartTime={p.args.npcraDayStartTime}
+			bind:minValidHours={p.args.npcraMinValidHours}
+			bind:minValidDays={p.args.npcraMinValidDays}
+			{xIsTime}
+			rolling
+		/>
 	{:else if p.args.analysis === 'fft'}
 		<div class="control-input-horizontal">
 			<ControlInput label={`Frequency step (${perXUnit}; 0 = auto)`}>
@@ -1017,6 +1080,25 @@
 		</div>
 	{/if}
 </div>
+
+{#if p.args.analysis === 'npcra' && p.args.valid && result?.bins?.length && !calculating}
+	<NpcraDaysReport
+		methodLine={npcraMethodLine({
+			kind: 'rolling',
+			epochHours: p.args.npcraEpochHours ?? 1,
+			period: p.args.npcraPeriod ?? 24,
+			mWindow: p.args.npcraMWindow ?? 10,
+			lWindow: p.args.npcraLWindow ?? 5,
+			fullDays: p.args.npcraFullDays === true,
+			dayStartLabel: result.dayStartLabel,
+			minValidHours: Number(p.args.npcraMinValidHours) || 0,
+			minValidDays: Number(p.args.npcraMinValidDays) || 0,
+			windowSize: p.args.windowSize,
+			stepSize: p.args.stepSize,
+			version: appConsts.version
+		})}
+	/>
+{/if}
 
 <!-- Output / Preview -->
 <details open>

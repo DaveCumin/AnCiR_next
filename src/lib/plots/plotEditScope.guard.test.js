@@ -90,7 +90,9 @@ describe('2. a control part moved to <body> names its anchor', () => {
 		'lib/components/plotbits/PlotTooltip.svelte': 'a tooltip: display only',
 		'lib/components/workflow/NodeNoteButton.svelte': "a canvas node's note, not a plot setting",
 		'lib/tableProcesses/FormulaColumn.svelte': "an analysis node's menu, not a plot control",
-		'lib/tableProcesses/BlankColumn.svelte': "an analysis node's menu, not a plot control"
+		'lib/tableProcesses/BlankColumn.svelte': "an analysis node's menu, not a plot control",
+		'lib/components/reusables/NpcraDaysReport.svelte':
+			'a hidden textarea for the Copy fallback, removed at once; not a plot control'
 	};
 	const portals = ALL.filter((f) => PORTAL.test(read(f))).map(rel);
 

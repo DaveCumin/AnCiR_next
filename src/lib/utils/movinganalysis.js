@@ -39,12 +39,17 @@ import { samplingStep } from './samplingInterval.js';
  * xMin + i * stepSize, not a running sum, so they do not accumulate rounding.
  * Mirrored in tools/ancir_runtime.py and tools/ancir_runtime.R (moving_window_starts).
  *
+ * With `startAt` (the rolling NPCRA's first day start at or after the first sample, when days
+ * start on the clock) the windows are startAt + i * stepSize instead, so each window begins on
+ * a day boundary; the same end rule applies.
+ *
  * @param {number[]} validX  the valid x values (numbers, any order)
  * @param {number} windowSize
  * @param {number} stepSize
+ * @param {number|null} [startAt]
  * @returns {number[]}
  */
-export function movingWindowStarts(validX, windowSize, stepSize) {
+export function movingWindowStarts(validX, windowSize, stepSize, startAt = null) {
 	if (!(windowSize > 0) || !(stepSize > 0)) return [];
 	let xMin = Infinity;
 	let xMax = -Infinity;
@@ -63,8 +68,9 @@ export function movingWindowStarts(validX, windowSize, stepSize) {
 	// sample a full window does. 1% of a step dropped the last full window of rounded data.
 	const tol = 0.5 * step + 1e-9 * Math.max(1, Math.abs(spanEnd));
 	const starts = [];
+	const first = Number.isFinite(startAt) ? startAt : xMin;
 	for (let i = 0; ; i++) {
-		const s = xMin + i * stepSize;
+		const s = first + i * stepSize;
 		if (s + windowSize > spanEnd + tol) break;
 		starts.push(s);
 	}
@@ -216,24 +222,38 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 		// computeNPCRA resamples onto its own epoch grid internally, so it only
 		// needs the window's raw (t, y). A 7-day window at 5-minute resolution is
 		// ~2000 samples, which it bins down before doing any work.
+		// Days in the window start on the record's day boundaries (phase.dayOrigin, null = the
+		// window's first sample), and the valid-day rule applies inside each window: a window
+		// with too few valid days is blank (`__refused`, tallied by computeMovingWindows).
 		const r = computeNPCRA(tt, yy, {
 			epochHours: args.npcraEpochHours ?? 1,
 			period: args.npcraPeriod ?? 24,
 			mWindow: args.npcraMWindow ?? 10,
 			lWindow: args.npcraLWindow ?? 5,
-			fullDays: args.npcraFullDays === true
+			fullDays: args.npcraFullDays === true,
+			dayOrigin: phase?.dayOrigin ?? null,
+			minValidHours: Number(args.npcraMinValidHours) || 0,
+			minValidDays: Number(args.npcraMinValidDays) || 0
 		});
 		if (!r) return stats;
+		if (r.refused) {
+			stats.__refused = true;
+			return stats;
+		}
 		stats.IS = r.IS;
 		stats.IV = r.IV;
 		stats.RA = r.RA;
 		stats.L5 = r.L5;
 		stats.M10 = r.M10;
-		// computeNPCRA measures the onset from the WINDOW's first sample (r.t0), which moved
-		// with every window start (a stable 08:00 onset read [8, 20, 8, 2, 8]). Re-origin on
-		// the record start and fold onto the NPCRA period.
+		// computeNPCRA measures the onset from the WINDOW's first sample (r.phaseOrigin: r.t0, or
+		// a day start), which moved with every window start (a stable 08:00 onset read
+		// [8, 20, 8, 2, 8]). Re-origin on the record start and fold onto the NPCRA period.
 		const P = args.npcraPeriod ?? 24;
-		stats.M10onset = applyPhaseReference(wrapToPeriod(r.M10onset + r.t0 - recordStart, P), ref, P);
+		stats.M10onset = applyPhaseReference(
+			wrapToPeriod(r.M10onset + r.phaseOrigin - recordStart, P),
+			ref,
+			P
+		);
 		return stats;
 	}
 
@@ -470,7 +490,8 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 			logDomain: 0,
 			expDomain: 0,
 			polyDegree: 0,
-			fftGap: 0
+			fftGap: 0,
+			fewValidDays: 0
 		};
 		for (let w = 0; w < starts.length; w++) {
 			const wStart = starts[w];
@@ -520,6 +541,7 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 				? { ...phase, ref: { ...phase.ref, offsetHours: own } }
 				: phase;
 			const s = computeStatsForWindow(tt, yy, args, wPhase, wStart + windowSize / 2);
+			if (s.__refused) skips.fewValidDays++;
 			for (const k of statKeys) {
 				if (Number.isFinite(s[k])) perStat[k][w] = s[k];
 			}
@@ -537,7 +559,7 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
  *
  * @param {?{total:number, fewPoints:number, logDomain:number, expDomain:number, polyDegree:number}} skips
  * @param {string} seriesLabel the y column's name, for multi-series nodes
- * @param {{polyDegree?:number}} [opts]
+ * @param {{polyDegree?:number, npcraMinValidHours?:number, npcraMinValidDays?:number}} [opts]
  */
 export function windowSkipMessages(skips, seriesLabel = '', opts = {}) {
 	if (!skips) return [];
@@ -576,6 +598,18 @@ export function windowSkipMessages(skips, seriesLabel = '', opts = {}) {
 				`and these windows have a run of more than ${FFT_GAP_RULE.maxGapSamples} missing samples or more ` +
 				`than ${FFT_GAP_RULE.maxMissingFraction * 100}% missing, which the FFT will not interpolate. ` +
 				`Skipped windows are blank in the output columns. Use the periodogram (Lomb-Scargle handles gaps), or bin the data to a coarser interval.`
+		);
+	}
+	if (skips.fewValidDays > 0) {
+		const h = Number(opts.npcraMinValidHours) || 0;
+		const d = Math.floor(Number(opts.npcraMinValidDays) || 0);
+		const rule =
+			d > 0
+				? `fewer than ${d} ${d === 1 ? 'day' : 'days'}${h > 0 ? ` with at least ${+h.toFixed(2)} h of data` : ''}`
+				: `no day with at least ${+h.toFixed(2)} h of data`;
+		out.push(
+			`${ofTotal(skips.fewValidDays)} ${wasWere(skips.fewValidDays)} left blank: ${rule} (the valid-day rule). ` +
+				`Lower "Blank windows below this many valid days" or "Min valid hours per day", or widen the window.`
 		);
 	}
 	if (skips.fewPoints > 0) {

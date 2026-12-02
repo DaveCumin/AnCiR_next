@@ -63,10 +63,15 @@
 		noiseless, infinite-record limit and is a <strong>floor, not a target</strong>: to estimate
 		amplitude and phase reliably from a real, noisy, finite record, aim for at least 8–12 samples
 		per cycle. Equally important, components <em>faster</em> than half the sampling rate do not
-		vanish. They <strong>alias</strong> into lower frequencies and can masquerade as circadian signal,
-		so sample fast enough to cover the ultradian components too, or filter before down-sampling. For circadian
-		rhythms, 1–4 hourly sampling is standard for hormone assays; wearables typically sample at 30-second
-		to 1-minute resolution.
+		vanish. They <strong>alias</strong> into lower frequencies and can masquerade as circadian
+		signal, so sample fast enough to cover the ultradian components too, or filter before
+		down-sampling. For circadian rhythms, 1–4 hourly sampling is standard for hormone assays. A
+		wearable accelerometer samples much faster (typically 10 to 100 Hz) and summarises the signal
+		into one activity value per
+		<strong>epoch</strong> (for example 30 s or 60 s); the sampling frequency and the epoch length
+		are two different settings, and both should be reported (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, pp. 5-6).
 	</p>
 
 	<NyquistAnim height="600px" />
@@ -96,6 +101,18 @@
 		<strong>AWD</strong> actigraphy files. The minimum requirement is a timestamp column and one or more
 		data columns. Timestamps can be provided as absolute datetime, elapsed time in hours/minutes, or Zeitgeber
 		Time (ZT) / Circadian Time (CT).
+	</p>
+	<p>
+		AnCiR works on activity values that are already one per epoch; it does not read raw acceleration
+		files. Turning raw acceleration into epoch values involves two separate choices:
+		<strong>preprocessing</strong> (calibration, combining the three axes, removing gravity) and the
+		<strong>activity metric</strong> computed on each epoch (for example counts, zero-crossing, ENMO
+		or MAD). Different metrics give different values from the same recording, so report both
+		choices, and the software and version that made them (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, pp. 4-6). Open tools such as GGIR<sup class="cite"><a href="#ref-69">[69]</a></sup> and
+		pyActigraphy<sup class="cite"><a href="#ref-70">[70]</a></sup> do this step; see the recipe
+		<a href="#recipes">Import GGIR or pyActigraphy output into AnCiR</a>.
 	</p>
 
 	<AnCiRBox title="Importing Data into AnCiR">

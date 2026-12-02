@@ -117,7 +117,8 @@ def _build_cols(js):
         id_map[ref] = cid
         raw_data[cid] = list(spec["values"])
         cols[cid] = rt.Column(id=cid, name=spec.get("name", ref),
-                              type=spec.get("type", "number"), data=cid, raw_data=raw_data)
+                              type=spec.get("type", "number"), data=cid, raw_data=raw_data,
+                              time_zone=spec.get("timeZone"))
     return raw_data, cols, id_map, next_id
 
 

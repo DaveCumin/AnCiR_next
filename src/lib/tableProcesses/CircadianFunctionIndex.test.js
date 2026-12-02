@@ -158,7 +158,14 @@ describe('CircadianFunctionIndex: full days only', () => {
 
 	it('defaults OFF (saved sessions), ON for a new node (newNodeArgs)', async () => {
 		expect(definition.defaults.get('fullDays')?.val).toBe(false);
-		expect(definition.newNodeArgs).toEqual({ fullDays: true });
+		// ... and, since 2026-12-02, days from midnight with the valid-day rule (npcraDays.js).
+		expect(definition.newNodeArgs).toEqual({
+			fullDays: true,
+			dayStart: 'midnight',
+			dayStartTime: '00:00',
+			minValidHours: 16,
+			minValidDays: 7
+		});
 		const { buildTableProcessDefaults } = await import('$lib/core/tpDefaults.js');
 		expect(buildTableProcessDefaults({ defaults: definition.defaults, definition }).fullDays).toBe(
 			true
@@ -206,5 +213,58 @@ describe('CircadianFunctionIndex: full days only', () => {
 		);
 		const off = evaluateCFI({ xIN: 1, yIN: [2], fullDays: false });
 		expect(off.warnings.some((w) => w.startsWith('Full days only'))).toBe(false);
+	});
+});
+
+describe('CircadianFunctionIndex: day start and valid-day rule (review 2026-12-02)', () => {
+	function gappy() {
+		const t = Array.from({ length: 192 }, (_, i) => 6 + i);
+		const y = t.map((x) => {
+			if (x >= 50 && x < 66) return null;
+			const h = x % 24;
+			return h >= 8 && h < 20 ? 100 + (x % 7) : 10 + (x % 3);
+		});
+		return { t, y };
+	}
+	it('saved sessions: absent day args = first sample and every day', () => {
+		const { t, y } = gappy();
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => y };
+		const absent = evaluateCFI({ xIN: 1, yIN: [2], fullDays: true }).perY[2];
+		const stored = evaluateCFI({
+			xIN: 1,
+			yIN: [2],
+			fullDays: true,
+			dayStart: 'first',
+			minValidHours: 0,
+			minValidDays: 0
+		}).perY[2];
+		expect(stored.CFI).toBe(absent.CFI);
+		expect(stored.days.every((d) => d.status !== 'hours')).toBe(true);
+	});
+	it('a new node leaves out the 8 h day: 6 kept days warn, 1 kept day is refused', () => {
+		const { t, y } = gappy();
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => y };
+		const { fullDays, ...day } = definition.newNodeArgs;
+		const r = evaluateCFI({ xIN: 1, yIN: [2], fullDays, ...day });
+		expect(r.perY[2].refused).toBe(false);
+		expect(r.perY[2].CFI).toBeGreaterThan(0.5);
+		expect(r.perY[2].days.filter((d) => d.status === 'kept')).toHaveLength(6);
+		expect(
+			r.warnings.some((w) =>
+				w.includes('6 valid days with at least 16 h of data, fewer than the 7 recommended')
+			)
+		).toBe(true);
+		const ok = evaluateCFI({ xIN: 1, yIN: [2], fullDays, ...day, minValidDays: 5 });
+		expect(ok.perY[2].CFI).toBe(r.perY[2].CFI);
+		expect(ok.warnings.some((w) => w.includes('recommended'))).toBe(false);
+		// One whole day (x 24 to 48 between two partial days): refused, blank.
+		mockColumns[1] = { type: 'number', getData: () => t.slice(0, 50) };
+		mockColumns[2] = { getData: () => y.slice(0, 50) };
+		const one = evaluateCFI({ xIN: 1, yIN: [2], fullDays, ...day });
+		expect(one.perY[2].refused).toBe(true);
+		expect(Number.isNaN(one.perY[2].CFI)).toBe(true);
+		expect(one.warnings.some((w) => w.includes('At least 2 are needed'))).toBe(true);
 	});
 });

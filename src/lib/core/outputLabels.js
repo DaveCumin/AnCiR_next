@@ -392,6 +392,17 @@ export const NODE_OUTPUT_LABELS = {
 		]
 	},
 	FDRCorrection: { keys: { padj: 'Adjusted p-value', reject: 'Rejected (1 = yes)' } },
+	MarkNonWear: {
+		keys: { nwday: 'Day' },
+		perInput: [
+			{ prefix: 'nwclean_', label: 'Without non-wear', autoPrefixes: ['clean_'] },
+			{ prefix: 'nwwear_', label: 'Worn (1) or non-wear (0)', autoPrefixes: ['wear_'] },
+			{ prefix: 'nwdata_', label: 'Hours of data per day', autoPrefixes: ['dayhours_'] },
+			{ prefix: 'nwworn_', label: 'Hours worn per day', autoPrefixes: ['dayworn_'] },
+			{ prefix: 'nwoff_', label: 'Hours of non-wear per day', autoPrefixes: ['daynonwear_'] },
+			{ prefix: 'nwpct_', label: 'Percent worn per day', autoPrefixes: ['daypctworn_'] }
+		]
+	},
 	FitFunction: {
 		keys: {
 			fitx: fit('Fit'),

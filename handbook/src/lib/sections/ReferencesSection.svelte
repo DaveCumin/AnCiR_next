@@ -411,6 +411,35 @@
 			<a href="https://doi.org/10.3847/1538-4365/aab766">https://doi.org/10.3847/1538-4365/aab766</a
 			>
 		</li>
+		<li id="ref-68">
+			Tonon AC, Nexha A, d'Eon J, Pilz LK, Blier P, Bock NA, et al. Standardization of actigraphy
+			processing for research platforms. <em>Chronobiol Int.</em> 2026 (published online 5 November
+			2026). Supplementary File 1 is a fillable standard operating procedure (SOP) template.
+			<a href="https://doi.org/10.1080/07420528.2026.2753649"
+				>https://doi.org/10.1080/07420528.2026.2753649</a
+			>
+		</li>
+		<li id="ref-69">
+			Migueles JH, Rowlands AV, Huber F, Sabia S, van Hees VT. GGIR: a research community-driven
+			open source R package for generating physical activity and sleep outcomes from multi-day raw
+			accelerometer data. <em>J Meas Phys Behav.</em> 2019;2(3):188&ndash;196.
+			<a href="https://doi.org/10.1123/jmpb.2018-0063">https://doi.org/10.1123/jmpb.2018-0063</a>
+		</li>
+		<li id="ref-70">
+			Hammad G, Reyt M, Beliy N, Baillet M, Deantoni M, Lesoinne A, et al. pyActigraphy: open-source
+			python package for actigraphy data visualization and analysis. <em>PLoS Comput Biol.</em>
+			2021;17(10):e1009514.
+			<a href="https://doi.org/10.1371/journal.pcbi.1009514"
+				>https://doi.org/10.1371/journal.pcbi.1009514</a
+			>
+		</li>
+		<li id="ref-71">
+			Choi L, Liu Z, Matthews CE, Buchowski MS. Validation of accelerometer wear and nonwear time
+			classification algorithm. <em>Med Sci Sports Exerc.</em> 2011;43(2):357&ndash;364.
+			<a href="https://doi.org/10.1249/MSS.0b013e3181ed61a3"
+				>https://doi.org/10.1249/MSS.0b013e3181ed61a3</a
+			>
+		</li>
 	</ol>
 </ChapterSection>
 

@@ -98,6 +98,8 @@ const CONCEPT = {
 	mesor_ciLow: /confidence interval|95%/,
 	mesor_ciHigh: /confidence interval|95%/,
 	k: /individuals/,
+	// Mark Non-wear: the shared day column of its per-day wear table.
+	nwday: /calendar day|per day/,
 	df1: /degrees of freedom|\bdf\b/,
 	df2: /degrees of freedom|\bdf\b/,
 	r2: /R²|R\^2|r-?squared|variance/,

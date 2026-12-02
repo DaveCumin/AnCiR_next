@@ -541,6 +541,35 @@ export async function buildTPDemo(spec, entry, display) {
 			events.label = 'crossing';
 		}
 		tablePlot(`${display} result`, [...ids, ...outIds]);
+	} else if (spec.name === 'MarkNonWear') {
+		// The activity as recorded and with non-wear removed, on one clock axis (the removed
+		// stretch shows as raw points with nothing over them), and the per-day wear table.
+		const [t, y] = ids;
+		const out = tp.args.out;
+		// The catalog names its inputs (time, activity); the generic "<node> input n" names
+		// would otherwise run into every output label ("Hours worn per day: Mark Non-wear input 2").
+		spec.inputs.forEach((inp, i) => {
+			const c = core.data.find((cc) => cc.id === ids[i]);
+			if (c && inp.name) c.customName = inp.name;
+		});
+		const series = [{ x: t, y, label: 'as recorded', kind: 'points', colour: RAW_COLOUR }];
+		if (out[`nwclean_${y}`] >= 0) {
+			series.push({
+				x: t,
+				y: out[`nwclean_${y}`],
+				label: 'without non-wear',
+				kind: 'points',
+				colour: OUT_COLOUR
+			});
+		}
+		scatterPlot(`${display}: activity as recorded and without non-wear`, series, {
+			x: 'time',
+			y: 'activity'
+		});
+		const dayIds = ['nwday', `nwdata_${y}`, `nwworn_${y}`, `nwoff_${y}`, `nwpct_${y}`]
+			.map((k) => out[k])
+			.filter((v) => typeof v === 'number' && v >= 0);
+		tablePlot(`${display}: wear per day`, dayIds);
 	} else {
 		tablePlot(`${display} result`, [...ids, ...outIds]);
 	}

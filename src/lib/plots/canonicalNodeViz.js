@@ -124,6 +124,29 @@ function tpViz(tp) {
 		return tableFallback(tp, yINs);
 	}
 
+	// MarkNonWear: each activity series against its own time, as recorded and with non-wear
+	// removed, so the removed stretches show as raw points with no cleaned point over them.
+	if (tp.name === 'MarkNonWear') {
+		const series = [];
+		for (const yId of yINs) {
+			if (!isRef(yId) || !isRef(xRaw)) continue;
+			series.push({ x: xRaw, y: yId, label: colName(yId), kind: 'points', colour: RAW_COLOUR });
+			const clean = out['nwclean_' + yId];
+			if (isRef(clean)) {
+				series.push({
+					x: xRaw,
+					y: clean,
+					label: `${colName(yId)} without non-wear`,
+					kind: 'points',
+					colour: OUT_COLOUR
+				});
+			}
+		}
+		if (series.length)
+			return { type: 'scatterplot', title: `${nodeTitle(tp)}: raw and cleaned`, series };
+		return tableFallback(tp, yINs);
+	}
+
 	// GroupComparison: category x + value y → boxplot with pairwise sig bars.
 	// Paired design: the two matched columns against each other, one point per subject (the
 	// second column on y, the first on x). Not the boxplot: it would hide the pairing, and its

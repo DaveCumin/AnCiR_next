@@ -593,7 +593,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			npcrax: (ctx) =>
 				`Centre of each epoch of the average day, ${isClock(ctx) ? 'as clock time of day, in hours' : 'in hours after the first sample'}. Taken from the first y column.`,
 			'npcray_*':
-				'The average day: the mean of each epoch across days, in y units. Blank for an empty epoch.',
+				'The average day: the mean of each epoch across the kept days, in y units. Blank for an empty epoch, or all blank with fewer than 2 valid days.',
 			IS: perY(STAT_DESCRIPTIONS.IS),
 			IV: perY(STAT_DESCRIPTIONS.IV),
 			RA: perY(STAT_DESCRIPTIONS.RA),
@@ -609,7 +609,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			yIN: 'Number columns (usually activity), one or more.'
 		},
 		outputs: {
-			CFI: perY(STAT_DESCRIPTIONS.CFI),
+			CFI: perY(`${STAT_DESCRIPTIONS.CFI} Blank with fewer than 2 valid days.`),
 			IS: perY(`${STAT_DESCRIPTIONS.IS} Not clamped.`),
 			IV: perY(`${STAT_DESCRIPTIONS.IV} Not clamped.`),
 			RA: perY(`${STAT_DESCRIPTIONS.RA} Not clamped.`)
@@ -846,6 +846,26 @@ export const NODE_PORT_DESCRIPTIONS = {
 			crossing:
 				'Where each crossing fired (the rule held for the persistence time): the x value, a time when x is time, or the row number (from 0) without x.',
 			count: 'Number of crossings, one value for the node.'
+		}
+	},
+	MarkNonWear: {
+		inputs: {
+			xIN: 'Time column, or numbers read as hours. Its median sampling interval is the epoch for the rule. Days are 24 h from the day start, as in Nonparametric RA. Required.',
+			yIN: 'Activity columns, one or more, each the same length as the time column. Each is checked on its own.'
+		},
+		outputs: {
+			nwday:
+				'When each per-day row starts: local midnight by default, or the x value on a number x (0, 24, 48). Days are 24 h, as in Nonparametric RA. Every day is listed.',
+			'nwclean_*':
+				'The activity with non-wear set to blank, one row per input row. Every other value is unchanged; existing blanks stay blank and nothing is filled in.',
+			'nwwear_*':
+				'1 where the device counts as worn, 0 where the row is non-wear, blank where there is no value (or no time), one row per input row.',
+			'nwdata_*':
+				'Hours with a value on each day (samples times the epoch). Below 24 on the first and last day of a record that starts or ends mid-day.',
+			'nwworn_*': 'Hours counted as worn on each day.',
+			'nwoff_*': 'Hours marked as non-wear on each day.',
+			'nwpct_*':
+				'Hours worn as a percent of the hours with data on each day. Blank for a day with no data.'
 		}
 	},
 

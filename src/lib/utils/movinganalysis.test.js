@@ -291,7 +291,8 @@ describe('computeMovingWindows — __skips accounting', () => {
 			logDomain: 1,
 			expDomain: 0,
 			polyDegree: 0,
-			fftGap: 0
+			fftGap: 0,
+			fewValidDays: 0
 		});
 		expect(Number.isNaN(out.a[0])).toBe(true); // skipped window stays blank
 		expect(Number.isFinite(out.a[1])).toBe(true); // clean window still fits
@@ -330,7 +331,8 @@ describe('computeMovingWindows — __skips accounting', () => {
 			logDomain: 0,
 			expDomain: 0,
 			polyDegree: 0,
-			fftGap: 0
+			fftGap: 0,
+			fewValidDays: 0
 		});
 		expect(getStatKeys(args)).not.toContain('__skips');
 	});

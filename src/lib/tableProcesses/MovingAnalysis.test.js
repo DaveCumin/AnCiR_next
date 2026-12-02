@@ -62,7 +62,7 @@ vi.mock('$lib/utils/cosinor.js', async (importOriginal) => ({
 	}))
 }));
 
-import { movinganalysis, getStatKeys } from './MovingAnalysis.svelte';
+import { movinganalysis, getStatKeys, definition } from './MovingAnalysis.svelte';
 
 beforeEach(() => {
 	Object.keys(mockColumns).forEach((k) => delete mockColumns[k]);
@@ -593,5 +593,62 @@ describe('movinganalysis', async () => {
 			});
 			expect(result.warnings).toEqual([]);
 		});
+	});
+});
+
+describe('MovingAnalysis rolling NPCRA: day start and valid-day rule (review 2026-12-02)', () => {
+	// 10 days hourly on a number x from 6 h; the day x 96 to 120 holds 8 h of data.
+	function record() {
+		const t = Array.from({ length: 240 }, (_, i) => 6 + i);
+		const y = t.map((x) => {
+			if (x >= 100 && x < 116) return null;
+			const h = x % 24;
+			return h >= 8 && h < 20 ? 100 + (x % 7) : 10 + (x % 3);
+		});
+		return { t, y };
+	}
+	const npcraArgs = {
+		xIN: 1,
+		yIN: [2],
+		windowSize: 72,
+		stepSize: 24,
+		binLabel: 'start',
+		analysis: 'npcra',
+		npcraEpochHours: 1,
+		npcraPeriod: 24,
+		npcraMWindow: 10,
+		npcraLWindow: 5,
+		npcraFullDays: true,
+		out: { movex: -1 }
+	};
+
+	it('saved sessions (no day args) keep windows from the first sample', async () => {
+		const { t, y } = record();
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => y };
+		const [result] = await movinganalysis({ ...npcraArgs });
+		expect(result.bins[0]).toBe(6);
+		expect(result.dayStartLabel).toBe('days start at the first sample');
+	});
+
+	it('days at x = 0 h: windows start on the first boundary, and windows with a short day blank', async () => {
+		const { t, y } = record();
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => y };
+		const [result] = await movinganalysis({
+			...npcraArgs,
+			...definition.newNodeArgs({}),
+			npcraMinValidDays: 3
+		});
+		// First boundary at or after x = 6 is x = 24; windows [24, 96), [48, 120), ...
+		expect(result.bins.slice(0, 3)).toEqual([24, 48, 72]);
+		const IS = result.y_results[2].IS;
+		// Windows holding x 96 to 120 (8 h): [48,120), [72,144), [96,168) are blank.
+		expect(Number.isFinite(IS[0])).toBe(true);
+		expect(IS.slice(1, 4).every(Number.isNaN)).toBe(true);
+		expect(Number.isFinite(IS[4])).toBe(true);
+		expect(result.warnings).toContain(
+			'3 of 7 windows were left blank: fewer than 3 days with at least 16 h of data (the valid-day rule). Lower "Blank windows below this many valid days" or "Min valid hours per day", or widen the window.'
+		);
 	});
 });

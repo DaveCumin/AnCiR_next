@@ -110,6 +110,7 @@ export const R_IMPLEMENTED = [
 	'joindata',
 	'logisticregression',
 	'longtowide',
+	'marknonwear',
 	'movinganalysis',
 	'nonparametricra',
 	'normalitytest',

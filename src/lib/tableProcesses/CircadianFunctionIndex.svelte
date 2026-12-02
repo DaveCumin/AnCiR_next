@@ -14,6 +14,13 @@
 	// folds them with circadianFunctionIndex(). One CFI value per y input.
 	import { computeNPCRA, missingEpochWarning, epochFinerWarning } from '$lib/utils/npcra.js';
 	import { circadianFunctionIndex } from '$lib/utils/cosinorAddons.js';
+	import {
+		NEW_NODE_DAY_ARGS,
+		validDaysRefusal,
+		fewValidDaysWarning,
+		npcraRefuseBelowDays
+	} from '$lib/utils/npcraDays.js';
+	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
 
 	const displayName = 'Circadian Function Index';
 
@@ -33,6 +40,13 @@
 		// that never stored it keeps the partial last day it was computed with; a NEW node
 		// starts with it ON (newNodeArgs below). Decision 2026-11-01.
 		['fullDays', { val: false }],
+		// Day start and valid-day rule, as the Nonparametric RA node (utils/npcraDays.js): first
+		// sample and no rule for a saved session (results as before); a NEW node starts at
+		// midnight, 16 h, 7 days (newNodeArgs). Review 2026-12-02.
+		['dayStart', { val: 'first' }],
+		['dayStartTime', { val: '00:00' }],
+		['minValidHours', { val: 0 }],
+		['minValidDays', { val: 0 }],
 		['out', { CFI: { val: -1 }, IS: { val: -1 }, IV: { val: -1 }, RA: { val: -1 } }],
 		['valid', { val: false }],
 		['forcollected', { val: true }],
@@ -46,7 +60,8 @@
 		defaults,
 		// A new node uses whole days only, as nparACT does by default; a loaded one keeps
 		// what it stored (or OFF, the behaviour before the option existed).
-		newNodeArgs: { fullDays: true },
+		// ... and the day start and valid-day rule of utils/npcraDays.js NEW_NODE_DAY_ARGS.
+		newNodeArgs: { fullDays: true, ...NEW_NODE_DAY_ARGS },
 		func: circadianfunctionindex,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		nodeSpec: {
@@ -78,9 +93,14 @@
 			period: argsIN.period ?? 24,
 			mWindow: argsIN.mWindow ?? 10,
 			lWindow: argsIN.lWindow ?? 5,
-			fullDays: argsIN.fullDays === true
+			fullDays: argsIN.fullDays === true,
+			minValidHours: Number(argsIN.minValidHours) || 0,
+			minValidDays: Number(argsIN.minValidDays) || 0
 		};
 		const t = xCol ? (xCol.type === 'time' ? xCol.hoursSinceStart : xCol.getData()) : null;
+		// Where days start (null = the first sample): utils/npcraDays.js.
+		const dayStart = resolveNodeDayStart(argsIN.dayStart, argsIN.dayStartTime, xCol, opts.period);
+		opts.dayOrigin = dayStart.origin;
 
 		const perY = {};
 		const warnings = [];
@@ -93,7 +113,12 @@
 				const yCol = yId >= 0 ? getColumnById(yId) : null;
 				const y = yCol?.getData();
 				if (!y || !y.length) continue;
-				const res = computeNPCRA(t, y, opts);
+				// minValidDays is a warning threshold: only fewer than 2 kept days are refused
+				// (utils/npcraDays.js npcraRefuseBelowDays).
+				const res = computeNPCRA(t, y, {
+					...opts,
+					minValidDays: npcraRefuseBelowDays(opts.minValidHours, opts.minValidDays)
+				});
 				if (!res) continue;
 				const { CFI } = circadianFunctionIndex({ IS: res.IS, IV: res.IV, RA: res.RA });
 				perY[yId] = {
@@ -103,7 +128,9 @@
 					RA: res.RA,
 					fullDaysKept: res.fullDaysKept,
 					droppedEpochs: res.droppedEpochs,
-					samplingInterval: res.samplingInterval
+					samplingInterval: res.samplingInterval,
+					days: res.days,
+					refused: res.refused
 				};
 				anyValid = true;
 				// FIT-8, as NonparametricRA reports it: CFI folds the same IS and IV, so a
@@ -116,6 +143,12 @@
 					res.samplingInterval
 				);
 				if (w) warnings.push(w);
+				// Fewer than 2 valid days: the results are blank (utils/npcraDays.js).
+				const refusal = validDaysRefusal(name, res, opts);
+				if (refusal) warnings.push(refusal);
+				// Fewer valid days than recommended: computed, with a warning.
+				const few = fewValidDaysWarning(name, res, opts);
+				if (few) warnings.push(few);
 			}
 		}
 		// An epoch shorter than the sampling interval (same text as NonparametricRA). The
@@ -126,10 +159,14 @@
 		// (same text as NonparametricRA).
 		if (opts.fullDays && Object.values(perY).some((r) => r.fullDaysKept === 0)) {
 			warnings.push(
-				`Full days only: the recording is shorter than one ${opts.period} h cycle, so there is no whole day to keep and every epoch is used.`
+				opts.dayOrigin == null
+					? `Full days only: the recording is shorter than one ${opts.period} h cycle, so there is no whole day to keep and every epoch is used.`
+					: `Full days only: the recording holds no whole ${opts.period} h day from one day start to the next, so there is no whole day to keep and every epoch is used.`
 			);
 		}
-		return { perY, yINs, anyValid, warnings };
+		if (dayStart.warning) warnings.push(dayStart.warning);
+		if (dayStart.dstNote) warnings.push(dayStart.dstNote);
+		return { perY, yINs, anyValid, warnings, dayStart };
 	}
 
 	function writeCFIOutputs(argsIN, result) {
@@ -167,6 +204,17 @@
 	import { createComputeRunner } from '$lib/core/asyncCompute.js';
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import { scrollFade } from '$lib/utils/scrollFade.js';
+	import NpcraDaySettings from '$lib/components/inputs/NpcraDaySettings.svelte';
+	import NpcraDaysReport from '$lib/components/reusables/NpcraDaysReport.svelte';
+	import { npcraMethodLine, dayCounts, dayTableRows } from '$lib/utils/npcraDays.js';
+	import { appConsts } from '$lib/core/core.svelte';
+	import { useNodeResultTables } from '$lib/core/nodeResultTables.svelte.js';
+	import {
+		showNodeResultTable,
+		saveStaticDataAsCSV
+	} from '$lib/components/plotbits/helpers/save.svelte.js';
+	import { timeOriginMs } from '$lib/utils/phaseReference.js';
+	import { columnClock, clockCacheKey } from '$lib/core/columnTimeZone.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -197,6 +245,14 @@
 		out += p.args.mWindow;
 		out += p.args.lWindow;
 		out += '|' + (p.args.fullDays === true);
+		// A day start on the clock moves with the x column's clock zone, so it is an input then.
+		out +=
+			'|' +
+			p.args.dayStart +
+			'@' +
+			p.args.dayStartTime +
+			(p.args.dayStart && p.args.dayStart !== 'first' ? '@' + clockCacheKey(xIN_col) : '');
+		out += '|' + p.args.minValidHours + '|' + p.args.minValidDays;
 		return out;
 	});
 	// Backed by the session-lifetime compute memo, so a view switch (which destroys
@@ -293,7 +349,7 @@
 	});
 	// What the full-days cut left out, from the first series (all share the x column).
 	let fullDaysNote = $derived.by(() => {
-		if (!p.args.fullDays || !rows.length) return '';
+		if (!p.args.fullDays || !rows.length || cfiData?.dayStart?.origin != null) return '';
 		const r = rows[0];
 		if (!(r.fullDaysKept >= 1)) return '';
 		const cycles = `${r.fullDaysKept} whole ${r.fullDaysKept === 1 ? 'cycle' : 'cycles'}`;
@@ -302,6 +358,48 @@
 		return `Full days only: ${cycles} used; the last ${h} h are left out.`;
 	});
 	const fmt = (v, dp = 3) => (Number.isFinite(v) ? v.toFixed(dp) : '—');
+	// The ready-to-paste methods sentence (utils/npcraDays.js).
+	let methodLine = $derived.by(() => {
+		if (!rows.length) return '';
+		return npcraMethodLine({
+			kind: 'cfi',
+			epochHours: p.args.epochHours ?? 1,
+			period: p.args.period ?? 24,
+			mWindow: p.args.mWindow ?? 10,
+			lWindow: p.args.lWindow ?? 5,
+			fullDays: p.args.fullDays === true,
+			dayStartLabel: cfiData?.dayStart?.label,
+			minValidHours: Number(p.args.minValidHours) || 0,
+			minValidDays: Number(p.args.minValidDays) || 0,
+			counts: rows.map((r) => {
+				const c = dayCounts(r.days);
+				return { kept: c.kept, considered: c.kept + c.hours, partial: c.partial };
+			}),
+			version: appConsts.version
+		});
+	});
+	// One row per series and day: what "View days" and "Download days" show.
+	function getDaysData() {
+		const headers = ['column', 'day', 'start', 'hours', 'valid_hours', 'kept', 'reason'];
+		const out = [];
+		const ds = cfiData?.dayStart;
+		for (const r of rows) {
+			for (const d of dayTableRows(r.days, {
+				originMs: xIN_col?.type === 'time' ? (ds?.originMs ?? timeOriginMs(xIN_col)) : null,
+				clock: xIN_col?.type === 'time' ? (ds?.clock ?? columnClock(xIN_col)) : null,
+				minValidHours: Number(p.args.minValidHours) || 0
+			})) {
+				out.push([r.name, d.day, d.start, d.hours, d.validHours, d.kept ? 'yes' : 'no', d.reason]);
+			}
+		}
+		return { headers, rows: out };
+	}
+	useNodeResultTables(() => `tableprocess_${p.id}`, {
+		days: {
+			title: 'Circadian function index days',
+			get: () => (rows.length ? getDaysData() : null)
+		}
+	});
 </script>
 
 <div class="control-input-vertical">
@@ -333,12 +431,19 @@
 	<div class="control-input-horizontal">
 		<label
 			class="control-input-checkbox"
-			title="Cut the record to whole days from the first sample, as nparACT does"
+			title="Cut the record to whole days (from the day start), as nparACT does"
 		>
 			<input type="checkbox" bind:checked={p.args.fullDays} />
 			<span class="ci-label">Full days only</span>
 		</label>
 	</div>
+	<NpcraDaySettings
+		bind:dayStart={p.args.dayStart}
+		bind:dayStartTime={p.args.dayStartTime}
+		bind:minValidHours={p.args.minValidHours}
+		bind:minValidDays={p.args.minValidDays}
+		xIsTime={xIN_col?.type === 'time'}
+	/>
 </div>
 
 {#if calculating}
@@ -389,6 +494,22 @@
 		{#each cfiData?.warnings ?? [] as w (w)}
 			<p class="warn">{w}</p>
 		{/each}
+		<NpcraDaysReport
+			series={rows.map((r) => ({ yId: r.yId, name: r.name, days: r.days }))}
+			minValidHours={Number(p.args.minValidHours) || 0}
+			{methodLine}
+			onViewDays={() =>
+				showNodeResultTable({
+					sourceNodeId: `tableprocess_${p.id}`,
+					resultKey: 'days',
+					title: 'Circadian function index days',
+					get: getDaysData
+				})}
+			onDownloadDays={() => {
+				const { headers, rows: r } = getDaysData();
+				saveStaticDataAsCSV('cfi_days', headers, r);
+			}}
+		/>
 		<p class="cfi-hint">
 			CFI (0–1) = mean of IS, the IV complement (2 − IV)/2, and RA, each clamped to [0,1]
 			(Ortiz-Tudela et al. 2010). Higher = a more robust, well-consolidated rhythm.

@@ -148,6 +148,21 @@
 		sessionLabel="Open the rest-activity profile example"
 	/>
 
+	<Recipe
+		title="Import GGIR or pyActigraphy output into AnCiR"
+		chapters={CH_9}
+		when="Your actigraphy began as raw acceleration or a device file and was processed in GGIR (R) or pyActigraphy (Python), and you want the rest-activity measures, plots and group statistics in AnCiR. Raw-acceleration processing (calibration, the activity metric, those tools' non-wear detection) and sleep scoring stay in those tools: AnCiR starts from one activity value per epoch."
+		data="A CSV file with one row per epoch: a time column, an activity column, and the tool's invalid-epoch or non-wear flag if it gives one."
+		steps={[
+			'<strong>From GGIR</strong><sup class="cite"><a href="#ref-69">[69]</a></sup>: part 5 can write its epoch-level time series as CSV files (parameters <code>save_ms5rawlevels = TRUE</code> and <code>save_ms5raw_format = &quot;csv&quot;</code>) into a folder under <code>meta/ms5.outraw</code> in the output directory. The GGIR documentation lists the columns <code>timenum</code> (UTC time in seconds since 1 January 1970), <code>ACC</code> (the metric set by <code>acc.metric</code>, ENMO by default) and <code>invalidepoch</code> (1 for an invalid epoch, such as non-wear). Its pages differ on some defaults and on the spelling of the folder, so check what your version writes.',
+			'<strong>From pyActigraphy</strong><sup class="cite"><a href="#ref-70">[70]</a></sup>: read the device file with the matching <code>read_raw_*</code> function; the activity series is the <code>data</code> attribute of the object it returns. The documentation (version 1.2.3) describes no CSV export, so write the series out with pandas (for example <code>to_csv</code>) and check that the file has a date-time column and an activity column.',
+			'<strong>Import file</strong> (Sources). For a GGIR <code>timenum</code> column, set the column type to <strong>Time (epoch seconds)</strong> in the preview; for a date-time text column, check the format AnCiR detected. Set the column&rsquo;s <strong>time zone</strong> to where the recording was made, so clock-time onsets read as local time (<a href="#time-zones">Time zones and daylight saving</a>).',
+			'Bring in the flag column too, and make the flagged epochs missing, not zero: blank them with <strong>Filter</strong> (Filtering), or find non-wear in AnCiR with <strong>Mark non-wear</strong>. Then continue with an <strong>Actogram</strong> and <strong>Nonparametric RA</strong>.'
+		]}
+		readoff="An actogram of the imported column shows each day at the right clock time. If every day is shifted by a whole number of hours, the time zone is wrong."
+		pitfall="GGIR imputes invalid epochs by default (its part 2 replaces them with the mean of the valid values at the same time on other days) and keeps a record of which it imputed, and with <code>mask_inactivity</code> switched on, pyActigraphy&rsquo;s <code>data</code> attribute filters the masked (inactive) data out. Know what your file contains, then either exclude the flagged epochs or report the imputation. Report the tool and its version, the preprocessing and the activity metric as separate items (Tonon et al. 2026<sup class='cite'><a href='#ref-68'>[68]</a></sup>; Chapter 13)."
+	/>
+
 	<h3 class="section-head">Reading tricky records</h3>
 
 	<Recipe

@@ -551,6 +551,9 @@ function tpInputs(fx) {
 		// `name` (optional): the column's name when it must differ from its ref (nodes that
 		// match columns by name, e.g. Join Data's " Temp " against "temp").
 		if (inp.name != null) out[inp.ref].name = inp.name;
+		// `timeZone` (optional): a time column's own zone (per-column time zones), recorded so
+		// the ports build the same column (the NPCRA day start reads its clock).
+		if (inp.timeZone != null) out[inp.ref].timeZone = inp.timeZone;
 	}
 	return out;
 }
@@ -568,9 +571,10 @@ function resetCore() {
 	core.rawData = new Map();
 }
 
-function mkCol(type, values, name) {
+function mkCol(type, values, name, timeZone = null) {
 	const c = new Column({ type, data: -1 });
 	c.customName = name;
+	if (timeZone != null) c.timeZone = timeZone;
 	core.rawData.set(c.id, values);
 	c.data = c.id;
 	core.data.push(c);
@@ -614,8 +618,8 @@ function safeNum(v) {
 function buildTableInputs(fx) {
 	const inputs = tpInputs(fx);
 	const idMap = {};
-	for (const [ref, { type, values, name }] of Object.entries(inputs))
-		idMap[ref] = mkCol(type, values, name ?? ref);
+	for (const [ref, { type, values, name, timeZone }] of Object.entries(inputs))
+		idMap[ref] = mkCol(type, values, name ?? ref, timeZone ?? null);
 	return { inputs, idMap, args: resolveTokens(fx.args, idMap) };
 }
 

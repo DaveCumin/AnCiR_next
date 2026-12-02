@@ -20,6 +20,13 @@
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
+	import {
+		NEW_NODE_DAY_ARGS,
+		validDaysRefusal,
+		fewValidDaysWarning,
+		npcraRefuseBelowDays
+	} from '$lib/utils/npcraDays.js';
+	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
 
 	const displayName = 'Nonparametric RA';
 
@@ -43,6 +50,16 @@
 		// report), 'clock' = hours after local midnight in the x column's clock zone, wrapped
 		// to the period. Only relabels: IS, IV, RA, M10 and L5 never change. Review FIT-9.
 		['phaseReference', { val: PHASE_REFERENCE_START }],
+		// Where a day starts (utils/npcraDays.js): 'first' sample (what saved sessions computed),
+		// 'midnight', 'noon' or 'clock' (dayStartTime, "hh:mm"); and the valid-day rule: days with
+		// fewer than minValidHours of data are left out; fewer than minValidDays kept days give a
+		// warning (a recommendation threshold, results still computed) and fewer than 2 leave the
+		// results blank (0 = off; npcraRefuseBelowDays). Saved sessions: first sample, no rule, results as
+		// before; a NEW node starts at midnight, 16 h, 7 days (newNodeArgs). Review 2026-12-02.
+		['dayStart', { val: 'first' }],
+		['dayStartTime', { val: '00:00' }],
+		['minValidHours', { val: 0 }],
+		['minValidDays', { val: 0 }],
 		[
 			'out',
 			{
@@ -69,7 +86,8 @@
 		// A new node uses whole days only, as nparACT does by default; a loaded one keeps
 		// what it stored (or OFF, the behaviour before the option existed).
 		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
-		newNodeArgs: withNewPhaseReference({ fullDays: true }),
+		// ... and the day start and valid-day rule of utils/npcraDays.js NEW_NODE_DAY_ARGS.
+		newNodeArgs: withNewPhaseReference({ fullDays: true, ...NEW_NODE_DAY_ARGS }),
 		func: nonparametricRA,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'npcrax',
@@ -109,9 +127,14 @@
 			period: argsIN.period ?? 24,
 			mWindow: argsIN.mWindow ?? 10,
 			lWindow: argsIN.lWindow ?? 5,
-			fullDays: argsIN.fullDays === true
+			fullDays: argsIN.fullDays === true,
+			minValidHours: Number(argsIN.minValidHours) || 0,
+			minValidDays: Number(argsIN.minValidDays) || 0
 		};
 		const t = xCol ? (xCol.type === 'time' ? xCol.hoursSinceStart : xCol.getData()) : null;
+		// Where days start (null = the first sample): utils/npcraDays.js.
+		const dayStart = resolveNodeDayStart(argsIN.dayStart, argsIN.dayStartTime, xCol, opts.period);
+		opts.dayOrigin = dayStart.origin;
 
 		const perY = {};
 		let binCentres = null;
@@ -125,10 +148,23 @@
 				const yCol = yId >= 0 ? getColumnById(yId) : null;
 				const y = yCol?.getData();
 				if (!y || !y.length) continue;
-				const res = computeNPCRA(t, y, opts);
+				// minValidDays is a warning threshold: only fewer than 2 kept days are refused
+				// (utils/npcraDays.js npcraRefuseBelowDays).
+				const res = computeNPCRA(t, y, {
+					...opts,
+					minValidDays: npcraRefuseBelowDays(opts.minValidHours, opts.minValidDays)
+				});
 				if (res) {
-					if (phaseRef.clock) {
-						const ref = { clock: true, offsetHours: phaseRef.offsetHours + res.t0 };
+					// Onsets and bin times are hours after res.phaseOrigin (the first sample, or a day
+					// start): clock time adds it plus the origin's clock hour; "since first sample"
+					// re-measures them from the first sample when a day start moved bin 0.
+					const shift = res.phaseOrigin - res.t0;
+					const ref = phaseRef.clock
+						? { clock: true, offsetHours: phaseRef.offsetHours + res.phaseOrigin }
+						: shift !== 0
+							? { clock: true, offsetHours: shift }
+							: null;
+					if (ref) {
 						res.M10onset = applyPhaseReference(res.M10onset, ref, opts.period);
 						res.L5onset = applyPhaseReference(res.L5onset, ref, opts.period);
 						const r = relabelFoldedProfile(res.binCentres, [res.profile], ref, opts.period);
@@ -143,7 +179,9 @@
 		}
 		const warnings = npcraSampleWarnings(t, perY, opts);
 		if (phaseRef.warning) warnings.push(phaseRef.warning);
-		return { perY, binCentres, anyValid, yINs, phaseRef, warnings };
+		if (dayStart.warning) warnings.push(dayStart.warning);
+		if (dayStart.dstNote) warnings.push(dayStart.dstNote);
+		return { perY, binCentres, anyValid, yINs, phaseRef, dayStart, warnings };
 	}
 
 	// IS and IV are DAY-based statistics, so the sample size that matters is the
@@ -198,7 +236,9 @@
 		// Full days only on a record shorter than one period: there is no whole day to keep.
 		if (opts.fullDays && Object.values(perY).some((r) => r.fullDaysKept === 0)) {
 			warnings.push(
-				`Full days only: the recording is shorter than one ${period} h cycle, so there is no whole day to keep and every epoch is used.`
+				opts.dayOrigin == null
+					? `Full days only: the recording is shorter than one ${period} h cycle, so there is no whole day to keep and every epoch is used.`
+					: `Full days only: the recording holds no whole ${period} h day from one day start to the next, so there is no whole day to keep and every epoch is used.`
 			);
 		}
 
@@ -216,6 +256,12 @@
 				res.samplingInterval
 			);
 			if (w) warnings.push(w);
+			// Fewer than 2 valid days: the results are blank (utils/npcraDays.js).
+			const refusal = validDaysRefusal(name, res, opts);
+			if (refusal) warnings.push(refusal);
+			// Fewer valid days than recommended: computed, with a warning.
+			const few = fewValidDaysWarning(name, res, opts);
+			if (few) warnings.push(few);
 		}
 
 		// L5/M10 windows cannot both be estimated if they do not fit in the cycle.
@@ -276,7 +322,18 @@
 	import { clearOutputColumns } from '$lib/tableProcesses/outputColumns.js';
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
 	import { formatClockHours } from '$lib/utils/clockTimeFormat.js';
+	import { timeOriginMs } from '$lib/utils/phaseReference.js';
+	import { columnClock } from '$lib/core/columnTimeZone.js';
 	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
+	import NpcraDaySettings from '$lib/components/inputs/NpcraDaySettings.svelte';
+	import NpcraDaysReport from '$lib/components/reusables/NpcraDaysReport.svelte';
+	import { npcraMethodLine, dayCounts, dayTableRows } from '$lib/utils/npcraDays.js';
+	import { appConsts } from '$lib/core/core.svelte';
+	import { useNodeResultTables } from '$lib/core/nodeResultTables.svelte.js';
+	import {
+		showNodeResultTable,
+		saveStaticDataAsCSV
+	} from '$lib/components/plotbits/helpers/save.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -292,6 +349,12 @@
 	if (p.args.lWindow === undefined) p.args.lWindow = 5;
 	// Stored explicitly: a session saved before the option keeps the partial last day.
 	if (p.args.fullDays === undefined) p.args.fullDays = false;
+	// Stored explicitly too: a session saved before the day start and valid-day rule keeps days
+	// from the first sample and every day (utils/npcraDays.js).
+	if (p.args.dayStart === undefined) p.args.dayStart = 'first';
+	if (p.args.dayStartTime === undefined) p.args.dayStartTime = '00:00';
+	if (p.args.minValidHours === undefined) p.args.minValidHours = 0;
+	if (p.args.minValidDays === undefined) p.args.minValidDays = 0;
 
 	let npcraData = $state();
 	let mounted = $state(false);
@@ -316,6 +379,14 @@
 		out += p.args.mWindow;
 		out += p.args.lWindow;
 		out += '|' + (p.args.fullDays === true);
+		// A day start on the clock moves with the x column's clock zone, so it is an input then.
+		out +=
+			'|' +
+			p.args.dayStart +
+			'@' +
+			p.args.dayStartTime +
+			(p.args.dayStart && p.args.dayStart !== 'first' ? '@' + clockCacheKey(xIN_col) : '');
+		out += '|' + p.args.minValidHours + '|' + p.args.minValidDays;
 		// Clock-time phases move with the x column's clock zone, so it is an input then.
 		out +=
 			'|' +
@@ -443,15 +514,55 @@
 				...npcraData.perY[yId]
 			}));
 	});
-	// What the full-days cut left out, from the first series (all share the x column).
+	// What the full-days cut left out, from the first series (all share the x column). With a
+	// day start or a valid-day rule the days report below says it, per day.
 	let fullDaysNote = $derived.by(() => {
-		if (!p.args.fullDays || !rows.length) return '';
+		if (!p.args.fullDays || !rows.length || npcraData?.dayStart?.origin != null) return '';
 		const r = rows[0];
 		if (!(r.fullDaysKept >= 1)) return '';
 		const cycles = `${r.fullDaysKept} whole ${r.fullDaysKept === 1 ? 'cycle' : 'cycles'}`;
 		if (!r.droppedEpochs) return `Full days only: ${cycles} used, nothing left out.`;
 		const h = Number((r.droppedEpochs * (p.args.epochHours ?? 1)).toFixed(2));
 		return `Full days only: ${cycles} used; the last ${h} h are left out.`;
+	});
+	// The ready-to-paste methods sentence (utils/npcraDays.js).
+	let methodLine = $derived.by(() => {
+		if (!rows.length) return '';
+		return npcraMethodLine({
+			kind: 'npcra',
+			epochHours: p.args.epochHours ?? 1,
+			period: p.args.period ?? 24,
+			mWindow: p.args.mWindow ?? 10,
+			lWindow: p.args.lWindow ?? 5,
+			fullDays: p.args.fullDays === true,
+			dayStartLabel: npcraData?.dayStart?.label,
+			minValidHours: Number(p.args.minValidHours) || 0,
+			minValidDays: Number(p.args.minValidDays) || 0,
+			counts: rows.map((r) => {
+				const c = dayCounts(r.days);
+				return { kept: c.kept, considered: c.kept + c.hours, partial: c.partial };
+			}),
+			version: appConsts.version
+		});
+	});
+	// One row per series and day: what "View days" and "Download days" show.
+	function getDaysData() {
+		const headers = ['column', 'day', 'start', 'hours', 'valid_hours', 'kept', 'reason'];
+		const out = [];
+		const ds = npcraData?.dayStart;
+		for (const r of rows) {
+			for (const d of dayTableRows(r.days, {
+				originMs: xIN_col?.type === 'time' ? (ds?.originMs ?? timeOriginMs(xIN_col)) : null,
+				clock: xIN_col?.type === 'time' ? (ds?.clock ?? columnClock(xIN_col)) : null,
+				minValidHours: Number(p.args.minValidHours) || 0
+			})) {
+				out.push([r.name, d.day, d.start, d.hours, d.validHours, d.kept ? 'yes' : 'no', d.reason]);
+			}
+		}
+		return { headers, rows: out };
+	}
+	useNodeResultTables(() => `tableprocess_${p.id}`, {
+		days: { title: 'Nonparametric RA days', get: () => (rows.length ? getDaysData() : null) }
 	});
 	const fmt = (v, dp = 3) => (Number.isFinite(v) ? v.toFixed(dp) : '—');
 	// Onsets are hours after the first sample unless the node reports clock time (FIT-9).
@@ -491,12 +602,19 @@
 	<div class="control-input-horizontal">
 		<label
 			class="control-input-checkbox"
-			title="Cut the record to whole days from the first sample, as nparACT does"
+			title="Cut the record to whole days (from the day start), as nparACT does"
 		>
 			<input type="checkbox" bind:checked={p.args.fullDays} />
 			<span class="ci-label">Full days only</span>
 		</label>
 	</div>
+	<NpcraDaySettings
+		bind:dayStart={p.args.dayStart}
+		bind:dayStartTime={p.args.dayStartTime}
+		bind:minValidHours={p.args.minValidHours}
+		bind:minValidDays={p.args.minValidDays}
+		xIsTime={xIN_col?.type === 'time'}
+	/>
 	<div class="control-input-horizontal">
 		<PhaseReferenceSelect
 			bind:value={p.args.phaseReference}
@@ -578,6 +696,22 @@
 		{#each npcraData?.warnings ?? [] as w (w)}
 			<p class="warn">{w}</p>
 		{/each}
+		<NpcraDaysReport
+			series={rows.map((r) => ({ yId: r.yId, name: r.name, days: r.days }))}
+			minValidHours={Number(p.args.minValidHours) || 0}
+			{methodLine}
+			onViewDays={() =>
+				showNodeResultTable({
+					sourceNodeId: `tableprocess_${p.id}`,
+					resultKey: 'days',
+					title: 'Nonparametric RA days',
+					get: getDaysData
+				})}
+			onDownloadDays={() => {
+				const { headers, rows: r } = getDaysData();
+				saveStaticDataAsCSV('npcra_days', headers, r);
+			}}
+		/>
 		<p class="npcra-hint">
 			IS = coupling to the day (0–1), IV = fragmentation (~0 rhythmic, ~2 noise), RA = relative
 			amplitude. Wire any output port into <em>Compare groups</em> or a boxplot to test across conditions.

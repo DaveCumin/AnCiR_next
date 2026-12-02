@@ -43,6 +43,10 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  * @param {number} [opts.lWindow=5]     L-window length (h) for L5
  * @param {boolean} [opts.fullDays=false] keep only whole periods of epochs from the first
  *   sample, as nparACT's fulldays = TRUE (see FULL DAYS below)
+ * @param {number|null} [opts.dayOrigin=null] a day boundary, in the hours of `t` (see DAYS
+ *   below); null = days start at the first sample (every session saved before the option)
+ * @param {number} [opts.minValidHours=0] drop days with fewer valid hours (0 = keep every day)
+ * @param {number} [opts.minValidDays=0] refuse when fewer days are kept (0 = no minimum)
  * @returns {{IS:number,IV:number,RA:number,M10:number,L5:number,M10onset:number,
  *   L5onset:number,profile:number[],binCentres:number[],n:number,p:number,
  *   nEpochs:number,missingEpochFraction:number,t0:number,fullDaysKept:number|null,
@@ -52,7 +56,12 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  *   empty). `nEpochs` counts the epochs used (after the full-days cut); `fullDaysKept` is the
  *   number of whole periods kept (null with fullDays off) and `droppedEpochs` the epochs the
  *   cut left out. `samplingInterval` is the record's sampling step (h, NaN when unknown) and
- *   `pValid` the number of profile bins that hold data.
+ *   `pValid` the number of profile bins that hold data. `days` lists every day the record
+ *   touches ({start, hours, validHours, status: 'kept' | 'partial' | 'hours'}; `start` in the
+ *   hours of `t`), `daysKept` counts the kept ones, `refused` is true when fewer than
+ *   `minValidDays` are kept (every statistic is then NaN), and `phaseOrigin` is the time (in
+ *   the hours of `t`) that profile bin 0 starts at: `t0` without a day origin, else a day
+ *   boundary. Onsets and `binCentres` are hours after `phaseOrigin`.
  *
  * EMPTY EPOCHS. An epoch with no sample is missing, and a missing epoch takes no part in any
  * count, mean or variance. IS = n·Σ_h(x̄_h − X̄)² / (p·Σ_i(x_i − X̄)²) (Van Someren et al.
@@ -80,10 +89,32 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  * whole periods, so every statistic rests on the same whole days. A record shorter than
  * one period has no whole day to keep and is used whole (`fullDaysKept` 0).
  *
- * PHASE FRAME: M10onset, L5onset and binCentres are hours after `t0`, the earliest
- * valid time (the first sample), folded into [0, period). They are NOT clock time:
+ * DAYS (review 2026-12-02, Tonon et al. 2026, Chronobiol Int, doi:10.1080/07420528.2026.2753649,
+ * p.6 and p.9: report where the day starts and how days are combined). A day is p epochs (one
+ * period). Without `dayOrigin` the days start at the first sample, as before. With it, the
+ * epoch grid is laid on the day boundaries `dayOrigin + k * p * epochHours` (the first epoch is
+ * the one holding the first sample, so no empty epochs are invented before the record): profile
+ * bin 0 then starts on a boundary (midnight for a midnight day start), and Full days only keeps
+ * the whole days between the first and the last boundary inside the record, so a partial first
+ * day is dropped as well as a partial last one. The caller turns a clock time into `dayOrigin`
+ * (utils/npcraDays.js resolveDayOrigin); days are then elapsed time, so after a daylight-saving
+ * change they start an hour off the local clock (the node says so), exactly as actogram rows.
+ *
+ * VALID DAYS. A day's valid hours are its valid samples (a value, not a blank) times the
+ * sampling step, at most the hours the record covers of it (with no sampling step: the
+ * populated epochs times the epoch). A day with fewer than `minValidHours` is EXCLUDED: its
+ * epochs become missing, so it contributes nothing to the grand mean, the variances, the
+ * averaged 24 h profile (IS, M10, L5, RA) or the onsets, and no IV pair crosses it (a pair
+ * needs two present, adjacent epochs). Two kept days next to each other still pair across
+ * their boundary: the record is continuous there. The excluded epochs are not counted as
+ * missing epochs either (`nEpochs` and `missingEpochFraction` are over the kept days). Fewer
+ * than `minValidDays` kept days: `refused`, every statistic NaN. With both at 0 (saved
+ * sessions) nothing is excluded and every result is as before.
+ *
+ * PHASE FRAME: M10onset, L5onset and binCentres are hours after `phaseOrigin` (the first
+ * sample, `t0`, unless a day origin is given), folded into [0, period). They are NOT clock time:
  * a record starting at 07:00 whose most active hours start at 08:00 has M10onset
- * 1. Callers that want clock time or a common origin across windows add `t0` (and
+ * 1. Callers that want clock time or a common origin across windows add `phaseOrigin` (and
  * the origin's clock hour) and re-wrap: see utils/phaseReference.js.
  */
 export function computeNPCRA(t, y, opts = {}) {
@@ -92,6 +123,9 @@ export function computeNPCRA(t, y, opts = {}) {
 	const mWindow = opts.mWindow ?? 10;
 	const lWindow = opts.lWindow ?? 5;
 	const fullDays = opts.fullDays === true;
+	const dayOrigin = Number.isFinite(opts.dayOrigin) ? opts.dayOrigin : null;
+	const minValidHours = opts.minValidHours > 0 ? opts.minValidHours : 0;
+	const minValidDays = opts.minValidDays > 0 ? Math.floor(opts.minValidDays) : 0;
 	if (!(epochHours > 0) || !(period > 0)) return null;
 
 	// 1. Pair, keep finite times, sort ascending by time.
@@ -117,9 +151,22 @@ export function computeNPCRA(t, y, opts = {}) {
 	const e = epochHours;
 	const samplingInterval = samplingStep(pairs.map((pr) => pr[0]));
 	const finer = epochFinerThanSampling(e, samplingInterval);
+	// Epochs per period (the folded profile's bins, and one day).
+	const p = Math.max(1, Math.round(period / e));
+	// The grid starts at the first sample, or (with a day origin) at the start of the epoch on
+	// the day-boundary grid that holds it; `off` is that epoch's place in its day (see DAYS).
+	let gridStart = t0;
+	let off = 0;
+	if (dayOrigin !== null) {
+		const j0 = Math.floor((t0 - dayOrigin) / e + 1e-9);
+		gridStart = dayOrigin + j0 * e;
+		off = ((j0 % p) + p) % p;
+	}
 	const nGrid = Math.max(
 		1,
-		finer ? Math.ceil((tEnd - t0 + samplingInterval) / e - 1e-9) : Math.ceil((tEnd - t0) / e + 1e-9)
+		finer
+			? Math.ceil((tEnd - gridStart + samplingInterval) / e - 1e-9)
+			: Math.ceil((tEnd - gridStart) / e + 1e-9)
 	);
 	// A non-time X axis with a very large value range yields a huge span/epoch ratio
 	// (epochHours>0 is already guaranteed above), so nEpochs can be enormous and
@@ -134,40 +181,119 @@ export function computeNPCRA(t, y, opts = {}) {
 		if (!Number.isFinite(yi)) continue;
 		// Snap to the epoch grid before flooring: a non-integer epoch (1/24 for a
 		// day-unit axis) makes (ti - t0) / e land at 11.999999… for an exact bin edge.
-		let k = Math.floor((ti - t0) / e + 1e-9);
+		let k = Math.floor((ti - gridStart) / e + 1e-9);
 		if (k < 0) k = 0;
 		else if (k >= nGrid) k = nGrid - 1;
 		sum[k] += yi;
 		cnt[k] += 1;
 		tSum[k] += ti - t0;
 	}
-	// Epochs per period (the folded profile's bins).
-	const p = Math.max(1, Math.round(period / e));
-	// Full days: keep whole periods from the first sample (see FULL DAYS above).
-	const fullDaysKept = fullDays ? Math.floor(nGrid / p) : null;
-	const nEpochs = fullDaysKept >= 1 ? fullDaysKept * p : nGrid;
-	const droppedEpochs = nGrid - nEpochs;
-	const x = new Array(nEpochs);
-	for (let k = 0; k < nEpochs; k++) x[k] = cnt[k] > 0 ? sum[k] / cnt[k] : NaN;
+	// Full days: keep the whole days inside the grid (see FULL DAYS and DAYS above). Without a
+	// day origin `off` is 0, so these are floor(nGrid / p) whole periods from the first sample.
+	const firstFull = off === 0 ? 0 : 1;
+	const lastFull = Math.floor((nGrid + off) / p) - 1;
+	const wholeDays = Math.max(0, lastFull - firstFull + 1);
+	const fullDaysKept = fullDays ? wholeDays : null;
+	const cut = fullDaysKept >= 1;
+	// The epochs used, [kLo, kLo + nSlice) of the grid.
+	const kLo = cut ? firstFull * p - off : 0;
+	const nSlice = cut ? wholeDays * p : nGrid;
+	const droppedEpochs = nGrid - nSlice;
+
+	// The days the grid touches, and which are kept (see VALID DAYS above).
+	const dayOf = (k) => Math.floor((k + off) / p);
+	const nDays = dayOf(nGrid - 1) + 1;
+	const days = [];
+	for (let d = 0; d < nDays; d++) {
+		const a = Math.max(0, d * p - off);
+		const b = Math.min(nGrid, (d + 1) * p - off);
+		let samples = 0;
+		let populated = 0;
+		for (let k = a; k < b; k++) {
+			samples += cnt[k];
+			if (cnt[k] > 0) populated++;
+		}
+		const hours = (b - a) * e;
+		const validHours =
+			samplingInterval > 0 ? Math.min(hours, samples * samplingInterval) : populated * e;
+		const inSlice = a >= kLo && b <= kLo + nSlice;
+		const status = !inSlice
+			? 'partial'
+			: minValidHours > 0 && validHours < minValidHours - 1e-9
+				? 'hours'
+				: 'kept';
+		days.push({ start: gridStart + a * e, hours, validHours, status, first: a, end: b });
+	}
+	const daysKept = days.filter((dd) => dd.status === 'kept').length;
+
+	const x = new Array(nSlice);
+	for (let k = 0; k < nSlice; k++) {
+		const g = kLo + k;
+		x[k] = cnt[g] > 0 && days[dayOf(g)].status === 'kept' ? sum[g] / cnt[g] : NaN;
+	}
+	// Epochs of the kept days: the record the statistics rest on.
+	let nEpochs = 0;
+	for (const dd of days) if (dd.status === 'kept') nEpochs += dd.end - dd.first;
+	// Bin 0 of the profile starts here (hours of t): see PHASE FRAME.
+	const phaseOrigin = dayOrigin === null ? t0 : gridStart - off * e;
+	const dayRows = days.map(({ start, hours, validHours, status }) => ({
+		start,
+		hours,
+		validHours,
+		status
+	}));
+	const dayFields = { days: dayRows, daysKept, phaseOrigin };
+	const binCentres = Array.from({ length: p }, (_, h) => h * e + e / 2);
+	const anyHoursDropped = days.some((dd) => dd.status === 'hours');
+	if (
+		(minValidDays > 0 && daysKept < minValidDays) ||
+		(anyHoursDropped && !x.some((v) => Number.isFinite(v)))
+	) {
+		return {
+			IS: NaN,
+			IV: NaN,
+			RA: NaN,
+			M10: NaN,
+			L5: NaN,
+			M10onset: NaN,
+			L5onset: NaN,
+			profile: new Array(p).fill(NaN),
+			binCentres,
+			n: 0,
+			p,
+			nEpochs,
+			missingEpochFraction: NaN,
+			t0,
+			fullDaysKept,
+			droppedEpochs,
+			samplingInterval,
+			pValid: 0,
+			refused: true,
+			...dayFields
+		};
+	}
 
 	// 3. Grand mean + overall sum-of-squares over the valid epochs.
 	let n = 0;
 	let mean = 0;
-	for (let k = 0; k < nEpochs; k++) if (Number.isFinite(x[k])) ((mean += x[k]), n++);
+	for (let k = 0; k < nSlice; k++) if (Number.isFinite(x[k])) ((mean += x[k]), n++);
 	if (n === 0) return null;
 	mean /= n;
 	const Xbar = mean;
 	let overallSS = 0;
-	for (let k = 0; k < nEpochs; k++) if (Number.isFinite(x[k])) overallSS += (x[k] - Xbar) ** 2;
+	for (let k = 0; k < nSlice; k++) if (Number.isFinite(x[k])) overallSS += (x[k] - Xbar) ** 2;
 
 	// 4. Average 24 h profile: fold epochs onto p bins-of-day.
 	const pSum = new Float64Array(p);
 	const pCnt = new Float64Array(p);
-	for (let k = 0; k < nEpochs; k++) {
+	// Slice epoch k is grid epoch kLo + k, at its day's bin (kLo + k + off) mod p (just k mod p
+	// without a day origin or a cut).
+	const phase0 = kLo + off;
+	for (let k = 0; k < nSlice; k++) {
 		if (!Number.isFinite(x[k])) continue;
 		// Epoch k sits at bin k mod p of the folded profile; computing it through
 		// (k*e) % period / e reintroduces floating-point error for non-integer e.
-		const h = ((k % p) + p) % p;
+		const h = (((k + phase0) % p) + p) % p;
 		pSum[h] += x[k];
 		pCnt[h] += 1;
 	}
@@ -197,12 +323,13 @@ export function computeNPCRA(t, y, opts = {}) {
 	let diffSS = 0;
 	let nPairs = 0;
 	let prev = -1;
-	for (let k = 0; k < nEpochs; k++) {
+	for (let k = 0; k < nSlice; k++) {
 		if (!Number.isFinite(x[k])) continue;
+		const g = kLo + k;
+		const gp = kLo + prev;
 		if (
 			prev >= 0 &&
-			(k - prev === 1 ||
-				(finer && tSum[k] / cnt[k] - tSum[prev] / cnt[prev] <= 1.5 * samplingInterval))
+			(k - prev === 1 || (finer && tSum[g] / cnt[g] - tSum[gp] / cnt[gp] <= 1.5 * samplingInterval))
 		) {
 			diffSS += (x[k] - x[prev]) ** 2;
 			nPairs++;
@@ -256,7 +383,6 @@ export function computeNPCRA(t, y, opts = {}) {
 	const denom = M10 + L5;
 	const RA = Number.isFinite(M10) && Number.isFinite(L5) && denom !== 0 ? (M10 - L5) / denom : NaN;
 
-	const binCentres = Array.from({ length: p }, (_, h) => h * e + e / 2);
 	return {
 		IS,
 		IV,
@@ -275,7 +401,9 @@ export function computeNPCRA(t, y, opts = {}) {
 		fullDaysKept,
 		droppedEpochs,
 		samplingInterval,
-		pValid
+		pValid,
+		refused: false,
+		...dayFields
 	};
 }
 

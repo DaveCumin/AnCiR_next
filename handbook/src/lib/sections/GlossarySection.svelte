@@ -319,6 +319,14 @@
 					11).</td
 				></tr
 			>
+			<tr id="gloss-non-wear"
+				><td>Non-wear</td><td
+					>Time when a wearable device (an activity watch) was not being worn. It usually records
+					zeros, which look like deep rest and bias rest-activity measures, so non-wear is found
+					(for example, long runs of zero activity) and set to missing before analysis. There is no
+					agreed rule, so the rule used must be reported (Chapter 4).</td
+				></tr
+			>
 			<tr id="gloss-npcra"
 				><td>NPCRA</td><td
 					>Non-parametric circadian rhythm analysis. A group of simple summary metrics (IS, IV, L5,
@@ -499,6 +507,14 @@
 				><td>Ultradian rhythm</td><td
 					>A body rhythm with a period shorter than 24 hours (e.g., REM sleep cycles of about 90
 					minutes).</td
+				></tr
+			>
+			<tr id="gloss-valid-day"
+				><td>Valid day</td><td
+					>A day with enough worn, recorded data to be used in an analysis, judged by a rule set
+					before the analysis (for example, a minimum number of hours worn). Days below it are left
+					out rather than filled in, and the rule and the number of days kept are reported (Chapter
+					4).</td
 				></tr
 			>
 			<tr id="gloss-variance"

@@ -18,6 +18,7 @@ import { Column } from '$lib/core/Column.svelte';
 import { seriesChannelRefs } from '$lib/core/seriesChannelRefs.js';
 import { Plot } from '$lib/core/Plot.svelte';
 import { TableProcess } from '$lib/core/TableProcess.svelte';
+import { nonWearOutKeys } from '$lib/utils/nonwear.js';
 
 // --- deterministic sample-data helpers ---------------------------------------
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -848,6 +849,41 @@ export const TP_SPECS = [
 			period: 24,
 			alpha: 0.05,
 			out: {}
+		})
+	},
+	{
+		// Appended after PopulationCosinor for the same reason (the shared id counter). Two days
+		// of 10-minute activity on a clock: a daily rhythm that never reaches 0, a 4 h off-wrist
+		// episode of zeros from 10:00 on day 2 (marked), and a 30 min run of zeros at night on
+		// day 1 (too short for the 60 min rule, so it stays as data).
+		name: 'MarkNonWear',
+		inputs: [
+			T(
+				'time',
+				() => seq(288, (i) => new Date(Date.UTC(2024, 0, 1, 0, i * 10)).toISOString()),
+				'time'
+			),
+			T(
+				'number',
+				() =>
+					seq(288, (i) => {
+						if (i >= 168 && i < 192) return 0; // day 2, 10:00 to 14:00
+						if (i >= 18 && i < 21) return 0; // day 1, 03:00 to 03:30
+						const h = (i / 6) % 24;
+						return Math.round(30 + 25 * Math.sin((2 * Math.PI * (h - 8)) / 24) + (i % 5));
+					}),
+				'activity'
+			)
+		],
+		args: ([x, y]) => ({
+			xIN: x,
+			yIN: [y],
+			threshold: 0,
+			minRunMinutes: 60,
+			spikeMinutes: 0,
+			spikeWindowMinutes: 0,
+			preProcesses: [],
+			out: Object.fromEntries(nonWearOutKeys([y]).map((k) => [k, -1]))
 		})
 	}
 ];

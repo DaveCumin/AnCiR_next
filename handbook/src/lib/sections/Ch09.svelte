@@ -170,14 +170,22 @@
 	<Formula tex={_texIV} />
 	<p>
 		In AnCiR an epoch with no data is missing and takes no part in either sum; a step across a
-		missing epoch is left out of IV.
+		missing epoch is left out of IV. The <strong>Nonparametric RA</strong> node never fills a gap:
+		an empty epoch is not read as zero and is not interpolated, and the node warns when more than
+		10% of the epochs are empty. Some actigraphy pipelines impute missing data by default, so check
+		what the software upstream of AnCiR did (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, p. 9).
 	</p>
 
 	<p>
 		All four metrics are computed on the <strong>binned</strong> record and are strongly
 		<strong>epoch-dependent</strong>: IS and IV computed at 1-minute and 1-hour epochs are not
 		comparable, so always report the epoch. IS is biased upward in short records and needs at least
-		7 days. Note that IS is arithmetically the Sokolove-Bushell statistic at a 24 h trial period
+		7 consecutive full days; in people, include a weekend (a Saturday and a Sunday) so that the
+		weekday and weekend routines are both sampled (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, p. 4). Note that IS is arithmetically the Sokolove-Bushell statistic at a 24 h trial period
 		divided by N (on a record of whole days, so that every bin of the average day holds the same
 		number of epochs), linking this chapter to <a href="#ch6">Chapter 6</a>. Finally, all of these
 		describe
@@ -185,6 +193,36 @@
 		light, feeding and social schedule. AnCiR also provides a <strong>Cross-correlation</strong> node
 		(Analysis family) for the correlation between two series at each lag (useful for measuring the delay
 		between, say, activity and temperature rhythms).
+	</p>
+
+	<p>
+		The values also depend on the <strong>activity metric</strong> and on how the raw signal was
+		processed. In 10 people recorded for 14 days and processed with one pipeline, L5 and M10
+		computed from four activity metrics differed more than tenfold between metrics, and RA differed
+		too, while the L5 and M10 onset times and the cosinor acrophase were almost the same for every
+		metric. IS and IV were highly correlated between metrics (Pearson r 0.84 to 1), but their levels
+		were not the same (median IS 0.37 to 0.74) (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, Table 2 and Fig. 2). So compare L5, M10, RA, IS and IV values only between records processed
+		with the same metric and the same pipeline. Onset times, and the ordering of people by IS, carry
+		over between metrics better than the values do.
+	</p>
+
+	<p>
+		<strong>How the days are combined</strong> is another choice to report. The
+		<strong>Nonparametric RA</strong> node folds all the days onto
+		<em>one averaged 24 h profile</em>
+		and takes RA, M10, L5 and their onsets from that profile. The other common choice computes each value
+		<em>for each day</em>
+		and then averages the days, and the two need not agree (Tonon et al. 2026<sup class="cite"
+			><a href="#ref-68">[68]</a></sup
+		>, p. 6). For values per day, use a
+		<strong>Moving Analysis</strong> node with Analysis set to
+		<strong>Nonparametric (IS/IV/RA)</strong>, <strong>Window size</strong> 24 h and
+		<strong>Step size</strong> 24 h. Each window is one day (from midnight for a new node; set
+		<strong>Day starts at</strong>), and the node reports RA, L5, M10, the M10 onset and IV for each
+		day, which you can then average. Ignore its IS: within a single day the average day is that day,
+		so IS is always 1.
 	</p>
 
 	<AnCiRBox
@@ -215,6 +253,32 @@
 				cycles it used and how many hours it left out. Untick it to use a partial last day as well (what
 				sessions saved before the option existed do). A record shorter than one period has no whole day
 				to keep and is used whole either way.
+			</li>
+			<li>
+				<strong>Day starts at</strong> sets where each day begins: the first sample (what sessions
+				saved earlier keep), <strong>Midnight</strong> (a new node), <strong>Noon</strong>, or a set
+				time, read in the time zone of the x column. The choice changes the whole days, the days
+				left out and the per-day values, so report it (Tonon et al. 2026<sup class="cite"
+					><a href="#ref-68">[68]</a></sup
+				>, p. 9). Days are 24 h of elapsed time, so after a daylight-saving change they start an
+				hour off the local clock, and the node says so. The <strong>valid-day rule</strong> leaves
+				out every day with fewer valid hours than <strong>Min valid hours per day</strong>: its
+				hours count as missing, never imputed, and no IV pair crosses it. A new node uses 16 h, the
+				default of GGIR<sup class="cite"><a href="#ref-69">[69]</a></sup>; there is no consensus
+				threshold, so treat it as a choice to report (Tonon et al. 2026<sup class="cite"
+					><a href="#ref-68">[68]</a></sup
+				>, p. 9). <strong>Warn below this many valid days</strong> (7 for a new node) is a
+				recommendation, not a cut-off: Tonon et al. recommend at least 7 consecutive full days (p.
+				4), but a typical 7-day recording that starts mid-morning holds only 6 whole days from
+				midnight to midnight. With fewer kept days the results are still computed and the node
+				warns, naming the count, so you can report it. Only with fewer than 2 valid days are the
+				results left blank: IS compares the average day with the days themselves, and with one day
+				the average day is that day, so IS would be 1 whatever the data. The panel lists the days
+				kept and left out (<strong>View days</strong> opens them as a table) and gives a
+				<strong>Method text</strong>
+				with a <strong>Copy</strong> button, ready to paste into a methods section: the epoch, windows,
+				day start, full days, the rule, the days kept, and that the values come from the 24 h profile
+				averaged across the kept days.
 			</li>
 			<li>
 				The node reports <strong>IS</strong>, <strong>IV</strong>, <strong>RA</strong>,

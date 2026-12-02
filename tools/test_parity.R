@@ -283,7 +283,7 @@ run_tp_fixture <- function(fx, rec) {
     env$cols[[as.character(id)]] <- new_column(
       id = id, name = if (!is.null(spec$name)) spec$name else nm,
       type = if (!is.null(spec$type)) spec$type else "number",
-      data = id)
+      data = id, time_zone = spec$timeZone)
   }
 
   # Resolve "@ref" argument tokens to the column ids just created, and mint a real column
