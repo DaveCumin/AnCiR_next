@@ -277,7 +277,7 @@
       "name": "avgprofx_97",
       "data": 928,
       "type": "number",
-      "tableProcessGUId": "417a999d-46c5-48d6-9d20-1f0a33acb215",
+      "tableProcessGUId": "269486b1-010e-4d86-aa2e-f026eda26f65",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -288,7 +288,7 @@
       "name": "avgprof_927_97",
       "data": 929,
       "type": "number",
-      "tableProcessGUId": "417a999d-46c5-48d6-9d20-1f0a33acb215",
+      "tableProcessGUId": "269486b1-010e-4d86-aa2e-f026eda26f65",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -491,5 +491,5 @@
       "No"
     ]
   },
-  "version": "β.83.2"
+  "version": "β.84.0"
 }

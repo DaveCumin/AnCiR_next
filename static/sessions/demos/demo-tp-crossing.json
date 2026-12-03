@@ -157,12 +157,11 @@
       1
     ],
     "684": [
-      1,
       23,
       47
     ],
     "685": [
-      3
+      2
     ]
   },
   "data": [
@@ -193,7 +192,7 @@
       "name": "breach_60",
       "data": 683,
       "type": "number",
-      "tableProcessGUId": "808a3e3a-d7dc-4f03-aabf-8950ead6492a",
+      "tableProcessGUId": "fc0d067a-1a10-4337-9db5-30ff470d76c7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -204,7 +203,7 @@
       "name": "crossing_60",
       "data": 684,
       "type": "number",
-      "tableProcessGUId": "808a3e3a-d7dc-4f03-aabf-8950ead6492a",
+      "tableProcessGUId": "fc0d067a-1a10-4337-9db5-30ff470d76c7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -215,7 +214,7 @@
       "name": "count_60",
       "data": 685,
       "type": "number",
-      "tableProcessGUId": "808a3e3a-d7dc-4f03-aabf-8950ead6492a",
+      "tableProcessGUId": "fc0d067a-1a10-4337-9db5-30ff470d76c7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -503,7 +502,7 @@
   "notes": [
     {
       "id": "note_58",
-      "text": "Finds when a rule over one or more series first (and next) becomes sustainedly true. It is the detection step for both set-point alerts (e.g. temperature below 33 for 6 h) and baseline-relative monitoring (a rolling rhythm metric outside its baseline mean ± 3 SD). Build the rule from conditions (series above/below a typed value or a wired scalar threshold) combined as OR of AND-groups; a condition on x acts as a gate. Persistence requires the rule to hold continuously (in x units when x is wired, hours when x is a time column, else consecutive values) before a crossing fires, and the rule must go false again before the next one can fire, so one long excursion is one crossing. Outputs: every crossing's x value (or index), their count, and the 0/1 breach series; missing data, or a gap in x of more than 1.5 sampling intervals (rows absent from the file), breaks a persistence run rather than completing it. In the demo, read the crossings as the moments the activity rhythm dips below the cutoff for the required duration: one per trough, re-armed in between. Statistical-process-control style rule detection; see also Threshold for the simple per-sample 0/1 case.",
+      "text": "Finds when a rule over one or more series first (and next) becomes sustainedly true. It is the detection step for both set-point alerts (e.g. temperature below 33 for 6 h) and baseline-relative monitoring (a rolling rhythm metric outside its baseline mean ± 3 SD). Build the rule from conditions (series above/below a typed value or a wired scalar threshold) combined as OR of AND-groups; a condition on x acts as a gate. Persistence requires the rule to hold continuously (in x units when x is wired, hours when x is a time column, else consecutive values) before a crossing fires, and the rule must go false again before the next one can fire, so one long excursion is one crossing. A crossing is the rule becoming true: it must be false first, so a series that is already true at its first sample has no crossing there. Each crossing is reported at the sample where the persistence requirement is met (when the alert would fire), not at the start of the run; for an onset (the first sample of the run, as for DLMO or a re-entrainment day) subtract the persistence minus one sampling interval. Times are sample values, not interpolated between samples. Outputs: every crossing's x value (or index; an empty column, with count 0, when nothing crosses), their count, and the 0/1 breach series; missing data, or a gap in x of more than 1.5 sampling intervals (rows absent from the file), breaks a persistence run rather than completing it. In the demo, read the crossings as the moments the activity rhythm dips below the cutoff for the required duration: one per trough, re-armed in between. Statistical-process-control style rule detection; see also Threshold for the simple per-sample 0/1 case.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -621,5 +620,5 @@
       "No"
     ]
   },
-  "version": "β.83.2"
+  "version": "β.84.0"
 }

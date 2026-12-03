@@ -113,10 +113,9 @@
 	},
 	"demo-tp-crossing.json": {
 		"Crossing.count": [
-			3
+			2
 		],
 		"Crossing.crossing": [
-			1,
 			23,
 			47
 		]
@@ -288,6 +287,28 @@
 			-0.113877273,
 			3.577783846,
 			-3.154325648
+		]
+	},
+	"demo-tp-marknonwear.json": {
+		"MarkNonWear.nwdata_985": [
+			24,
+			24
+		],
+		"MarkNonWear.nwday": [
+			1704067200000,
+			1704153600000
+		],
+		"MarkNonWear.nwoff_985": [
+			0,
+			4
+		],
+		"MarkNonWear.nwpct_985": [
+			100,
+			83.333333333
+		],
+		"MarkNonWear.nwworn_985": [
+			24,
+			20
 		]
 	},
 	"demo-tp-movinganalysis.json": {
@@ -526,6 +547,23 @@
 		],
 		"RhythmicityAnalysis.stat_peak_power": [
 			336.964087741
+		]
+	},
+	"demo-workflow-nonwear-actigraphy.json": {
+		"NonparametricRA.IS": [
+			0.993419079
+		],
+		"NonparametricRA.IV": [
+			0.243272661
+		],
+		"NonparametricRA.L5": [
+			9.463888889
+		],
+		"NonparametricRA.M10": [
+			304.065262515
+		],
+		"NonparametricRA.RA": [
+			0.939629927
 		]
 	},
 	"demo-workflow-phase-groups.json": {

@@ -713,7 +713,7 @@
       "name": "x",
       "data": 834,
       "type": "number",
-      "tableProcessGUId": "a060c694-90fd-43fa-a46d-4b57ed5f1e7c",
+      "tableProcessGUId": "e2efc915-e4e7-4c48-b3ed-18139f876b7c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -735,7 +735,7 @@
       "name": "movex_79",
       "data": 836,
       "type": "number",
-      "tableProcessGUId": "6c9d7f44-698b-45ad-a682-a8c08ba263a2",
+      "tableProcessGUId": "bb74e378-7322-41f1-b0a1-00e3d7193d22",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -746,7 +746,7 @@
       "name": "835_peak_period_79",
       "data": 837,
       "type": "number",
-      "tableProcessGUId": "6c9d7f44-698b-45ad-a682-a8c08ba263a2",
+      "tableProcessGUId": "bb74e378-7322-41f1-b0a1-00e3d7193d22",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -757,7 +757,7 @@
       "name": "835_peak_power_79",
       "data": 838,
       "type": "number",
-      "tableProcessGUId": "6c9d7f44-698b-45ad-a682-a8c08ba263a2",
+      "tableProcessGUId": "bb74e378-7322-41f1-b0a1-00e3d7193d22",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1161,5 +1161,5 @@
       "No"
     ]
   },
-  "version": "β.83.2"
+  "version": "β.84.0"
 }

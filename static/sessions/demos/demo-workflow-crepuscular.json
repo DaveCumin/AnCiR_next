@@ -711,7 +711,7 @@
       "name": "R_34",
       "data": 453,
       "type": "number",
-      "tableProcessGUId": "539bf1da-47f1-4852-b6f0-7714acad4abc",
+      "tableProcessGUId": "336dad9b-0eec-49a4-8cd8-6e80879acf54",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -722,7 +722,7 @@
       "name": "acrophase_34",
       "data": 454,
       "type": "number",
-      "tableProcessGUId": "539bf1da-47f1-4852-b6f0-7714acad4abc",
+      "tableProcessGUId": "336dad9b-0eec-49a4-8cd8-6e80879acf54",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1207,5 +1207,5 @@
       "No"
     ]
   },
-  "version": "β.83.2"
+  "version": "β.84.0"
 }

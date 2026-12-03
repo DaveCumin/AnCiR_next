@@ -214,7 +214,7 @@
       "name": "lag_74",
       "data": 805,
       "type": "number",
-      "tableProcessGUId": "ede2d2ab-839d-43c4-b95f-e4b758cc0014",
+      "tableProcessGUId": "f32be3f5-00ac-4349-910b-d3977b4e534a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -225,7 +225,7 @@
       "name": "correlation_74",
       "data": 806,
       "type": "number",
-      "tableProcessGUId": "ede2d2ab-839d-43c4-b95f-e4b758cc0014",
+      "tableProcessGUId": "f32be3f5-00ac-4349-910b-d3977b4e534a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -236,7 +236,7 @@
       "name": "pvalue_74",
       "data": 807,
       "type": "number",
-      "tableProcessGUId": "ede2d2ab-839d-43c4-b95f-e4b758cc0014",
+      "tableProcessGUId": "f32be3f5-00ac-4349-910b-d3977b4e534a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -440,5 +440,5 @@
       "No"
     ]
   },
-  "version": "β.83.2"
+  "version": "β.84.0"
 }
