@@ -25,6 +25,11 @@ import gammaln from '@stdlib/math-base-special-gammaln';
  * Either way a non-positive or non-finite power is never a peak, so flat or all-zero data
  * reports no peak (ROB-13).
  *
+ * TIES. A score within PEAK_TIE (relative) of the best is a tie, and the SHORTER period (the
+ * earlier on the ascending grid) keeps it. Enright's amplitude is the same at every whole
+ * multiple of a clean rhythm's period, so its floating-point noise picked among them: a clean
+ * 3.9 h rhythm was reported as 7.8 h (guard.search-grids, 2026-12-03).
+ *
  * @param {{y:number[], threshold?:number[]}} res
  * @param {number[]} [candidateIndices] restrict the search (e.g. the visible period range)
  * @returns {number}
@@ -43,13 +48,16 @@ export function periodogramPeakIndex(res, candidateIndices) {
 		if (!Number.isFinite(v) || !(v > 0)) continue;
 		const score = useExcess ? v - thr[i] : v;
 		if (useExcess && !Number.isFinite(score)) continue;
-		if (best < 0 || score > bestScore) {
+		if (best < 0 || score > bestScore + PEAK_TIE * Math.max(1, Math.abs(bestScore))) {
 			best = i;
 			bestScore = score;
 		}
 	}
 	return best;
 }
+
+/** Relative difference below which two periodogram scores tie (see periodogramPeakIndex). */
+export const PEAK_TIE = 1e-9;
 
 /**
  * The Lomb-Scargle peak's FAMILY-WISE p: the probability that pure noise puts a peak this high

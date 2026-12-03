@@ -8,7 +8,8 @@
 	// HOURS when x is a time column, else a number of samples) before a crossing
 	// fires; after firing, the rule
 	// must go FALSE again before the next crossing can fire (re-arming), so one
-	// long excursion is one crossing. Design: docs/plans/
+	// long excursion is one crossing. The rule must be false before its first
+	// crossing too: a series that starts out true has not crossed at its start. Design: docs/plans/
 	// 2026-09-13-detection-node-and-scatterplot-lines.md.
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { nodeMemo } from '$lib/core/computeMemo.js';
@@ -69,10 +70,14 @@
 	/**
 	 * Evaluate the rule and find crossings.
 	 * Returns [{ breach, crossings, count }, valid]. `breach` is 0/1 per sample
-	 * (null when any series the rule references is missing there — a gap never
+	 * (null when any series the rule references is missing there; a gap never
 	 * silently completes an alert). `crossings` holds, per newly begun sustained
-	 * satisfaction of the rule, the x value (x wired) or sample index at which
-	 * the persistence requirement completes.
+	 * satisfaction of the rule (false, then true), the x value (x wired) or sample
+	 * index at which the persistence requirement completes: the moment the
+	 * detection is known, as an alert fires. The run's first sample is that value
+	 * minus (required - 1) samples. Times are sample values, never interpolated
+	 * between samples. No crossing gives an empty `crossing` column and count 0
+	 * (still a valid result).
 	 * @returns {[{breach:any[], crossings:any[], count:number}, boolean]}
 	 */
 	export function crossingdata(argsIN) {
@@ -185,10 +190,13 @@
 
 		// Crossings: run of consecutive 1s reaching `required` fires once; the
 		// rule must go explicitly FALSE (0) to re-arm; nulls reset the run but
-		// never re-arm.
+		// never re-arm. It starts DISARMED: a crossing is the rule BECOMING true, so it
+		// needs a false sample first. A series that is already true at its first sample
+		// (or after a leading gap) has not crossed anything there; it used to report a
+		// crossing at the first x (x = [0,1,2,3], y = [1,1,-1,1], y > 0 gave [0, 3]).
 		const crossings = [];
 		let run = 0;
-		let armed = true;
+		let armed = false;
 		for (let i = 0; i < n; i++) {
 			const b = breach[i];
 			// A gap in x resets the run like a missing value (and, like one, does not re-arm).
@@ -224,6 +232,9 @@
 		defaults,
 		func: crossingdata,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN', 'thresholdIN'] },
+		// Outputs whose empty column IS the result (no crossing), not an unused pre-allocated
+		// one: the headless engine keeps them instead of pruning them (finalizeTableProcessOutputs).
+		emptyIsResult: ['crossing'],
 		nodeSpec: {
 			id: 'tableprocess.crossing',
 			inputs: [

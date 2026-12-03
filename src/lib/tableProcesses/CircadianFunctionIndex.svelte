@@ -18,6 +18,7 @@
 		NEW_NODE_DAY_ARGS,
 		validDaysRefusal,
 		fewValidDaysWarning,
+		daysDroppedNotice,
 		npcraRefuseBelowDays
 	} from '$lib/utils/npcraDays.js';
 	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
@@ -149,6 +150,9 @@
 				// Fewer valid days than recommended: computed, with a warning.
 				const few = fewValidDaysWarning(name, res, opts);
 				if (few) warnings.push(few);
+				// Days left out of a computed result (partial, or under the valid-hours rule).
+				const dropped = daysDroppedNotice(name, res, opts);
+				if (dropped) warnings.push(dropped);
 			}
 		}
 		// An epoch shorter than the sampling interval (same text as NonparametricRA). The
@@ -491,7 +495,7 @@
 		{#if fullDaysNote}
 			<p class="cfi-hint">{fullDaysNote}</p>
 		{/if}
-		{#each cfiData?.warnings ?? [] as w (w)}
+		{#each cfiData?.warnings ?? [] as w, wi (wi)}
 			<p class="warn">{w}</p>
 		{/each}
 		<NpcraDaysReport

@@ -77,6 +77,34 @@ export function movingWindowStarts(validX, windowSize, stepSize, startAt = null)
 	return starts;
 }
 
+/**
+ * Where the windows start (the node's `windowStart`). 'first' (what every session saved before
+ * the option computed): at the first sample, so two nodes whose x columns start at different
+ * times have windows at different times. 'aligned': on the grid origin + k * stepSize, at the
+ * first grid point at or after the first sample (half a sampling step of slack for rounded
+ * times), where the origin is x = 0 for a number x and local midnight on the x column's clock
+ * for a time x. Every node with the same step and origin then has its windows at the same
+ * times, whichever sample its record starts with (study 36, 2026-12-03: a heart-rate record
+ * starting later than the others had its 15-day windows at different dates with nothing
+ * said). Within one node every y shares the x, so its windows are always common.
+ */
+export const WINDOW_START_FIRST = 'first';
+export const WINDOW_START_ALIGNED = 'aligned';
+
+/**
+ * The first window start on the aligned grid (see WINDOW_START_ALIGNED). Mirrored in
+ * tools/ancir_runtime.py and .R (aligned_first_start).
+ * @param {number} xMin the first valid x
+ * @param {number} origin the grid origin, in the units of x
+ * @param {number} stepSize
+ * @param {number} [dt] the sampling step (NaN when unknown)
+ * @returns {number}
+ */
+export function alignedFirstStart(xMin, origin, stepSize, dt = NaN) {
+	const slack = dt > 0 ? 0.5 * dt : 0;
+	return origin + Math.ceil((xMin - origin - slack) / stepSize - 1e-9) * stepSize;
+}
+
 export function getStatKeys(args) {
 	if (args.analysis === 'periodogram') {
 		// peak_pvalue: the peak's family-wise p (peakFamilywiseP), so a window whose best period
@@ -480,8 +508,29 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 	const isInvalid = isInvalidValue;
 	const trendModel = args.analysis === 'trend' ? (args.trendModel ?? 'linear') : null;
 	const trendPolyDegree = Math.max(0, Math.floor(args.trendPolyDegree ?? 2));
+	// A window is judged complete on the SERIES' own record, not only on its x: the windows come
+	// from the x (movingWindowStarts), so a series with blank cells before its first value or
+	// after its last (a shorter record in a longer table) had windows half on data and half on
+	// nothing, computed from the part it had, which it did not have when the table stopped with
+	// it (guard.blank-ends, 2026-12-03: a 48 h window holding 34 h of data). The same slack as
+	// movingWindowStarts: the record ends one sampling step after its last value, with half a
+	// step of tolerance for rounded times. Gaps INSIDE a series' record are kept, as before.
+	const validT = [];
+	for (const v of tAll) if (!isInvalid(v)) validT.push(Number(v)); // Number-ok: valid
+	const dt = samplingStep(validT);
+	const step = dt > 0 ? dt : 0;
 	const out = [];
 	for (const yData of ys) {
+		let yFirst = Infinity;
+		let yLast = -Infinity;
+		for (let i = 0; i < tAll.length; i++) {
+			if (isInvalid(tAll[i]) || isInvalid(yData[i])) continue;
+			const tn = Number(tAll[i]); // Number-ok: valid
+			if (tn < yFirst) yFirst = tn;
+			if (tn > yLast) yLast = tn;
+		}
+		const recordEnd = yLast + step;
+		const tol = 0.5 * step + 1e-9 * Math.max(1, Math.abs(recordEnd));
 		const perStat = {};
 		for (const k of statKeys) perStat[k] = new Array(starts.length).fill(NaN);
 		const skips = {
@@ -496,6 +545,11 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 		for (let w = 0; w < starts.length; w++) {
 			const wStart = starts[w];
 			const wEnd = wStart + windowSize;
+			// Outside this series' record: not one of its windows (blank, not a skip).
+			if (wStart < yFirst - tol || wEnd > recordEnd + tol) {
+				skips.total--;
+				continue;
+			}
 			const tt = [];
 			const yy = [];
 			for (let i = 0; i < tAll.length; i++) {

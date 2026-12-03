@@ -262,7 +262,7 @@
 	{/if}
 </div>
 
-{#each sequenceWarnings(p.args) as w (w)}
+{#each sequenceWarnings(p.args) as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 

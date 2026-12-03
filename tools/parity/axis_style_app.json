@@ -2124,6 +2124,7 @@
 				"axes": {
 					"left": {
 						"ticks": [
+							{ "value": 0.0001, "label": "0.0001", "grid": false },
 							{ "value": 0.001, "label": "0.001", "grid": true },
 							{ "value": 0.01, "label": "0.01", "grid": true },
 							{ "value": 0.1, "label": "0.1", "grid": true },
@@ -2152,9 +2153,9 @@
 					}
 				},
 				"domains": {
-					"yScale": [0.000313298, 100],
+					"yScale": [0.000093416, 100],
 					"overlayXScale": [1, 30],
-					"overlayYScale": [0.000313298, 100]
+					"overlayYScale": [0.000093416, 100]
 				},
 				"plotSize": [470, 255],
 				"sizes": {

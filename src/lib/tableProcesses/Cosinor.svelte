@@ -1859,7 +1859,7 @@
 	{/if}
 {/snippet}
 
-{#each inputWarnings as w (w)}
+{#each inputWarnings as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 
@@ -1984,7 +1984,7 @@
 	</div>
 {/if}
 
-{#each otherWarnings as w (w)}
+{#each otherWarnings as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 

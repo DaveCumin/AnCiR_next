@@ -248,7 +248,7 @@
 			</div>
 		</details>
 	{/if}
-	{#each result.warnings ?? [] as w (w)}
+	{#each result.warnings ?? [] as w, wi (wi)}
 		<p class="warn">{w}</p>
 	{/each}
 </div>

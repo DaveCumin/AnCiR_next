@@ -835,6 +835,8 @@
 
 	export const definition = {
 		defaultDataInputs: ['time', 'values'],
+		// No time: the values are phases already (see the time port's description).
+		optionalDataInputs: ['time'],
 		controlHeaders: ['Properties', 'Data'],
 		displayName: 'Circular phase plot',
 		plotClass: CircularPhaseClass

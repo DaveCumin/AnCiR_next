@@ -28,7 +28,7 @@
 import { core, appConsts } from '$lib/core/core.svelte.js';
 import { resolvePlotRef, ownerPlotOf } from '$lib/core/plotRefs.js';
 import { applyOp } from '$lib/core/operations.js';
-import { buildTableProcessDefaults } from '$lib/core/tpDefaults.js';
+import { buildTableProcessDefaults, FOLLOWING_FLAG_OF } from '$lib/core/tpDefaults.js';
 import { columnRefParamsOf } from '$lib/core/columnRefParams.js';
 import { getSharedSchema, getSharedDataSchema } from '$lib/plots/sharedControls.js';
 import { getByPath } from '$lib/utils/objectPath.js';
@@ -915,18 +915,6 @@ function applySeriesEncodingChange(inner, plot, c, resolve, errors) {
 		applySeriesEncodings(row, { [f.column]: fields[f.column], [f.encoding]: enc });
 	}
 }
-
-// Args a NEW node reads from its data until the user sets them, and the flag that says it is
-// still doing so (unitAuto.svelte.js, binSizeAuto.svelte.js, periodRangeAuto.svelte.js,
-// phaseReferenceAuto.svelte.js, dataFormatAuto.svelte.js).
-const FOLLOWING_FLAG_OF = {
-	unit: 'unitAuto',
-	dataFormat: 'dataFormatAuto',
-	phaseReference: 'phaseReferenceAuto',
-	pgBinSize: 'pgBinSizeAuto',
-	minPeriod: 'periodRangeAuto',
-	maxPeriod: 'periodRangeAuto'
-};
 
 /**
  * Apply a plan. Two phases, because an analysis's output columns don't exist until its

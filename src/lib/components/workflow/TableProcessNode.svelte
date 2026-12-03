@@ -644,7 +644,7 @@
 							</div>
 						{/each}
 						{#if metricsOpen}
-							{#each emptyNotes as note (note)}
+							{#each emptyNotes as note, ni (ni)}
 								<div class="metrics-note">{note}</div>
 							{/each}
 						{/if}

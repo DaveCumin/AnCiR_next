@@ -31,7 +31,7 @@
 // Mirrored line for line in tools/ancir_runtime.py (mark_nonwear, nonwear_day_keys,
 // nonwear_per_day) and tools/ancir_runtime.R (the same names). Keep the three in step.
 import { isInvalidValue } from './stats.js';
-import { medianSamplingInterval } from './samplingInterval.js';
+import { samplingStep } from './samplingInterval.js';
 
 /** A time step longer than this many epochs is a gap in the record. */
 export const NONWEAR_GAP_FACTOR = 1.5;
@@ -275,11 +275,14 @@ export function nonWearPerDay(days, dayKeys, wear, epoch) {
 }
 
 /**
- * The record's epoch in minutes: the median interval between consecutive valid times.
+ * The record's epoch in minutes: the sampling step (samplingStep, the mean of the gaps near the
+ * median gap). The median gap itself was 1.02 min for 1-min data whose times were stored in
+ * hours to 3 decimals (gaps of 0.016 and 0.017 h), so every day held 24.48 h of data and a
+ * 60-min run needed 59 samples (guard.rounded-times, 2026-12-03).
  * @param {Array<number|null>} tMinutes
  */
 export function nonWearEpoch(tMinutes) {
-	return medianSamplingInterval(tMinutes);
+	return samplingStep(tMinutes);
 }
 
 /** The six per-y output families of a Mark Non-wear node (the first is its yOutKeyPrefix). */

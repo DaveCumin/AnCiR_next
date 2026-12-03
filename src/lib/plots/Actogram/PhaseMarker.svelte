@@ -1070,7 +1070,7 @@
 
 	{#if marker.onsetWarnings.length > 0}
 		<div class="data-warning">
-			{#each marker.onsetWarnings as warning (warning)}
+			{#each marker.onsetWarnings as warning, wi (wi)}
 				<p>⚠ {warning}</p>
 			{/each}
 		</div>

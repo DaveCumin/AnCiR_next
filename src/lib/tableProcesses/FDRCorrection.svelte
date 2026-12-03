@@ -245,7 +245,7 @@
 	<p>Select a column of p-values to correct.</p>
 {/if}
 
-{#each warnings as w (w)}
+{#each warnings as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 

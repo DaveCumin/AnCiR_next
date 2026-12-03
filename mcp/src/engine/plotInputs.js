@@ -2,8 +2,10 @@
 // registry fields (`defaultDataInputs`) the way the workflow canvas builds its ports
 // (core/ProcessNode.svelte.js):
 //   · a single-input plot (histogram, correlationheatmap, pairsplot, qqplot) has one many-in
-//     `data` port: each column is its own series;
+//     input, field `column` (drawn on the canvas as the port `data`, which is accepted as an
+//     alias): each column is its own series;
 //   · a two-input plot has a shared x and a many-in y (`ys`): each column is a series on that x.
+// The field names are always the plot's `defaultDataInputs`; list_capabilities lists them.
 // So the many input is the only field of a one-field plot, else the second. Every other field
 // holds one column. A single column on the many input is a list of one, so every call that
 // worked before wires exactly as before.
@@ -28,8 +30,14 @@ const TWO_INPUT_NAMES = [
 	['time', 'values']
 ];
 
+// The canvas draws a one-input plot's port as `data` (core/ProcessNode.svelte.js), so a caller
+// reading the graph names it that; the field itself is `column`.
+const ONE_INPUT_PORT = 'data';
+
 /** Other names a plot's inputs are accepted under: `{ alias: field }`. */
 export function plotInputAliases(fields) {
+	if (fields.length === 1)
+		return fields[0] === ONE_INPUT_PORT ? {} : { [ONE_INPUT_PORT]: fields[0] };
 	if (fields.length !== 2) return {};
 	const out = {};
 	for (const pair of TWO_INPUT_NAMES) {

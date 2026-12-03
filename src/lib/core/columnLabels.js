@@ -9,6 +9,7 @@ import { core } from './core.svelte.js';
 import { getColumnById } from './Column.svelte';
 import { createColumnNamer } from './outputLabels.js';
 import { applyOp } from './operations.js';
+import { uniqueNames } from './uniqueNames.js';
 
 /** A `(col) => displayName` resolver over the current session. */
 export function columnNamer() {
@@ -70,7 +71,10 @@ export function bakeInputLabels(args, ids) {
 	// One namer for every id: a namer indexes every column owner in the session, so one per
 	// id made a node with n inputs cost O(n^2).
 	const namer = createColumnNamer(core);
-	const labels = ids.map((id) => displayNameById(id, String(id), namer));
+	// Two inputs that share a name stay told apart ("activity", "activity (2)"): a node whose
+	// output VALUES are these labels (Describe Data's variable, Wide to Long's category) would
+	// otherwise merge them.
+	const labels = uniqueNames(ids.map((id) => displayNameById(id, String(id), namer)));
 	const baked = Object.fromEntries(ids.map((id, i) => [String(id), labels[i]]));
 	if (JSON.stringify(args._inputLabels ?? null) !== JSON.stringify(baked)) {
 		args._inputLabels = baked;

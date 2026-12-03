@@ -171,7 +171,7 @@ const meta = new Map([
 			], // search-only synonyms; never rendered
 			nodeIcon: 'node-threshold',
 			description:
-				'Find when a rule over one or more series becomes sustainedly true: conditions against typed values or wired scalar thresholds, combined as OR of AND-groups, with a persistence requirement. Outputs every crossing time, their count, and a 0/1 breach series.'
+				'Find when a rule over one or more series becomes sustainedly true: conditions against typed values or wired scalar thresholds, combined as OR of AND-groups, with a persistence requirement. Outputs every crossing time (when the persistence is met), their count, and a 0/1 breach series.'
 		}
 	],
 
@@ -361,7 +361,7 @@ const meta = new Map([
 			], // search-only synonyms; never rendered
 			nodeIcon: 'group-comp',
 			description:
-				'Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).'
+				'Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).'
 		}
 	],
 	[

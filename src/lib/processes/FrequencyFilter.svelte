@@ -97,7 +97,8 @@
 
 	<div class="info-text">
 		Cutoffs are a fraction of the Nyquist frequency (0 = DC, 1 = fastest resolvable). Assumes evenly
-		sampled data.
+		sampled data. Blanks before the first and after the last value are ignored; a blank in between
+		is filled with the mean for the transform and stays blank in the output.
 	</div>
 </ProcessShell>
 

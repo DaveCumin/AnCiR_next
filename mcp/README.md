@@ -69,6 +69,11 @@ Call any of them:
 The returned `outputs[]` give each created column's id, name, length and an
 8‑value preview; the analysis node and its columns are embedded in
 `export_session`, so the file opens in the GUI with the analysis already wired.
+The preview is the FIRST 8 values of every output column, for every process (a
+121‑point spectrum shows 8; compare `length`). The full values are in the
+exported session, and, when driving the engine from a script
+(`mcp/src/engine/session.js`), `session.getColumnData(columnId)` returns the
+whole column.
 Processes that produce **statistics rather than columns** (e.g. `GroupComparison`)
 return a `stats` object instead of `outputs`.
 

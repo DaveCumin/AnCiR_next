@@ -202,8 +202,18 @@ export function matchTemplateMarkers(
 		// by (M-N)/2 bins.
 		// A window shorter than the template has no match (-1); without this check -1 + N
 		// put a marker at bin N - 1.
+		// The best match must agree with more bins than it disagrees with (a score above 0). A
+		// window with no transition of this kind in it (a last row that ends mid-activity, for
+		// an offset) still has a best position, at a score of 0 or below: its first one put a
+		// made-up marker N bins in, at the row's start (guard.event-boundaries, 2026-12-03:
+		// an offset at 48 h for a record that ended at 62 h, mid-activity).
 		const bestStart = findBestMatchIndex(aboveBelow, template);
-		const bestMatchIndex = bestStart < 0 ? -1 : bestStart + N;
+		let score = -Infinity;
+		if (bestStart >= 0) {
+			score = 0;
+			for (let j = 0; j < template.length; j++) score += aboveBelow[bestStart + j] * template[j];
+		}
+		const bestMatchIndex = bestStart < 0 || !(score > 0) ? -1 : bestStart + N;
 
 		if (bestMatchIndex >= lead && bestMatchIndex < xData.length) {
 			const t = xData[bestMatchIndex];

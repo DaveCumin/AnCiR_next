@@ -5,6 +5,7 @@
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { core } from '$lib/core/core.svelte';
 	import { nodeMemo } from '$lib/core/computeMemo.js';
+	import { samplingStep } from '$lib/utils/samplingInterval.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 
 	const displayName = 'Split data';
@@ -40,6 +41,12 @@
 		}
 
 		const segmentCount = splitTimes.length + 1;
+		// A time a millionth of a sampling step below a split time is AT it: times stored as a
+		// running sum of the step drift below the value they stand for (hour 30 of 1-min data
+		// read 29.999999999999996 and went to the segment before 30; guard.rounded-times,
+		// 2026-12-03). Scaled to the step, so it is the same share of a step in hours or in ms.
+		const stepT = samplingStep(t);
+		const tol = stepT > 0 ? 1e-6 * stepT : 0;
 		const y_results = {};
 		// One namer for every source name, built on first use: a namer indexes every column
 		// owner in the session, so one per y made n y columns cost O(n^2).
@@ -62,7 +69,8 @@
 
 				const segmentData = t.map((time, i) => {
 					if (time == null || isNaN(time) || y[i] == null || isNaN(y[i])) return null;
-					if (typeof time === 'number' && time >= prevTime && time < nextTime) return y[i];
+					if (typeof time === 'number' && time >= prevTime - tol && time < nextTime - tol)
+						return y[i];
 					return null;
 				});
 

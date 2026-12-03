@@ -68,7 +68,7 @@
 
 {#if summaries.length}
 	<div class="npcra-days">
-		{#each summaries as s (s.name + s.text)}
+		{#each summaries as s, i (i)}
 			<p class="days-summary">{s.name ? `${s.name}: ` : ''}{s.text}</p>
 		{/each}
 		<details>

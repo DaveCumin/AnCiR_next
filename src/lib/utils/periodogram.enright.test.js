@@ -207,11 +207,14 @@ describe('A_p pinned to the independent numpy reference', () => {
 
 describe('empty bins are missing, not 0 (SPEC-8)', () => {
 	// Hourly data, tau 24.5 h, the review's record. At 0.25 h bins three of every four bins
-	// are empty. They used to count as 0: 24.00 0.647, 24.50 0.377, 25.00 0.664.
+	// are empty. They used to count as 0: 24.00 0.647, 24.50 0.377, 25.00 0.664. Now
+	// a bin finer than the sampling interval phase-folds the hourly bins (binnedSeries), so
+	// 24.5 h is 25 occupied columns of about 9.6 values each rather than 49 columns of about
+	// 4.9 (it read 0.7137356003426041); the whole-hour folds are unchanged.
 	const { t, y } = record(240, 1, 24.5, 1, 0.3, 1);
 	it('the true period now scores above its whole-hour neighbours', () => {
 		const res = enright(t, y, 0.25, 23, 26, 0.25);
-		expect(at(res, 24.5)).toBeCloseTo(0.7137356003426041, 12);
+		expect(at(res, 24.5)).toBeCloseTo(0.7143896238291384, 12);
 		expect(at(res, 24)).toBeCloseTo(0.6615269754746014, 12);
 		expect(at(res, 25)).toBeCloseTo(0.6709074108623893, 12);
 		expect(at(res, 24.5)).toBeGreaterThan(at(res, 24));

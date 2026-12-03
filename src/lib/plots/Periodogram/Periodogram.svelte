@@ -51,7 +51,11 @@
 	import ErrorBox from '$lib/components/reusables/ErrorBox.svelte';
 	import { dataSettingsScrollTo } from '$lib/components/views/dataSettingsScroll.js';
 
-	import { runPeriodogramCalculation, medianSamplingInterval } from '$lib/utils/periodogram.js';
+	import {
+		runPeriodogramCalculation,
+		medianSamplingInterval,
+		periodogramDataNotices
+	} from '$lib/utils/periodogram.js';
 	import {
 		periodogramPeakIndex,
 		peakFamilywiseP as peakFamilywisePImpl
@@ -318,6 +322,35 @@
 		// Period data - now $state instead of $derived
 		periodData = $state({ x: [], y: [], threshold: [], pvalue: [] });
 
+		// Markers sit on every trial period, and a periodogram's grid is dense (hundreds of
+		// periods, closer still at short periods on Lomb-Scargle's even frequency grid), so
+		// markers at the default radius ran together into a beaded line that hid the spectrum's
+		// shape (2026-12-03). They are drawn only when the trial periods on screen are, on
+		// median, at least a marker's width apart (2 radius + 1 px); otherwise the line carries
+		// the spectrum. Judged on the plot's width before a legend takes its share, as the
+		// legend's own width depends on whether the markers are drawn.
+		markersFit = $derived.by(() => {
+			const [lo, hi] = this.parentPlot?.periodlimsIN ?? [];
+			const width = this.parentPlot?.basePlotWidth;
+			if (!(hi > lo) || !(width > 0)) return true;
+			const px = [];
+			for (const v of this.periodData?.x ?? [])
+				if (Number.isFinite(v) && v >= lo && v <= hi) px.push(((v - lo) / (hi - lo)) * width);
+			if (px.length < 2) return true;
+			px.sort((a, b) => a - b);
+			const gaps = [];
+			for (let i = 1; i < px.length; i++) gaps.push(px[i] - px[i - 1]);
+			gaps.sort((a, b) => a - b);
+			const mid = gaps.length >> 1;
+			const median = gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
+			return median >= 2 * (Number(this.points?.radius) || 0) + 1;
+		});
+
+		/** Whether the markers are on screen: asked for, and not crowded (markersFit). */
+		get pointsShown() {
+			return Boolean(this.points?.draw) && this.markersFit;
+		}
+
 		// Peak detection across ALL calculated data (periodogramPeakIndex): the highest power for
 		// Lomb-Scargle/Enright, the largest Qp - threshold for Chi-squared (SPEC-9). A spectrum with no positive power (flat or all-zero data) has no peak: null, not
 		// the first trial period (ROB-13).
@@ -481,8 +514,7 @@
 					warnings.push(`${nanYCount} missing y value${nanYCount > 1 ? 's' : ''}: ${yMsg}.`);
 				}
 
-				// Check for time gaps larger than the bin size, and for a bin size
-				// below the sampling interval (which leaves most bins empty).
+				// Check for time gaps larger than the bin size.
 				const validX = xData
 					.filter((v) => v !== null && v !== undefined && !isNaN(v))
 					.sort((a, b) => a - b);
@@ -495,7 +527,7 @@
 					const medianGap = medianSamplingInterval(validX);
 					// A gap is a break in the SAMPLING, longer than both a bin and the usual
 					// interval. Comparing with the bin size alone called every interval of regular
-					// hourly data a "gap" whenever the bin was finer, repeating the warning below.
+					// hourly data a "gap" whenever the bin was finer.
 					if (maxGap > Math.max(binSize, medianGap > 0 ? medianGap : 0) * 1.5) {
 						const gapMsg =
 							method === 'Chi-squared'
@@ -505,17 +537,22 @@
 							`Data has gaps up to ${maxGap.toFixed(1)} h (bin size: ${binSize} h). Empty bins ${gapMsg}.`
 						);
 					}
-
-					if (medianGap > 0 && binSize < medianGap * (1 - 1e-9)) {
-						const subMsg =
-							method === 'Chi-squared'
-								? 'Empty bins are excluded, so the result at aligned periods matches the coarser bin size exactly, but the degrees of freedom (and the significance line) then jump between neighbouring trial periods'
-								: "Empty bins are left out, so folds between whole sampling intervals can be tested, but their columns average fewer cycles, and fewer cycles per column raise Enright's amplitude on noise alone";
-						warnings.push(
-							`Bin size ${binSize} h is smaller than the typical sampling interval (${medianGap.toFixed(2)} h), so most bins are empty. ${subMsg}. Set the bin size to the sampling interval (${medianGap.toFixed(2)} h) or larger.`
-						);
-					}
 				}
+
+				// A bin finer than the data support, and (Chi-squared) a strong linear trend: the
+				// same sentences as the Rhythmicity Analysis node (periodogramDataNotices). Judged at
+				// the longest period shown, as the peak is not known until the calculation ends.
+				warnings.push(
+					...periodogramDataNotices({
+						method,
+						times: xData,
+						values: yData,
+						binSize,
+						length: recordLength(xData),
+						period: displayMax,
+						hours: this.x?.type === 'time'
+					})
+				);
 
 				// A short record makes the chi-squared test very conservative (decision 2026-11-01:
 				// the test is kept, the user is told; utils/chiSquaredShortRecord.js).
@@ -698,7 +735,7 @@
 					stroke: this.line.stroke
 				});
 			}
-			if (this.points.draw) {
+			if (this.pointsShown) {
 				item.elements.push({
 					type: 'points',
 					color: this.points.colour,
@@ -890,7 +927,7 @@
 			const out = [];
 			for (const d of this.data) {
 				const { x, y, threshold } = d.periodData ?? {};
-				const series = lineSeriesObstacle(x, y, xs, ys, d.line, d.points);
+				const series = lineSeriesObstacle(x, y, xs, ys, d.line, d.pointsShown ? d.points : null);
 				if (series) out.push(series);
 				if (d.method === 'Chi-squared') {
 					const t = lineSeriesObstacle(x, threshold, xs, ys, d.thresholdline);
@@ -1727,6 +1764,12 @@
 
 						<Line lineData={datum.line} which="controls" />
 						<Points pointsData={datum.points} which="controls" />
+						{#if datum.points.draw && !datum.markersFit}
+							<p class="control-note" data-testid="periodogram-markers-hidden">
+								Markers are hidden: the trial periods are closer together than a marker is wide.
+								Zoom into a narrower period range, or make the markers smaller, to see them.
+							</p>
+						{/if}
 						{#if datum.method === 'Chi-squared'}
 							<Line lineData={datum.thresholdline} which="controls" title="Threshold" />
 						{/if}
@@ -1830,24 +1873,26 @@
 				siblings={periodogramSiblings}
 				which="plot"
 			/>
-			<Points
-				pointsData={datum.points}
-				x={datum.periodData.x}
-				y={theData.plot.drawableY(datum.periodData.y)}
-				xscale={scaleLinear()
-					.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
-					.range([0, theData.plot.plotwidth])}
-				yscale={theData.plot.yScale}
-				yoffset={theData.plot.padding.top}
-				xoffset={theData.plot.padding.left}
-				tooltip={true}
-				dataLabel={displayNameOf(datum.y) || ''}
-				dataColour={datum.points.colour}
-				xLabel={theData.plot.xAxis.label || 'Period (h)'}
-				yLabel={theData.plot.yLabelText}
-				siblings={periodogramSiblings}
-				which="plot"
-			/>
+			{#if datum.pointsShown}
+				<Points
+					pointsData={datum.points}
+					x={datum.periodData.x}
+					y={theData.plot.drawableY(datum.periodData.y)}
+					xscale={scaleLinear()
+						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+						.range([0, theData.plot.plotwidth])}
+					yscale={theData.plot.yScale}
+					yoffset={theData.plot.padding.top}
+					xoffset={theData.plot.padding.left}
+					tooltip={true}
+					dataLabel={displayNameOf(datum.y) || ''}
+					dataColour={datum.points.colour}
+					xLabel={theData.plot.xAxis.label || 'Period (h)'}
+					yLabel={theData.plot.yLabelText}
+					siblings={periodogramSiblings}
+					which="plot"
+				/>
+			{/if}
 			{#if datum.method === 'Chi-squared'}
 				<Line
 					lineData={datum.thresholdline}

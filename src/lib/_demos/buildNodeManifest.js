@@ -19,6 +19,7 @@ import { loadTableProcesses } from '$lib/tableProcesses/tableProcessMap.js';
 import { plotMetricManifestOutputs } from '$lib/plots/plotMetricDefs.js';
 import { manifestPortDescription } from '$lib/core/portDescriptions.js';
 import { inputPortDisplay } from '$lib/core/inputPortDisplay.js';
+import { FOLLOWING_FLAG_OF, FOLLOWS_TEXT } from '$lib/core/tpDefaults.js';
 
 export const MANIFEST_PATH = join(process.cwd(), 'static', 'nodes.json');
 const INDEX = join(process.cwd(), 'static', 'sessions', 'demos', 'index.json');
@@ -44,14 +45,31 @@ const INTERNAL_KEYS = new Set([
 // — add the name here when it does.)
 const VOLATILE_DEFAULTS = new Set(['seed', 'startTime', 'endTime']);
 
-function paramsFromDefaults(defaults) {
+// `default` is what a NEW node gets: the registry default overlaid with the definition's
+// `newNodeArgs` (core/tpDefaults.js), as the palette, the AI edit and the headless engine's
+// runTableProcess all create it. Where that differs from the registry default, the latter is
+// `savedDefault`: what a saved session that never stored the param is read with. Listing only
+// the registry default told scripts that Nonparametric RA keeps every day (minValidHours 0)
+// when a new node drops days under 16 h (study 37, 2026-12-03). Only params the registry
+// lists are overlaid; `*Auto` flags resolved from the inputs are not params.
+function paramsFromDefaults(defaults, newNodeArgs) {
 	const out = [];
 	if (!defaults || typeof defaults.entries !== 'function') return out;
+	const fresh = (typeof newNodeArgs === 'function' ? newNodeArgs({}) : newNodeArgs) ?? {};
 	for (const [key, def] of defaults.entries()) {
 		if (INTERNAL_KEYS.has(key)) continue;
 		let val = def && Object.prototype.hasOwnProperty.call(def, 'val') ? def.val : undefined;
 		if (VOLATILE_DEFAULTS.has(key)) val = null;
-		out.push({ name: key, default: val });
+		const own = Object.prototype.hasOwnProperty.call(fresh, key) && !VOLATILE_DEFAULTS.has(key);
+		// A param a new node reads from its data (FOLLOWING_FLAG_OF) has no fixed default: its
+		// `default` is only what a node with no data to read holds, and `follows` says what it
+		// takes instead. Listing `minPeriod: 1` alone told a script that a new Cosinor searches
+		// from 1 h on any x (guard.docs-behaviour, 2026-12-03).
+		const flag = FOLLOWING_FLAG_OF[key];
+		const follows = flag && fresh[flag] === true ? { follows: FOLLOWS_TEXT[key] } : {};
+		if (own && JSON.stringify(fresh[key]) !== JSON.stringify(val)) {
+			out.push({ name: key, default: fresh[key], savedDefault: val, ...follows });
+		} else out.push({ name: key, default: val, ...follows });
 	}
 	return out;
 }
@@ -103,7 +121,9 @@ export async function buildNodeManifest() {
 		);
 		// Params are configuration only — drop keys that are wired input ports.
 		const inputNames = new Set(inputs.map((i) => i.name));
-		const params = paramsFromDefaults(entry.defaults).filter((p) => !inputNames.has(p.name));
+		const params = paramsFromDefaults(entry.defaults, entry.definition?.newNodeArgs).filter(
+			(p) => !inputNames.has(p.name)
+		);
 		nodes.push({
 			id,
 			displayName: entry.displayName ?? id,

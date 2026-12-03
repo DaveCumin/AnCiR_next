@@ -294,9 +294,16 @@ const TIE = 1e-12;
  *     rather than the period: a 12 h rhythm sampled hourly for five days
  *     reported 36 h.
  *
- * So the peak is the first SUBSTANTIAL POSITIVE peak away from zero, which is
- * the standard reading of a circadian autocorrelogram (Levine et al. 2002,
- * "Signal analysis of behavioral and molecular cycles", BMC Neuroscience 3:1):
+ * So the peak is the first SUBSTANTIAL POSITIVE peak away from zero (one lobe,
+ * not every local maximum), the usual reading of a circadian autocorrelogram's
+ * period. It is the SECOND peak counting lag 0, so its r is NOT the rhythmicity
+ * index of Levine et al. (2002, "Signal analysis of behavioral and molecular
+ * cycles", BMC Neuroscience 3:1): RI is the height of the THIRD peak counting
+ * lag 0 (about 2P), and their rhythmicity statistic RS is RI divided by the
+ * 2/sqrt(N) confidence line. RS is not computed here: Levine filters the series
+ * first and does not define a "peak" further, and exemplar study 41 showed RS
+ * moving with both choices (every local maximum versus one peak per lobe).
+ * Steps:
  *
  *   1. drop lag 0 and any non-finite correlation;
  *   2. find where the correlogram first goes NEGATIVE (the trough at half a

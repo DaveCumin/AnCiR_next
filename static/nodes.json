@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.83.2",
+  "generatedFromVersion": "β.84.0",
   "count": 64,
   "nodes": [
     {
@@ -213,7 +213,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Autocorrelation r at that peak, -1 to 1. One value per series."
+          "description": "Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series."
         }
       ],
       "demo": "sessions/demos/demo-correlogram-rhythm.json"
@@ -974,7 +974,8 @@
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         }
       ],
       "outputs": [
@@ -1141,7 +1142,7 @@
           "display": "y",
           "kind": "column",
           "cardinality": "one",
-          "description": "One column of categories: the second variable or the second group. Needed for independence and Fisher; ignored for goodness of fit."
+          "description": "One column of categories: the second variable or the second group. Required for independence and Fisher; not used for goodness of fit."
         }
       ],
       "params": [
@@ -1151,7 +1152,8 @@
         },
         {
           "name": "dataFormat",
-          "default": "groups"
+          "default": "groups",
+          "follows": "the layout of its two columns"
         },
         {
           "name": "correction",
@@ -1260,11 +1262,13 @@
         },
         {
           "name": "fullDays",
-          "default": false
+          "default": true,
+          "savedDefault": false
         },
         {
           "name": "dayStart",
-          "default": "first"
+          "default": "midnight",
+          "savedDefault": "first"
         },
         {
           "name": "dayStartTime",
@@ -1272,11 +1276,13 @@
         },
         {
           "name": "minValidHours",
-          "default": 0
+          "default": 16,
+          "savedDefault": 0
         },
         {
           "name": "minValidDays",
-          "default": 0
+          "default": 7,
+          "savedDefault": 0
         }
       ],
       "outputs": [
@@ -1392,7 +1398,7 @@
           "name": "result",
           "kind": "column",
           "cardinality": "one",
-          "description": "One value per row from the chosen function (add, average, min, max, SD or percentile); add joins text if a column is text. As long as the first column."
+          "description": "One value per row from the chosen function (add, average, min, max, SD or percentile); add joins text if a column is text. Blanks are skipped; an all-blank row is blank. As long as the first column."
         }
       ],
       "demo": "sessions/demos/demo-tp-columnfunctions.json"
@@ -1591,11 +1597,13 @@
         },
         {
           "name": "minPeriod",
-          "default": 1
+          "default": 1,
+          "follows": "1 h on a time x; the Nyquist period (two sampling intervals) on a number x"
         },
         {
           "name": "maxPeriod",
-          "default": 48
+          "default": 48,
+          "follows": "30 h on a time x; the record span on a number x"
         },
         {
           "name": "nHarmonics",
@@ -1611,7 +1619,8 @@
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         },
         {
           "name": "permuteTest",
@@ -1869,7 +1878,7 @@
       "displayName": "Crossing",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Find when a rule over one or more series becomes sustainedly true: conditions against typed values or wired scalar thresholds, combined as OR of AND-groups, with a persistence requirement. Outputs every crossing time, their count, and a 0/1 breach series.",
+      "description": "Find when a rule over one or more series becomes sustainedly true: conditions against typed values or wired scalar thresholds, combined as OR of AND-groups, with a persistence requirement. Outputs every crossing time (when the persistence is met), their count, and a 0/1 breach series.",
       "keywords": [
         "detection",
         "alert",
@@ -1934,7 +1943,7 @@
           "name": "crossing",
           "kind": "column",
           "cardinality": "one",
-          "description": "Where each crossing fired (the rule held for the persistence time): the x value, a time when x is time, or the row number (from 0) without x."
+          "description": "Each crossing (the rule turning true and holding): the sample where the persistence is met, not the run start or an interpolated time. Its x value, time, or row number (from 0). Empty if none."
         },
         {
           "name": "count",
@@ -2140,15 +2149,18 @@
         },
         {
           "name": "minPeriod",
-          "default": 1
+          "default": 1,
+          "follows": "1 h on a time x; the Nyquist period (two sampling intervals) on a number x"
         },
         {
           "name": "maxPeriod",
-          "default": 48
+          "default": 48,
+          "follows": "30 h on a time x; the record span on a number x"
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         },
         {
           "name": "permuteTest",
@@ -2316,7 +2328,8 @@
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         },
         {
           "name": "useFixedPeriod",
@@ -2332,11 +2345,13 @@
         },
         {
           "name": "minPeriod",
-          "default": 1
+          "default": 1,
+          "follows": "1 h on a time x; the Nyquist period (two sampling intervals) on a number x"
         },
         {
           "name": "maxPeriod",
-          "default": 48
+          "default": 48,
+          "follows": "30 h on a time x; the record span on a number x"
         },
         {
           "name": "nHarmonics",
@@ -2623,7 +2638,7 @@
       "displayName": "Compare groups (stats)",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Compare a measurement between groups (t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
+      "description": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
       "keywords": [
         "t test",
         "ttest",
@@ -2641,7 +2656,7 @@
           "display": "x",
           "kind": "column",
           "cardinality": "one",
-          "description": "One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design."
+          "description": "Optional column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design."
         },
         {
           "name": "yIN",
@@ -2679,7 +2694,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "The test statistic (t, F, U or H, by method), one value per wired y column, or one when the y columns are the groups."
+          "description": "The test statistic (Welch t, F, U or H, by method), one value per wired y column, or one when the y columns are the groups."
         },
         {
           "name": "pvalue",
@@ -2693,7 +2708,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Effect size, one value per wired y column: Cohen's d (t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
+          "description": "Effect size, one value per wired y column: Cohen's d (Welch t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
         }
       ],
       "demo": "sessions/demos/demo-workflow-rest-activity.json"
@@ -2791,7 +2806,7 @@
           "display": "time A",
           "kind": "column",
           "cardinality": "one",
-          "description": "Time of dataset A: a time column, or numbers. Wire a time for both A and B (rows interleave in time order) or for neither (B is stacked under A)."
+          "description": "Optional time of dataset A: a time column, or numbers. Wire a time for both A and B (rows interleave in time order) or for neither (B is stacked under A)."
         },
         {
           "name": "aValuesIN",
@@ -2805,7 +2820,7 @@
           "display": "time B",
           "kind": "column",
           "cardinality": "one",
-          "description": "Time of dataset B, the same kind as time A (both time, or both numbers). Leave both times empty to stack B under A."
+          "description": "Optional time of dataset B, the same kind as time A (both time, or both numbers). Leave both times empty to stack B under A."
         },
         {
           "name": "bValuesIN",
@@ -2872,7 +2887,7 @@
           "display": "outcome",
           "kind": "column",
           "cardinality": "one",
-          "description": "The outcome: one column of 0 and 1 (or two text levels). Any other column gives a \"not binary\" warning."
+          "description": "The outcome: one column of 0 and 1 (or two text levels). Any other column gives a \"not binary\" warning. Required."
         },
         {
           "name": "xIN",
@@ -3165,6 +3180,11 @@
           "default": "center"
         },
         {
+          "name": "windowStart",
+          "default": "aligned",
+          "savedDefault": "first"
+        },
+        {
           "name": "analysis",
           "default": "periodogram"
         },
@@ -3190,11 +3210,13 @@
         },
         {
           "name": "npcraFullDays",
-          "default": false
+          "default": true,
+          "savedDefault": false
         },
         {
           "name": "npcraDayStart",
-          "default": "first"
+          "default": "midnight",
+          "savedDefault": "first"
         },
         {
           "name": "npcraDayStartTime",
@@ -3202,11 +3224,13 @@
         },
         {
           "name": "npcraMinValidHours",
-          "default": 0
+          "default": 16,
+          "savedDefault": 0
         },
         {
           "name": "npcraMinValidDays",
-          "default": 0
+          "default": 1,
+          "savedDefault": 0
         },
         {
           "name": "trendModel",
@@ -3234,7 +3258,8 @@
         },
         {
           "name": "pgBinSize",
-          "default": 0.25
+          "default": 0.25,
+          "follows": "the median sampling interval of its x"
         },
         {
           "name": "pgAlpha",
@@ -3314,7 +3339,8 @@
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         }
       ],
       "outputs": [
@@ -3384,15 +3410,18 @@
         },
         {
           "name": "fullDays",
-          "default": false
+          "default": true,
+          "savedDefault": false
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         },
         {
           "name": "dayStart",
-          "default": "first"
+          "default": "midnight",
+          "savedDefault": "first"
         },
         {
           "name": "dayStartTime",
@@ -3400,11 +3429,13 @@
         },
         {
           "name": "minValidHours",
-          "default": 0
+          "default": 16,
+          "savedDefault": 0
         },
         {
           "name": "minValidDays",
-          "default": 0
+          "default": 7,
+          "savedDefault": 0
         }
       ],
       "outputs": [
@@ -3590,7 +3621,8 @@
       "params": [
         {
           "name": "unit",
-          "default": "hours"
+          "default": "hours",
+          "follows": "the unit its angle columns are most likely in"
         },
         {
           "name": "period",
@@ -3793,7 +3825,8 @@
       "params": [
         {
           "name": "unit",
-          "default": "radians"
+          "default": "radians",
+          "follows": "the unit its angle columns are most likely in"
         },
         {
           "name": "period",
@@ -3911,11 +3944,13 @@
         },
         {
           "name": "minPeriod",
-          "default": 1
+          "default": 1,
+          "follows": "1 h on a time x; the Nyquist period (two sampling intervals) on a number x"
         },
         {
           "name": "maxPeriod",
-          "default": 48
+          "default": 48,
+          "follows": "30 h on a time x; the record span on a number x"
         },
         {
           "name": "fixDutyCycle",
@@ -3927,7 +3962,8 @@
         },
         {
           "name": "phaseReference",
-          "default": "start"
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
         },
         {
           "name": "permuteTest",
@@ -4049,7 +4085,8 @@
         },
         {
           "name": "pgBinSize",
-          "default": 0.25
+          "default": 0.25,
+          "follows": "the median sampling interval of its x"
         },
         {
           "name": "pgAlpha",
@@ -4464,7 +4501,7 @@
           "display": "y",
           "kind": "column",
           "cardinality": "one",
-          "description": "One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused."
+          "description": "One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused. Required."
         }
       ],
       "params": [

@@ -454,11 +454,15 @@ function resetCore() {
 	for (const k of Object.keys(core.storedValues)) delete core.storedValues[k];
 }
 
-// Plot input fields that are genuinely optional; every OTHER field in a plot's defaultInputs is
-// required to produce a usable plot. Only the circular-phase plot's time axis is optional today
-// (the phase/angle `values` are still required). Keyed by the plot registry type (folder name,
-// lowercased). New plots therefore have ALL their inputs required by default — the safe direction.
-const OPTIONAL_PLOT_INPUTS = { circularphase: ['time'] };
+// Plot input fields that are genuinely optional, read from the plot's own definition
+// (`optionalDataInputs`: a boxplot or Mean ± SEM with no x is one group, a circular-phase plot
+// with no time reads its values as phases). Every OTHER field in a plot's defaultInputs is
+// required to produce a usable plot, so a new plot has ALL its inputs required unless its
+// definition says otherwise (the safe direction). This used to be a hand list here that named
+// only circularphase, so add_plot refused a boxplot without x that nodes.json documents as fine.
+export function optionalPlotInputs(entry) {
+	return entry?.definition?.optionalDataInputs ?? [];
+}
 
 /** Short, safe description of a rejected value for error messages. */
 function badValueDesc(v) {
@@ -571,9 +575,14 @@ export function finalizeTableProcessOutputs(
 		};
 	};
 
-	// Prune empty output columns; a THROW here is a hard failure, not an empty column.
+	// Prune empty output columns; a THROW here is a hard failure, not an empty column. An
+	// output the node declares as a list of events (`definition.emptyIsResult`, Crossing's
+	// `crossing`) is kept empty: no events is its answer, and the GUI shows it, so a script
+	// reading `outputs` finds the key whether or not anything fired.
+	const keepEmpty = new Set(appConsts.tableProcessMap?.get(name)?.definition?.emptyIsResult ?? []);
 	for (const [key, colId] of Object.entries(tp.args.out ?? {})) {
 		if (typeof colId !== 'number' || colId < 0) continue;
+		if (keepEmpty.has(key)) continue;
 		const col = getColumnById(colId);
 		let len;
 		try {
@@ -1219,7 +1228,7 @@ export class AncirSession {
 			p.plot.showCol = ids.map(() => true);
 		} else {
 			const fields = entry.defaultInputs ?? [];
-			const optional = new Set(OPTIONAL_PLOT_INPUTS[type] ?? []);
+			const optional = new Set(optionalPlotInputs(entry));
 			// Ids or names; the many input (see plotInputs.js) may be a list, one series each.
 			const resolved = resolvePlotInputs(type, fields, inputs, assertCol);
 			// Reject incomplete wiring BEFORE committing the plot. Previously a missing field was
@@ -1254,7 +1263,8 @@ export class AncirSession {
 		// (`time` / `values` are the public input names; the series store them as x / y.)
 		for (const series of p.plot?.data ?? []) {
 			for (const { holder: w } of seriesChannelRefs(series)) {
-				if ('refId' in w && w.customName == null) {
+				// An unwired optional input (a boxplot's x) stays unnamed, as in the app.
+				if ('refId' in w && w.customName == null && w.refId != null && w.refId >= 0) {
 					const real = getColumnById(w.refId);
 					w.customName = real ? `${real.name}` : 'col';
 				}

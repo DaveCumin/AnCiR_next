@@ -17,7 +17,10 @@
 		getStatKeys,
 		computeMovingWindows,
 		movingWindowStarts,
-		windowSkipMessages
+		windowSkipMessages,
+		alignedFirstStart,
+		WINDOW_START_FIRST,
+		WINDOW_START_ALIGNED
 	} from '$lib/utils/movinganalysis.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
@@ -26,6 +29,7 @@
 	import { chiSquaredShortRecordWarning } from '$lib/utils/chiSquaredShortRecord.js';
 	import { epochFinerWarning } from '$lib/utils/npcra.js';
 	import { samplingStep } from '$lib/utils/samplingInterval.js';
+	import { periodogramDataNotices } from '$lib/utils/periodogram.js';
 	import { PHASE_REFERENCE_START, timeOriginMs } from '$lib/utils/phaseReference.js';
 	import {
 		resolveNodePhaseReference,
@@ -49,6 +53,11 @@
 		['stepSize', { val: 12 }], // hours
 		// 'start' | 'center' | 'end'
 		['binLabel', { val: 'center' }],
+		// Where the windows start (utils/movinganalysis.js WINDOW_START_ALIGNED): 'first' sample
+		// (what saved sessions computed) or 'aligned' to multiples of the step from x = 0 / local
+		// midnight, so nodes on different x columns share window times. A NEW node starts
+		// aligned (newNodeArgs). 2026-12-03.
+		['windowStart', { val: WINDOW_START_FIRST }],
 		// 'periodogram' | 'cosinor' | 'fft' | 'correlogram' | 'rectfit' | 'doublelogistic' | 'trend' | 'summary'
 		['analysis', { val: 'periodogram' }],
 		// summary-statistics params (analysis === 'summary'): the percentile to
@@ -145,7 +154,8 @@
 		newNodeArgs: withNewPhaseReference((explicit) => ({
 			...newBinSizeArgs(explicit),
 			npcraFullDays: true,
-			...NEW_ROLLING_DAY_ARGS
+			...NEW_ROLLING_DAY_ARGS,
+			windowStart: WINDOW_START_ALIGNED
 		})),
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		nodeSpec: {
@@ -207,10 +217,18 @@
 				? resolveNodeDayStart(argsIN.npcraDayStart, argsIN.npcraDayStartTime, tCol, npcraPeriod)
 				: null;
 		const dayOrigin = dayStart?.origin ?? null;
+		// Otherwise, aligned windows start on multiples of the step from x = 0 (a number x) or local
+		// midnight on the x column's clock (a time x): utils/movinganalysis.js WINDOW_START_ALIGNED.
+		const alignOrigin =
+			dayOrigin == null && argsIN.windowStart === WINDOW_START_ALIGNED
+				? resolveNodeDayStart('midnight', '00:00', tCol, 24).origin
+				: null;
 		const firstStart =
-			dayOrigin == null
-				? null
-				: dayOrigin + Math.ceil((xMin - dayOrigin) / npcraPeriod - 1e-9) * npcraPeriod;
+			dayOrigin != null
+				? dayOrigin + Math.ceil((xMin - dayOrigin) / npcraPeriod - 1e-9) * npcraPeriod
+				: alignOrigin != null
+					? alignedFirstStart(xMin, alignOrigin, stepSize, samplingStep(validX))
+					: null;
 		// Every complete window over the sampled span (last sample + one sampling step), see
 		// movingWindowStarts: judging on the last sample time dropped the last full window.
 		const starts = movingWindowStarts(validX, windowSize, stepSize, firstStart);
@@ -299,6 +317,26 @@
 				perWindow: true
 			});
 			if (short) warnings.push(short);
+		}
+
+		// A bin finer than the data support (Chi-squared, Enright) is a property of the sampling
+		// and the window length, the same for every window: one warning for the node
+		// (utils/periodogram.js periodogramDataNotices, judged at the longest period tested). The
+		// trend notice is left out: a trend is a property of each window, not of the node. Only
+		// the times matter here, so x stands in for the values.
+		if (argsIN.analysis === 'periodogram' && argsIN.pgMethod !== 'Lomb-Scargle') {
+			warnings.push(
+				...periodogramDataNotices({
+					method: argsIN.pgMethod,
+					times: validX,
+					values: validX,
+					binSize: argsIN.pgBinSize ?? 0.25,
+					length: windowSize,
+					period: argsIN.periodMax,
+					hours: isTimeX,
+					trend: false
+				})
+			);
 		}
 
 		// An NPCRA epoch shorter than the sampling interval (same text as NonparametricRA).
@@ -395,6 +433,7 @@
 	if (p.args.npcraMWindow === undefined) p.args.npcraMWindow = 10;
 	if (p.args.npcraLWindow === undefined) p.args.npcraLWindow = 5;
 	if (p.args.npcraDayStart === undefined) p.args.npcraDayStart = 'first';
+	if (p.args.windowStart === undefined) p.args.windowStart = WINDOW_START_FIRST;
 	if (p.args.npcraDayStartTime === undefined) p.args.npcraDayStartTime = '00:00';
 	if (p.args.npcraMinValidHours === undefined) p.args.npcraMinValidHours = 0;
 	if (p.args.npcraMinValidDays === undefined) p.args.npcraMinValidDays = 0;
@@ -431,6 +470,9 @@
 			p.args.stepSize +
 			'|' +
 			p.args.binLabel +
+			'|' +
+			(p.args.windowStart ?? WINDOW_START_FIRST) +
+			(p.args.windowStart === WINDOW_START_ALIGNED ? '@' + clockCacheKey(xIN_col) : '') +
 			'|' +
 			p.args.analysis +
 			'|' +
@@ -797,6 +839,16 @@
 				bind:value={p.args.binLabel}
 				options={['start', 'center', 'end']}
 				optionsDisplay={['Window start', 'Window center', 'Window end']}
+			/>
+		</ControlInput>
+		<ControlInput label="Windows start at">
+			<AttributeSelect
+				bind:value={p.args.windowStart}
+				options={['first', 'aligned']}
+				optionsDisplay={[
+					'First sample',
+					xIN_col?.type === 'time' ? 'Step grid from midnight' : 'Step grid from x = 0'
+				]}
 			/>
 		</ControlInput>
 	</div>

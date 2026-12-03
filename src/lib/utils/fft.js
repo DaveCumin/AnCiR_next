@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { mean } from '$lib/components/plotbits/helpers/wrangleData.js';
 import { validPairs } from './validPairs.js';
+import { samplingStep } from './samplingInterval.js';
 
 /**
  * In-place iterative radix-2 Cooley-Tukey FFT over Float64Array pairs.
@@ -177,9 +178,13 @@ const fmtH = (h) => (Math.abs(h) >= 10 ? h.toFixed(0) : Number(h.toPrecision(3))
 /**
  * Put a series onto its own uniform sampling grid.
  *
- * The step is the MEDIAN interval between consecutive valid samples (robust to a gap, unlike
- * span / (n - 1)). Each sample must sit within a quarter step of a grid slot; missing slots
- * are filled or refused under {@link FFT_GAP_RULE}.
+ * The step is the sampling step (samplingStep: the mean of the intervals near the median
+ * interval, robust to a gap, unlike span / (n - 1)). Each sample must sit within a quarter step
+ * of a grid slot; missing slots are filled or refused under {@link FFT_GAP_RULE}. The median
+ * interval itself was the step until 2026-12-03 (guard.rounded-times): for 1-min data whose
+ * times were stored in hours to 4 decimals it is 0.0167 h, 0.2 % long, so after a few hundred
+ * samples they sat a quarter step off its grid and three days of data were refused as
+ * irregular.
  *
  * @param {Array<number|null>} times hours, increasing
  * @param {Array<number|null>} values
@@ -214,8 +219,7 @@ export function regridUniform(times, values, opts = {}) {
 		if (!(d > 0) || !Number.isFinite(d)) return fail('the time axis is not increasing');
 		diffs[i - 1] = d;
 	}
-	const sorted = [...diffs].sort((a, b) => a - b);
-	const dt = sorted[Math.floor((sorted.length - 1) / 2)];
+	const dt = samplingStep(t);
 	if (!(dt > 0) || !Number.isFinite(dt)) return fail('the time axis is not increasing');
 
 	const t0 = t[0];

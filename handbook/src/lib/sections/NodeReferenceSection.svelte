@@ -199,8 +199,10 @@
 										<!-- eslint-disable-next-line svelte/require-each-key -- static parameter list from the generated node manifest; position is the identity -->
 										{#each n.params as p}
 											<li>
-												<code>{p.name}</code
-												>{#if p.default !== undefined && p.default !== null && p.default !== ''}
+												<code>{p.name}</code>{#if p.follows}
+													<span class="muted">
+														= follows the data ({p.follows})</span
+													>{:else if p.default !== undefined && p.default !== null && p.default !== ''}
 													<span class="muted"> = {String(p.default)}</span>{/if}
 											</li>
 										{/each}

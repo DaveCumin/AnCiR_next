@@ -237,3 +237,22 @@ describe('independent groups', () => {
 		expect(pairs[0][postHeader.indexOf('adjustment')]).toMatch(/Tukey-Kramer/);
 	});
 });
+
+// Exemplar study 56 (2026-12-03): y columns used as groups often share a name (every Cosinor
+// acrophase output). The panel must show the right H and tell the groups apart; the post-hoc
+// rows were keyed by the pair of names, which repeat.
+describe('groups that share a name', () => {
+	it('Kruskal-Wallis on three columns all called "phase": correct H, distinct labels', async () => {
+		mkCol(1, 'phase', [0, 1, 2]);
+		mkCol(2, 'phase', [3, 4, 5]);
+		mkCol(3, 'phase', [6, 7, 8]);
+		const p = mkProcess({ yIN: [1, 2, 3], method: 'kruskal' });
+		const { container } = render(GroupComparison, { props: { p, hideInputs: true } });
+		await settle();
+		const t = text(container);
+		// scipy.stats.kruskal([0,1,2],[3,4,5],[6,7,8]): H = 7.2, p = 0.0273237224
+		expect(t).toContain('Statistic (H): 7.200');
+		expect(t).toContain('phase (2) vs phase (3)');
+		expect(t).toContain('phase vs phase (2)');
+	});
+});

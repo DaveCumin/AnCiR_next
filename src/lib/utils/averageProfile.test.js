@@ -82,10 +82,19 @@ describe('averageDailyProfile', () => {
 	});
 
 	it('places a sample exactly at the period boundary into the last bin', () => {
-		// timeOfDay of t=4 is 0 (folds to bin 0), t just under 4 → last bin.
-		const { n } = averageDailyProfile([0, 3.999999], [1, 2], { period: 4, nBins: 4 });
+		// timeOfDay of t=4 is 0 (folds to bin 0); a time in the last bin, more than the snap
+		// tolerance (a quarter of a bin here) below the period, stays in the last bin.
+		const { n } = averageDailyProfile([0, 3.7], [1, 2], { period: 4, nBins: 4 });
 		expect(n[0]).toBe(1); // t=0
-		expect(n[3]).toBe(1); // t≈3.999999
+		expect(n[3]).toBe(1); // t=3.7
+	});
+
+	it('snaps a time just below a bin edge into the bin that starts there', () => {
+		// 3.999999 is a rounded or running-sum 4: it is day 1's bin 0, not day 0's last bin
+		// (SNAP_TOLERANCE, guard.rounded-times 2026-12-03).
+		const { n } = averageDailyProfile([0, 3.999999], [1, 2], { period: 4, nBins: 4 });
+		expect(n[0]).toBe(2);
+		expect(n[3]).toBe(0);
 	});
 
 	it('matches a hand-computed SEM for a bin seen on three days', () => {

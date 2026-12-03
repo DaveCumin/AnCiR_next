@@ -399,7 +399,13 @@ function generateInitialGuessP(
 		T = Math.min(tHi ?? Infinity, Math.max(tLo ?? 0, T));
 	}
 
-	const kSeeds = [0.5, 0.2, 1.0, 0.3, 0.8];
+	// Slope seeds per hour, for a cycle of 12 h or more: a rise of 4 to 20 h (about 4 / k) fits
+	// in one. A shorter cycle scales them up by 12 / T so the rise still fits in it: at the
+	// unscaled seeds a 3.9 h rhythm started with a rise longer than two cycles, where the
+	// truncated periodic sum (computeJRange) is far from periodic, and the fit ended at R² 0.05
+	// on a clean sinusoid (guard.search-grids, 2026-12-03). Cycles of 12 h or more are unchanged.
+	const kScale = Math.max(1, 12 / T);
+	const kSeeds = [0.5, 0.2, 1.0, 0.3, 0.8].map((k) => k * kScale);
 	const k1 = fixK1 ? fixedK1 : kSeeds[seed % kSeeds.length];
 	const k2 = fixK2 ? fixedK2 : kSeeds[seed % kSeeds.length];
 

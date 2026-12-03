@@ -557,7 +557,7 @@
 				? ''
 				: '; x is read as hours'}.
 		</p>
-		{#each result.warnings ?? [] as w (w)}
+		{#each result.warnings ?? [] as w, wi (wi)}
 			<p class="warn">{w}</p>
 		{/each}
 
@@ -613,7 +613,7 @@
 		</div>
 	</div>
 {:else if mounted}
-	{#each result?.warnings ?? [] as w (w)}
+	{#each result?.warnings ?? [] as w, wi (wi)}
 		<p class="warn">{w}</p>
 	{/each}
 	<p class="nw-hint">Select a time column and one or more activity columns.</p>

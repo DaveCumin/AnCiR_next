@@ -282,6 +282,32 @@ export function fewValidDaysWarning(name, res, opts = {}) {
 	return `"${name}": ${kept} valid ${plural(kept, 'day')}${which}, fewer than the ${d} recommended. Tonon et al. (2026, p.4) recommend at least 7 consecutive full days, and IS and IV may need longer records. The results are computed; report the number of days with them.`;
 }
 
+/**
+ * The notice when days are left out of a series that is still computed (partial days under
+ * Full days, days under the valid-hours rule), naming the series, or null. A new node drops
+ * days under 16 h by default (NEW_NODE_DAY_ARGS), so a script that leaves the rule at its
+ * default sees the count here rather than only in the day table (study 37, 2026-12-03:
+ * participant 49 IS 0.402 with the rule, 0.320 without). Mirrored in tools/ancir_runtime.py
+ * and .R (days_dropped_notice).
+ * @param {string} name the series' column name
+ * @param {object} res computeNPCRA's result
+ * @param {{minValidHours?: number}} opts the node's settings
+ */
+export function daysDroppedNotice(name, res, opts = {}) {
+	if (!res || res.refused || !res.days?.length) return null;
+	const c = dayCounts(res.days);
+	const out = (c.partial ?? 0) + (c.hours ?? 0);
+	if (!out) return null;
+	const why = [];
+	if (c.partial) why.push(`${c.partial} partial (full days only)`);
+	if (c.hours) {
+		const h = opts.minValidHours > 0 ? opts.minValidHours : 0;
+		why.push(`${c.hours} with less than ${hoursText(h)} of data`);
+	}
+	const total = res.days.length;
+	return `"${name}": ${out} of ${total} ${plural(total, 'day')} left out (${why.join('; ')}). IS, IV, RA, M10 and L5 rest on the ${c.kept} kept ${plural(c.kept, 'day')}.`;
+}
+
 /** The day table rows for a series: [{ day, start, hours, validHours, kept, reason }]. */
 export function dayTableRows(days, { originMs = null, clock = null, minValidHours = 0 } = {}) {
 	return (days ?? []).map((d, i) => ({

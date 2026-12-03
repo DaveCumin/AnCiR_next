@@ -28,6 +28,7 @@
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'periodogram.compute' on the main thread so sync fallback works.
 	import { periodogramCompute } from '$lib/utils/periodogram.worker-task.js';
+	import { periodogramDataNotices } from '$lib/utils/periodogram.js';
 
 	const displayName = 'Rhythmicity Analysis';
 
@@ -203,7 +204,7 @@
 			outputs.power = res.y ?? [];
 			// A short record makes the chi-squared test very conservative (decision 2026-11-01:
 			// the test is kept, the user is told; utils/chiSquaredShortRecord.js).
-			const notice =
+			const shortChi =
 				args.pgMethod === 'Chi-squared'
 					? chiSquaredShortRecordWarning({
 							length: recordLength(tt),
@@ -212,11 +213,29 @@
 						})
 					: '';
 			if (args.pgMethod === 'Chi-squared') outputs.threshold = res.threshold ?? [];
-			if (!res.y?.length) return { outputs, stats, notice };
 			// The largest Qp - threshold for Chi-squared, the largest power otherwise (SPEC-9). No
 			// positive power anywhere (flat or all-zero data) is no rhythm: NaN, not the first
 			// trial period (ROB-13; MovingAnalysis used to report 18 h on off-wrist windows).
-			const bestIdx = periodogramPeakIndex(res);
+			const bestIdx = res.y?.length ? periodogramPeakIndex(res) : -1;
+			// A bin finer than the data support, a strong trend under Chi-squared, a capped
+			// Lomb-Scargle grid (utils/periodogram.js periodogramDataNotices).
+			const notice = [
+				shortChi,
+				...periodogramDataNotices({
+					method: params.method,
+					times: tt,
+					values: yy,
+					binSize: params.binSize,
+					length: recordLength(tt),
+					period: bestIdx >= 0 ? res.x[bestIdx] : args.periodMax,
+					hours,
+					lsOversampling: res.lsOversampling,
+					trend: !flat
+				})
+			]
+				.filter(Boolean)
+				.join(' ');
+			if (!res.y?.length) return { outputs, stats, notice };
 			if (bestIdx < 0) {
 				// No peak on a record under 3 cycles of the longest period tested is not "no rhythm".
 				const shortNote = flat

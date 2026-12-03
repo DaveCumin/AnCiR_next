@@ -5,6 +5,7 @@
 	import { mean, sampleVariance, sampleStd, median } from '$lib/utils/sampleStats.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import { columnDisplayName, columnNamer } from '$lib/core/columnLabels.js';
+	import { uniqueNames } from '$lib/core/uniqueNames.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { isMissingCategory } from '$lib/utils/chisquare.js';
 	import { nodeMemo, restoreOrCompute } from '$lib/core/computeMemo.js';
@@ -113,6 +114,17 @@
 		});
 	}
 
+	/**
+	 * Group labels made unique with the app's "(n)" suffix: "phase", "phase (2)". Columns used
+	 * as groups often share a name (every Cosinor acrophase output is "Acrophase"), and two
+	 * groups both called "phase" cannot be told apart in the summary or the post-hoc pairs.
+	 * The rule is the app's one for every node's inputs (core/uniqueNames.js). Exported for its
+	 * test.
+	 */
+	export function uniqueGroupNames(names) {
+		return uniqueNames(names);
+	}
+
 	function buildGroupsFromYColumns(yINs) {
 		const groups = [];
 		// One namer for every group name, built on first use (see shownName).
@@ -131,7 +143,8 @@
 				sd: sampleStd(values)
 			});
 		}
-		return groups;
+		const names = uniqueGroupNames(groups.map((g) => g.name));
+		return groups.map((g, i) => ({ ...g, name: names[i] }));
 	}
 
 	function rankWithTies(values) {
@@ -479,10 +492,13 @@
 			return { valid: false, reason: 'Kruskal-Wallis needs at least 2 non-empty groups.' };
 		}
 
+		// Each value is tagged with its group's INDEX, never its name: two groups can share a
+		// name (every Cosinor acrophase output is "Acrophase"), and keying by name pooled their
+		// rank sums (H = 63 for [0,1,2] vs [3,4,5], where scipy gives 3.857).
 		const tagged = [];
-		for (const g of usable) {
-			for (const v of g.values) tagged.push({ v, group: g.name });
-		}
+		usable.forEach((g, gi) => {
+			for (const v of g.values) tagged.push({ v, group: gi });
+		});
 		const n = tagged.length;
 		if (n <= usable.length) {
 			return {
@@ -492,18 +508,13 @@
 		}
 
 		const { ranks, tieCounts } = rankWithTies(tagged.map((x) => x.v));
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local rank-sum tally inside the Kruskal-Wallis computation; never read reactively
-		const rankSums = new Map();
-		for (let i = 0; i < tagged.length; i++) {
-			const key = tagged[i].group;
-			rankSums.set(key, (rankSums.get(key) ?? 0) + ranks[i]);
-		}
+		const rankSums = new Array(usable.length).fill(0);
+		for (let i = 0; i < tagged.length; i++) rankSums[tagged[i].group] += ranks[i];
 
 		let h = 0;
-		for (const g of usable) {
-			const rg = rankSums.get(g.name) ?? 0;
-			h += (rg * rg) / g.n;
-		}
+		usable.forEach((g, gi) => {
+			h += (rankSums[gi] * rankSums[gi]) / g.n;
+		});
 		h = (12 / (n * (n + 1))) * h - 3 * (n + 1);
 
 		let tieCorrection = 1;
@@ -772,7 +783,7 @@
 			};
 		}
 		const [a, b] = cols.map((c) => c.getData() ?? []);
-		const [nameA, nameB] = cols.map((c) => nameOf(c));
+		const [nameA, nameB] = uniqueGroupNames(cols.map((c) => nameOf(c)));
 		const res = pairedMethod === 'wilcoxon' ? wilcoxonSignedRank(a, b) : pairedTTest(a, b, alpha);
 		const warnings = [];
 		if (a.length !== b.length) {
@@ -1420,7 +1431,7 @@
 		{:else}
 			<ControlInput label="Method">
 				<select bind:value={p.args.method} onchange={doComparison}>
-					<option value="auto">Auto (2 groups: t-test, 3+ groups: ANOVA)</option>
+					<option value="auto">Auto (2 groups: Welch t-test, 3+ groups: ANOVA)</option>
 					<option value="ttest">Welch t-test (exactly 2 groups)</option>
 					<option value="anova">One-way ANOVA (+ Tukey-Kramer post-hoc)</option>
 					<option value="mannwhitney">Mann-Whitney U (exactly 2 groups)</option>
@@ -1753,7 +1764,7 @@
 				{#if (res.postHoc?.length ?? 0) > 0}
 					<p style="margin-top: 0.35rem;"><strong>{res.postHocLabel}</strong></p>
 					{@const tukey = res.test === 'One-way ANOVA'}
-					{#each res.postHoc as pair (pair.groupA + '\u0000' + pair.groupB)}
+					{#each res.postHoc as pair, pi (pi)}
 						{@const n = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : 'NaN')}
 						{@const pr = (v) => pEquals(v, { missing: 'NaN' })}
 						<p>

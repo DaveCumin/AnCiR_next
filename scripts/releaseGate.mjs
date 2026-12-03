@@ -3,7 +3,15 @@
 //
 //   1. the working tree has uncommitted or untracked changes (`git status --porcelain`), or
 //   2. lint fails (`pnpm run lint`: prettier --check + eslint), or
-//   3. the unit suite fails (`pnpm exec vitest run`, no flags).
+//   3. the unit suite fails (`pnpm exec vitest run`, no flags), or
+//   4. the MCP workspace's suite fails (MCP_TEST_STEPS, run in mcp/: its engine vitest, the
+//      draft emitter's node tests and the Worker's node tests).
+//
+// The MCP suite joined the gate on 2026-12-03 (before, only mcp/test/guard.*.test.js ran here,
+// through the root vitest include): the Worker (`npm run mcp:deploy`) and the engine ship with
+// every build, and their tests had to be remembered by hand. Measured cost on an 8-core machine:
+// about 43 s (engine vitest 42 s without the guard files, which the root suite already ran;
+// emit and worker tests under 1 s each), against about 320 s for the root suite.
 //
 // Why: `npm run build` publishes as a side effect (postbuild: mcp:deploy + FTP), and that is
 // intended. So a build IS a release, and a release must be of committed, tested code. On
@@ -63,6 +71,16 @@ export const BUILD_OUTPUTS = [
  * so a bump alone does not need its own commit before building). Any other change blocks.
  */
 export const VERSION_ONLY_FILES = ['package.json', 'src/lib/core/core.svelte.js'];
+
+/**
+ * The MCP workspace's suite (mcp/package.json `test`), run in mcp/. The engine vitest leaves out
+ * the registry-wide guard files: the root suite (step 3) already ran them.
+ */
+export const MCP_TEST_STEPS = [
+	['npx', ['vitest', 'run', '--exclude', 'test/guard.*.test.js']],
+	['npm', ['run', 'emit:test']],
+	['npm', ['run', 'worker:test']]
+];
 
 /** The build's first steps, run by the gate too so the freshness tests see this version. */
 export const VERSION_SYNC_STEPS = [
@@ -134,8 +152,9 @@ export function findBlockingChanges(entries, diffOf) {
 }
 
 /** Default command runner: inherit output unless `capture`, return { status, stdout }. */
-function defaultRun(cmd, args, { capture = false } = {}) {
+function defaultRun(cmd, args, { capture = false, cwd } = {}) {
 	const r = spawnSync(cmd, args, {
+		cwd,
 		stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
 		encoding: 'utf8',
 		maxBuffer: 64 * 1024 * 1024,
@@ -247,6 +266,21 @@ export function runGate({ run = defaultRun, env = process.env, log = console } =
 		return 1;
 	}
 	log.log(`Release gate: unit tests passed (${secs(t0)} s).`);
+
+	// 5. The MCP workspace's suite.
+	t0 = Date.now();
+	for (const [cmd, args] of MCP_TEST_STEPS) {
+		const r = run(cmd, args, { cwd: 'mcp' });
+		if (r.status !== 0) {
+			log.error(
+				`Release gate FAILED: MCP tests (\`cd mcp && ${[cmd, ...args].join(' ')}\` exited ${r.status}, after ${secs(t0)} s).\n` +
+					'  Fix: make the failing tests above pass (`cd mcp && npm test` runs the whole MCP suite).\n' +
+					'  To skip the gate on purpose: ANCIR_SKIP_BUILD_GATE=1 npm run build'
+			);
+			return 1;
+		}
+	}
+	log.log(`Release gate: MCP tests passed (${secs(t0)} s).`);
 
 	log.log(`Release gate: passed in ${secs(started)} s. Building.`);
 	return 0;

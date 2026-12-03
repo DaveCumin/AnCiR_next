@@ -120,6 +120,19 @@
 		}
 	}
 
+	/**
+	 * The values of a series channel, [] when it is not wired. An unwired channel is a Column
+	 * with refId -1, and its getData() logs "has a broken reference" on every read: a boxplot
+	 * with y wired and no x (one box per series) read x in eight places and filled the console
+	 * on every redraw. x is optional here, so an unwired x is not broken, only absent.
+	 * @param {{ refId?: number, getData?: () => any[] } | null | undefined} col
+	 * @returns {any[]}
+	 */
+	export function channelValues(col) {
+		if (col == null || col.refId === -1 || typeof col.getData !== 'function') return [];
+		return col.getData() ?? [];
+	}
+
 	export const Boxplot_defaultDataInputs = ['x', 'y'];
 	export const Boxplot_controlHeaders = ['Properties', 'Data', 'Overlays'];
 
@@ -142,10 +155,10 @@
 	 * `v != null && !isNaN(v)` let '' through as a value and summed numeric strings as text.
 	 */
 	function buildSigBarGroups(data, uniqueXValues) {
-		const hasCatX = data.some((d) => (d.x.getData()?.length ?? 0) > 0);
+		const hasCatX = data.some((d) => channelValues(d.x).length > 0);
 		if (!hasCatX) {
 			return data.map((d, i) => {
-				const values = presentValues(d.y.getData());
+				const values = presentValues(channelValues(d.y));
 				const n = values.length;
 				const m = n > 0 ? values.reduce((a, b) => a + b, 0) / n : 0;
 				const sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - m) ** 2, 0) / (n - 1)) : 0;
@@ -155,8 +168,8 @@
 
 		const groupMap = new Map(uniqueXValues.map((v) => [v, []]));
 		data.forEach((d) => {
-			const xData = d.x.getData() ?? [];
-			const yData = d.y.getData() ?? [];
+			const xData = channelValues(d.x);
+			const yData = channelValues(d.y);
 			xData.forEach((cat, i) => {
 				const val = yData[i];
 				if (isMissingCategory(cat) || isInvalidValue(val)) return;
@@ -468,8 +481,8 @@
 			const cats = this.uniqueXValues.map(String);
 			const rects = [];
 			this.data.forEach((d, idx) => {
-				const yData = d.y.getData() ?? [];
-				const xRaw = d.x.getData() ?? [];
+				const yData = channelValues(d.y);
+				const xRaw = channelValues(d.x);
 				const label = String(d.label || `Box plot ${idx + 1}`);
 				const lo = new Array(cats.length).fill(Infinity);
 				const hi = new Array(cats.length).fill(-Infinity);
@@ -542,8 +555,8 @@
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this $derived.by body; the returned value is a plain array, so nothing reads this collection reactively
 			const allXValues = new Set();
 			this.data.forEach((d, i) => {
-				const xData = d.x.getData() ?? [];
-				const yData = d.y.getData() ?? [];
+				const xData = channelValues(d.x);
+				const yData = channelValues(d.y);
 
 				let addedAny = false;
 				if (xData.length > 0) {
@@ -572,7 +585,7 @@
 		// A numeric x with many distinct values: each number became its own box, which is
 		// almost never meant (a time or measurement column wired as the groups).
 		categoryWarnings = $derived.by(() => {
-			const xCol = this.data.find((d) => (d.x?.getData()?.length ?? 0) > 0)?.x;
+			const xCol = this.data.find((d) => channelValues(d.x).length > 0)?.x;
 			const w = numericGroupsWarning(this.uniqueXValues, xCol?.displayName ?? '');
 			return w ? [w] : [];
 		});
@@ -630,8 +643,8 @@
 			const warnings = [];
 			this.data.forEach((d, i) => {
 				if (!d.boxPlot?.draw) return;
-				const xData = d.x.getData() ?? [];
-				const yData = d.y.getData() ?? [];
+				const xData = channelValues(d.x);
+				const yData = channelValues(d.y);
 				// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this $derived.by body; the returned value is a plain array, so nothing reads this collection reactively
 				const groups = new Map();
 				if (xData.length > 0) {
@@ -675,7 +688,7 @@
 			let ymax = -Infinity;
 
 			this.data.forEach((d) => {
-				const validData = presentValues(d.y.getData());
+				const validData = presentValues(channelValues(d.y));
 				if (validData.length > 0) {
 					ymin = min([ymin, ...validData]);
 					ymax = max([ymax, ...validData]);
@@ -863,7 +876,7 @@
 		categoryColoured = $derived(
 			this.data.length === 1 &&
 				this.uniqueXValues.length > 1 &&
-				(this.data[0].x.getData()?.length ?? 0) > 0
+				channelValues(this.data[0].x).length > 0
 		);
 
 		getLegendItems = $derived.by(() => {
@@ -938,8 +951,8 @@
 			// Compute stats for every series × category up front
 			const seriesStats = this.data.map((datum, d) => {
 				const label = datum.label || `Data ${d}`;
-				const xData = datum.x.getData() ?? [];
-				const yData = datum.y.getData() ?? [];
+				const xData = channelValues(datum.x);
+				const yData = channelValues(datum.y);
 				// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this $derived.by body; the returned value is a plain array, so nothing reads this collection reactively
 				const groups = new Map();
 				// The house rule (isInvalidValue) decides what is missing, and the rest is converted
@@ -1245,12 +1258,12 @@
 	}
 
 	function hasCategoryXData(datum) {
-		return (datum.x.getData()?.length ?? 0) > 0;
+		return channelValues(datum.x).length > 0;
 	}
 
 	function xDataForDatum(datum, idx) {
-		if (hasCategoryXData(datum)) return datum.x.getData() ?? [];
-		return new Array((datum.y.getData() ?? []).length).fill(datum.label || `Box plot ${idx + 1}`);
+		if (hasCategoryXData(datum)) return channelValues(datum.x);
+		return new Array(channelValues(datum.y).length).fill(datum.label || `Box plot ${idx + 1}`);
 	}
 
 	function getManualCategoryTicks(categories) {
@@ -1655,7 +1668,7 @@
 						<Box
 							boxPlotData={datum.boxPlot}
 							x={xDataForDatum(datum, i)}
-							y={datum.y.getData() ?? []}
+							y={channelValues(datum.y)}
 							uniqueXValues={theData.uniqueXValues}
 							seriesIndex={i}
 							totalSeries={theData.data.length}
@@ -1718,11 +1731,11 @@
 		     every box, median line, and jittered point. -->
 		{#if theData.plot.showViolin}
 			{#each theData.plot.data as datum, i (i)}
-				{#if datum.y.getData()?.length > 0}
+				{#if channelValues(datum.y).length > 0}
 					<Violin
 						boxPlotData={datum.boxPlot}
 						x={xDataForDatum(datum, i)}
-						y={datum.y.getData() ?? []}
+						y={channelValues(datum.y)}
 						uniqueXValues={theData.plot.uniqueXValues}
 						useCategoryColour={theData.plot.categoryColoured}
 						monochrome={theData.plot.parentBox?.style?.monochrome === true}
@@ -1743,14 +1756,14 @@
 
 		<!-- Box plots -->
 		{#each theData.plot.data as datum, i (i)}
-			{#if datum.y.getData()?.length > 0}
+			{#if channelValues(datum.y).length > 0}
 				{@const xScale = theData.plot.overlayXScale}
 				{@const yScale = theData.plot.overlayYScale}
 
 				<Box
 					boxPlotData={datum.boxPlot}
 					x={xDataForDatum(datum, i)}
-					y={datum.y.getData() ?? []}
+					y={channelValues(datum.y)}
 					uniqueXValues={theData.plot.uniqueXValues}
 					useCategoryColour={theData.plot.categoryColoured}
 					monochrome={theData.plot.parentBox?.style?.monochrome === true}

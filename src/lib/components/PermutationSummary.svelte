@@ -36,7 +36,7 @@
 {#if shown.length > 0}
 	<div class="control-input-horizontal">
 		<div class="control-input">
-			{#each shown as e (e.name)}
+			{#each shown as e, i (i)}
 				<p class="perm-line" class:sig={e.result.significant}>
 					{#if shown.length > 1}<span class="perm-series">{e.name}:</span>{/if}
 					p {pEquals(e.result.pValue)}

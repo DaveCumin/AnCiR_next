@@ -194,7 +194,10 @@ const X_FOLLOWS = {
 	SmoothedData: 'smoothedx',
 	Interpolate: 'interpx',
 	MovingAnalysis: 'movex',
-	Crossing: 'crossing'
+	Crossing: 'crossing',
+	// The day each per-day row describes: an instant on a time x (MarkNonWear.svelte
+	// writeNonWearOutputs), else a value of x.
+	MarkNonWear: 'nwday'
 };
 const PER_INPUT = {
 	Sort: /^sortedy_(\d+)$/,

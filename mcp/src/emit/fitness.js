@@ -111,7 +111,9 @@ const PERIOD_OF = {
 const EXCLUDED = {
 	SimulatedData: 'samplingPeriod_hours describes the data it MAKES; there is no input to judge',
 	MovingAnalysis:
-		'fits within a sliding windowSize, so the recording span is the wrong yardstick — the window is. Judging it needs the window rule, which is a bigger job than this'
+		'fits within a sliding windowSize, so the recording span is the wrong yardstick — the window is. Judging it needs the window rule, which is a bigger job than this',
+	PopulationCosinor:
+		'reads one row per individual (amplitudes and acrophases from a Cosinor), not a time series; its period only converts an hours acrophase to an angle, so there is no recording to judge it against (the upstream Cosinor is judged)'
 };
 
 /** The column a node reads as its time axis. Most say xIN; RayleighTest says timeIN. */

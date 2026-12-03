@@ -14,6 +14,8 @@
 	import { checkTrendFitDomain, shouldRefuse, issueMessages } from '$lib/utils/fitDomain.js';
 	import { dataEnteringProcess } from '$lib/core/processInput.js';
 	import { validPairs } from '$lib/utils/validPairs.js';
+	import { isInvalidValue } from '$lib/utils/stats.js';
+	import { movingWindowSides } from '$lib/utils/smoothing.js';
 
 	const removetrend_defaults = new Map([
 		['xColId', { val: -1 }],
@@ -23,11 +25,15 @@
 		['windowSize', { val: 10 }]
 	]);
 
+	// A centred window of exactly windowSize samples, placed as Smooth Data's moving average
+	// (utils/smoothing.js movingWindowSides: an even window has one more sample after the
+	// centre than before), cut at the record's ends. It used to take floor(w / 2) each side, so
+	// an even window held w + 1 samples (2026-12-03).
 	function slidingStandardisation(data, windowSize) {
-		const half = Math.floor(windowSize / 2);
+		const { before, after } = movingWindowSides(windowSize);
 		return data.map((_, i) => {
-			const start = Math.max(0, i - half);
-			const end = Math.min(data.length - 1, i + half);
+			const start = Math.max(0, i - before);
+			const end = Math.min(data.length - 1, i + after);
 			let sum = 0,
 				sumSq = 0;
 			const count = end - start + 1;
@@ -48,11 +54,22 @@
 	function trendPairs(x, args) {
 		const xColId = args.xColId;
 		const xCol = xColId != -1 ? getColumnById(xColId) : null;
+		// With no x column the x is the row number, counted from the column's first value:
+		// blank cells before it are not rows of the record, so a column padded with blanks at
+		// its start (a shorter series in a longer table) is fitted as it is without them
+		// (guard.blank-ends; a logarithmic trend used to fit a padded column and refuse the same
+		// column unpadded).
+		const first = xCol
+			? 0
+			: Math.max(
+					0,
+					x.findIndex((v) => !isInvalidValue(v))
+				);
 		const t = xCol
 			? xCol.type === 'time'
 				? xCol.hoursSinceStart
 				: xCol.getData()
-			: x.map((_, i) => i);
+			: x.map((_, i) => i - first);
 
 		// The house rule on BOTH sides (validPairs): `!isNaN(v)` on the X side kept a null X
 		// (isNaN(null) is false), which was then fitted at x = 0 (STAT-4). Numbers out, so a
@@ -207,7 +224,7 @@
 	     unchanged. Shown here as well as on the node badge, because the badge is
 	     a tooltip and the reason has to be readable without hovering. Same
 	     markup as TrendFit / Cosinor / ChiSquared. -->
-	{#each domainIssues as w (w)}
+	{#each domainIssues as w, wi (wi)}
 		<p class="warn">{w}</p>
 	{/each}
 

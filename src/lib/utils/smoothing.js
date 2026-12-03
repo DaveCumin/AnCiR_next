@@ -179,6 +179,18 @@ export function whittakerEilers(y, lambda = 100, order = 2) {
 }
 
 /**
+ * The window a Savitzky-Golay filter actually uses: it is centred, so it needs an odd number of
+ * points and an even request grows by one. SmoothedData says so beside its result
+ * (guard.window-width, 2026-12-03: a window of 6 used 7 points without a word).
+ *
+ * @param {number} windowSize - The requested window, in points
+ * @returns {number}
+ */
+export function savitzkyWindowUsed(windowSize) {
+	return windowSize % 2 === 0 ? windowSize + 1 : windowSize;
+}
+
+/**
  * Savitzky-Golay smoothing filter.
  * Fits a polynomial of `polyOrder` over a sliding `windowSize` window.
  *
@@ -188,7 +200,7 @@ export function whittakerEilers(y, lambda = 100, order = 2) {
  * @returns {number[]}
  */
 export function savitzkyGolay(y, windowSize = 5, polyOrder = 2) {
-	if (windowSize % 2 === 0) windowSize += 1;
+	windowSize = savitzkyWindowUsed(windowSize);
 	const halfWindow = Math.floor(windowSize / 2);
 	const result = [...y];
 	const coeffs = _getSavitzkyGolayCoeffs(windowSize, polyOrder);
@@ -251,14 +263,6 @@ export function loess(x, y, bandwidth = 0.3) {
 }
 
 /**
- * Moving average smoother.
- *
- * @param {number[]} y          - Input signal (null/NaN values are skipped)
- * @param {number}   windowSize - Half-window radius = floor(windowSize/2)
- * @param {string}   type       - 'simple' | 'weighted' | 'exponential'
- * @returns {number[]}
- */
-/**
  * Dispatch to the appropriate smoother based on `smootherType`.
  * Expects pre-filtered, sorted, NaN-free arrays.
  *
@@ -300,16 +304,39 @@ export function smoothArrays(xVals, yVals, smootherType, options = {}) {
 	return { x_out: xVals, y_out: smoothedY };
 }
 
+/**
+ * Moving average smoother: a centred window of exactly `windowSize` samples.
+ *
+ * WINDOW. An odd window w has (w - 1) / 2 samples each side. An even window cannot be
+ * centred on a sample, so it has w / 2 - 1 samples before and w / 2 after, as R's
+ * stats::filter(sides = 2) and zoo::rollapply(align = "center") place it ("more of the filter
+ * is forward in time than backward"; pandas rolling(center = True) puts the extra one before).
+ * Window 60 averages 60 samples. It used to take floor(w / 2) each side, so an even window
+ * averaged w + 1 (60 averaged 61: study 45, 2026-12-03).
+ *
+ * ENDS. Near the start and end of the record the window is cut to the samples that exist and
+ * the average is over those (R's filter gives NA there instead), so the first and last
+ * values average fewer samples than the window.
+ *
+ * MISSING. Missing values (the house rule) are skipped: the average is over the window's
+ * present samples. A window with none keeps the input value.
+ *
+ * @param {number[]} y          - Input signal
+ * @param {number}   windowSize - Number of samples averaged
+ * @param {string}   type       - 'simple' | 'weighted' (weight max(0, w - distance)) |
+ *   'exponential' (weight exp(-distance / (w / 3)))
+ * @returns {number[]}
+ */
 export function movingAverage(y, windowSize = 5, type = 'simple') {
 	const result = [...y];
-	const halfWindow = Math.floor(windowSize / 2);
+	const { before, after } = movingWindowSides(windowSize);
 
 	for (let i = 0; i < y.length; i++) {
 		let sum = 0;
 		let count = 0;
 		let weightSum = 0;
-		const start = Math.max(0, i - halfWindow);
-		const end = Math.min(y.length - 1, i + halfWindow);
+		const start = Math.max(0, i - before);
+		const end = Math.min(y.length - 1, i + after);
 
 		for (let j = start; j <= end; j++) {
 			// The house rule decides what is missing (null, blank, whitespace, text), and Number()
@@ -340,4 +367,18 @@ export function movingAverage(y, windowSize = 5, type = 'simple') {
 		}
 	}
 	return result;
+}
+
+/**
+ * The samples a centred moving window of `windowSize` takes before and after its centre
+ * (movingAverage, WINDOW): (w - 1) / 2 each side for an odd w; w / 2 - 1 before and w / 2
+ * after for an even w, as R's stats::filter(sides = 2). Mirrored in tools/ancir_runtime.py and
+ * .R (moving_average).
+ * @param {number} windowSize
+ * @returns {{before: number, after: number}}
+ */
+export function movingWindowSides(windowSize) {
+	const w = Math.floor(Number(windowSize));
+	if (!(w >= 1)) return { before: 0, after: 0 };
+	return { before: Math.floor((w - 1) / 2), after: Math.floor(w / 2) };
 }

@@ -880,17 +880,42 @@ def _chi_squared_pgram(t, y, periods, dt, alpha=0.05):
     return powers, dfs, thresholds, pvals
 
 
-def _enright_amplitude(data, nb):
+def _fold_columns(n_data, period, bin_size, phase_step=None):
+    """periodogram.js foldColumns: (n_cols, cols) of one trial period's fold, or None when the
+    fold has no columns or more columns than bins. phase_step None: the integer fold,
+    round(period / bin_size) columns, bin i in column i % n_cols (cols None). A number: the
+    phase fold of a series binned at that step, round(period / phase_step) columns each
+    period / n_cols wide, bin i (centred at (i + 0.5) * phase_step) in the column its phase
+    modulo the period falls in."""
+    step = bin_size if phase_step is None else phase_step
+    q = period / step
+    if not math.isfinite(q):
+        return None
+    n_cols = _js_round(q)
+    if n_cols < 1 or n_cols > n_data:
+        return None
+    if phase_step is None:
+        return n_cols, None
+    width = period / n_cols
+    # x - floor(x / P) * P, as periodogram.js computes it (the same IEEE operations in all three).
+    x = (np.arange(n_data) + 0.5) * phase_step
+    phase = x - np.floor(x / period) * period
+    cols = np.clip(np.floor(phase / width), 0, n_cols - 1).astype(int)
+    return n_cols, cols
+
+
+def _enright_amplitude(data, nb, cols=None):
     """periodogram.js enrightAmplitude: Enright's (1965) A_p for one fold of nb bins. The
     binned series is folded into a Buys-Ballot table of nb columns; each column mean uses
     only its occupied bins (an empty bin is missing, never 0), empty columns are left out,
     and A_p = sqrt(mean over occupied columns of (M_h - Mbar)^2) with Mbar the plain mean of
     the column means (Legendre & Legendre, Numerical Ecology, 1998, eq. 12.12-12.13). NaN when the
-    fold is longer than the binned record or fewer than two columns are occupied."""
+    fold is longer than the binned record or fewer than two columns are occupied. `cols`
+    (optional, _fold_columns) assigns each bin its column; without it bin i is in i % nb."""
     n = data.size
     if nb < 1 or nb > n:
         return float('nan')
-    cols = np.arange(n) % nb
+    cols = np.arange(n) % nb if cols is None else np.asarray(cols)
     valid = ~np.isnan(data)
     sums = np.bincount(cols[valid], weights=data[valid], minlength=nb)
     counts = np.bincount(cols[valid], minlength=nb)
@@ -902,27 +927,123 @@ def _enright_amplitude(data, nb):
     return math.sqrt(float(((means - grand) ** 2).sum()) / means.size)
 
 
+# periodogram.js FINE_BIN_TOL: a bin more than this fraction below the sampling step is finer
+# than the data.
+FINE_BIN_TOL = 0.01
+
+
+def _chi_squared_bin(tt, dt):
+    """periodogram.js chiSquaredBinSize: the bin Chi-squared folds at, the sampling step when
+    dt is finer than it (by more than FINE_BIN_TOL). A fold of fine bins that is not a whole
+    number of samples tests a different, longer period than its label."""
+    step = sampling_step(tt)
+    if dt > 0 and step > 0 and math.isfinite(step) and dt < step * (1 - FINE_BIN_TOL):
+        return step
+    return dt
+
+
 def _enright_pgram(t, y, periods, dt):
-    """Port of periodogram.js calculateEnrightPower (Enright 1965): valid pairs, bin at dt
-    from binOrigin, then Enright's A_p (_enright_amplitude) at each fold of
-    nb = round(P / dt) bins. Flat data: 0 at every fold that has a statistic."""
+    """Port of periodogram.js calculateEnrightPower (Enright 1965) on binnedSeries: valid
+    pairs, bin at dt from binOrigin, then Enright's A_p (_enright_amplitude) at each fold of
+    nb = round(P / dt) bins. A dt finer than the sampling step (by more than FINE_BIN_TOL):
+    bin at the sampling step instead and phase-fold each trial period (_fold_columns), so no
+    fold column is empty. Flat data: 0 at every fold that has a statistic."""
     if t is None or y is None or len(t) < 2 or len(y) < 2:
         return [float('nan')] * len(periods)
     tt, yy = _pgram_pairs(t, y)
     flat = is_flat_series(yy)
+    step = sampling_step(tt)
+    fine = dt > 0 and step > 0 and math.isfinite(step) and dt < step * (1 - FINE_BIN_TOL)
+    bin_at = step if fine else dt
+    phase_step = step if fine else None
     data = np.asarray([np.nan if v is None else v
-                       for v in bin_data(tt, yy, dt, bin_origin(tt, dt))['y_out']],
+                       for v in bin_data(tt, yy, bin_at, bin_origin(tt, bin_at))['y_out']],
                       dtype=float)
     if data.size == 0:
         return [float('nan')] * len(periods)
     powers = []
     for P in periods:
-        ap = _enright_amplitude(data, _js_round(P / dt))
+        fold = _fold_columns(data.size, P, dt, phase_step)
+        ap = float('nan') if fold is None else _enright_amplitude(data, fold[0], fold[1])
         powers.append(ap if ap != ap else (0.0 if flat else ap))
     return powers
 
 
-def _fold_grid(periods, dt, p_min, p_max):
+def _grid_decimals(*values):
+    """periodogram.js gridDecimals: the largest, over values, of the fewest decimals (0 to 12)
+    that reproduce each value exactly; None when some value has no such form (1 / 6)."""
+    most = 0
+    for v in values:
+        v = float(v)
+        if not math.isfinite(v):
+            return None
+        d = 0
+        while d <= 12 and float(f'{v:.{d}f}') != v:
+            d += 1
+        if d > 12:
+            return None
+        most = max(most, d)
+    return most
+
+
+def _round_grid(v, decimals):
+    """periodogram.js roundGridValue: a grid value rounded to `decimals` places (None: as is)."""
+    if decimals is None or not math.isfinite(v):
+        return v
+    return float(f'{v:.{decimals}f}')
+
+
+# periodogram.js LS_OVERSAMPLING and LS_MAX_GRID.
+LS_OVERSAMPLING = 5
+LS_MAX_GRID = 20000
+LS_MAX_WORK = 2e7
+
+
+def _ls_grid(periods, span, nyquist_period=0.0, n_obs=0):
+    """periodogram.js lombScargleGrid: the requested periods plus, between neighbours further
+    apart in frequency than 1 / (LS_OVERSAMPLING * span), periods evenly spaced in frequency
+    (VanderPlas 2018), none below nyquist_period (twice the sampling interval; aliases there).
+    Capped at max(len(periods), min(LS_MAX_GRID, LS_MAX_WORK / n_obs)) points. Returns
+    (periods, oversampling)."""
+    if not (span > 0) or not math.isfinite(span) or len(periods) < 2:
+        return list(periods), float('nan')
+    floor_p = nyquist_period if (nyquist_period > 0 and math.isfinite(nyquist_period)) else 0.0
+
+    def gap(i):
+        a, b = periods[i], periods[i + 1]
+        return 1 / a - 1 / b if (a > 0 and a >= floor_p and b > 0) else 0.0
+
+    def count(df):
+        n = 1
+        for i in range(len(periods) - 1):
+            g = gap(i)
+            n += math.ceil(g / df) if g > df else 1
+        return n
+
+    budget = math.floor(LS_MAX_WORK / n_obs) if n_obs > 0 else LS_MAX_GRID
+    cap = max(len(periods), min(LS_MAX_GRID, budget))
+    df = 1 / (LS_OVERSAMPLING * span)
+    n = count(df)
+    k = 0
+    while n > cap and k < 50:
+        df *= (n / cap) * 1.01
+        n = count(df)
+        k += 1
+    if n > cap:  # still over (a budget of no more than the requested periods): add nothing
+        df = max([df] + [gap(i) for i in range(len(periods) - 1)])
+    out = [periods[0]]
+    for i in range(len(periods) - 1):
+        g = gap(i)
+        if g > df:
+            parts = math.ceil(g / df)
+            f0 = 1 / periods[i]
+            for j in range(1, parts):
+                out.append(1 / (f0 - (j * g) / parts))
+        out.append(periods[i + 1])
+    return out, 1 / (df * span)
+
+
+def _fold_grid(periods, dt, p_min, p_max, span=0.0, n_obs=0):
     # Distinct fold periods for the binned methods, matching periodogram.js
     # foldGrid. Chi-squared and Enright depend on a trial period only through
     # nbins = round(P / dt), so trial periods within one bin width are the same
@@ -930,21 +1051,45 @@ def _fold_grid(periods, dt, p_min, p_max):
     # (a -dt/2 bias on the peak). Each distinct fold is returned once, at the
     # period it actually tests (nbins * dt); folds that round outside
     # [p_min, p_max] are dropped. The grid ascends, so equal folds are adjacent.
+    # SKIPPED FOLDS (periodogram.js foldGrid): with the record's span, a gap between two
+    # tested folds wider in frequency than 1 / (LS_OVERSAMPLING * span) is filled with every
+    # fold between them, unless that takes the grid past max(len, min(LS_MAX_GRID,
+    # LS_MAX_WORK / n_obs)) folds (guard.search-grids, 2026-12-03).
     out = []
     if not (dt > 0) or not math.isfinite(dt):
         return out
     eps = 1e-9 * max(1.0, abs(p_min), abs(p_max))
+    decimals = _grid_decimals(dt)
     last = None
+    folds = []
     for P in periods:
         n = _js_round(P / dt)
         if n < 1 or n == last:
             continue
         last = n
-        fold = n * dt
+        # periodogram.js foldGrid: rounded (237 * 0.1 is 23.700000000000003).
+        fold = _round_grid(n * dt, decimals)
         if fold < p_min - eps or fold > p_max + eps:
             continue
+        folds.append(int(n))
         out.append(fold)
-    return out
+    if not (span > 0) or not math.isfinite(span) or len(folds) < 2:
+        return out
+    df = 1.0 / (LS_OVERSAMPLING * span)
+
+    def wide(i):
+        a, b = folds[i], folds[i + 1]
+        return b - a > 1 and 1.0 / (a * dt) - 1.0 / (b * dt) > df
+    extra = sum(folds[i + 1] - folds[i] - 1 for i in range(len(folds) - 1) if wide(i))
+    budget = int(math.floor(LS_MAX_WORK / n_obs)) if n_obs > 0 else LS_MAX_GRID
+    if extra == 0 or len(folds) + extra > max(len(folds), min(LS_MAX_GRID, budget)):
+        return out
+    filled = [folds[0]]
+    for i in range(len(folds) - 1):
+        if wide(i):
+            filled.extend(range(folds[i] + 1, folds[i + 1]))
+        filled.append(folds[i + 1])
+    return [_round_grid(m * dt, decimals) for m in filled]
 
 
 def run_periodogram_calculation(params, on_progress=None):
@@ -956,10 +1101,23 @@ def run_periodogram_calculation(params, on_progress=None):
     p_min = float(params.get('minPeriod', 1.0))
     p_max = float(params.get('maxPeriod', 48.0))
     step = float(params.get('stepSize', 0.1))
-    periods = make_seq_array(p_min, p_max, step)
+    # periodogram.js: the requested grid rounded to the decimals of periodMin and the step.
+    grid_dec = _grid_decimals(p_min, step)
+    periods = [_round_grid(v, grid_dec) for v in make_seq_array(p_min, p_max, step)]
     dt = float(params.get('dt', None) or _median_dt(t))
+    if method == 'Chi-squared':
+        dt = _chi_squared_bin([float(v) for v in _pgram_pairs(t, y)[0]], dt)
     if method != 'Lomb-Scargle':
-        periods = _fold_grid(periods, dt, p_min, p_max)
+        tt_f, _ = _pgram_pairs(t, y)
+        tt_f = [float(v) for v in tt_f]
+        span_f = (max(tt_f) - min(tt_f)) if tt_f else float('nan')
+        periods = _fold_grid(periods, dt, p_min, p_max, span_f, len(tt_f))
+    else:
+        # periodogram.js lombScargleGrid: refined where the step cannot resolve a peak.
+        tt_ls, _ = _pgram_pairs(t, y)
+        tt_ls = [float(v) for v in tt_ls]
+        span = (max(tt_ls) - min(tt_ls)) if tt_ls else float('nan')
+        periods, ls_oversampling = _ls_grid(periods, span, 2 * sampling_step(tt_ls), len(tt_ls))
     pvals = None
     ls_stats = {}
     if method == 'Lomb-Scargle':
@@ -972,7 +1130,8 @@ def run_periodogram_calculation(params, on_progress=None):
         tt = [float(v) for v in tt]
         mt = sum(tt) / len(tt) if tt else float('nan')
         ls_stats = {'nObs': len(tt),
-                    'timeVar': (sum((v - mt) ** 2 for v in tt) / len(tt)) if tt else float('nan')}
+                    'timeVar': (sum((v - mt) ** 2 for v in tt) / len(tt)) if tt else float('nan'),
+                    'lsOversampling': ls_oversampling}
     elif method == 'Chi-squared':
         alpha = float(params.get('alpha', params.get('chiSquaredAlpha', 0.05)))
         powers, dfs, threshold, pvals = _chi_squared_pgram(t, y, periods, dt, alpha)
@@ -1003,7 +1162,8 @@ def periodogram_peak_index(res, candidates=None):
         score = v - thr[i] if use_excess else v
         if use_excess and not _finite(score):
             continue
-        if best < 0 or score > best_score:
+        # periodogramPeak.js PEAK_TIE: a tie within 1e-9 (relative) keeps the shorter period.
+        if best < 0 or score > best_score + 1e-9 * max(1.0, abs(best_score)):
             best, best_score = i, score
     return best
 
@@ -1160,7 +1320,9 @@ def regrid_uniform(times, values, max_gap_samples=None, max_missing_fraction=Non
         if not (d > 0) or not math.isfinite(d):
             return fail('the time axis is not increasing')
         diffs.append(d)
-    dt = sorted(diffs)[(len(diffs) - 1) // 2]
+    # fft.js regridUniform: the sampling step (gaps near the median, averaged), not the median
+    # gap, which rounded times put off the grid (guard.rounded-times, 2026-12-03).
+    dt = sampling_step(t)
     if not (dt > 0) or not math.isfinite(dt):
         return fail('the time axis is not increasing')
     t0 = t[0]
@@ -2171,7 +2333,9 @@ def _dl_guess_p(t, x, seed, fix_k1, fix_k2, fix_p, fk1, fk2, fp, peaks, t_lo, t_
         seeds = peaks or []
         T = seeds[min(seed, len(seeds) - 1)] if seeds else 24
         T = min(math.inf if t_hi is None else t_hi, max(0 if t_lo is None else t_lo, T))
-    ks = [0.5, 0.2, 1.0, 0.3, 0.8]
+    # doublelogistic.js generateInitialGuessP: slope seeds scaled up by 12 / T below 12 h.
+    k_scale = max(1.0, 12.0 / T)
+    ks = [k * k_scale for k in [0.5, 0.2, 1.0, 0.3, 0.8]]
     k1 = fk1 if fix_k1 else ks[seed % 5]
     k2 = fk2 if fix_k2 else ks[seed % 5]
     t_min = min(t)
@@ -2354,20 +2518,23 @@ def loess(x, y, bandwidth=0.3):
 
 
 def moving_average(y, window_size=5, kind='simple'):
-    """smoothing.js movingAverage, exactly: a centred window of floor(windowSize / 2) each
-    side, clipped at the ends. Missing values (house rule) are skipped. 'weighted' weights a
+    """smoothing.js movingAverage, exactly: a centred window of windowSize samples, (w - 1) / 2
+    each side for an odd w, w / 2 - 1 before and w / 2 after for an even w (R's
+    stats::filter(sides = 2)), clipped at the ends. Missing values (house rule) are skipped. 'weighted' weights a
     neighbour max(0, windowSize - distance); 'exponential' weights it
     exp(-distance / (windowSize / 3)). A window with nothing usable keeps the input value.
     (The port used to run a one-sided EMA and 1..k ramp weights, which are different filters.)"""
     y = list(y)
     n = len(y)
     out = list(y)
-    half = int(math.floor(window_size / 2))
+    w_int = int(math.floor(window_size)) if window_size >= 1 else 0
+    before = (w_int - 1) // 2 if w_int >= 1 else 0
+    after = w_int // 2
     for i in range(n):
         total = 0.0
         count = 0
         weight_sum = 0.0
-        for j in range(max(0, i - half), min(n - 1, i + half) + 1):
+        for j in range(max(0, i - before), min(n - 1, i + after) + 1):
             if _js_invalid(y[j]):
                 continue
             yj = _js_number(y[j])
@@ -3726,7 +3893,10 @@ def _proc_removetrend(x, args, cols):
     if x_col is not None:
         t = x_col.hours_since_start if x_col.type == 'time' else x_col.get_data()
     else:
-        t = list(range(len(x)))
+        # The row number, counted from the column's first value (RemoveTrend.svelte
+        # trendPairs): blank cells before it are not rows of the record.
+        first = next((i for i, v in enumerate(x) if not _js_invalid(v)), 0)
+        t = [i - first for i in range(len(x))]
     # The house rule on BOTH sides (validPairs), then Number(): a None or '' x or y is not
     # a row (it used to crash on '' and fit a None x as 0).
     valid = _js_valid_pairs(t, x)
@@ -3744,12 +3914,14 @@ def _proc_removetrend(x, args, cols):
     if args.get('slidingWindow') and _finite(ws) and ws > 1:
         # RemoveTrend.svelte slidingStandardisation, formula for formula: one-pass
         # sqrt(E[x^2] - mean^2), and `|| 1` turns a zero or NaN spread into 1.
-        half = int(math.floor(ws / 2))
+        # Exactly ws samples: (w - 1) // 2 before, w // 2 after (smoothing.js movingWindowSides).
+        w_int = int(math.floor(ws))
+        before, after = (w_int - 1) // 2, w_int // 2
         new = []
         n_d = len(detrended)
         for i in range(n_d):
-            lo = max(0, i - half)
-            hi = min(n_d - 1, i + half)
+            lo = max(0, i - before)
+            hi = min(n_d - 1, i + after)
             total = sq = 0.0
             for j in range(lo, hi + 1):
                 total += detrended[j]
@@ -3827,10 +3999,15 @@ def fft_filter(y, type_='low', low=0.0, high=1.0):
     if len(valid_vals) < 2:
         return [float(v) if _is_finite_num(v) else None for v in y]
     mean = sum(valid_vals) / len(valid_vals)
-    M = _next_pow2(n)
+    # Only the span from the first to the last valid value is transformed: leading and
+    # trailing blanks take no part (filters.js, LEADING AND TRAILING BLANKS).
+    first = valid.index(True)
+    last = n - 1 - valid[::-1].index(True)
+    span = last - first + 1
+    M = _next_pow2(span)
     re = np.zeros(M)
-    for i in range(n):
-        re[i] = (float(y[i]) if valid[i] else mean) - mean
+    for i in range(span):
+        re[i] = (float(y[first + i]) if valid[first + i] else mean) - mean
     spec = np.fft.fft(re)
     for k in range(M):
         kk = min(k, M - k)
@@ -3848,7 +4025,7 @@ def fft_filter(y, type_='low', low=0.0, high=1.0):
     out = [None] * n
     for i in range(n):
         if valid[i]:
-            out[i] = float(inv[i] + add_back)
+            out[i] = float(inv[i - first] + add_back)
     return out
 
 
@@ -4535,23 +4712,27 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     finer = dt > 0 and e < dt * (1 - 0.01)
     p = max(1, _js_round(period / e))
     # The grid starts at the first sample, or on the day-boundary grid (npcra.js, DAYS).
+    # Snap slack in epochs (npcra.js, ROUNDED TIMES): a sample less than 0.25 of the sampling
+    # step (or of the epoch, if shorter) below an epoch edge belongs to the epoch starting there.
+    snap = 1e-9 + ((0.25 * min(dt, e)) / e if dt > 0 else 0.0)
     grid_start = t0
     off = 0
     if d_origin is not None:
-        j0 = int(math.floor((t0 - d_origin) / e + 1e-9))
+        j0 = int(math.floor((t0 - d_origin) / e + snap))
         grid_start = d_origin + j0 * e
         off = ((j0 % p) + p) % p
-    if finer:
-        n_grid = max(1, math.ceil((t_end - grid_start + dt) / e - 1e-9))
-    else:
-        n_grid = max(1, math.ceil((t_end - grid_start) / e + 1e-9))
+
+    def epoch_of(ti):
+        return int(math.floor((ti - grid_start) / e + snap))
+    n_grid = max(1, epoch_of(t_end) + 1,
+                 math.ceil((t_end - grid_start + dt) / e - snap) if finer else 0)
     ssum = [0.0] * n_grid
     cnt = [0] * n_grid
     t_sum = [0.0] * n_grid  # sample times per epoch (hours after t0), for its mean time
     for (ti, yi) in pairs:
         if math.isnan(yi):
             continue
-        k = int(math.floor((ti - grid_start) / e + 1e-9))  # snap to the grid (non-integer e)
+        k = epoch_of(ti)  # snap to the grid (non-integer e, rounded times)
         if k < 0:
             k = 0
         elif k >= n_grid:
@@ -4806,6 +4987,29 @@ def few_valid_days_warning(name, res, min_valid_hours=0, min_valid_days=0):
             f'number of days with them.')
 
 
+def days_dropped_notice(name, res, min_valid_hours=0):
+    """npcraDays.js daysDroppedNotice: days left out of a computed result (partial days under
+    full days, days under the valid-hours rule), or None."""
+    if not res or res.get('refused') or not res.get('days'):
+        return None
+    partial = sum(1 for d in res['days'] if d['status'] == 'partial')
+    hours = sum(1 for d in res['days'] if d['status'] == 'hours')
+    kept = sum(1 for d in res['days'] if d['status'] == 'kept')
+    out = partial + hours
+    if not out:
+        return None
+    why = []
+    if partial:
+        why.append(f'{partial} partial (full days only)')
+    if hours:
+        h = min_valid_hours if (min_valid_hours or 0) > 0 else 0
+        why.append(f'{hours} with less than {_num_text(h, 2)} h of data')
+    total = len(res['days'])
+    return (f'"{name}": {out} of {total} {"day" if total == 1 else "days"} left out '
+            f'({"; ".join(why)}). IS, IV, RA, M10 and L5 rest on the {kept} kept '
+            f'{"day" if kept == 1 else "days"}.')
+
+
 def tp_npcra(args, cols, raw_data, _sv):
     x_in = args.get('xIN', -1)
     y_ins = _id_list(args.get('yIN'))
@@ -4840,6 +5044,7 @@ def tp_npcra(args, cols, raw_data, _sv):
             continue
         node_warning('Nonparametric RA', valid_days_refusal(cols[y_id].name, res, mvh, mvd))
         node_warning('Nonparametric RA', few_valid_days_warning(cols[y_id].name, res, mvh, mvd))
+        node_warning('Nonparametric RA', days_dropped_notice(cols[y_id].name, res, mvh))
         # Onsets and bin times are hours after phaseOrigin (t0, or a day start): clock time
         # (FIT-9) adds it plus the origin's clock hour; "since first sample" re-measures them
         # from t0 when a day start moved bin 0. Both wrap to the period.
@@ -4947,20 +5152,17 @@ def tp_collectcolumns(args, cols, raw_data, _sv):
 # --- ColumnFunctions ---
 
 def tp_columnfunctions(args, cols, raw_data, _sv):
-    """Element-wise combination of several columns. Mirrors ColumnFunctions.svelte:20-85.
+    """Element-wise combination of several columns. Mirrors ColumnFunctions.svelte.
 
-    Rewritten 2026-07-28 after a fixture showed the port disagreeing with the JS in four
-    ways at once, all silent:
+    Rewritten 2026-07-28 after a fixture showed the port disagreeing with the JS (it read
+    args['operation'] and args['colIds'], and 'sd' divided by n).
 
-      - it read args['operation']; the node writes args['func'], so EVERY export used the
-        default 'add' no matter what the user picked,
-      - it read args['colIds']/args['yIN']; the node reads args['xsIN'],
-      - 'sd' divided by n; the JS uses the SAMPLE sd (n-1), and returns 0 for a single column,
-      - it skipped missing values per row, so 'average' divided by the count PRESENT while the
-        JS divides by the column count.
-
-    'add' also concatenates with a space when either operand column is categorical, which is
-    how the node builds compound labels.
+    Every function reads the row's VALUES: a blank cell (_js_invalid: None, NaN, '', text that
+    is not a number) is left out of its row, and a row with no value is blank (NaN; None for a
+    text 'add'). Blanks used to count as 0 (a row of blanks summed to 0) or join as text
+    (guard.blank-ends, 2026-12-03). 'sd' is the SAMPLE sd (n-1) of the row's values; one
+    value gives 0. 'add' joins the row's labels with a space when any column is categorical,
+    which is how the node builds compound labels; the output is then 'category'.
     """
     func = args.get('func', args.get('operation', 'add'))
     ids = args.get('xsIN')
@@ -4972,57 +5174,52 @@ def tp_columnfunctions(args, cols, raw_data, _sv):
     columns = [cols[i].get_data() for i in ids]
     types = [cols[i].type for i in ids]
     n = len(columns[0])
-    n_cols = len(columns)
+    any_category = 'category' in types
 
-    def _num(v):
-        try:
-            return float(v)
-        except (TypeError, ValueError):
-            return float('nan')
+    def _cell(c, j):
+        return c[j] if j < len(c) else None
 
-    if func == 'add':
-        result = list(columns[0])
-        for i in range(1, n_cols):
-            cat = types[0] == 'category' or types[i] == 'category'
-            result = [(f"{result[j]} {columns[i][j]}" if cat
-                       else _num(result[j]) + _num(columns[i][j]))
-                      for j in range(n)]
-    elif func == 'average':
-        result = [sum(_num(c[j]) for c in columns) / n_cols for j in range(n)]
-    elif func == 'min':
-        result = [min(_num(c[j]) for c in columns) for j in range(n)]
-    elif func == 'max':
-        result = [max(_num(c[j]) for c in columns) for j in range(n)]
-    elif func == 'sd':
+    def _row(j):
+        return [_js_number(_cell(c, j)) for c in columns if not _js_invalid(_cell(c, j))]
+
+    if func == 'add' and any_category:
         result = []
         for j in range(n):
-            if n_cols < 2:
+            labels = [str(_cell(c, j)) for c in columns if not _is_missing_category(_cell(c, j))]
+            result.append(' '.join(labels) if labels else None)
+    elif func == 'add':
+        result = [(sum(r) if r else float('nan')) for r in map(_row, range(n))]
+    elif func == 'average':
+        result = [(sum(r) / len(r) if r else float('nan')) for r in map(_row, range(n))]
+    elif func == 'min':
+        result = [(min(r) if r else float('nan')) for r in map(_row, range(n))]
+    elif func == 'max':
+        result = [(max(r) if r else float('nan')) for r in map(_row, range(n))]
+    elif func == 'sd':
+        result = []
+        for r in map(_row, range(n)):
+            if not r:
+                result.append(float('nan'))
+            elif len(r) == 1:
                 result.append(0)
-                continue
-            vals = [_num(c[j]) for c in columns]
-            mean = sum(vals) / n_cols
-            var = sum((v - mean) ** 2 for v in vals) / (n_cols - 1)
-            result.append(math.sqrt(var))
+            else:
+                mean = sum(r) / len(r)
+                result.append(math.sqrt(sum((v - mean) ** 2 for v in r) / (len(r) - 1)))
     elif func == 'percentile':
         # Row-wise type-7 percentile across the columns; numpy IS the reference
-        # (method='linear' = type 7). Unlike the other branches this one drops
-        # missing values per row (the JS filters with isInvalidValue), so a
-        # blank cell shrinks the row's sample instead of poisoning it.
-        pct = _num(args.get('percentile', 50))
+        # (method='linear' = type 7).
+        try:
+            pct = float(args.get('percentile', 50))
+        except (TypeError, ValueError):
+            pct = float('nan')
         pct = min(100.0, max(0.0, pct)) if math.isfinite(pct) else 50.0
-
-        def _row_pct(j):
-            vals = [_num(c[j]) for c in columns]
-            vals = [v for v in vals if math.isfinite(v)]
-            if not vals:
-                return float('nan')
-            return float(np.percentile(vals, pct, method='linear'))
-
-        result = [_row_pct(j) for j in range(n)]
+        result = [(float(np.percentile(r, pct, method='linear')) if r else float('nan'))
+                  for r in map(_row, range(n))]
     else:
         return False
 
-    _set_col(raw_data, cols, _out_id(args, 'result'), result, type_='number')
+    _set_col(raw_data, cols, _out_id(args, 'result'), result,
+             type_='category' if func == 'add' and any_category else 'number')
     return len(result) > 0
 
 
@@ -5182,7 +5379,9 @@ def tp_crossing(args, cols, raw_data, _sv):
 
     crossings = []
     run = 0
-    armed = True
+    # Starts DISARMED (JS crossingdata): a crossing is the rule becoming true, so a series
+    # already true at its first sample has not crossed there.
+    armed = False
     for i in range(n):
         b = breach[i]
         if gap_before(i):
@@ -5389,7 +5588,9 @@ def tp_marknonwear(args, cols, raw_data, _sv):
             return None
         return f / 60000 if x_is_time else f * 60
     t_minutes = [_tmin(v) for v in x_data]
-    epoch = median_sampling_interval(t_minutes)
+    # nonwear.js nonWearEpoch: the sampling step (gaps near the median, averaged), not the
+    # median gap, which rounded times put 2 % off (guard.rounded-times, 2026-12-03).
+    epoch = sampling_step(t_minutes)
     if not (epoch > 0):
         return False
 
@@ -6921,6 +7122,12 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     first_start = (None if day_origin is None else
                    day_origin + math.ceil((x_min - day_origin) / npcra_period - 1e-9)
                    * npcra_period)
+    # Aligned windows: multiples of the step from x = 0 (number x) or local midnight (time x)
+    # (movinganalysis.js WINDOW_START_ALIGNED); absent = 'first' (saved sessions).
+    if first_start is None and args.get('windowStart') == 'aligned':
+        align_origin = node_day_origin('midnight', '00:00', x_col)
+        if align_origin is not None:
+            first_start = aligned_first_start(x_min, align_origin, step, sampling_step(valid_x))
     starts = moving_window_starts(valid_x, win, step, first_start)
     if not starts:
         return False
@@ -7452,8 +7659,11 @@ def tp_split(args, cols, raw_data, _sv):
         # JS Split emits FULL-LENGTH segments: each output keeps the array length
         # and writes null outside its [bound_k, bound_{k+1}) time window.
         bounds = [float('-inf')] + splits + [float('inf')]
+        # Split.svelte: a time within 1e-6 of a sampling step below a split time is at it.
+        step_t = sampling_step(x)
+        tol = 1e-6 * step_t if step_t > 0 else 0.0
         for k in range(len(splits) + 1):
-            lo, hi = bounds[k], bounds[k + 1]
+            lo, hi = bounds[k] - tol, bounds[k + 1] - tol
             seg = []
             for xi, yi in zip(x, y):
                 try:
@@ -7872,7 +8082,20 @@ def _gc_build_groups_from_y_columns(y_ins, cols):        # JS buildGroupsFromYCo
             'n': len(values), 'mean': _gc_mean(values),
             'sd': _gc_sample_std(values),
         })
+    for g, name in zip(groups, _gc_unique_group_names([g['name'] for g in groups])):
+        g['name'] = name
     return groups
+
+
+def _gc_unique_group_names(names):                      # JS uniqueGroupNames
+    """Duplicate labels get the app's "(n)" suffix: "phase", "phase (2)"."""
+    seen = {}
+    out = []
+    for name in names:
+        k = seen.get(name, 0) + 1
+        seen[name] = k
+        out.append(name if k == 1 else f'{name} ({k})')
+    return out
 
 
 def _gc_present_numbers(values):
@@ -8357,22 +8580,23 @@ def _gc_kruskal_wallis(groups):                          # JS kruskalWallis (:40
     if len(usable) < 2:
         return {'valid': False, 'reason':
                 'Kruskal-Wallis needs at least 2 non-empty groups.'}
+    # Tagged with the group's INDEX, never its name: two groups can share a name (every
+    # Cosinor acrophase output), and keying by name pooled their rank sums.
     tagged = []
-    for g in usable:
+    for gi, g in enumerate(usable):
         for v in g['values']:
-            tagged.append((v, g['name']))
+            tagged.append((v, gi))
     n = len(tagged)
     if n <= len(usable):
         return {'valid': False, 'reason':
                 'Kruskal-Wallis needs at least one group with more than one value.'}
     ranks, tie_counts = _gc_rank_with_ties([x[0] for x in tagged])
-    rank_sums = {}
+    rank_sums = [0.0] * len(usable)
     for i in range(len(tagged)):
-        key = tagged[i][1]
-        rank_sums[key] = rank_sums.get(key, 0.0) + ranks[i]
+        rank_sums[tagged[i][1]] += ranks[i]
     h = 0.0
-    for g in usable:
-        rg = rank_sums.get(g['name'], 0.0)
+    for gi, g in enumerate(usable):
+        rg = rank_sums[gi]
         h += (rg * rg) / g['n']
     h = (12 / (n * (n + 1))) * h - 3 * (n + 1)
     tie_correction = 1.0
@@ -8555,7 +8779,7 @@ def _gc_run_paired(y_ins, paired_method, alpha, cols):
     res = (wilcoxon_signed_rank(a, b) if paired_method == 'wilcoxon'
            else paired_t_test(a, b, alpha))
     pd_ = paired_differences(a, b)
-    name_a, name_b = wired[0].name, wired[1].name
+    name_a, name_b = _gc_unique_group_names([wired[0].name, wired[1].name])
     groups = [{'name': nm, 'values': vals, 'n': len(vals), 'mean': _gc_mean(vals),
                'sd': _gc_sample_std(vals)}
               for nm, vals in ((name_a, pd_['x']), (name_b, pd_['y']))]
@@ -9401,9 +9625,11 @@ def meansem(xs, ys):
 
 # --- E: Average daily profile (src/lib/utils/averageProfile.js) ---
 
-def compute_average_profile(t, y, period=24.0, n_bins=24):
+def compute_average_profile(t, y, period=24.0, n_bins=24, origin=None):
     """Fold a series onto one period; per-bin mean (± SEM). Mirrors
-    src/lib/utils/averageProfile.js averageDailyProfile."""
+    src/lib/utils/averageProfile.js averageDailyProfile. `origin`: the fold origin (absent =
+    the earliest valid sample); the node passes the record's start, the first valid time of
+    its x column."""
     n_bins = int(n_bins)
     if not (period > 0) or not (n_bins >= 1):
         return {'bin_centres': [], 'profile': [], 'sem': [], 'n': [], 'nSamples': [],
@@ -9435,19 +9661,21 @@ def compute_average_profile(t, y, period=24.0, n_bins=24):
     if not pairs:
         return {'bin_centres': bin_centres, 'profile': profile, 'sem': sem, 'n': n,
                 'nSamples': n_samples, 't0': _NAN}
+    if origin is not None and math.isfinite(origin):
+        t0 = origin
     # FIT-12: the SEM is across DAYS. Each day's samples in a bin are averaged first (the
     # samples of one day are repeated measures, not replicates; Hurlbert 1984), then the
     # profile is the mean of the day means and the SEM their SD / sqrt(days); n = days.
-    # Python's % is not JS's, but on (ti - t0) >= 0 the double modulo agrees.
+    # averageProfile.js: bin k on the grid from t0 is phase bin k mod n_bins of day
+    # floor(k / n_bins); a sample within 0.25 of the sampling step (or bin) below an edge is
+    # snapped into the bin that starts there (guard.rounded-times, 2026-12-03).
+    step = sampling_step([p[0] for p in pairs])
+    snap = 1e-9 + ((0.25 * min(step, bin_width)) / bin_width if step > 0 else 0.0)
     buckets = [{} for _ in range(n_bins)]
     for (ti, yi) in pairs:
-        tod = ((ti - t0) % period + period) % period
-        day = _js_round((ti - t0 - tod) / period)
-        b = int(math.floor(tod / bin_width))
-        if b < 0:
-            b = 0
-        elif b >= n_bins:
-            b = n_bins - 1
+        k = int(math.floor((ti - t0) / bin_width + snap))
+        day = k // n_bins
+        b = k % n_bins
         buckets[b].setdefault(day, []).append(yi)
         n_samples[b] += 1
     for b in range(n_bins):
@@ -9478,15 +9706,20 @@ def tp_averageprofile(args, cols, raw_data, _sv):
 
     bin_centres = None
     any_valid = False
+    # One fold origin for every series: the record's start, the first valid time of the x
+    # column (AverageProfile.svelte; study 47, guard.multi-input-independence).
+    # (the earliest t valid paired with itself, as the JS's firstValidTime(t, t))
+    t0x = compute_average_profile(x_data, x_data, period, n_bins)['t0']
+    origin = t0x if math.isfinite(t0x) else None
     for y_id in y_ins:
         if y_id not in cols:
             continue
-        res = compute_average_profile(x_data, cols[y_id].get_data(), period, n_bins)
+        res = compute_average_profile(x_data, cols[y_id].get_data(), period, n_bins, origin)
         if res is None or not res['bin_centres']:
             continue
         if phase_ref['clock'] and math.isfinite(res['t0']):
-            # Clock time (FIT-9): bin times are hours after the series' first valid sample,
-            # so add t0 plus the origin's clock hour, wrap, and reorder every bin array.
+            # Clock time (FIT-9): bin times are hours after the fold origin (t0, the record's
+            # start), so add t0 plus the origin's clock hour, wrap, and reorder every bin array.
             ref = {'clock': True, 'offsetHours': phase_ref['offsetHours'] + res['t0']}
             bt, (res['profile'], res['sem'], res['n']) = relabel_folded_profile(
                 res['bin_centres'], [res['profile'], res['sem'], res['n']], ref, period)
@@ -10445,6 +10678,7 @@ def tp_circadianfunctionindex(args, cols, raw_data, _sv):
                      valid_days_refusal(cols[y_id].name, res, mvh, mvd))
         node_warning('Circadian Function Index',
                      few_valid_days_warning(cols[y_id].name, res, mvh, mvd))
+        node_warning('Circadian Function Index', days_dropped_notice(cols[y_id].name, res, mvh))
         cfi = circadian_function_index(IS=res['IS'], IV=res['IV'], RA=res['RA'])['CFI']
         per_y[y_id] = {'CFI': cfi, 'IS': res['IS'], 'IV': res['IV'], 'RA': res['RA']}
         any_valid = True
@@ -16479,6 +16713,24 @@ def periodogram_y_label(methods):
     return 'Power'
 
 
+def periodogram_markers_fit(periods, lims, width_px, radius):
+    """PeriodogramDataclass.markersFit: the markers are drawn only when the trial periods on
+    screen are, on median, at least a marker's width apart (2 radius + 1 px); a dense grid ran
+    them into a beaded line (2026-12-03)."""
+    lo, hi = (lims or [None, None])[:2]
+    if not (_finite(lo) and _finite(hi) and hi > lo) or not (width_px > 0):
+        return True
+    px = sorted((v - lo) / (hi - lo) * width_px for v in periods
+                if _finite(v) and lo <= v <= hi)
+    if len(px) < 2:
+        return True
+    gaps = sorted(b - a for a, b in zip(px, px[1:]))
+    mid = len(gaps) // 2
+    median = gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2
+    radius = _js_number(radius)
+    return median >= 2 * (radius if math.isfinite(radius) else 0) + 1
+
+
 def plot_periodogram(plot, columns_index, ax):
     p = plot.get('plot', {})
     look = plot_look(plot)
@@ -16554,6 +16806,14 @@ def plot_periodogram(plot, columns_index, ax):
         threshold = result.get('threshold') if show_threshold else None
         drawn += list(result['y']) + list(threshold or [])
         resolved = _resolved_series_colours(plot, index)
+        pts = _with_defaults(series.get('points'), _POINTS_DEFAULTS)
+        if pts['draw'] and not periodogram_markers_fit(
+                result['x'], p.get('periodlimsIN') or [1, 30], base_w, pts['radius']):
+            # Crowded markers are not drawn (markersFit), nor listed when the line is hidden.
+            series = {**series, 'points': {**(series.get('points') or {}), 'draw': False}}
+            if not _marks_legend_drawn(series.get('line'), series.get('points')) \
+                    and label in labels:
+                labels.remove(label)
         _draw_series_marks(ax, result['x'], result['y'], series, index, label,
                            resolved=resolved)
         if threshold is not None:
@@ -20850,6 +21110,13 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
     return st
 
 
+def aligned_first_start(x_min, origin, step_size, dt=float('nan')):
+    """movinganalysis.js alignedFirstStart: the first start on origin + k * step at or after the
+    first sample, with half a sampling step of slack for rounded times."""
+    slack = 0.5 * dt if (dt is not None and dt > 0) else 0.0
+    return origin + math.ceil((x_min - origin - slack) / step_size - 1e-9) * step_size
+
+
 def moving_window_starts(valid_x, window_size, step_size, start_at=None):
     """movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
     sampled span (last sample + one sampling_step), with half a step of slack (rounded stored
@@ -20881,15 +21148,27 @@ def moving_window_starts(valid_x, window_size, step_size, start_at=None):
 def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phase=None):
     """movinganalysis.js computeMovingWindows: per y, per window [start, start + size), the
     rows with a valid x and y (house rule, Number()); fewer than 3, a trend outside its
-    domain, or an FFT window off its regular grid is NaN; only finite stats are kept. Window
-    centre = start + size / 2 (rolling phases)."""
+    domain, an FFT window off its regular grid, or a window outside the series' own record is
+    NaN; only finite stats are kept. Window centre = start + size / 2 (rolling phases)."""
     model = (args.get('trendModel') or 'linear') if args.get('analysis') == 'trend' else None
     deg = max(0, int(math.floor(_a(args, 'trendPolyDegree', 2))))
+    # A window is judged complete on the SERIES' own record (2026-12-03): one reaching before
+    # its first value or past its last value + one sampling step (half a step of tolerance) is
+    # not one of its windows, as movingWindowStarts judges the x.
+    dt = sampling_step(t_all)
+    step = dt if dt > 0 else 0.0
     out = []
     for y_data in ys:
+        ts = [_js_number(t_all[i]) for i in range(min(len(t_all), len(y_data)))
+              if not _js_invalid(t_all[i]) and not _js_invalid(y_data[i])]
+        y_first = min(ts) if ts else math.inf
+        record_end = (max(ts) if ts else -math.inf) + step
+        tol = 0.5 * step + 1e-9 * max(1.0, abs(record_end)) if ts else 0.0
         per = {k: [_NAN] * len(starts) for k in stat_keys}
         for w, w_start in enumerate(starts):
             w_end = w_start + window_size
+            if w_start < y_first - tol or w_end > record_end + tol:
+                continue
             tt, yy = [], []
             for i in range(min(len(t_all), len(y_data))):
                 if _js_invalid(t_all[i]) or _js_invalid(y_data[i]):
@@ -21280,7 +21559,11 @@ def match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_b
         # midpoint (N + M) / 2 moved the marker by (M - N) / 2 bins when N != M. A window
         # shorter than the template has no match (-1), and so no marker.
         start = find_best_match_index(above_below, template)
-        best = -1 if start < 0 else start + N
+        # onsetUnwrap.js: the best match must score above 0 (agree with more bins than it
+        # disagrees with), or the window holds no transition of this kind and gets no marker.
+        score = (sum(above_below[start + j] * template[j] for j in range(len(template)))
+                 if start >= 0 else -math.inf)
+        best = -1 if start < 0 or not (score > 0) else start + N
         if lead <= best < len(xs):
             t = xs[best]
             raw = t - i * period_hrs

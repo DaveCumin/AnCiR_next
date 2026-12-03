@@ -16,6 +16,35 @@
 //     creator set explicitly, so e.g. an AI edit that names a range keeps it.
 
 /**
+ * Args a NEW node reads from its data until the user sets them, and the flag (from the
+ * definition's newNodeArgs) that says it is still doing so (unitAuto.svelte.js,
+ * binSizeAuto.svelte.js, periodRangeAuto.svelte.js, phaseReferenceAuto.svelte.js,
+ * dataFormatAuto.svelte.js). One list for every reader: the AI edit ends the following when it
+ * sets one, and the node manifest (static/nodes.json) documents it.
+ */
+export const FOLLOWING_FLAG_OF = Object.freeze({
+	unit: 'unitAuto',
+	dataFormat: 'dataFormatAuto',
+	phaseReference: 'phaseReferenceAuto',
+	pgBinSize: 'pgBinSizeAuto',
+	minPeriod: 'periodRangeAuto',
+	maxPeriod: 'periodRangeAuto'
+});
+
+/**
+ * What a new node's following param takes from its data, as the node manifest says it
+ * (`follows`), keyed by param. The headless engine resolves the same (fillOmittedArgs).
+ */
+export const FOLLOWS_TEXT = Object.freeze({
+	unit: 'the unit its angle columns are most likely in',
+	dataFormat: 'the layout of its two columns',
+	phaseReference: '"clock" on a time x, "start" on a number x',
+	pgBinSize: 'the median sampling interval of its x',
+	minPeriod: '1 h on a time x; the Nyquist period (two sampling intervals) on a number x',
+	maxPeriod: '30 h on a time x; the record span on a number x'
+});
+
+/**
  * @param {{defaults?: Map<string, any>, definition?: object}} entry a tableProcessMap registry entry
  * @param {object} [explicit] args the creator sets on top (passed to a `newNodeArgs` function)
  * @returns {object} plain args: params unwrapped, `out` a fresh deep copy of the template

@@ -929,7 +929,10 @@ cp_normalize <- function(x, args, cols, raw_data) {
 cp_removetrend <- function(x, args, cols, raw_data) {
   x_col_id <- if (is.null(args$xColId)) -1 else args$xColId
   x_col <- if (x_col_id != -1) cols[[as.character(x_col_id)]] else NULL
-  t <- if (!is.null(x_col)) t_for_col(x_col, cols, raw_data) else seq_along(x) - 1
+  # No x column: the row number, counted from the column's first value (RemoveTrend.svelte
+  # trendPairs): blank cells before it are not rows of the record.
+  first <- Position(function(v) !.js_invalid(v), as.list(x), nomatch = 1)
+  t <- if (!is.null(x_col)) t_for_col(x_col, cols, raw_data) else seq_along(x) - first
   xl <- as.list(x); tl <- as.list(t)
   n <- min(length(xl), length(tl))
   # The house rule on BOTH sides (validPairs), then Number().
@@ -958,9 +961,11 @@ cp_removetrend <- function(x, args, cols, raw_data) {
       ws > 1) {
     # RemoveTrend.svelte slidingStandardisation: one-pass sqrt(E[x^2] - mean^2), and a zero
     # or NaN spread becomes 1.
-    half <- floor(ws / 2); nd <- length(det)
+    # Exactly ws samples: floor((w - 1) / 2) before, floor(w / 2) after (movingWindowSides).
+    w_int <- floor(ws); before <- floor((w_int - 1) / 2); after <- floor(w_int / 2)
+    nd <- length(det)
     det <- vapply(seq_len(nd), function(i) {
-      w <- det[max(1, i - half):min(nd, i + half)]
+      w <- det[max(1, i - before):min(nd, i + after)]
       m <- mean(w)
       v <- sum(w * w) / length(w) - m * m
       sd <- if (is.finite(v) && v > 0) sqrt(v) else 0
@@ -2385,7 +2390,9 @@ js_round <- function(v) floor(v + 0.5)
 
 # Fold a series onto one period and take the per-bin mean and SEM.
 # Mirrors src/lib/utils/averageProfile.js::averageDailyProfile.
-compute_average_profile <- function(t, y, period = 24, n_bins = 24) {
+# `origin`: the fold origin (NULL = the earliest valid sample); the node passes the record's
+# start, the first valid time of its x column (AverageProfile.svelte, study 47).
+compute_average_profile <- function(t, y, period = 24, n_bins = 24, origin = NULL) {
   n_bins <- as.integer(n_bins)
   if (!(period > 0) || !(n_bins >= 1)) {
     return(list(bin_centres = numeric(0), profile = numeric(0),
@@ -2401,14 +2408,18 @@ compute_average_profile <- function(t, y, period = 24, n_bins = 24) {
   profile <- rep(NA_real_, n_bins); sem <- rep(NA_real_, n_bins); n <- integer(n_bins)
   if (!length(ti)) return(list(bin_centres = bin_centres, profile = profile,
                                sem = sem, n = n, t0 = NaN))
-  t0 <- min(ti)
-  # Double modulo, as the JS does: a negative remainder would otherwise index backwards.
-  tod <- ((ti - t0) %% period + period) %% period
-  b <- pmin(pmax(floor(tod / bin_width), 0), n_bins - 1) + 1
+  t0 <- if (is.numeric(origin) && length(origin) == 1 && is.finite(origin)) origin else min(ti)
+  # averageProfile.js: bin k on the grid from t0 is phase bin k mod n_bins of day
+  # floor(k / n_bins); a sample within 0.25 of the sampling step (or bin) below an edge is
+  # snapped into the bin that starts there (guard.rounded-times, 2026-12-03).
+  step <- sampling_step(ti)
+  snap <- 1e-9 + if (is.finite(step) && step > 0) 0.25 * min(step, bin_width) / bin_width else 0
+  kk <- floor((ti - t0) / bin_width + snap)
+  b <- (kk %% n_bins) + 1
   # FIT-12: the SEM is across DAYS. Each day's samples in a bin are averaged first (repeated
   # measures of one day, not replicates; Hurlbert 1984), then the profile is the mean of the
   # day means and the SEM their SD / sqrt(days); n = days.
-  day <- js_round((ti - t0 - tod) / period)
+  day <- floor(kk / n_bins)
   n_samples <- integer(n_bins)
   for (k in seq_len(n_bins)) {
     in_bin <- b == k
@@ -2422,7 +2433,7 @@ compute_average_profile <- function(t, y, period = 24, n_bins = 24) {
     if (n[k] >= 2) sem[k] <- sqrt(sum((day_means - m)^2) / (n[k] - 1)) / sqrt(n[k])
   }
   list(bin_centres = bin_centres, profile = profile, sem = sem, n = n,
-       nSamples = n_samples, t0 = min(ti))
+       nSamples = n_samples, t0 = t0)
 }
 
 # IS, IV, RA, M10/L5 and their onsets. Port of src/lib/utils/npcra.js
@@ -2468,19 +2479,23 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   finer <- isTRUE(dt > 0) && e < dt * (1 - 0.01)
   p <- max(1, js_round(period / e))
   # The grid starts at the first sample, or on the day-boundary grid (npcra.js, DAYS).
+  # Snap slack in epochs (npcra.js, ROUNDED TIMES): a sample less than 0.25 of the sampling
+  # step (or of the epoch, if shorter) below an epoch edge belongs to the epoch starting there.
+  snap <- 1e-9 + (if (isTRUE(dt > 0)) 0.25 * min(dt, e) / e else 0)
   grid_start <- t0; off <- 0
   if (!is.null(d_origin)) {
-    j0 <- floor((t0 - d_origin) / e + 1e-9)
+    j0 <- floor((t0 - d_origin) / e + snap)
     grid_start <- d_origin + j0 * e
     off <- ((j0 %% p) + p) %% p
   }
-  n_grid <- if (finer) max(1, ceiling((t_end - grid_start + dt) / e - 1e-9))
-            else max(1, ceiling((t_end - grid_start) / e + 1e-9))
+  n_grid <- max(1, floor((t_end - grid_start) / e + snap) + 1,
+                if (finer) ceiling((t_end - grid_start + dt) / e - snap) else 0)
   ssum <- numeric(n_grid); cnt <- integer(n_grid)
   t_sum <- numeric(n_grid)       # sample times per epoch (hours after t0), for its mean time
   # Snap to the epoch grid before flooring: a non-integer epoch (1/24 for a
   # day-unit axis) makes (tf - t0) / e land at 11.999999... for an exact bin edge.
-  k <- pmin(pmax(floor((tf - grid_start) / e + 1e-9), 0), n_grid - 1) + 1
+  # Rounded stored times use the same snap (npcra.js, ROUNDED TIMES).
+  k <- pmin(pmax(floor((tf - grid_start) / e + snap), 0), n_grid - 1) + 1
   for (i in seq_along(tf)) {
     # Only a MISSING value is skipped; +-Inf is a value to the JS (isInvalidValue keeps it).
     if (is.na(yf[i])) next
@@ -2626,14 +2641,18 @@ tp_averageprofile <- function(args, env) {
   phase_ref <- node_phase_reference(args, env$cols[[as.character(x_in)]], env$cols, env$raw_data,
                                     node = "Average Profile")
   centres <- NULL; any_valid <- FALSE
+  # One fold origin for every series: the record's start, the first valid time of the x
+  # column (AverageProfile.svelte; study 47, guard.multi-input-independence).
+  xv <- suppressWarnings(as.numeric(unlist(x_data, use.names = FALSE)))
+  origin <- if (any(is.finite(xv))) min(xv[is.finite(xv)]) else NULL
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
     res <- compute_average_profile(x_data, col_data(env$cols[[yk]], env$cols, env$raw_data),
-                                   period, n_bins)
+                                   period, n_bins, origin)
     if (!length(res$bin_centres)) next
     if (isTRUE(phase_ref$clock) && is.finite(res$t0)) {
-      # Clock time (FIT-9): bin times are hours after the series' first valid sample.
+      # Clock time (FIT-9): bin times are hours after the fold origin (t0).
       rl <- relabel_folded_profile(res$bin_centres, list(res$profile, res$sem, res$n),
                                    list(clock = TRUE, offsetHours = phase_ref$offsetHours + res$t0),
                                    period)
@@ -2753,6 +2772,26 @@ few_valid_days_warning <- function(name, res, min_valid_hours = 0, min_valid_day
          "computed; report the number of days with them.")
 }
 
+# npcraDays.js daysDroppedNotice: days left out of a computed result (partial days under full
+# days, days under the valid-hours rule), or NULL.
+days_dropped_notice <- function(name, res, min_valid_hours = 0) {
+  if (is.null(res) || isTRUE(res$refused) || !length(res$days)) return(NULL)
+  st <- vapply(res$days, function(d) d$status, character(1))
+  partial <- sum(st == "partial"); hours <- sum(st == "hours"); kept <- sum(st == "kept")
+  out <- partial + hours
+  if (out == 0) return(NULL)
+  why <- character(0)
+  if (partial > 0) why <- c(why, paste0(partial, " partial (full days only)"))
+  if (hours > 0) {
+    h <- if (isTRUE(min_valid_hours > 0)) min_valid_hours else 0
+    why <- c(why, paste0(hours, " with less than ", .num_text(h, 2), " h of data"))
+  }
+  total <- length(st)
+  paste0('"', name, '": ', out, " of ", total, if (total == 1) " day" else " days",
+         " left out (", paste(why, collapse = "; "), "). IS, IV, RA, M10 and L5 rest on the ",
+         kept, if (kept == 1) " kept day." else " kept days.")
+}
+
 # Number arg (NULL/NA/blank -> 0), as Number(x) || 0 in the app.
 .num_or0 <- function(v) {
   n <- if (is.null(v)) NaN else suppressWarnings(.js_number(v))
@@ -2789,6 +2828,7 @@ tp_nonparametricra <- function(args, env) {
     if (is.null(res)) next
     node_warning("Nonparametric RA", valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
     node_warning("Nonparametric RA", few_valid_days_warning(env$cols[[yk]]$name, res, mvh, mvd))
+    node_warning("Nonparametric RA", days_dropped_notice(env$cols[[yk]]$name, res, mvh))
     # Onsets and bin times are hours after phaseOrigin (t0, or a day start): clock time (FIT-9)
     # adds it plus the origin's clock hour; "since first sample" re-measures them from t0 when a
     # day start moved bin 0.
@@ -2905,13 +2945,6 @@ nonwear_epoch_counts <- function(args, epoch) {
 }
 
 # samplingInterval.js medianSamplingInterval: the median positive gap of the sorted times.
-.nonwear_median_interval <- function(t) {
-  x <- sort(t[!is.na(t) & is.finite(t)])
-  if (length(x) < 2) return(NaN)
-  d <- diff(x)
-  d <- d[d > 0]
-  if (!length(d)) NaN else median(d)
-}
 
 mark_nonwear <- function(t_minutes, y, args, epoch) {
   n <- length(y)
@@ -3040,7 +3073,9 @@ tp_marknonwear <- function(args, env) {
     if (!is.finite(f)) return(NA_real_)
     if (x_is_time) f / 60000 else f * 60
   }, numeric(1))
-  epoch <- .nonwear_median_interval(t_minutes)
+  # nonwear.js nonWearEpoch: the sampling step (gaps near the median, averaged), not the
+  # median gap, which rounded times put 2 % off (guard.rounded-times, 2026-12-03).
+  epoch <- sampling_step(t_minutes)
   if (!(is.finite(epoch) && epoch > 0)) return(FALSE)
   # Days: 24 h of elapsed time from the day start (default midnight), read on the x column's
   # clock, exactly as Nonparametric RA counts them (nonwear.js dayIndexKeys).
@@ -3169,8 +3204,11 @@ tp_split <- function(args, env) {
     # Segments are FULL LENGTH: each output keeps the array length and holds NA outside its
     # own time window, so every segment stays row-aligned with the original x.
     bounds <- c(-Inf, splits, Inf)
+    # Split.svelte: a time within 1e-6 of a sampling step below a split time is at it.
+    step_t <- sampling_step(x)
+    tol <- if (is.finite(step_t) && step_t > 0) 1e-6 * step_t else 0
     for (k in seq_len(length(splits) + 1)) {
-      lo <- bounds[k]; hi <- bounds[k + 1]
+      lo <- bounds[k] - tol; hi <- bounds[k + 1] - tol
       xv <- suppressWarnings(as.numeric(x))
       seg <- ifelse(is.finite(xv) & xv >= lo & xv < hi,
                     suppressWarnings(as.numeric(y)), NA_real_)
@@ -3184,12 +3222,14 @@ tp_split <- function(args, env) {
   any_valid
 }
 
-# Element-wise combination of several columns. Mirrors ColumnFunctions.svelte:20-85.
+# Element-wise combination of several columns. Mirrors ColumnFunctions.svelte.
 #
-# The param is `func` and the inputs are `xsIN` — NOT `operation`/`colIds`, which is what the
-# Python port read until a fixture caught it (and so silently summed no matter what the user
-# chose). `sd` is the SAMPLE sd across columns (n-1), 0 for a single column, and `add`
-# concatenates with a space when either column is categorical.
+# The param is `func` and the inputs are `xsIN` (NOT `operation`/`colIds`, which is what the
+# Python port read until a fixture caught it). Every function reads the row's VALUES: a blank
+# cell (.js_invalid) is left out of its row, and a row with no value is blank (NaN; NA for a
+# text `add`). Blanks used to count as 0 or join as text (guard.blank-ends, 2026-12-03).
+# `sd` is the SAMPLE sd of the row's values (n-1), 0 for one value; `add` joins the row's
+# labels with a space when any column is categorical, and the output is then a category.
 tp_columnfunctions <- function(args, env) {
   func <- if (!is.null(args$func)) args$func
           else if (!is.null(args$operation)) args$operation else "add"
@@ -3201,48 +3241,51 @@ tp_columnfunctions <- function(args, env) {
   columns <- lapply(ids, function(i) col_data(env$cols[[as.character(i)]], env$cols, env$raw_data))
   types <- vapply(ids, function(i) env$cols[[as.character(i)]]$type, character(1))
   n <- length(columns[[1]])
-  n_cols <- length(columns)
-  num <- function(col, j) suppressWarnings(as.numeric(col[[j]]))
+  any_category <- any(types == "category")
+  cell <- function(col, j) if (j <= length(col)) col[[j]] else NULL
+  row_values <- function(j) {
+    v <- lapply(columns, cell, j)
+    v <- v[!vapply(v, .js_invalid, logical(1))]
+    vapply(v, .js_number, numeric(1))
+  }
 
-  result <- if (identical(func, "add")) {
-    acc <- columns[[1]]
-    if (n_cols > 1) for (i in 2:n_cols) {
-      cat_mode <- types[1] == "category" || types[i] == "category"
-      acc <- lapply(seq_len(n), function(j) {
-        if (cat_mode) paste(acc[[j]], columns[[i]][[j]])
-        else suppressWarnings(as.numeric(acc[[j]])) + num(columns[[i]], j)
-      })
-    }
-    acc
+  result <- if (identical(func, "add") && any_category) {
+    lapply(seq_len(n), function(j) {
+      v <- lapply(columns, cell, j)
+      v <- v[!vapply(v, function(x) is.null(x) || length(x) != 1 || isTRUE(is_missing_category(x)),
+                     logical(1))]
+      if (length(v)) paste(vapply(v, js_string, character(1)), collapse = " ")
+      else NA_character_
+    })
+  } else if (identical(func, "add")) {
+    lapply(seq_len(n), function(j) { v <- row_values(j); if (length(v)) sum(v) else NaN })
   } else if (identical(func, "average")) {
-    lapply(seq_len(n), function(j) sum(vapply(columns, num, numeric(1), j)) / n_cols)
+    lapply(seq_len(n), function(j) { v <- row_values(j); if (length(v)) mean(v) else NaN })
   } else if (identical(func, "min")) {
-    lapply(seq_len(n), function(j) min(vapply(columns, num, numeric(1), j)))
+    lapply(seq_len(n), function(j) { v <- row_values(j); if (length(v)) min(v) else NaN })
   } else if (identical(func, "max")) {
-    lapply(seq_len(n), function(j) max(vapply(columns, num, numeric(1), j)))
+    lapply(seq_len(n), function(j) { v <- row_values(j); if (length(v)) max(v) else NaN })
   } else if (identical(func, "sd")) {
     lapply(seq_len(n), function(j) {
-      if (n_cols < 2) return(0)
-      v <- vapply(columns, num, numeric(1), j)
-      sqrt(sum((v - mean(v))^2) / (n_cols - 1))
+      v <- row_values(j)
+      if (!length(v)) return(NaN)
+      if (length(v) == 1) return(0)
+      sqrt(sum((v - mean(v))^2) / (length(v) - 1))
     })
   } else if (identical(func, "percentile")) {
-    # Row-wise type-7 percentile across the columns; R's quantile(type = 7) IS
-    # the reference. Missing values (blank cells → NA via as.numeric) are
-    # dropped per row, matching the JS isInvalidValue filter.
+    # Row-wise type-7 percentile across the columns; R's quantile(type = 7) IS the reference.
     pct <- suppressWarnings(as.numeric(if (is.null(args$percentile)) 50 else args$percentile))
     if (!is.finite(pct)) pct <- 50
     pct <- min(100, max(0, pct))
     lapply(seq_len(n), function(j) {
-      v <- vapply(columns, num, numeric(1), j)
-      v <- v[is.finite(v)]
-      if (!length(v)) return(NA_real_)
+      v <- row_values(j)
+      if (!length(v)) return(NaN)
       as.numeric(quantile(v, pct / 100, type = 7, names = FALSE))
     })
   } else return(FALSE)
 
   set_col(env, env$cols, out_id(args, "result"), unlist(result, use.names = FALSE),
-          type = "number")
+          type = if (identical(func, "add") && any_category) "category" else "number")
   length(result) > 0
 }
 
@@ -4632,6 +4675,8 @@ tp_circadianfunctionindex <- function(args, env) {
                  valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
     node_warning("Circadian Function Index",
                  few_valid_days_warning(env$cols[[yk]]$name, res, mvh, mvd))
+    node_warning("Circadian Function Index",
+                 days_dropped_notice(env$cols[[yk]]$name, res, mvh))
     per_y[[yk]] <- list(CFI = circadian_function_index(res$IS, res$IV, res$RA)$CFI,
                         IS = res$IS, IV = res$IV, RA = res$RA)
     any_valid <- TRUE
@@ -5434,6 +5479,10 @@ canonical_periodic_params <- function(m) {
     tt <- if (length(peaks)) peaks[min(seed, length(peaks) - 1) + 1] else 24
     min(t_hi, max(t_lo, tt))
   }
+  # doublelogistic.js generateInitialGuessP: slope seeds scaled up by 12 / T below 12 h.
+  ks <- ks * max(1, 12 / T)
+  k1 <- if (o$fix_k1) o$fk1 else ks[seed %% 5 + 1]
+  k2 <- if (o$fix_k2) o$fk2 else ks[seed %% 5 + 1]
   tmin <- min(t)
   dc <- c(0.5, 0.3, 0.7, 0.4, 0.6)[seed %% 5 + 1]
   above <- sort(vapply(t[x > mu] - tmin, function(v) .js_mod(.js_mod(v, T) + T, T), numeric(1)))
@@ -5904,7 +5953,9 @@ regrid_uniform <- function(times, values) {
   y <- vapply(vl[idx], .js_number, numeric(1))
   d <- diff(t)
   if (any(!(d > 0) | !is.finite(d))) return(fail("the time axis is not increasing"))
-  dt <- sort(d)[floor((length(d) - 1) / 2) + 1]
+  # fft.js regridUniform: the sampling step (gaps near the median, averaged), not the median
+  # gap, which rounded times put off the grid (guard.rounded-times, 2026-12-03).
+  dt <- sampling_step(t)
   t0 <- t[1]
   slots <- integer(length(t))
   for (i in seq_along(t)) {
@@ -6072,7 +6123,10 @@ fft_peak <- function(spec, period_min = NULL, period_max = NULL, indices = NULL)
     if (!(is.finite(v) && v > 0)) next
     score <- if (use_excess) v - thr[i] else v
     if (use_excess && !is.finite(score)) next
-    if (best == 0 || score > best_score) { best <- i; best_score <- score }
+    # periodogramPeak.js PEAK_TIE: a tie within 1e-9 (relative) keeps the shorter period.
+    if (best == 0 || score > best_score + 1e-9 * max(1, abs(best_score))) {
+      best <- i; best_score <- score
+    }
   }
   best
 }
@@ -6780,11 +6834,12 @@ chi_squared_pgram <- function(t, y, periods, dt, alpha = 0.05) {
 # A_p = sqrt(mean over occupied columns of (M_h - Mbar)^2) with Mbar the plain mean of the
 # column means (Legendre & Legendre, Numerical Ecology, 1998, eq. 12.12-12.13). NA when the fold
 # is longer than the binned record or fewer than two columns are occupied.
-enright_amplitude <- function(data, nb) {
+enright_amplitude <- function(data, nb, cols = NULL) {
   n <- length(data)
   if (!is.finite(nb) || nb < 1 || nb > n) return(NA_real_)
   ok <- !is.na(data)
-  cols <- ((seq_len(n) - 1) %% nb)[ok]
+  # `cols` (optional, fold_columns): each bin's 0-based column; else bin i in i %% nb.
+  cols <- (if (is.null(cols)) (seq_len(n) - 1) %% nb else cols)[ok]
   sums <- vapply(split(data[ok], factor(cols, levels = 0:(nb - 1))),
                                  sum, numeric(1))
   counts <- tabulate(cols + 1, nbins = nb)
@@ -6794,17 +6849,46 @@ enright_amplitude <- function(data, nb) {
   sqrt(sum((means - mean(means))^2) / length(means))
 }
 
-# Port of periodogram.js calculateEnrightPower (Enright 1965): valid pairs, bin at dt from
-# bin_origin, then Enright's A_p (enright_amplitude) at each fold of nb = round(P / dt)
-# bins. Flat data: 0 at every fold that has a statistic.
+# Port of periodogram.js foldColumns: list(n_cols, cols) of one trial period's fold, or NULL
+# when it has no columns or more columns than bins. phase_step NULL: the integer fold
+# (cols NULL, bin i in column i %% n_cols). A number: the phase fold of a series binned at
+# that step, round(P / phase_step) columns each P / n_cols wide, bin i (centred at
+# (i + 0.5) * phase_step) in the column of its phase x - floor(x / P) * P (the same IEEE
+# operations as periodogram.js), clamped to [0, n_cols - 1].
+fold_columns <- function(n_data, period, bin_size, phase_step = NULL) {
+  step <- if (is.null(phase_step)) bin_size else phase_step
+  n_cols <- js_round(period / step)
+  if (!is.finite(n_cols) || n_cols < 1 || n_cols > n_data) return(NULL)
+  if (is.null(phase_step)) return(list(n_cols = n_cols, cols = NULL))
+  width <- period / n_cols
+  x <- ((seq_len(n_data) - 1) + 0.5) * phase_step
+  phase <- x - floor(x / period) * period
+  cols <- pmax(0, pmin(n_cols - 1, floor(phase / width)))
+  list(n_cols = n_cols, cols = cols)
+}
+
+# periodogram.js FINE_BIN_TOL: a bin more than this fraction below the sampling step is
+# finer than the data.
+FINE_BIN_TOL <- 0.01
+
+# Port of periodogram.js calculateEnrightPower (Enright 1965) on binnedSeries: valid pairs,
+# bin at dt from bin_origin, then Enright's A_p (enright_amplitude) at each fold of
+# nb = round(P / dt) bins. A dt finer than the sampling step (by more than FINE_BIN_TOL):
+# bin at the sampling step instead and phase-fold each trial period (fold_columns), so no
+# fold column is empty. Flat data: 0 at every fold that has a statistic.
 enright_pgram <- function(t, y, periods, dt) {
   if (length(t) < 2 || length(y) < 2) return(rep(NA_real_, length(periods)))
   pr <- .pgram_pairs(t, y)
   flat <- is_flat_series(pr$y)
-  data <- as.numeric(bin_data(pr$t, pr$y, dt, bin_origin(pr$t, dt))$y_out)
+  step <- sampling_step(pr$t)
+  fine <- dt > 0 && is.finite(step) && step > 0 && dt < step * (1 - FINE_BIN_TOL)
+  bin_at <- if (fine) step else dt
+  phase_step <- if (fine) step else NULL
+  data <- as.numeric(bin_data(pr$t, pr$y, bin_at, bin_origin(pr$t, bin_at))$y_out)
   if (!length(data)) return(rep(NA_real_, length(periods)))
   vapply(periods, function(P) {
-    ap <- enright_amplitude(data, js_round(P / dt))
+    fold <- fold_columns(length(data), P, dt, phase_step)
+    ap <- if (is.null(fold)) NA_real_ else enright_amplitude(data, fold$n_cols, fold$cols)
     if (is.na(ap)) NA_real_ else if (flat) 0 else ap
   }, numeric(1))
 }
@@ -6815,14 +6899,105 @@ enright_pgram <- function(t, y, periods, dt) {
 # tied their power and argmax took the first (a -dt/2 bias on the peak). Each distinct
 # fold is returned once, at the period it actually tests (nbins * dt); folds that round
 # outside [p_min, p_max] are dropped. The grid ascends, so equal folds are adjacent.
-fold_grid <- function(periods, dt, p_min, p_max) {
+# SKIPPED FOLDS (periodogram.js foldGrid): with the record's span, a gap between two tested
+# folds wider in frequency than 1 / (LS_OVERSAMPLING * span) is filled with every fold between
+# them, unless that takes the grid past max(length, min(LS_MAX_GRID, LS_MAX_WORK / n_obs))
+# folds (guard.search-grids, 2026-12-03).
+# periodogram.js chiSquaredBinSize: the bin Chi-squared folds at, the sampling step when dt is
+# finer than it (by more than FINE_BIN_TOL). A fold of fine bins that is not a whole number of
+# samples tests a different, longer period than its label.
+chi_squared_bin <- function(tt, dt) {
+  step <- sampling_step(tt)
+  if (dt > 0 && is.finite(step) && step > 0 && dt < step * (1 - FINE_BIN_TOL)) step else dt
+}
+
+fold_grid <- function(periods, dt, p_min, p_max, span = 0, n_obs = 0) {
   if (!is.finite(dt) || dt <= 0) return(numeric(0))
   eps <- 1e-9 * max(1, abs(p_min), abs(p_max))
   n <- js_round(periods / dt)
   n <- n[n >= 1]
   n <- n[c(TRUE, diff(n) != 0)[seq_along(n)]]
-  fold <- n * dt
-  fold[fold >= p_min - eps & fold <= p_max + eps]
+  # periodogram.js foldGrid: rounded (237 * 0.1 is 23.700000000000003).
+  dec <- grid_decimals(dt)
+  fold <- round_grid(n * dt, dec)
+  keep <- fold >= p_min - eps & fold <= p_max + eps
+  n <- n[keep]
+  fold <- fold[keep]
+  if (!is.finite(span) || span <= 0 || length(n) < 2) return(fold)
+  df <- 1 / (LS_OVERSAMPLING * span)
+  a <- n[-length(n)]
+  b <- n[-1]
+  wide <- (b - a > 1) & (1 / (a * dt) - 1 / (b * dt) > df)
+  extra <- sum((b - a - 1)[wide])
+  budget <- if (n_obs > 0) floor(LS_MAX_WORK / n_obs) else LS_MAX_GRID
+  if (extra == 0 || length(n) + extra > max(length(n), min(LS_MAX_GRID, budget))) return(fold)
+  filled <- n[1]
+  for (i in seq_along(a)) {
+    if (wide[i]) filled <- c(filled, seq(a[i] + 1, b[i] - 1))
+    filled <- c(filled, b[i])
+  }
+  round_grid(filled * dt, dec)
+}
+
+# periodogram.js gridDecimals: the largest, over the values, of the fewest decimals (0 to
+# 12) that reproduce each value exactly; NULL when some value has no such form (1 / 6).
+grid_decimals <- function(...) {
+  most <- 0
+  for (v in c(...)) {
+    if (!is.finite(v)) return(NULL)
+    d <- 0
+    while (d <= 12 && as.numeric(sprintf(paste0("%.", d, "f"), v)) != v) d <- d + 1
+    if (d > 12) return(NULL)
+    most <- max(most, d)
+  }
+  most
+}
+
+# periodogram.js roundGridValue: grid values rounded to `decimals` places (NULL: as is).
+round_grid <- function(v, decimals) {
+  if (is.null(decimals) || !length(v)) return(v)
+  ok <- is.finite(v)
+  v[ok] <- as.numeric(sprintf(paste0("%.", decimals, "f"), v[ok]))
+  v
+}
+
+# periodogram.js LS_OVERSAMPLING and LS_MAX_GRID.
+LS_OVERSAMPLING <- 5
+LS_MAX_GRID <- 20000
+LS_MAX_WORK <- 2e7
+
+# Port of periodogram.js lombScargleGrid: the requested periods plus, between neighbours
+# further apart in frequency than 1 / (LS_OVERSAMPLING * span), periods evenly spaced in
+# frequency (VanderPlas 2018), none below nyquist_period (twice the sampling interval: aliases
+# there). Capped at max(length(periods), min(LS_MAX_GRID, LS_MAX_WORK / n_obs)) points. Returns
+# list(periods, oversampling).
+ls_grid <- function(periods, span, nyquist_period = 0, n_obs = 0) {
+  np <- length(periods)
+  if (!is.finite(span) || span <= 0 || np < 2) return(list(periods = periods, oversampling = NaN))
+  floor_p <- if (is.finite(nyquist_period) && nyquist_period > 0) nyquist_period else 0
+  a <- periods[-np]; b <- periods[-1]
+  g <- ifelse(a > 0 & a >= floor_p & b > 0, 1 / a - 1 / b, 0)
+  count <- function(df) 1 + sum(ifelse(g > df, ceiling(g / df), 1))
+  budget <- if (n_obs > 0) floor(LS_MAX_WORK / n_obs) else LS_MAX_GRID
+  cap <- max(np, min(LS_MAX_GRID, budget))
+  df <- 1 / (LS_OVERSAMPLING * span)
+  n <- count(df); k <- 0
+  while (n > cap && k < 50) { df <- df * (n / cap) * 1.01; n <- count(df); k <- k + 1 }
+  # Still over (a budget of no more than the requested periods): add nothing.
+  if (n > cap) df <- max(df, g)
+  out <- vector("list", np)
+  out[[1]] <- periods[1]
+  for (i in seq_len(np - 1)) {
+    piece <- numeric(0)
+    if (g[i] > df) {
+      parts <- ceiling(g[i] / df)
+      f0 <- 1 / periods[i]
+      j <- seq_len(parts - 1)
+      piece <- 1 / (f0 - (j * g[i]) / parts)
+    }
+    out[[i + 1]] <- c(piece, periods[i + 1])
+  }
+  list(periods = unlist(out), oversampling = 1 / (df * span))
 }
 
 run_periodogram_calculation <- function(params) {
@@ -6832,16 +7007,27 @@ run_periodogram_calculation <- function(params) {
   p_min <- as.numeric(if (is.null(params$minPeriod)) 1 else params$minPeriod)
   p_max <- as.numeric(if (is.null(params$maxPeriod)) 48 else params$maxPeriod)
   step <- as.numeric(if (is.null(params$stepSize)) 0.1 else params$stepSize)
-  periods <- make_seq_array(p_min, p_max, step)
+  # periodogram.js: the requested grid rounded to the decimals of periodMin and the step.
+  periods <- round_grid(make_seq_array(p_min, p_max, step), grid_decimals(p_min, step))
   dt <- if (!is.null(params$dt) && is.finite(params$dt) && params$dt > 0) params$dt
         else median_dt(t)
-  if (!identical(method, "Lomb-Scargle")) periods <- fold_grid(periods, dt, p_min, p_max)
+  if (identical(method, "Chi-squared")) dt <- chi_squared_bin(as.numeric(.pgram_pairs(t, y)$t), dt)
+  if (!identical(method, "Lomb-Scargle")) {
+    tt_f <- as.numeric(.pgram_pairs(t, y)$t)
+    periods <- fold_grid(periods, dt, p_min, p_max,
+                         if (length(tt_f)) max(tt_f) - min(tt_f) else NaN, length(tt_f))
+  }
   res <- if (identical(method, "Lomb-Scargle")) {
     # nObs and the population variance of the sample times, for the peak's family-wise p
     # (.ls_familywise_p), as periodogram.js returns them.
     pr <- .pgram_pairs(t, y); tt <- as.numeric(pr$t)
+    # periodogram.js lombScargleGrid: refined where the step cannot resolve a peak.
+    grid <- ls_grid(periods, if (length(tt)) max(tt) - min(tt) else NaN,
+                    2 * sampling_step(tt), length(tt))
+    periods <- grid$periods
     list(x = periods, y = lomb_scargle(t, y, periods), threshold = NULL,
-         nObs = length(tt), timeVar = if (length(tt)) mean((tt - mean(tt))^2) else NaN)
+         nObs = length(tt), timeVar = if (length(tt)) mean((tt - mean(tt))^2) else NaN,
+         lsOversampling = grid$oversampling)
   } else if (identical(method, "Chi-squared")) {
     alpha <- as.numeric(if (!is.null(params$alpha)) params$alpha
                         else if (!is.null(params$chiSquaredAlpha)) params$chiSquaredAlpha
@@ -7027,9 +7213,12 @@ fft_filter <- function(y, type_ = "low", low = 0, high = 1) {
   valid <- is.finite(raw)
   if (sum(valid) < 2) return(ifelse(valid, raw, NA_real_))
   m <- mean(raw[valid])
-  M <- next_pow2(n)
+  # Only the span from the first to the last valid value is transformed: leading and trailing
+  # blanks take no part (filters.js, LEADING AND TRAILING BLANKS).
+  first <- min(which(valid)); last <- max(which(valid)); span <- last - first + 1
+  M <- next_pow2(span)
   re <- numeric(M)
-  re[seq_len(n)] <- ifelse(valid, raw, m) - m
+  re[seq_len(span)] <- ifelse(valid[first:last], raw[first:last], m) - m
   spec <- fft(re)
   for (k in seq_len(M)) {
     kk <- min(k - 1, M - (k - 1))
@@ -7041,7 +7230,9 @@ fft_filter <- function(y, type_ = "low", low = 0, high = 1) {
   }
   inv <- Re(fft(spec, inverse = TRUE)) / M
   add_back <- if (dc_in_band(type_, low, high)) m else 0
-  ifelse(valid, inv[seq_len(n)] + add_back, NA_real_)
+  out <- rep(NA_real_, n)
+  out[first:last] <- ifelse(valid[first:last], inv[seq_len(span)] + add_back, NA_real_)
+  out
 }
 
 cp_frequencyfilter <- function(x, args, cols, raw_data) {
@@ -7428,15 +7619,22 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
   deg <- max(0, floor(if (is.null(args$trendPolyDegree)) 2 else args$trendPolyDegree))
   tl <- as.list(t_all)
   tn_all <- vapply(tl, function(v) if (.js_invalid(v)) NaN else .js_number(v), numeric(1))
+  dt <- sampling_step(tn_all[!is.nan(tn_all)])
+  step <- if (isTRUE(dt > 0)) dt else 0
   lapply(ys, function(y_data) {
     yl <- as.list(y_data)
     yn_all <- vapply(yl, function(v) if (.js_invalid(v)) NaN else .js_number(v), numeric(1))
     n <- min(length(tn_all), length(yn_all))
     tn <- tn_all[seq_len(n)]; yn <- yn_all[seq_len(n)]
     ok <- !is.nan(tn) & !is.nan(yn)
+    # A window is judged complete on the SERIES' own record (movinganalysis.js, 2026-12-03).
+    y_first <- if (any(ok)) min(tn[ok]) else Inf
+    record_end <- (if (any(ok)) max(tn[ok]) else -Inf) + step
+    tol <- if (any(ok)) 0.5 * step + 1e-9 * max(1, abs(record_end)) else 0
     per <- setNames(lapply(stat_keys, function(k) rep(NaN, length(starts))), stat_keys)
     for (w in seq_along(starts)) {
       ws <- starts[w]
+      if (ws < y_first - tol || ws + window_size > record_end + tol) next
       m <- ok & tn >= ws & tn < ws + window_size
       tt <- tn[m]; yy <- yn[m]
       if (length(tt) < 3) next
@@ -7457,6 +7655,13 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
     }
     per
   })
+}
+
+# movinganalysis.js alignedFirstStart: the first start on origin + k * step at or after the first
+# sample, with half a sampling step of slack for rounded times.
+aligned_first_start <- function(x_min, origin, step_size, dt = NaN) {
+  slack <- if (isTRUE(dt > 0)) 0.5 * dt else 0
+  origin + ceiling((x_min - origin - slack) / step_size - 1e-9) * step_size
 }
 
 # movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
@@ -7509,6 +7714,13 @@ tp_movinganalysis <- function(args, env) {
                     node = "Moving Analysis") else NULL
   first_start <- if (is.null(day_origin)) NULL else
     day_origin + ceiling((x_min - day_origin) / npcra_period - 1e-9) * npcra_period
+  # Aligned windows: multiples of the step from x = 0 (number x) or local midnight (time x)
+  # (movinganalysis.js WINDOW_START_ALIGNED); absent = "first" (saved sessions).
+  if (is.null(first_start) && identical(args$windowStart, "aligned")) {
+    align_origin <- node_day_origin("midnight", "00:00", x_col, env$cols, env$raw_data)
+    if (!is.null(align_origin))
+      first_start <- aligned_first_start(x_min, align_origin, step, sampling_step(vx))
+  }
   starts <- moving_window_starts(vx, win, step, first_start)
   if (!length(starts)) return(FALSE)
   lab <- if (is.null(args$binLabel)) "center" else args$binLabel
@@ -7800,12 +8012,23 @@ gc_run_paired <- function(y_ins, paired_method, alpha, env) {
   nm <- function(c1, i) if (is.null(c1$name)) as.character(y_ins[[i]]) else c1$name
   grp <- function(name, v) list(name = name, values = v, n = length(v), mean = gc_mean(v),
                                 sd = gc_sample_std(v))
+  names <- gc_unique_group_names(c(nm(wired[[1]], 1), nm(wired[[2]], 2)))
   c(res, list(design = "paired",
               test = if (identical(paired_method, "wilcoxon")) "Wilcoxon signed-rank"
                      else "Paired t-test",
-              columnName = paste(nm(wired[[1]], 1), "-", nm(wired[[2]], 2)),
+              columnName = paste(names[1], "-", names[2]),
               groupCount = 2, nTotal = res$nPairs,
-              groups = list(grp(nm(wired[[1]], 1), pd$x), grp(nm(wired[[2]], 2), pd$y))))
+              groups = list(grp(names[1], pd$x), grp(names[2], pd$y))))
+}
+
+# JS uniqueGroupNames: duplicate group labels get the app's "(n)" suffix ("phase", "phase (2)").
+gc_unique_group_names <- function(names) {
+  out <- character(length(names))
+  for (i in seq_along(names)) {
+    k <- sum(names[seq_len(i)] == names[i])
+    out[i] <- if (k == 1) names[i] else sprintf("%s (%d)", names[i], k)
+  }
+  out
 }
 
 gc_resolve_method <- function(requested, groups_count) {
@@ -7989,6 +8212,8 @@ compute_group_comparison <- function(args, env) {
       list(name = if (is.null(c1$name)) as.character(y) else c1$name,
            values = v, n = length(v), mean = gc_mean(v), sd = gc_sample_std(v))
     })
+    unique_names <- gc_unique_group_names(vapply(groups, function(g) g$name, ""))
+    for (i in seq_along(groups)) groups[[i]]$name <- unique_names[i]
     comp <- gc_run_selected(groups, gc_resolve_method(mode, length(groups)), alpha, post_hoc)
     return(list(result = list(multiY = comp), anyValid = isTRUE(comp$valid)))
   }
@@ -9724,7 +9949,8 @@ evaluate_trend_at_points <- function(parameters, model, x_points) {
 # Smoothing
 # ---------------------------------------------------------------------------
 
-# smoothing.js movingAverage, exactly: a centred window of floor(window / 2) each side,
+# smoothing.js movingAverage, exactly: a centred window of `window` samples, (w - 1) / 2 each
+# side for an odd w, w / 2 - 1 before and w / 2 after for an even w (stats::filter(sides = 2)),
 # clipped at the ends; missing values (house rule) skipped. "weighted" weights a neighbour
 # max(0, window - distance), "exponential" exp(-distance / (window / 3)). A window with
 # nothing usable keeps the input value.
@@ -9733,11 +9959,13 @@ moving_average <- function(y, window = 5, type = "simple") {
   n <- length(y)
   out <- vapply(y, function(v) if (is.null(v) || length(v) != 1) NA_real_
                 else suppressWarnings(as.numeric(v)), numeric(1))
-  half <- floor(window / 2)
+  w_int <- if (isTRUE(window >= 1)) floor(window) else 0
+  before <- if (w_int >= 1) floor((w_int - 1) / 2) else 0
+  after <- floor(w_int / 2)
   res <- out
   for (i in seq_len(n)) {
     total <- 0; count <- 0; wsum <- 0
-    for (j in max(1, i - half):min(n, i + half)) {
+    for (j in max(1, i - before):min(n, i + after)) {
       if (.js_invalid(y[[j]])) next
       yj <- .js_number(y[[j]])
       d <- abs(i - j)
@@ -10010,7 +10238,10 @@ match_template_markers <- function(x_by_period, y_by_period, period_hrs, bin_siz
     # The new state starts at template start + N (onsetUnwrap.js, FIT-6). A window shorter
     # than the template has no match (-1), and so no marker.
     start <- find_best_match_index(above_below, template)
-    best <- if (start < 0) -1 else start + N
+    # onsetUnwrap.js: the best match must score above 0 (agree with more bins than it
+    # disagrees with), or the window holds no transition of this kind and gets no marker.
+    score <- if (start < 0) -Inf else sum(above_below[start + seq_along(template)] * template)
+    best <- if (start < 0 || !(score > 0)) -1 else start + N
     if (best >= lead && best < length(xs)) {
       t <- xs[best + 1]
       raw <- t - i * period_hrs

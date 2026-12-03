@@ -524,7 +524,7 @@
 				</tbody>
 			</table>
 		</div>
-		{#each rayleighData.warnings ?? [] as w (w)}
+		{#each rayleighData.warnings ?? [] as w, wi (wi)}
 			<p class="warn">{w}</p>
 		{/each}
 		<p class="rayleigh-hint">

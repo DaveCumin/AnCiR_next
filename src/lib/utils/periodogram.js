@@ -292,15 +292,19 @@ function calculateLombScarglePower(times, values, frequencies, onProgress) {
 //
 // Mirrored in tools/ancir_runtime.py (_enright_pgram) and tools/ancir_runtime.R
 // (enright_pgram); the pure-enright-periodogram-* parity fixtures pin all three.
-export function enrightAmplitude(data, nBins) {
+//
+// `cols` (optional) assigns each bin its fold column (phaseFoldColumns); without it bin i goes
+// to column i % nBins, the classical integer fold.
+export function enrightAmplitude(data, nBins, cols = null) {
 	if (!Number.isFinite(nBins) || nBins < 1 || nBins > data.length) return NaN;
 	const sums = Array.from({ length: nBins }, () => new KahanSum());
 	const counts = new Array(nBins).fill(0);
 	for (let i = 0; i < data.length; i++) {
 		// isNaN-ok: binData output (number, or NaN for an empty bin), never null.
 		if (isNaN(data[i])) continue;
-		sums[i % nBins].add(data[i]);
-		counts[i % nBins]++;
+		const c = cols ? cols[i] : i % nBins;
+		sums[c].add(data[i]);
+		counts[c]++;
 	}
 	const means = [];
 	for (let h = 0; h < nBins; h++) if (counts[h] > 0) means.push(sums[h].value / counts[h]);
@@ -311,73 +315,179 @@ export function enrightAmplitude(data, nBins) {
 	return Math.sqrt(ss.value / means.length);
 }
 
-function calculateEnrightPower(times, values, periods, binSize, onProgress) {
-	if (!times || !values || times.length < 2 || values.length < 2) {
-		return new Array(periods.length).fill(NaN);
+/**
+ * The fold of one trial period: how many columns, and (for a phase fold) which column each
+ * bin goes to. `phaseStep` null is the classical integer fold, round(period / binSize)
+ * columns with bin i in column i % nCols (cols null). A number is the PHASE FOLD of a series
+ * binned at that step (the sampling step, when the requested bin is finer than the data; see
+ * binnedSeries): nCols = round(period / phaseStep) columns, each period / nCols wide, and bin
+ * i (centred at (i + 0.5) * phaseStep from the origin) goes to the column its phase modulo
+ * the period falls in. When the period is a whole number of steps the column width IS the
+ * step and bin i lands in column i % nCols, so such a fold is the integer fold exactly;
+ * between whole steps every column still averages about one bin per cycle, where the integer
+ * fold at a finer bin left most columns with no data or a single sample. Null when the fold
+ * has no columns or more columns than bins. Mirrored in tools/ancir_runtime.py
+ * (_fold_columns) and tools/ancir_runtime.R (fold_columns).
+ *
+ * @param {number} nData  number of bins
+ * @param {number} period
+ * @param {number} binSize
+ * @param {number|null} phaseStep
+ * @returns {{nCols:number, cols:Int32Array|null}|null}
+ */
+export function foldColumns(nData, period, binSize, phaseStep = null) {
+	const step = phaseStep ?? binSize;
+	const nCols = Math.round(period / step);
+	// A zero/non-finite bin makes nCols Infinity/NaN and a tiny one makes it huge-but-finite;
+	// either would blow up the column allocation (RangeError: Invalid array length). Columns
+	// per period cannot meaningfully exceed the bin count, so cap at nData.
+	if (!Number.isFinite(nCols) || nCols < 1 || nCols > nData) return null;
+	if (phaseStep == null) return { nCols, cols: null };
+	const width = period / nCols;
+	const cols = new Int32Array(nData);
+	for (let i = 0; i < nData; i++) {
+		// x - floor(x / P) * P rather than %: plain IEEE operations, so the Python and R ports
+		// compute the same bits (R has no exact fmod). Rounding can put it a hair outside
+		// [0, P), hence the clamp.
+		const x = (i + 0.5) * phaseStep;
+		const phase = x - Math.floor(x / period) * period;
+		cols[i] = Math.max(0, Math.min(nCols - 1, Math.floor(phase / width)));
 	}
+	return { nCols, cols };
+}
 
-	// validPairs first, as the Chi-squared path does: binData's isFinite(null) is
-	// true, so a raw null y was averaged into its bin as a zero instead of leaving
-	// the bin empty. See utils/validPairs.js.
-	const { tt, yy } = validPairs(times, values);
-	// Flat data has no rhythm (ROB-13): A_p is 0 at every fold that has a statistic, not
-	// the spread of rounding residues.
+/**
+ * A requested bin size counts as finer than the data's sampling step when it is more than
+ * this fraction below it (rounded stored times put the step a little off a typed bin size).
+ */
+export const FINE_BIN_TOL = 0.01;
+
+/**
+ * The bin size Chi-squared folds at: `binSize`, or the sampling step of `times` when the bin
+ * is finer than it (by more than FINE_BIN_TOL).
+ *
+ * Folding a whole number n of bins finer than the data does not test the period n * binSize.
+ * With samples every s bins, two samples share a column when their indices differ by a
+ * multiple of n / gcd(n, s), so the fold groups the samples by a period of n / gcd(n, s)
+ * samples: the 24.25 h fold of hourly data in 0.25 h bins (97 bins) tests 97 h, and the 4.8 h
+ * fold in 0.05 h bins (96 bins) groups the samples exactly as the 24 h fold does, so the two
+ * tie and a clean 24 h cosine read 4.8 h (review 2026-12-03). Only the folds that are a whole
+ * number of samples test their own period, which is the fold at the sampling step. Mirrored in
+ * tools/ancir_runtime.py (_chi_squared_bin) and tools/ancir_runtime.R (chi_squared_bin).
+ *
+ * @param {ArrayLike<any>} times  valid sample times
+ * @param {number} binSize
+ * @returns {number}
+ */
+export function chiSquaredBinSize(times, binSize) {
+	const dt = samplingStep(times);
+	return binSize > 0 && dt > 0 && Number.isFinite(dt) && binSize < dt * (1 - FINE_BIN_TOL)
+		? dt
+		: binSize;
+}
+
+/**
+ * The binned series a binned method (Chi-squared, Enright) folds. Valid pairs only (a null y
+ * would otherwise be averaged into its bin as a zero; see utils/validPairs.js).
+ *
+ * A bin size at or above the sampling step, or `phaseFold` false (Chi-squared): the series
+ * binned at binSize from binOrigin, and every trial period is folded at a whole number of
+ * bins (phaseStep null).
+ *
+ * Enright (`phaseFold` true) with a bin size FINER than the sampling step (by more than
+ * FINE_BIN_TOL): the series is binned at the sampling step instead, so no bin is empty, and
+ * each trial period is phase-folded (phaseStep = the sampling step; foldColumns). Binning at the finer size and folding a
+ * whole number of those bins left most fold columns empty or holding one sample at periods
+ * between whole sampling intervals, and the method's statistic then rose with the sparseness
+ * rather than with the rhythm: a noise-free 24 h cosine (72 hourly samples, Enright, 15 to
+ * 35 h) peaked at 24.5 h with 0.5 h or 0.1 h bins, and noisy series peaked at 15.1 or 16.4 h
+ * (exemplar study 59). The trial periods (foldGrid at the requested bin) are unchanged; a
+ * period that is a whole number of sampling steps gives exactly the result it had.
+ *
+ * Chi-squared is not phase-folded: the caller passes it chiSquaredBinSize, the sampling step
+ * when the requested bin is finer, so its folds are whole numbers of samples. Phase-folding it
+ * instead makes df step by one at every half sampling interval while Qp barely changes near
+ * the peak of a short record, and the Qp-minus-threshold peak rule then slid to the low end
+ * of a df step (a clean 24 h cosine on 3 days of hourly data read 23.25 h).
+ *
+ * @returns {{data:number[], flat:boolean, phaseStep:number|null, tt:number[]}}
+ */
+export function binnedSeries(xData, yData, binSize, { phaseFold = false } = {}) {
+	const { tt, yy } = validPairs(xData ?? [], yData ?? []);
 	const flat = isFlatSeries(yy);
-	const binnedData = binData(tt, yy, binSize, binOrigin(tt, binSize));
-	if (binnedData.bins.length === 0) {
-		return new Array(periods.length).fill(NaN);
-	}
-	const data = binnedData.y_out;
+	const dt = phaseFold ? samplingStep(tt) : NaN;
+	const fine = binSize > 0 && dt > 0 && Number.isFinite(dt) && binSize < dt * (1 - FINE_BIN_TOL);
+	const step = fine ? dt : binSize;
+	const binned = binData(tt, yy, step, binOrigin(tt, step));
+	return { data: binned.bins.length ? binned.y_out : [], flat, phaseStep: fine ? dt : null, tt };
+}
 
+function calculateEnrightPower(series, periods, binSize, onProgress) {
+	const { data, flat, phaseStep } = series;
+	if (data.length === 0) return new Array(periods.length).fill(NaN);
 	return periods.map((period, periodIndex) => {
 		if (onProgress && periodIndex % 10 === 0) onProgress(periodIndex, periods.length);
-		const ap = enrightAmplitude(data, Math.round(period / binSize));
+		const fold = foldColumns(data.length, period, binSize, phaseStep);
+		if (!fold) return NaN;
+		const ap = enrightAmplitude(data, fold.nCols, fold.cols);
 		if (!Number.isFinite(ap)) return NaN;
+		// Flat data has no rhythm (ROB-13): A_p is 0 at every fold that has a statistic, not
+		// the spread of rounding residues.
 		return flat ? 0 : ap;
 	});
 }
 
-// Sokolove & Bushell (1978, J Theor Biol 72:131) Qp for one trial period, on
-// already-binned data. Uniform-occupancy form: Qp = K·N·Σ_h(M_h − M̄)² / Σ_i(x_i − M̄)²
-// with P columns of K rows each and N = P·K observations; under the no-rhythm null
-// Qp ~ χ²(P − 1), so E[Qp] ≈ df.
+// The chi-squared periodogram statistic Qp for one trial period, on already-binned data.
 //
-// This generalises that to OCCUPANCY-WEIGHTED sums so that EMPTY bins (NaN in
-// binData output — a binSize smaller than the sampling interval leaves most bins
-// empty) carry no weight anywhere:
+// WHAT IT COMPUTES. Every binned value is folded (bin i into column i % P, or by phase, see
+// foldColumns), including the incomplete last cycle, and each column is weighted by the
+// number of values it holds:
 //
-//     Qp = N_eff · Σ_h K_h·(M_h − M̄)² / Σ_i(x_i − M̄)²
+//     Qp = N · Σ_h n_h·(M_h − M̄)² / Σ_i(x_i − M̄)²,   df = P − 1
 //
-// where the sums run over NON-EMPTY columns/bins only, K_h is the number of
-// non-empty bins folded into column h, and N_eff = Σ K_h. Each column mean M_h has
-// null variance σ²/K_h, so Σ K_h(M_h − M̄)² ≈ σ²·χ²(P_eff − 1) while the denominator
-// ≈ N_eff·σ², giving E[Qp] ≈ P_eff − 1 at ANY binSize. The old form multiplied the
-// unweighted column sum of squares by data.length·rowNum, which count empty bins:
-// with 0.25 h bins on hourly data that inflated noise Qp ~2.5-10x above the
-// chi-square null (and df counted the ~72 permanently-empty columns), so noise
-// crossed even the corrected threshold. With no empty bins and uniform occupancy
-// this reduces exactly to the Sokolove-Bushell form above.
+// where the sums run over OCCUPIED columns and bins only, n_h is the number of values in
+// column h, M_h its mean, N = Σ n_h and P the number of occupied columns. Each M_h has null
+// variance σ²/n_h, so Σ n_h(M_h − M̄)² ≈ σ²·χ²(P − 1) while the denominator ≈ N·σ²: E[Qp] ≈
+// P − 1 at any bin size, and an empty bin (NaN in binData output, after a gap) carries no
+// weight anywhere.
 //
-// Returns { power, df } with df = P_eff − 1, the SAME df the caller must use for
-// the threshold quantile and the p-value — statistic, df, threshold and p only
-// calibrate together. Mirrored in tools/ancir_runtime.py and tools/ancir_runtime.R;
-// the pure-chisq-periodogram fixtures pin power, df and threshold across all three.
-function calculateChiSquaredPower(data, binSize, period, avgAll, denominator, flat = false) {
-	const colNum = Math.round(period / binSize);
-	// A zero/non-finite binSize makes colNum Infinity/NaN, and a tiny binSize makes
-	// it huge-but-finite; either would blow up the `Array.from({length: colNum})`
-	// allocation below (RangeError: Invalid array length). Bins-per-period can't
-	// meaningfully exceed the sample count, so cap at data.length.
-	if (!Number.isFinite(colNum) || colNum < 1 || colNum > data.length) {
-		return { power: NaN, df: NaN };
-	}
+// HOW IT DIFFERS FROM SOKOLOVE-BUSHELL. The classical periodogram (Sokolove & Bushell 1978,
+// J Theor Biol 72:131) keeps only the K = floor(N / P) COMPLETE cycles, Qp = K·N·Σ_h(M_h −
+// M̄)² / Σ_i(x_i − M̄)² over a P x K table, and drops the values of the incomplete last row.
+// The two are the same statistic only at trial periods that divide the record (no incomplete
+// row) when there are no gaps; elsewhere this one uses more data. (An earlier comment said
+// the form "reduces exactly" to Sokolove-Bushell with uniform occupancy; that holds only at
+// those periods.) It is closest to the "greedy" CSP of Tackenberg & Hughey (2021, PLoS
+// Comput Biol 17:e1008567), which also keeps every value (K = N / P, not a whole number) but
+// weights the column means equally, where this weights each column by its count. Keeping
+// every value removes the discontinuities of the classical form at the periods that divide
+// the record, and with them its pull towards those periods (with 3 x 24 h records, towards
+// 24 h). Exemplar study 55 re-ran that paper's data: this statistic matches the all-points,
+// count-weighted formula to 5e-16, and its estimates agree with the greedy CSP far more often
+// than with the classical one. On a record with a strong trend, columns of unequal length still
+// pull the peak towards a period that divides the record (the incomplete row shifts some
+// column means; trendNotice warns, and detrending first removes it).
+//
+// The old form multiplied the unweighted column sum of squares by data.length·rowNum, which
+// counted empty bins: with 0.25 h bins on hourly data that inflated noise Qp ~2.5-10x above
+// the chi-square null.
+//
+// Returns { power, df } with df = P − 1, the SAME df the caller must use for the threshold
+// quantile and the p-value: statistic, df, threshold and p only calibrate together. The peak
+// the node reports is the period with the largest Qp minus its own Sidak threshold
+// (periodogramPeak.js periodogramPeakIndex), not the smallest p. Mirrored in
+// tools/ancir_runtime.py and tools/ancir_runtime.R; the pure-chisq-periodogram fixtures pin
+// power, df and threshold across all three.
+function calculateChiSquaredPower(data, fold, avgAll, denominator, flat = false) {
+	if (!fold) return { power: NaN, df: NaN };
+	const { nCols: colNum, cols } = fold;
 
 	// Use Kahan summation for column sums
 	const colSums = Array.from({ length: colNum }, () => new KahanSum());
 	const colCounts = new Array(colNum).fill(0);
 
 	for (let i = 0; i < data.length; i++) {
-		const col = i % colNum;
+		const col = cols ? cols[i] : i % colNum;
 		// isNaN-ok: binData output (number, or NaN for an empty bin) — never null.
 		if (!isNaN(data[i])) {
 			colSums[col].add(data[i]);
@@ -410,6 +520,125 @@ function calculateChiSquaredPower(data, binSize, period, avgAll, denominator, fl
 	return { power: isFinite(result) ? result : NaN, df };
 }
 
+// ========== Trial-period grids ==========
+
+/**
+ * The decimal places a grid's inputs are written with: the largest, over `values`, of the
+ * fewest decimals (0 to 12) that reproduce each value EXACTLY (0.1 has 1, 0.25 has 2); null
+ * when some value has no such short form (1 / 6, 169 / 7), so its grid is left as computed.
+ *
+ * @param {...number} values
+ * @returns {number|null}
+ */
+export function gridDecimals(...values) {
+	let most = 0;
+	for (const v of values) {
+		if (!Number.isFinite(v)) return null;
+		let d = 0;
+		while (d <= 12 && Number(v.toFixed(d)) !== v) d++;
+		if (d > 12) return null;
+		if (d > most) most = d;
+	}
+	return most;
+}
+
+/**
+ * A grid value as reported: from + i * step and n * binSize rounded to the decimals their
+ * inputs are written with (gridDecimals), which removes the floating-point noise (237 * 0.1
+ * is 23.700000000000003; a peak printed as such, exemplar study 36) and moves no value by
+ * more than that noise. Left as computed when `decimals` is null. Mirrored in
+ * tools/ancir_runtime.py (_round_grid) and tools/ancir_runtime.R (round_grid).
+ *
+ * @param {number} v
+ * @param {number|null} decimals
+ * @returns {number}
+ */
+export function roundGridValue(v, decimals) {
+	return decimals == null || !Number.isFinite(v) ? v : Number(v.toFixed(decimals));
+}
+
+/**
+ * Lomb-Scargle points per peak width: the frequency grid is at most 1 / (LS_OVERSAMPLING * T)
+ * apart, T the span of the sample times. A peak of a record T long is about 1 / T wide in
+ * frequency; VanderPlas (2018, ApJS 236:16, section 7.1) recommends 5 to 10 grid points
+ * across it.
+ */
+export const LS_OVERSAMPLING = 5;
+/** The most trial periods a refined Lomb-Scargle grid may hold (see lombScargleGrid). */
+export const LS_MAX_GRID = 20000;
+/**
+ * The most trial periods times samples a refined Lomb-Scargle grid may cost (about a second in
+ * a browser): a long record sampled every minute gets fewer added periods than a short one.
+ * See lombScargleGrid.
+ */
+export const LS_MAX_WORK = 2e7;
+
+/**
+ * The trial periods Lomb-Scargle evaluates: the requested grid (from periodMin in steps of
+ * the period step), plus, between any two neighbours further apart in FREQUENCY than
+ * 1 / (LS_OVERSAMPLING * span), extra periods evenly spaced in frequency so that no gap
+ * exceeds that. Periods are still what is reported.
+ *
+ * A grid evenly spaced in period is coarsest in frequency at the SHORT end, where the peaks
+ * are narrowest (about P^2 / T wide in period): a 1.604 h rhythm in an 18-day record has a
+ * peak about 0.006 h wide, so 0.1 h and 0.01 h steps stepped over it and reported a weaker
+ * 6 h rhythm instead (exemplar study 47). Where the requested step is already fine enough
+ * (the usual circadian ranges: 20 to 28 h on 14 days of data needs 0.24 h or finer) nothing
+ * is added and the grid, and every result on it, is unchanged.
+ *
+ * Nothing is added below the (pseudo-)Nyquist period, twice the sampling interval: there a
+ * peak is an alias of a longer period (on evenly sampled data an exact copy of it, e.g. 24 h
+ * sampled hourly reappears at 1 / (1/24 + k) h), so refining it only finds aliases, and the
+ * Periodogram plot, which computes from 0.01 h to pan into, spent its whole grid there.
+ *
+ * The refined grid is capped at max(the requested length, min(LS_MAX_GRID,
+ * LS_MAX_WORK / nObs)) points; past that the spacing widens evenly and `oversampling` (points
+ * per peak width) falls below LS_OVERSAMPLING. Non-positive periods are left as they are.
+ * Mirrored in tools/ancir_runtime.py (_ls_grid) and tools/ancir_runtime.R (ls_grid).
+ *
+ * @param {number[]} periods  ascending requested trial periods
+ * @param {number} span       max(t) - min(t) of the valid samples
+ * @param {{nyquistPeriod?: number, nObs?: number}} [opts]  twice the sampling interval (no
+ *   refinement below it; unknown = none) and the number of samples (for LS_MAX_WORK)
+ * @returns {{periods:number[], oversampling:number}}
+ */
+export function lombScargleGrid(periods, span, { nyquistPeriod = 0, nObs = 0 } = {}) {
+	if (!(span > 0) || !Number.isFinite(span) || periods.length < 2) {
+		return { periods, oversampling: NaN };
+	}
+	const floor = nyquistPeriod > 0 && Number.isFinite(nyquistPeriod) ? nyquistPeriod : 0;
+	const gapOf = (i) =>
+		periods[i] > 0 && periods[i] >= floor && periods[i + 1] > 0
+			? 1 / periods[i] - 1 / periods[i + 1]
+			: 0;
+	const count = (df) => {
+		let n = 1;
+		for (let i = 0; i + 1 < periods.length; i++) {
+			const g = gapOf(i);
+			n += g > df ? Math.ceil(g / df) : 1;
+		}
+		return n;
+	};
+	const budget = nObs > 0 ? Math.floor(LS_MAX_WORK / nObs) : LS_MAX_GRID;
+	const cap = Math.max(periods.length, Math.min(LS_MAX_GRID, budget));
+	let df = 1 / (LS_OVERSAMPLING * span);
+	let n = count(df);
+	for (let k = 0; n > cap && k < 50; n = count(df), k++) df *= (n / cap) * 1.01;
+	// Still over (a budget of no more than the requested periods): add nothing.
+	if (n > cap) for (let i = 0; i + 1 < periods.length; i++) df = Math.max(df, gapOf(i));
+	const out = [periods[0]];
+	for (let i = 0; i + 1 < periods.length; i++) {
+		const g = gapOf(i);
+		if (g > df) {
+			const parts = Math.ceil(g / df);
+			const f0 = 1 / periods[i];
+			for (let j = 1; j < parts; j++) out.push(1 / (f0 - (j * g) / parts));
+		}
+		out.push(periods[i + 1]);
+	}
+	return { periods: out, oversampling: 1 / (df * span) };
+}
+
 // ========== Fold Grid (binned methods) ==========
 
 // The binned methods (Chi-squared and Enright) fold the binned series at a whole
@@ -421,28 +650,211 @@ function calculateChiSquaredPower(data, binSize, period, avgAll, denominator, fl
 // duplicate as an extra comparison, so the threshold was too conservative.
 //
 // This maps the requested grid to its DISTINCT folds and labels each with the
-// period it actually tests, nBins * binSize. The step still decides which folds
-// are sampled (a step coarser than binSize skips folds, a finer one just repeats
-// them), and a fold whose period rounds outside [periodMin, periodMax] is
-// dropped, so every returned point lies inside the requested range. Mirrored in
-// tools/ancir_runtime.py (_fold_grid) and tools/ancir_runtime.R (fold_grid).
-export function foldGrid(periods, binSize, periodMin, periodMax) {
+// period it actually tests, nBins * binSize. A finer step just repeats folds, and
+// a fold whose period rounds outside [periodMin, periodMax] is dropped, so every
+// returned point lies inside the requested range.
+//
+// SKIPPED FOLDS. A step coarser than binSize skips folds, and a skipped fold can
+// be the rhythm's own: a clean 3.9 h rhythm sampled every 0.1625 h folds at 24
+// bins, but the 0.25 h step of the Periodogram plot tested 23 and 25 only, and
+// both drift by a third of a cycle over 8 cycles, so the harmonic at 7.8 h (48
+// bins, tested) won (guard.search-grids, 2026-12-03). With the record's `span`,
+// the gap between two tested folds is filled with every fold between them when
+// it is wider in frequency than a peak can be resolved (1 / (LS_OVERSAMPLING *
+// span), the rule lombScargleGrid applies), so where the step is fine enough,
+// as for hourly data or the usual circadian ranges, nothing is added and the
+// grid is unchanged. The filled grid is capped at max(the folds requested,
+// min(LS_MAX_GRID, LS_MAX_WORK / nObs)) folds; past that nothing is added.
+//
+// Mirrored in tools/ancir_runtime.py (_fold_grid) and tools/ancir_runtime.R
+// (fold_grid).
+export function foldGrid(periods, binSize, periodMin, periodMax, { span = 0, nObs = 0 } = {}) {
 	const nBins = [];
 	const foldPeriods = [];
 	if (!(binSize > 0) || !Number.isFinite(binSize)) return { nBins, periods: foldPeriods };
 	// Relative slack so a fold landing exactly on a range end is not lost to rounding.
 	const eps = 1e-9 * Math.max(1, Math.abs(periodMin), Math.abs(periodMax));
+	const decimals = gridDecimals(binSize);
 	for (const period of periods) {
 		const n = Math.round(period / binSize);
 		if (!Number.isFinite(n) || n < 1) continue;
 		// The grid ascends, so trial periods sharing a fold are adjacent.
 		if (nBins.length && nBins[nBins.length - 1] === n) continue;
-		const foldPeriod = n * binSize;
+		// Rounded (roundGridValue): 237 * 0.1 is 23.700000000000003 in floating point.
+		const foldPeriod = roundGridValue(n * binSize, decimals);
 		if (foldPeriod < periodMin - eps || foldPeriod > periodMax + eps) continue;
 		nBins.push(n);
 		foldPeriods.push(foldPeriod);
 	}
-	return { nBins, periods: foldPeriods };
+	if (!(span > 0) || !Number.isFinite(span) || nBins.length < 2) {
+		return { nBins, periods: foldPeriods };
+	}
+	const df = 1 / (LS_OVERSAMPLING * span);
+	const wide = (i) =>
+		nBins[i + 1] - nBins[i] > 1 && 1 / (nBins[i] * binSize) - 1 / (nBins[i + 1] * binSize) > df;
+	let extra = 0;
+	for (let i = 0; i + 1 < nBins.length; i++) if (wide(i)) extra += nBins[i + 1] - nBins[i] - 1;
+	const budget = nObs > 0 ? Math.floor(LS_MAX_WORK / nObs) : LS_MAX_GRID;
+	if (extra === 0 || nBins.length + extra > Math.max(nBins.length, Math.min(LS_MAX_GRID, budget))) {
+		return { nBins, periods: foldPeriods };
+	}
+	const filled = [nBins[0]];
+	for (let i = 0; i + 1 < nBins.length; i++) {
+		if (wide(i)) for (let m = nBins[i] + 1; m < nBins[i + 1]; m++) filled.push(m);
+		filled.push(nBins[i + 1]);
+	}
+	return { nBins: filled, periods: filled.map((m) => roundGridValue(m * binSize, decimals)) };
+}
+
+// ========== Notices (non-blocking) ==========
+
+/** A number as a notice prints it: at most 3 significant decimals, no trailing zeros. */
+function fmtNum(v) {
+	return String(Number(Number(v).toPrecision(3)));
+}
+
+/**
+ * The notice for a binned method (Chi-squared, Enright) whose bin size asks for a finer
+ * period spacing than the data support, or '' when it does not.
+ *
+ * Enright: a bin finer than the sampling step is computed correctly (binnedSeries phase-folds
+ * at the sampling step), but two trial periods closer than about dt * P / L (dt the sampling
+ * step, L the record length) put every sample in the same column, so they are the same test
+ * and the spectrum is no finer than that. The notice shows only when the bin size is below
+ * that spacing at `period` (the peak, or the longest period tested before there is one).
+ *
+ * Chi-squared: shown whenever the bin is finer than the sampling step, which it then folds
+ * at instead (chiSquaredBinSize), so the spectrum is no finer than one sampling interval.
+ *
+ * @param {object} o
+ * @param {number} o.binSize   requested bin size
+ * @param {number} o.dt        the data's sampling step (samplingStep)
+ * @param {number} o.length    record (or window) length, same units
+ * @param {number} o.period    the period the spacing is judged at
+ * @param {string} o.method    'Chi-squared' | 'Enright'
+ * @param {boolean} [o.hours]  x is a time column (units are hours)
+ * @returns {string}
+ */
+export function fineBinNotice({ binSize, dt, length, period, method, hours = true }) {
+	const b = Number(binSize);
+	const step = Number(dt);
+	const L = Number(length);
+	const P = Number(period);
+	if (![b, step, L, P].every((v) => v > 0 && Number.isFinite(v))) return '';
+	if (!(b < step * (1 - FINE_BIN_TOL))) return '';
+	const u = hours ? ' h' : '';
+	if (method === 'Chi-squared') {
+		return `Bin size ${fmtNum(b)}${u} is finer than the sampling interval (${fmtNum(step)}${u}). Chi-squared can only test periods that are a whole number of samples (a fold between them tests a different, longer period), so it folds at the sampling interval and the spectrum is no finer than ${fmtNum(step)}${u}. Set the bin size to the sampling interval to say so, or use Lomb-Scargle for a finer estimate.`;
+	}
+	const spacing = (step * P) / L;
+	if (!(b < spacing)) return '';
+	return `Bin size ${fmtNum(b)}${u} is finer than the sampling interval (${fmtNum(step)}${u}). ${method} folds each trial period into columns one sampling interval wide, so no column is empty, but periods closer together than about ${fmtNum(spacing)}${u} (sampling interval x period / record length, at ${fmtNum(P)}${u}) fold the data identically, so the spectrum is no finer than that. A larger bin size gives the same result with fewer points; for a finer estimate use Lomb-Scargle or a longer record.`;
+}
+
+/** The share of the variance a straight line explains at which trendNotice speaks. */
+export const TREND_NOTICE_R2 = 0.1;
+
+/**
+ * The share of y's variance that a least-squares straight line on t explains (R^2), over
+ * the valid pairs; NaN with fewer than 3 pairs or no variation.
+ *
+ * @param {ArrayLike<any>} times
+ * @param {ArrayLike<any>} values
+ * @returns {number}
+ */
+export function linearTrendShare(times, values) {
+	const { tt, yy } = validPairs(times ?? [], values ?? []);
+	const n = tt.length;
+	if (n < 3) return NaN;
+	const t = tt.map(Number); // Number-ok: validPairs keeps only usable values
+	const y = yy.map(Number); // Number-ok: as above
+	const mt = kahanMean(t);
+	const my = kahanMean(y);
+	const sxy = new KahanSum();
+	const sxx = new KahanSum();
+	const syy = new KahanSum();
+	for (let i = 0; i < n; i++) {
+		sxy.add((t[i] - mt) * (y[i] - my));
+		sxx.add((t[i] - mt) * (t[i] - mt));
+		syy.add((y[i] - my) * (y[i] - my));
+	}
+	if (!(sxx.value > 0) || !(syy.value > 0)) return NaN;
+	return (sxy.value * sxy.value) / (sxx.value * syy.value);
+}
+
+/**
+ * The Chi-squared notice for a record with a strong linear trend, or ''.
+ *
+ * Chi-squared folds every value, the incomplete last cycle included (calculateChiSquaredPower),
+ * so the fold columns hold unequal numbers of values except at periods that divide the
+ * record. With a trend, the extra early or late values shift those columns' means at every
+ * period except the ones that divide the record, so the trend enters Qp differently there
+ * than at their neighbours, and the peak can be pulled to one of them (24 h in a 7 x 24 h record, 23 h in a 3 x 23 h one). Exemplar study 55
+ * (Tackenberg & Hughey 2021 data): on 43 undetrended SCN PER2::LUC records, 23 of 43 (7 x 24
+ * h) and 33 of 43 (3 x 23 h) peaked at exactly the day length; a straight line explained at
+ * least TREND_NOTICE_R2 (10%) of the variance in 20 of those 23 and 30 of those 33, and in
+ * at most 2 of the 87 wheel-running records (3 to 7 days). A cubic detrend cut the 24 h count
+ * from 23 to 7 (study 55 README, a scratch test).
+ *
+ * @param {ArrayLike<any>} times
+ * @param {ArrayLike<any>} values
+ * @returns {string}
+ */
+export function trendNotice(times, values) {
+	const r2 = linearTrendShare(times, values);
+	if (!(r2 >= TREND_NOTICE_R2)) return '';
+	return `A straight line explains ${Math.round(r2 * 100)}% of this record's variance. Chi-squared folds every value, so with a trend the fold columns of unequal length shift its statistic and can pull the peak to a period that divides the record (often 24 h). Consider removing the trend first (Remove Trend node), or compare with Lomb-Scargle.`;
+}
+
+/**
+ * The Lomb-Scargle notice when the refined grid had to be capped below one point per peak
+ * width (lombScargleGrid), or ''.
+ *
+ * @param {number} oversampling  res.lsOversampling
+ * @returns {string}
+ */
+export function lsGridNotice(oversampling) {
+	if (!(oversampling < 1)) return '';
+	return `The period range is too wide for this record length to evaluate every peak: the trial periods are about ${fmtNum(1 / oversampling)} peak widths apart where ${LS_OVERSAMPLING} points per peak width are recommended, so a narrow peak may be missed. Narrow the period range.`;
+}
+
+/**
+ * The data notices of one periodogram result, in the order a node shows them: a bin finer
+ * than the data support (binned methods, fineBinNotice), a strong linear trend (Chi-squared,
+ * trendNotice), a capped Lomb-Scargle grid (lsGridNotice). The RhythmicityAnalysis node, the
+ * Periodogram plot and the Moving Analysis node show the same sentences.
+ *
+ * @param {object} o
+ * @param {string} o.method
+ * @param {ArrayLike<any>} o.times
+ * @param {ArrayLike<any>} o.values
+ * @param {number} o.binSize
+ * @param {number} o.length    record (or window) length
+ * @param {number} o.period    the peak period, or the longest period tested
+ * @param {boolean} [o.hours]
+ * @param {number} [o.lsOversampling]
+ * @param {boolean} [o.trend]  include the trend notice (default true)
+ * @returns {string[]}
+ */
+export function periodogramDataNotices({
+	method,
+	times,
+	values,
+	binSize,
+	length,
+	period,
+	hours = true,
+	lsOversampling = NaN,
+	trend = true
+}) {
+	const out = [];
+	if (method === 'Chi-squared' || method === 'Enright') {
+		const { tt } = validPairs(times ?? [], values ?? []);
+		out.push(fineBinNotice({ binSize, dt: samplingStep(tt), length, period, method, hours }));
+	}
+	if (method === 'Chi-squared' && trend) out.push(trendNotice(times, values));
+	if (method === 'Lomb-Scargle') out.push(lsGridNotice(lsOversampling));
+	return out.filter(Boolean);
 }
 
 // ========== Main Calculation Function ==========
@@ -458,33 +870,65 @@ function populationVariance(values) {
 
 export function runPeriodogramCalculation(params, onProgress) {
 	let out = { x: [], y: [], threshold: [], pvalue: [], df: [] };
-	let binnedData = { bins: [], y_out: [] };
 	let lsStats = null;
-	let chiFlat = false;
+	const binned = params.method === 'Chi-squared' || params.method === 'Enright';
+	// The binned series (binnedSeries): valid pairs only (a NaN last x makes binData's
+	// while(true) loop never break, and a null y would be averaged into its bin as a zero),
+	// binned at binSize, or (Enright only) at the sampling step and phase-folded when binSize
+	// is finer than the data.
+	let series = null;
+	// The bin the method folds at: the requested one, except Chi-squared with a bin finer than
+	// the data, which folds at the sampling step (chiSquaredBinSize).
+	const binSize =
+		params.method === 'Chi-squared'
+			? chiSquaredBinSize(validPairs(params.xData ?? [], params.yData ?? []).tt, params.binSize)
+			: params.binSize;
 
 	if (params.method === 'Chi-squared') {
 		if (!params.yData) {
 			return { x: [], y: [], threshold: [], pvalue: [], df: [] };
 		}
-		// Strip unusable rows before binning. Two reasons: a NaN last x makes binData's
-		// while(true) loop never break (currentStart >= NaN is always false), AND a null y
-		// would otherwise be aggregated into its bin as a zero (isNaN(null) is false), pulling
-		// the bin mean toward 0. This used to filter on x only.
-		const { tt: binX, yy: binY } = validPairs(params.xData, params.yData);
-		chiFlat = isFlatSeries(binY);
-		binnedData = binData(binX, binY, params.binSize, binOrigin(binX, params.binSize));
-		if (binnedData.bins.length === 0) {
+		series = binnedSeries(params.xData, params.yData, binSize);
+		if (series.data.length === 0) {
 			return { x: [], y: [], threshold: [], pvalue: [], df: [] };
 		}
+	} else if (params.method === 'Enright') {
+		const ok = params.xData && params.yData && params.xData.length >= 2 && params.yData.length >= 2;
+		series = ok
+			? binnedSeries(params.xData, params.yData, params.binSize, { phaseFold: true })
+			: { data: [], flat: false, phaseStep: null, tt: [] };
 	}
 
-	const requested = makeSeqArray(params.periodMin, params.periodMax, params.periodSteps);
-	// Lomb-Scargle evaluates every requested period; the binned methods evaluate
-	// each distinct fold once, at the period it actually tests (see foldGrid).
-	const periods =
-		params.method === 'Chi-squared' || params.method === 'Enright'
-			? foldGrid(requested, params.binSize, params.periodMin, params.periodMax).periods
-			: requested;
+	const gridDec = gridDecimals(params.periodMin, params.periodSteps);
+	const requested = makeSeqArray(params.periodMin, params.periodMax, params.periodSteps).map((v) =>
+		roundGridValue(v, gridDec)
+	);
+	// The binned methods evaluate each distinct fold once, at the period it actually tests
+	// (see foldGrid); Lomb-Scargle evaluates the requested periods plus whatever its peaks need
+	// (lombScargleGrid).
+	let periods;
+	let lsOversampling = NaN;
+	const { tt } = validPairs(params.xData ?? [], params.yData ?? []);
+	let lo = Infinity;
+	let hi = -Infinity;
+	for (const v of tt) {
+		const n = Number(v); // Number-ok: validPairs keeps only usable values
+		if (n < lo) lo = n;
+		if (n > hi) hi = n;
+	}
+	if (binned) {
+		periods = foldGrid(requested, binSize, params.periodMin, params.periodMax, {
+			span: hi - lo,
+			nObs: tt.length
+		}).periods;
+	} else {
+		const grid = lombScargleGrid(requested, hi - lo, {
+			nyquistPeriod: 2 * samplingStep(tt),
+			nObs: tt.length
+		});
+		periods = grid.periods;
+		lsOversampling = grid.oversampling;
+	}
 	const frequencies = periods.map((p) => 1 / p);
 
 	const power = new Array(periods.length);
@@ -496,7 +940,7 @@ export function runPeriodogramCalculation(params, onProgress) {
 	const dfOut = new Array(periods.length).fill(NaN);
 
 	if (params.method === 'Chi-squared') {
-		const data = binnedData.y_out;
+		const { data, flat: chiFlat, phaseStep } = series;
 		const avgAll = kahanMean(data);
 
 		// Calculate denominator using Kahan summation
@@ -517,8 +961,7 @@ export function runPeriodogramCalculation(params, onProgress) {
 			// bins are empty. With no empty bins the two df conventions coincide.
 			const { power: qp, df } = calculateChiSquaredPower(
 				data,
-				params.binSize,
-				periods[p],
+				foldColumns(data.length, periods[p], binSize, phaseStep),
 				avgAll,
 				denomAcc.value,
 				chiFlat
@@ -565,7 +1008,12 @@ export function runPeriodogramCalculation(params, onProgress) {
 		// The sample count and the population variance of the sample times, which the peak's
 		// family-wise p (Baluev 2008: periodogramPeak.js lombScargleFamilywiseP) needs.
 		const { tt } = validPairs(params.xData ?? [], params.yData ?? []);
-		lsStats = { nObs: tt.length, timeVar: populationVariance(tt.map(Number)) };
+		lsStats = {
+			nObs: tt.length,
+			timeVar: populationVariance(tt.map(Number)),
+			// Grid points per peak width (lombScargleGrid); below 1 the grid can miss a peak.
+			lsOversampling
+		};
 		for (let p = 0; p < periods.length; p++) {
 			power[p] = powers[p];
 			// Lomb-Scargle/Enright have no analytic significance line here. Emit NaN
@@ -576,13 +1024,7 @@ export function runPeriodogramCalculation(params, onProgress) {
 			pvalue[p] = NaN;
 		}
 	} else if (params.method === 'Enright') {
-		const powers = calculateEnrightPower(
-			params.xData,
-			params.yData,
-			periods,
-			params.binSize,
-			onProgress
-		);
+		const powers = calculateEnrightPower(series, periods, params.binSize, onProgress);
 		for (let p = 0; p < periods.length; p++) {
 			power[p] = powers[p];
 			threshold[p] = NaN;
@@ -605,7 +1047,10 @@ export function runPeriodogramCalculation(params, onProgress) {
 		threshold: threshold.filter((v, i) => !idxsToRemove.includes(i)),
 		pvalue: pvalue.filter((v, i) => !idxsToRemove.includes(i)),
 		df: dfOut.filter((v, i) => !idxsToRemove.includes(i)),
-		...(lsStats ?? {})
+		...(lsStats ?? {}),
+		// The sampling step a binned method phase-folded at, when binSize was finer than the
+		// data (binnedSeries); absent otherwise. fineBinNotice reads it.
+		...(series?.phaseStep ? { foldStep: series.phaseStep } : {})
 	};
 
 	return out;

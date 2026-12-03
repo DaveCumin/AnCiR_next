@@ -312,12 +312,31 @@ describe('computeMovingWindows — __skips accounting', () => {
 	it('counts too-few-points and underdetermined-polynomial windows separately', () => {
 		const t = [0, 1, 2, 3, 4, 5, 20, 21];
 		const y = t.map((ti) => ti * 2);
-		// Window [20, 30) has 2 points → fewPoints. Window [0, 10) has 6 points
-		// but a degree-7 polynomial needs more → polyDegree.
+		// Window [12, 22) has 2 points → fewPoints (it ends within the record, which runs to one
+		// sampling step after the last value; a window past it is not the series' window at all).
+		// Window [0, 10) has 6 points but a degree-7 polynomial needs more → polyDegree.
 		const args = { analysis: 'trend', trendModel: 'polynomial', trendPolyDegree: 7 };
-		const [out] = runFull(t, [y], [0, 20], 10, args);
+		const [out] = runFull(t, [y], [0, 12], 10, args);
 		expect(out.__skips.fewPoints).toBe(1);
 		expect(out.__skips.polyDegree).toBe(1);
+	});
+
+	it('a window outside the series own record is blank and not counted (guard.blank-ends)', () => {
+		// x runs 0..47 hourly; the series stops after 33 (blank after). The window [24, 48) is
+		// complete on x but holds 10 h of this series: blank, and not one of its windows.
+		const t = Array.from({ length: 48 }, (_, i) => i);
+		const y = t.map((ti) => (ti <= 33 ? Math.cos((2 * Math.PI * ti) / 24) : null));
+		const args = { analysis: 'summary', summaryPercentile: 50 };
+		const [out] = runFull(t, [y], [0, 10, 24], 24, args);
+		expect(Number.isFinite(out.mean[0])).toBe(true);
+		expect(Number.isNaN(out.mean[2])).toBe(true);
+		// Two of the three windows are this series' own.
+		expect(out.__skips.total).toBe(2);
+		// The same series in a table that stops with it gives the same windows (no third one).
+		const [own] = runFull(t.slice(0, 34), [y.slice(0, 34)], [0, 10], 24, args);
+		expect(Number.isFinite(own.mean[1])).toBe(true);
+		expect(own.mean[0]).toBe(out.mean[0]);
+		expect(own.mean[1]).toBe(out.mean[1]);
 	});
 
 	it('a clean run reports zero skips and __skips never shadows a stat key', () => {

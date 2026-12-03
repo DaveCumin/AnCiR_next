@@ -157,17 +157,20 @@ def test_legacy_enright_series_migrates_to_the_sampling_interval(bin_size):
     assert max(rows, key=lambda r: r[2])[1] == 24
 
 
-@pytest.mark.parametrize("version,fields,bin_size", [
-    (None, {"method": "Enright", "binSize": 0.5}, 0.5),
-    (None, {"method": "Chi-squared", "binSize": 0.25}, 0.25),
-    ("v81.0", {"method": "Enright", "binSize": 0.25}, 0.25),
-    ("β.80.0", {"method": "Enright", "binSize": 0.25, "binSizeAuto": False}, 0.25),
+# fold_step: the step the spectrum folds at. Chi-squared keeps its 0.25 h bin size but folds a
+# bin finer than the (hourly) data at the sampling step (periodogram.js chiSquaredBinSize).
+@pytest.mark.parametrize("version,fields,bin_size,fold_step", [
+    (None, {"method": "Enright", "binSize": 0.5}, 0.5, 0.5),
+    (None, {"method": "Chi-squared", "binSize": 0.25}, 0.25, 1.0),
+    ("v81.0", {"method": "Enright", "binSize": 0.25}, 0.25, 0.25),
+    ("β.80.0", {"method": "Enright", "binSize": 0.25, "binSizeAuto": False}, 0.25, 0.25),
 ], ids=["enright-own-bin", "chi-squared", "v81-session", "has-binSizeAuto"])
-def test_other_series_keep_their_bin_size(version, fields, bin_size):
+def test_other_series_keep_their_bin_size(version, fields, bin_size, fold_step):
     n, series, rows = _migrated_rows(_legacy_periodogram_session(version, **fields))
     assert n == 0
     assert "binSizeAuto" not in series or series["binSizeAuto"] is False
-    assert 24 + bin_size in [r[1] for r in rows], f"folds at {bin_size} h steps"
+    assert series["binSize"] == bin_size
+    assert 24 + fold_step in [r[1] for r in rows], f"folds at {fold_step} h steps"
 
 
 def test_a_session_with_no_version_is_legacy():

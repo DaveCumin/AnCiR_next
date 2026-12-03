@@ -198,11 +198,52 @@ describe('crossingdata — missing data and re-arming', () => {
 	});
 
 	it('a null after a crossing does not re-arm; an explicit false does', () => {
-		mockColumns[1] = col([5, 5, null, 5, 5, 20, 5, 5]);
+		mockColumns[1] = col([20, 5, 5, null, 5, 5, 20, 5, 5]);
 		const [res] = crossingdata(args({ persistence: 2 }));
-		// crossing at 1; null at 2 keeps it disarmed; 5s at 3-4 do not fire;
-		// 20 at 5 re-arms; second crossing completes at 7
-		expect(res.crossings).toEqual([1, 7]);
+		// 20 at 0 arms; crossing at 2; null at 3 keeps it disarmed; 5s at 4-5 do not fire;
+		// 20 at 6 re-arms; second crossing completes at 8
+		expect(res.crossings).toEqual([2, 8]);
+	});
+});
+
+/**
+ * A crossing is the rule BECOMING true, so it needs a false sample first. The node started
+ * armed, so a series already true at its first sample reported a crossing there (exemplar
+ * study 54: x = [0,1,2,3], y = [1,1,-1,1], y > 0 gave [0, 3]).
+ */
+describe('crossingdata: no crossing at the start of a series that starts true', () => {
+	const above0 = [[{ target: 1, isOperator: '>', source: -1, value: 0 }]];
+
+	it('x = [0,1,2,3], y = [1,1,-1,1], y > 0 crosses at 3 only', () => {
+		mockColumns[0] = col([0, 1, 2, 3]);
+		mockColumns[1] = col([1, 1, -1, 1]);
+		const [res, valid] = crossingdata(args({ xIN: 0, groups: above0 }));
+		expect(valid).toBe(true);
+		expect(res.crossings).toEqual([3]);
+		expect(res.count).toBe(1);
+	});
+
+	it('nor after a leading gap: true from the first value seen is not a crossing', () => {
+		mockColumns[1] = col([null, 1, 1, -1, 1]);
+		const [res] = crossingdata(args({ groups: above0 }));
+		expect(res.crossings).toEqual([4]);
+	});
+
+	it('a series true throughout has no crossing; a series false then true has one', () => {
+		mockColumns[1] = col([1, 2, 3]);
+		expect(crossingdata(args({ groups: above0 }))[0].crossings).toEqual([]);
+		mockColumns[1] = col([-1, 2, 3]);
+		expect(crossingdata(args({ groups: above0 }))[0].crossings).toEqual([1]);
+	});
+
+	it('nothing crossing is a valid result: an empty crossing column and a count of 0', () => {
+		mockColumns[1] = col([0, 0, 0]);
+		const [res, valid] = crossingdata(
+			args({ groups: [[{ target: 1, isOperator: '>=', source: -1, value: 5 }]], persistence: 1 })
+		);
+		expect(valid).toBe(true);
+		expect(res.crossings).toEqual([]);
+		expect(res.count).toBe(0);
 	});
 });
 

@@ -367,6 +367,7 @@ describe('outputs typed time when computed: the Worker agrees with the app', () 
 				'Interpolate',
 				'JoinData',
 				'LongToWide',
+				'MarkNonWear',
 				'MovingAnalysis',
 				'RectangularWave',
 				'SimulatedData',

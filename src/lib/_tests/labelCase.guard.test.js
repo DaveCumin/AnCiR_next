@@ -120,6 +120,7 @@ function labelTableValues(text) {
 export const PROPER_NOUNS = new Set([
 	'Watson-Williams',
 	'Mann-Whitney',
+	'Welch',
 	'Kruskal-Wallis',
 	'Tukey-Kramer',
 	'Lomb-Scargle',

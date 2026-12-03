@@ -177,7 +177,8 @@ export const STAT_DESCRIPTIONS = {
 	peak_magnitude: 'Amplitude of the highest FFT peak, in y units.',
 	peak_lag: (ctx) =>
 		`Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r at any lag), in ${xUnit(ctx)}.`,
-	peak_correlation: 'Autocorrelation r at that peak, -1 to 1.',
+	peak_correlation:
+		'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0.',
 	mean: 'Mean, in y units.',
 	sd: 'Sample standard deviation (n - 1), in y units.',
 	percentile: (ctx) => {
@@ -678,7 +679,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 	SurrogateTest: {
 		inputs: {
 			xIN: `${X_TIME_OR_NUMBERS} ${NEED_X}`,
-			yIN: 'One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused.'
+			yIN: 'One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused. Required.'
 		},
 		outputs: {
 			pvalue:
@@ -704,7 +705,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 	ChiSquared: {
 		inputs: {
 			xIN: 'One column of categories (or counts for goodness of fit): the first variable, the first group, or the only column tested. Required.',
-			yIN: 'One column of categories: the second variable or the second group. Needed for independence and Fisher; ignored for goodness of fit.'
+			yIN: 'One column of categories: the second variable or the second group. Required for independence and Fisher; not used for goodness of fit.'
 		},
 		outputs: {
 			statistic:
@@ -776,23 +777,23 @@ export const NODE_PORT_DESCRIPTIONS = {
 	},
 	GroupComparison: {
 		inputs: {
-			xIN: 'One column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design.',
+			xIN: 'Optional column of group labels (text or numbers, read as categories). Empty: two or more y columns, each its own group, in one test. Not used by the paired design.',
 			yIN: 'Number columns, one or more, each tested separately across the groups. Paired design: exactly two columns matched by row, tested on first minus second.'
 		},
 		outputs: {
 			statistic: (ctx) =>
 				ctx?.args?.design === 'paired'
 					? 'The paired test statistic, one value for the node: t (paired t-test) or V, the sum of the positive ranks (Wilcoxon signed-rank).'
-					: `The test statistic (t, F, U or H, by method), ${ctx?.args?.xIN != null && Number(ctx.args.xIN) >= 0 ? 'one value per wired y column' : 'one value per wired y column, or one when the y columns are the groups'}.`,
+					: `The test statistic (Welch t, F, U or H, by method), ${ctx?.args?.xIN != null && Number(ctx.args.xIN) >= 0 ? 'one value per wired y column' : 'one value per wired y column, or one when the y columns are the groups'}.`,
 			pvalue:
 				'Two-sided p of the test, one value per wired y column (one for the paired design); not corrected across y columns. Rank tests: exact p under 50 values per group with no ties.',
 			effectSize:
-				"Effect size, one value per wired y column: Cohen's d (t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
+				"Effect size, one value per wired y column: Cohen's d (Welch t-test; paired: mean difference / SD of differences), η² (ANOVA), r (Mann-Whitney), ε² (Kruskal-Wallis) or rank-biserial r (Wilcoxon)."
 		}
 	},
 	LogisticRegression: {
 		inputs: {
-			yIN: 'The outcome: one column of 0 and 1 (or two text levels). Any other column gives a "not binary" warning.',
+			yIN: 'The outcome: one column of 0 and 1 (or two text levels). Any other column gives a "not binary" warning. Required.',
 			xIN: 'Predictors: number columns, one or more. Rows missing the outcome or any predictor are dropped.'
 		},
 		outputs: {
@@ -844,7 +845,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			breach:
 				'1 where the rule holds, else 0, one row per input row. Blank where a tested series is blank.',
 			crossing:
-				'Where each crossing fired (the rule held for the persistence time): the x value, a time when x is time, or the row number (from 0) without x.',
+				'Each crossing (the rule turning true and holding): the sample where the persistence is met, not the run start or an interpolated time. Its x value, time, or row number (from 0). Empty if none.',
 			count: 'Number of crossings, one value for the node.'
 		}
 	},
@@ -926,7 +927,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 		},
 		outputs: {
 			result:
-				'One value per row from the chosen function (add, average, min, max, SD or percentile); add joins text if a column is text. As long as the first column.'
+				'One value per row from the chosen function (add, average, min, max, SD or percentile); add joins text if a column is text. Blanks are skipped; an all-blank row is blank. As long as the first column.'
 		}
 	},
 	ColumnSet: {
@@ -950,11 +951,11 @@ export const NODE_PORT_DESCRIPTIONS = {
 	JoinData: {
 		inputs: {
 			aTimeIN:
-				'Time of dataset A: a time column, or numbers. Wire a time for both A and B (rows interleave in time order) or for neither (B is stacked under A).',
+				'Optional time of dataset A: a time column, or numbers. Wire a time for both A and B (rows interleave in time order) or for neither (B is stacked under A).',
 			aValuesIN:
 				'Columns of dataset A, one or more. Each pairs with the B column of the same name, unless paired otherwise in the panel.',
 			bTimeIN:
-				'Time of dataset B, the same kind as time A (both time, or both numbers). Leave both times empty to stack B under A.',
+				'Optional time of dataset B, the same kind as time A (both time, or both numbers). Leave both times empty to stack B under A.',
 			bValuesIN:
 				'Columns of dataset B, one or more. A B column with no A partner of the same name gets its own output.'
 		},
@@ -1149,7 +1150,8 @@ export const PLOT_PORT_DESCRIPTIONS = {
 		outputs: {
 			peak_lag:
 				'Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r), within the axis limits. In hours; one value per series.',
-			peak_correlation: 'Autocorrelation r at that peak, -1 to 1. One value per series.'
+			peak_correlation:
+				'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series.'
 		}
 	},
 	cwt: {

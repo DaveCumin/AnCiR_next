@@ -9,9 +9,21 @@ import {
 
 // A stub runner: git status returns `porcelain`, git diff returns diffs[path], lint and
 // vitest return the given exit codes. Records every call so tests can assert what ran.
-function stub({ porcelain = '', diffs = {}, lint = 0, tests = 0, gitStatus = 0, sync = 0 } = {}) {
+function stub({
+	porcelain = '',
+	diffs = {},
+	lint = 0,
+	tests = 0,
+	gitStatus = 0,
+	sync = 0,
+	mcp = 0
+} = {}) {
 	const calls = [];
-	const run = (cmd, args) => {
+	const run = (cmd, args, opts = {}) => {
+		if (opts.cwd === 'mcp') {
+			calls.push(`(mcp) ${[cmd, ...args].join(' ')}`);
+			return { status: mcp };
+		}
 		calls.push([cmd, ...args].join(' '));
 		if (cmd === 'git' && args[0] === 'status') return { status: gitStatus, stdout: porcelain };
 		if (cmd === 'git' && args[0] === 'diff') return { status: 0, stdout: diffs[args.at(-1)] ?? '' };
@@ -43,7 +55,10 @@ describe('releaseGate', () => {
 			'npm run mcp:schema',
 			'npm run manifest:gen',
 			'pnpm run lint',
-			'pnpm exec vitest run'
+			'pnpm exec vitest run',
+			'(mcp) npx vitest run --exclude test/guard.*.test.js',
+			'(mcp) npm run emit:test',
+			'(mcp) npm run worker:test'
 		]);
 		expect(s.text()).toMatch(/passed in/);
 	});
@@ -114,7 +129,10 @@ describe('releaseGate', () => {
 			'npm run mcp:schema',
 			'npm run manifest:gen',
 			'pnpm run lint',
-			'pnpm exec vitest run'
+			'pnpm exec vitest run',
+			'(mcp) npx vitest run --exclude test/guard.*.test.js',
+			'(mcp) npm run emit:test',
+			'(mcp) npm run worker:test'
 		]);
 		expect(s.text()).toMatch(/clean-tree check SKIPPED/);
 	});
@@ -143,6 +161,15 @@ describe('releaseGate', () => {
 		const s = stub({ tests: 1 });
 		expect(runGate({ run: s.run, env: {}, log: s.log })).toBe(1);
 		expect(s.text()).toMatch(/FAILED: unit tests/);
+	});
+
+	it('fails when the MCP suite fails, after the unit tests, and names the command', () => {
+		const s = stub({ mcp: 1 });
+		expect(runGate({ run: s.run, env: {}, log: s.log })).toBe(1);
+		expect(s.text()).toMatch(/FAILED: MCP tests/);
+		expect(s.text()).toMatch(/cd mcp && npx vitest run/);
+		expect(s.calls.at(-1)).toBe('(mcp) npx vitest run --exclude test/guard.*.test.js');
+		expect(s.calls).toContain('pnpm exec vitest run');
 	});
 
 	it('fails when git status itself fails', () => {

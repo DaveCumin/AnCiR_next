@@ -403,7 +403,6 @@ def test_real_trailing_gap_in_the_join_data_demo_draws_the_valid_rows():
 # ---- the other line-and-points plots --------------------------------------------------
 
 @pytest.mark.parametrize("sid,name,fn", [
-    ("demo-periodogram-rhythm", "Activity periodogram", rt.plot_periodogram),
     ("demo-fft-rhythm", "Signal FFT", rt.plot_fft),
     ("demo-correlogram-rhythm", "Activity correlogram", rt.plot_correlogram),
 ])
@@ -431,6 +430,26 @@ def test_spectra_draw_line_and_points_at_the_saved_sizes(sid, name, fn):
         assert series_artists(ax, 0) == {"line": [], "points": []}
     finally:
         plt.close(fig)
+
+
+def test_periodogram_markers_crowded_on_its_dense_grid_are_not_drawn():
+    # PeriodogramDataclass.markersFit (2026-12-03): the demo's 0.1 h trial grid over 1 to 30 h
+    # puts the radius-4 markers a fraction of a pixel apart, which ran into a beaded line. The
+    # line alone carries the spectrum; zoomed to 22 to 26 h they are 9 px apart and drawn.
+    session = demo("demo-periodogram-rhythm")
+    plot = plot_by_name(session, "Activity periodogram")
+    s0 = plot["plot"]["data"][0]
+    assert s0["line"]["draw"] and s0["points"]["draw"]
+    fig, ax = render(session, plot, rt.plot_periodogram)
+    try:
+        a = series_artists(ax, 0)
+        (line,) = a["line"]
+        assert a["points"] == []
+    finally:
+        plt.close(fig)
+    assert rt.periodogram_markers_fit([1, 2, 3], [1, 3], 520, 4)
+    assert not rt.periodogram_markers_fit([1 + 0.1 * i for i in range(291)], [1, 30], 460, 4)
+    assert rt.periodogram_markers_fit([22 + 0.1 * i for i in range(41)], [22, 26], 460, 4)
 
 
 # ---- overlays share the unit rule -----------------------------------------------------

@@ -1309,7 +1309,7 @@
 <!-- Domain refusals and sample-size cautions. Shown here as well as on the node
      badge, because the badge is a tooltip and the reason a fit produced dashes
      has to be readable without hovering. Same markup as Cosinor / ChiSquared. -->
-{#each trendData?.warnings ?? [] as w (w)}
+{#each trendData?.warnings ?? [] as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 

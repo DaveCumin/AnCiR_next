@@ -107,12 +107,34 @@ describe.each(METHODS)('%s periodogram reports the fold period actually tested',
 		}
 	});
 
-	it('still honours a step coarser than binSize (tests only the folds the grid hits)', () => {
+	// A step coarser than binSize used to test only the folds the grid hit, so the 24.25 h fold
+	// was never tested with 0.5 h steps at 0.25 h bins and a 24.3 h rhythm peaked at 24.5 h. The
+	// folds a gap skips are now filled where the record can resolve a peak between them
+	// (foldGrid SKIPPED FOLDS: wider than 1 / (5 * span) in frequency).
+	it('fills the folds a step coarser than binSize skips, where a peak can fall between them', () => {
 		const res = run(method, { tau: 24, dt: 0.25, binSize: 0.25, step: 1 });
+		const folds = res.x.map((p) => Math.round(p / 0.25));
+		expect(folds[0]).toBe(72);
+		expect(folds.at(-1)).toBe(120);
+		// 14 days resolve every gap of 4 folds in 18..30 h, so every fold is tested.
+		expect(folds).toEqual(Array.from({ length: 49 }, (_, i) => 72 + i));
+		expect(peakPeriod(run(method, { tau: 24.3, dt: 0.25, binSize: 0.25, step: 0.5 }))).toBe(24.25);
+	});
+
+	it('keeps a coarse step as it is where the record cannot resolve a peak between its folds', () => {
+		// Two days: a peak is about P^2 / 48 h wide, so 1 h steps already resolve it.
+		const { t, y } = cosine(24, 2, 0.25);
+		const res = runPeriodogramCalculation({
+			method,
+			xData: t,
+			yData: y,
+			binSize: 0.25,
+			periodMin: 18,
+			periodMax: 30,
+			periodSteps: 1,
+			chiSquaredAlpha: 0.05
+		});
 		expect(res.x).toEqual([18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
-		// With 0.5 h steps at 0.25 h bins the 24.25 h fold is never sampled; the
-		// nearest sampled fold to 24.3 h is 24.5 h, not 24.0 h.
-		expect(peakPeriod(run(method, { tau: 24.3, dt: 0.25, binSize: 0.25, step: 0.5 }))).toBe(24.5);
 	});
 });
 

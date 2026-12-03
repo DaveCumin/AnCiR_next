@@ -101,9 +101,13 @@ export function uncoveredValues(node, options, used) {
 	const gaps = [];
 	for (const p of node.params ?? []) {
 		const seen = new Set(used?.get(p.name) ?? []);
-		// Omitting a param runs it at its default, so the default counts as covered.
+		// Omitting a param runs it at the value a saved session without it is read with: the
+		// manifest's `savedDefault` where a NEW node starts differently (newNodeArgs), else the
+		// default. The fixtures call the analyses directly, as a saved session does, so an omitted
+		// param never reaches a new node's value.
 		const everSetExplicitly = seen.size > 0;
-		if (!everSetExplicitly && p.default !== undefined) seen.add(p.default);
+		const omitted = p.savedDefault !== undefined ? p.savedDefault : p.default;
+		if (!everSetExplicitly && omitted !== undefined) seen.add(omitted);
 
 		const opt = options[p.name];
 		let domain = null;

@@ -140,10 +140,12 @@ describe('FIT-U2: sign canonicalisation of A', { timeout: 120000 }, () => {
 	});
 
 	it('the periodic double logistic whose best start ends with A < 0 reports the A >= 0 form', () => {
-		// White noise with a 0.1 step (seed 9 of the hunt that found it; 2 such fits in 1,080).
-		// The fit is degenerate (a 2.4 h period on noise), but its raw optimum has A = -0.81 and
-		// duty 0: the canonical form is the same curve (to 1e-12) with A = +0.81 and duty 1.
-		const r = rng(9 * 7 + 1);
+		// White noise with a 0.1 step (seed 20 of the hunt that finds it). The fit is degenerate
+		// (a 6.8 h period on noise), but its raw optimum has A < 0 and a duty near 0: the
+		// canonical form is the same curve with A = +17.50 and a duty near 1. Seed 9 was the
+		// case until the slope seeds were scaled to short periods (2026-12-03,
+		// guard.search-grids); its optimum moved to an A > 0 fit, so it no longer flips.
+		const r = rng(20 * 7 + 1);
 		const t = [];
 		const y = [];
 		for (let i = 0; i < 168; i++) {
@@ -152,8 +154,8 @@ describe('FIT-U2: sign canonicalisation of A', { timeout: 120000 }, () => {
 			y.push(10 + (ph < 0.2 * 24 ? 0.1 : -0.1) + gauss(r));
 		}
 		const q = fitDoubleLogistic(t, y, { periodic: true });
-		expect(q.parameters.A).toBeCloseTo(0.8124, 4);
-		expect(q.parameters.M).toBeCloseTo(9.0565, 4);
+		expect(q.parameters.A).toBeCloseTo(17.5042, 4);
+		expect(q.parameters.M).toBeCloseTo(-7.462, 4);
 		expect(q.dutyCycle).toBeGreaterThan(0.99);
 		const again = evaluateDoubleLogisticAtPoints(q.parameters, true, t);
 		again.forEach((v, i) => expect(v).toBeCloseTo(q.fitted[i], 9));

@@ -83,24 +83,22 @@ describe('chi-squared periodogram calibration (E[Qp] ≈ df at any binSize)', ()
 		expect(res.df[i24]).toBe(23);
 	});
 
-	// Empty bins carry no information, so at a trial period where the fold
-	// aligns with the sampling grid the sub-sampling binSize must reproduce the
-	// matched binSize EXACTLY — statistic, df, threshold and p-value together.
-	// The threshold differs only through the Sidak family size, which counts
-	// DISTINCT folds: the 18..30 x 0.5 grid hits 25 folds at 0.25 h bins but only
-	// 13 at 1 h bins (pairs of trial periods share a fold). Pinned against scipy:
-	// scipy.stats.chi2.ppf((1 - 0.05) ** (1 / 25), 23) = 47.30749996546788
+	// A bin finer than the data folds at the sampling step (chiSquaredBinSize): the folds
+	// between whole sampling intervals tested a different period than their label (review
+	// 2026-12-03), so 0.25 h bins on hourly data give EXACTLY the 1 h result, statistic, df,
+	// family size, threshold and p-value together. At 1 h the 18..30 x 0.5 grid hits 13
+	// distinct folds. Pinned against scipy:
 	// scipy.stats.chi2.ppf((1 - 0.05) ** (1 / 13), 23) = 45.03294146024386
-	it('matches the binSize-1 result exactly at period 24 with 0.25 h bins (scipy-pinned threshold)', () => {
+	it('matches the binSize-1 result exactly with 0.25 h bins on hourly data (scipy-pinned threshold)', () => {
 		const fine = noiseRun(12345, 0.25);
 		const coarse = noiseRun(12345, 1.0);
 		const iF = fine.x.findIndex((p) => Math.abs(p - 24) < 1e-9);
 		const iC = coarse.x.findIndex((p) => Math.abs(p - 24) < 1e-9);
-		expect(fine.x.length).toBe(25);
+		expect(fine.x).toEqual(coarse.x);
 		expect(coarse.x.length).toBe(13);
 		expect(fine.y[iF]).toBeCloseTo(coarse.y[iC], 9);
 		expect(fine.df[iF]).toBe(coarse.df[iC]);
-		expect(fine.threshold[iF]).toBeCloseTo(47.30749996546788, 6);
+		expect(fine.threshold[iF]).toBeCloseTo(45.03294146024386, 6);
 		expect(coarse.threshold[iC]).toBeCloseTo(45.03294146024386, 6);
 		expect(fine.pvalue[iF]).toBeCloseTo(coarse.pvalue[iC], 9);
 	});

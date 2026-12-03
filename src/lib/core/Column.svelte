@@ -1049,7 +1049,7 @@
 					<p class="time-zone-note" data-testid="column-time-zone-note">{zoneShownNote}</p>
 				{/if}
 			{/if}
-			{#each dataWarnings as w (w)}
+			{#each dataWarnings as w, wi (wi)}
 				<p class="time-format-warning" role="status" data-testid="column-warning">{w}</p>
 			{/each}
 

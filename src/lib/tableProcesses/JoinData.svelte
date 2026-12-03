@@ -640,7 +640,7 @@
 	{#if !result?.error && result?.zoneWarning}
 		<p class="warn" data-testid="join-zone-warning">{result.zoneWarning}</p>
 	{/if}
-	{#each result?.notes ?? [] as note (note)}
+	{#each result?.notes ?? [] as note, ni (ni)}
 		<p class="note">{note}</p>
 	{/each}
 	{#if result?.summary}

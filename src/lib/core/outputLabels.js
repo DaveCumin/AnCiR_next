@@ -25,6 +25,7 @@
 import { plotMetricLabel, plotMetricColumnName } from '$lib/plots/plotMetricDefs.js';
 // Import-free too (Join Data's pairing and output names), so no cycle.
 import { joinPlan } from '$lib/utils/joinPairing.js';
+import { uniqueNames } from './uniqueNames.js';
 
 // ---------------------------------------------------------------------------------------------
 // Shared vocabulary. One string per quantity, so the same quantity reads the same everywhere.
@@ -784,6 +785,10 @@ export function preferLabel(name, label, isAuto) {
 // malformed (cyclic) graph cannot recurse forever.
 const MAX_NAME_DEPTH = 4;
 
+// The args of a node that hold a LIST of its input columns (yIN, xsIN, colIds, valueColIds,
+// aValuesIN): inputs in one list are told apart by name in the node's labels.
+const INPUT_LIST_FIELD = /(IN|Ids)$/;
+
 /**
  * Map colId -> { kind: 'tableprocess' | 'plot', owner, key } for every node output column.
  * @param {{tableProcesses?:any[], plots?:any[]}} state  the core (or a core-shaped object)
@@ -828,13 +833,34 @@ export function createColumnNamer(state) {
 	const index = buildColumnOwnerIndex(state);
 	const byId = (id) => (state?.data ?? []).find((c) => c.id === id) ?? null;
 
+	/**
+	 * The name an input shows in its node's per-input labels: its display name, made distinct
+	 * from the other columns of the same input list ("Residuals: activity" and "Residuals:
+	 * activity (2)" when two inputs share a name), by core/uniqueNames.js, the rule the nodes
+	 * that write input names as data follow (bakeInputLabels).
+	 */
+	const inputName = (tp, id, depth) => {
+		const c = byId(id);
+		if (!c) return null;
+		const own = resolve(c, depth + 1);
+		for (const [field, list] of Object.entries(tp?.args ?? {})) {
+			if (!INPUT_LIST_FIELD.test(field) || !Array.isArray(list) || list.length < 2) continue;
+			const at = list.indexOf(id);
+			if (at < 0) continue;
+			const names = list.map((other, i) => {
+				if (i === at) return own;
+				const oc = typeof other === 'number' ? byId(other) : null;
+				return oc ? resolve(oc, depth + 1) : `\u0000${i}`;
+			});
+			return uniqueNames(names)[at];
+		}
+		return own;
+	};
+
 	const outputCtx = (tp, depth) => ({
 		args: tp?.args ?? {},
 		ownerId: tp?.id,
-		colName: (id) => {
-			const c = byId(id);
-			return c ? resolve(c, depth + 1) : null;
-		},
+		colName: (id) => inputName(tp, id, depth),
 		colType: (id) => byId(id)?.type ?? null
 	});
 

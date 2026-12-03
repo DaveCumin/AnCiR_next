@@ -2115,7 +2115,7 @@
 <!-- Fit-failure and sample-size cautions, inline as well as on the node badge
      (the badge is a tooltip; the reason a fit shows dashes must be readable
      without hovering). Same markup as Cosinor. -->
-{#each fitData?.warnings ?? [] as w (w)}
+{#each fitData?.warnings ?? [] as w, wi (wi)}
 	<p class="warn">{w}</p>
 {/each}
 

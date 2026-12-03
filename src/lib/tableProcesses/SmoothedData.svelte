@@ -7,6 +7,7 @@
 	import { validPairs } from '$lib/utils/validPairs.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { timeOriginMs } from '$lib/utils/phaseReference.js';
+	import { savitzkyWindowUsed } from '$lib/utils/smoothing.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
@@ -75,7 +76,17 @@
 		// getData()[0] was null after a filter and wrong for unsorted data.
 		const originTime_ms = isTimeInput ? timeOriginMs(xInCol) : null;
 
-		const result = { x_out: [], y_results: {}, originTime_ms };
+		const result = { x_out: [], y_results: {}, originTime_ms, warnings: [] };
+		// A Savitzky-Golay window is centred, so an even window grows by one point. Say so: the
+		// result used one point more than the window asked for (guard.window-width, 2026-12-03).
+		if (smootherType === 'savitzky') {
+			const asked = Number(argsIN.savitzkyWindowSize ?? 5);
+			const used = savitzkyWindowUsed(asked);
+			if (used !== asked)
+				result.warnings.push(
+					`A Savitzky-Golay window must be odd: the window of ${asked} points used ${used}.`
+				);
+		}
 		// ONE x output for every series: the rows where x is valid, in x order (a stable sort,
 		// as each series' own). Each smoothed curve is written on it, null on the rows its y is
 		// missing. The x output used to be the first series' own rows, so a y with missing
@@ -296,10 +307,12 @@
 			([data, valid]) => {
 				smoothedResult = data;
 				p.args.valid = valid;
+				p.warnings = data?.warnings ?? [];
 			},
 			() => {
 				smoothedResult = undefined;
 				p.args.valid = false;
+				p.warnings = [];
 				clearOutputColumns(p.args.out);
 			}
 		);
@@ -484,9 +497,17 @@
 				/>
 			</ControlInput>
 		</div>
+		<p class="tp-hint">
+			Averages exactly the window's number of samples, centred. An even window has one more sample
+			after the centre than before (as R's filter with sides = 2). At the start and end of the
+			record the window is cut short and averages the samples there.
+		</p>
 	{/if}
 </div>
 
+{#each smoothedResult?.warnings ?? [] as w, wi (wi)}
+	<p class="warn" data-testid="smoothing-warning">{w}</p>
+{/each}
 {#if calcError}
 	<ErrorBox title="The smoothing failed." message={calcError} onretry={getSmoothedData} />
 {/if}
@@ -564,6 +585,20 @@
 {/key}
 
 <style>
+	/* Matches AverageProfile / ChiSquared. */
+	.warn {
+		font-size: var(--font-xs);
+		color: var(--color-warning-text);
+		background: var(--color-warning-bg);
+		border-radius: var(--radius-sm);
+		padding: var(--space-1) var(--space-2);
+		margin: var(--space-1) 0 0;
+	}
+	.tp-hint {
+		font-size: var(--font-size-small, 0.8rem);
+		color: var(--color-text-muted);
+		margin: var(--space-2) 0;
+	}
 	.resid-btn {
 		font: inherit;
 		font-size: var(--font-2xs);

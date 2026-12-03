@@ -241,7 +241,9 @@ describe('Periodogram plot series', () => {
 		});
 	}
 
-	for (const [label, version, mutate, bin] of [
+	// foldStep: what the spectrum folds at. Chi-squared keeps its 0.25 h bin size but folds a bin
+	// finer than the hourly data at the sampling step (periodogram.js chiSquaredBinSize).
+	for (const [label, version, mutate, bin, foldStep = bin] of [
 		[
 			'an Enright series with its own bin size',
 			undefined,
@@ -258,7 +260,8 @@ describe('Periodogram plot series', () => {
 				s.method = 'Chi-squared';
 				s.binSize = 0.25;
 			},
-			0.25
+			0.25,
+			1
 		],
 		[
 			'an Enright series at 0.25 h in a v81 session',
@@ -276,7 +279,7 @@ describe('Periodogram plot series', () => {
 			await until(() => datum.periodData.x.length > 0);
 			expect(datum.binSize).toBe(bin);
 			expect(datum.binSizeAuto).toBe(false);
-			expect(datum.periodData.x).toContain(24 + bin);
+			expect(datum.periodData.x).toContain(24 + foldStep);
 		});
 	}
 

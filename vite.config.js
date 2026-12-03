@@ -141,8 +141,9 @@ export default defineConfig({
 		setupFiles: ['./src/test/setup.js'],
 		// scripts/ is included so the build tooling (e.g. the Python-export sidecar
 		// generator) is covered by the same suite as the app. The MCP engine's registry-wide
-		// guard tests (mcp/test/guard.*.test.js) run here too, so the release gate runs them;
-		// the rest of mcp/test runs in the mcp workspace's own suite (`cd mcp && npm test`).
+		// guard tests (mcp/test/guard.*.test.js) run here too; the rest of mcp/test runs in the
+		// mcp workspace's own suite (`cd mcp && npm test`), which the release gate also runs
+		// (scripts/releaseGate.mjs MCP_TEST_STEPS, leaving out the guards already run here).
 		include: [
 			'src/**/*.{test,spec}.{js,svelte}',
 			'scripts/**/*.{test,spec}.{js,mjs}',

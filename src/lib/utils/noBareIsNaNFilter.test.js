@@ -210,7 +210,7 @@ const NULL_ONLY_BUDGET = {
 // `Number(a[i])` on a cell with no guard in the statement. Number(null) and Number('') are 0.
 const NUMBER_OF_CELL_BUDGET = {
 	'utils/crossCorrelation.js': 2,
-	'utils/filters.js': 2,
+	'utils/filters.js': 1,
 	'utils/trendfit.js': 3,
 	'processes/FilterByOtherCol.svelte': 1,
 	'tableProcesses/Crossing.svelte': 2

@@ -74,6 +74,40 @@ describe('Periodogram legend items', () => {
 	});
 });
 
+describe('Periodogram markers on a dense trial grid', () => {
+	// markersFit (2026-12-03): radius-4 markers on hundreds of trial periods ran into a beaded
+	// line. They are drawn (and listed) only when the periods on screen are, on median, at
+	// least a marker's width apart.
+	it('drops crowded markers from the legend and draws them again when they fit', () => {
+		const plot = makePeriodogram();
+		const datum = plot.plot.data[0];
+		plot.plot.periodlimsIN = [1, 30];
+		datum.periodData = {
+			x: Array.from({ length: 291 }, (_, i) => 1 + 0.1 * i),
+			y: Array(291).fill(1),
+			threshold: [],
+			pvalue: []
+		};
+		const width = plot.plot.basePlotWidth;
+		expect(width).toBeGreaterThan(0);
+		// 0.1 h over 29 h of the width is under 9 px a period.
+		expect((0.1 / 29) * width).toBeLessThan(9);
+		expect(datum.markersFit).toBe(false);
+		expect(datum.pointsShown).toBe(false);
+		expect(datum.getLegendItem().elements.map((e) => e.type)).toEqual(['line']);
+		// Smaller markers, or a coarser grid, fit.
+		datum.points.radius = 0;
+		expect(datum.markersFit).toBe((0.1 / 29) * width >= 1);
+		datum.points.radius = 4;
+		datum.periodData = { ...datum.periodData, x: [1, 10, 20, 30], y: [1, 2, 3, 4] };
+		expect(datum.markersFit).toBe(true);
+		expect(datum.getLegendItem().elements.map((e) => e.type)).toEqual(['line', 'points']);
+		// Points switched off stay off however sparse the grid.
+		datum.points.draw = false;
+		expect(datum.pointsShown).toBe(false);
+	});
+});
+
 describe('Periodogram threshold legend entry', () => {
 	it('appears only for the Chi-squared method, and carries the threshold line colour', () => {
 		const plot = makePeriodogram();

@@ -9,7 +9,7 @@
 	import { nodeMemo } from '$lib/core/computeMemo.js';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
-	import { averageDailyProfile } from '$lib/utils/averageProfile.js';
+	import { averageDailyProfile, firstValidTime } from '$lib/utils/averageProfile.js';
 	import { relabelFoldedProfile, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
@@ -81,16 +81,27 @@
 		const perY = {};
 		let binCentres = null;
 		let anyValid = false;
-		// Clock time (FIT-9): each bin time is hours after the series' first valid sample
-		// (t0), so clock time adds t0 plus the origin's clock hour, wraps to the period and
-		// reorders the bins (profile, SEM and counts together).
+		// Clock time (FIT-9): each bin time is hours after the fold origin (t0, the record's
+		// first time), so clock time adds t0 plus the origin's clock hour, wraps to the period
+		// and reorders the bins (profile, SEM and counts together).
 		const phaseRef = resolveNodePhaseReference(argsIN, xCol);
 		if (t && t.length) {
-			for (const yId of yINs) {
-				const yCol = yId >= 0 ? getColumnById(yId) : null;
-				const y = yCol?.getData();
+			// One fold origin for every series: the start of the record, the first (earliest)
+			// valid time of the x column, the baseline "h after start" means everywhere
+			// (utils/phaseReference.js). The node writes ONE x column of bin times, so a series
+			// folded from its own (later) first sample was rotated against it (study 47,
+			// 2026-12-03), and folding from the earliest series' first sample made a series'
+			// profile change with the OTHER series wired beside it (guard.multi-input-independence).
+			const ys = yINs.map((yId) => (yId >= 0 ? getColumnById(yId)?.getData() : null));
+			const origin = firstValidTime(t, t);
+			for (let i = 0; i < yINs.length; i++) {
+				const yId = yINs[i];
+				const y = ys[i];
 				if (!y || !y.length) continue;
-				const res = averageDailyProfile(t, y, opts);
+				const res = averageDailyProfile(t, y, {
+					...opts,
+					...(Number.isFinite(origin) ? { origin } : {})
+				});
 				if (res && res.binCentres.length) {
 					if (phaseRef.clock && Number.isFinite(res.t0)) {
 						const ref = { clock: true, offsetHours: phaseRef.offsetHours + res.t0 };
@@ -393,7 +404,7 @@
 				</tbody>
 			</table>
 		</div>
-		{#each profData?.warnings ?? [] as w (w)}
+		{#each profData?.warnings ?? [] as w, wi (wi)}
 			<p class="warn">{w}</p>
 		{/each}
 		<p class="avgprof-hint">

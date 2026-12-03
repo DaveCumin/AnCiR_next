@@ -20,6 +20,10 @@ import { samplingStep } from './samplingInterval.js';
 // epoch equal to the step stay on the ordinary path.
 const FINER_TOLERANCE = 0.01;
 
+// A sample within this share of the sampling step (or of the epoch, if shorter) BELOW an epoch
+// edge is put in the epoch that starts at that edge (see ROUNDED TIMES on computeNPCRA).
+export const NPCRA_SNAP_TOLERANCE = 0.25;
+
 /**
  * Whether the epoch is shorter than the record's sampling step: most epochs then hold no
  * sample, and the statistics can be no finer than the data (see EPOCH FINER THAN THE
@@ -111,6 +115,15 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  * than `minValidDays` kept days: `refused`, every statistic NaN. With both at 0 (saved
  * sessions) nothing is excluded and every result is as before.
  *
+ * ROUNDED TIMES. Times are usually stored rounded (1-min data in hours to 4 decimals: 0.0333 h
+ * for 2 min, 0.0167 h short of the 1/60 edge it stands for), so a sample meant to sit on an
+ * epoch edge can sit just below it. Flooring then put two samples in one epoch and left the
+ * next empty (1-min epochs: IS 0.8533 read as 0.9121, IV 0.2503 as 0.2807). Each sample's epoch
+ * is therefore floor((t - gridStart) / epoch + tol), with tol NPCRA_SNAP_TOLERANCE (0.25) of the
+ * sampling step or of the epoch, whichever is shorter: a sample less than that below an edge
+ * belongs to the epoch starting there. The day origin's epoch and the grid's length use the
+ * same rule. Exact times on edges, and samples well inside an epoch, are unaffected.
+ *
  * PHASE FRAME: M10onset, L5onset and binCentres are hours after `phaseOrigin` (the first
  * sample, `t0`, unless a day origin is given), folded into [0, period). They are NOT clock time:
  * a record starting at 07:00 whose most active hours start at 08:00 has M10onset
@@ -155,18 +168,22 @@ export function computeNPCRA(t, y, opts = {}) {
 	const p = Math.max(1, Math.round(period / e));
 	// The grid starts at the first sample, or (with a day origin) at the start of the epoch on
 	// the day-boundary grid that holds it; `off` is that epoch's place in its day (see DAYS).
+	// Snap slack in epochs (see ROUNDED TIMES); 1e-9 alone with no sampling step.
+	const snap =
+		1e-9 + (samplingInterval > 0 ? (NPCRA_SNAP_TOLERANCE * Math.min(samplingInterval, e)) / e : 0);
 	let gridStart = t0;
 	let off = 0;
 	if (dayOrigin !== null) {
-		const j0 = Math.floor((t0 - dayOrigin) / e + 1e-9);
+		const j0 = Math.floor((t0 - dayOrigin) / e + snap);
 		gridStart = dayOrigin + j0 * e;
 		off = ((j0 % p) + p) % p;
 	}
+	// The epoch of a time, snapped (see ROUNDED TIMES).
+	const epochOf = (ti) => Math.floor((ti - gridStart) / e + snap);
 	const nGrid = Math.max(
 		1,
-		finer
-			? Math.ceil((tEnd - gridStart + samplingInterval) / e - 1e-9)
-			: Math.ceil((tEnd - gridStart) / e + 1e-9)
+		epochOf(tEnd) + 1,
+		finer ? Math.ceil((tEnd - gridStart + samplingInterval) / e - snap) : 0
 	);
 	// A non-time X axis with a very large value range yields a huge span/epoch ratio
 	// (epochHours>0 is already guaranteed above), so nEpochs can be enormous and
@@ -179,9 +196,10 @@ export function computeNPCRA(t, y, opts = {}) {
 	const tSum = new Float64Array(nGrid);
 	for (const [ti, yi] of pairs) {
 		if (!Number.isFinite(yi)) continue;
-		// Snap to the epoch grid before flooring: a non-integer epoch (1/24 for a
-		// day-unit axis) makes (ti - t0) / e land at 11.999999… for an exact bin edge.
-		let k = Math.floor((ti - gridStart) / e + 1e-9);
+		// Snap to the epoch grid before flooring: a non-integer epoch (1/24 for a day-unit axis)
+		// makes (ti - t0) / e land at 11.999999… for an exact bin edge, and stored times are
+		// rounded (see ROUNDED TIMES).
+		let k = epochOf(ti);
 		if (k < 0) k = 0;
 		else if (k >= nGrid) k = nGrid - 1;
 		sum[k] += yi;

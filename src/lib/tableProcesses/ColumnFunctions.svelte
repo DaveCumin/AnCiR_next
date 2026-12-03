@@ -4,6 +4,7 @@
 	import { nodeMemo } from '$lib/core/computeMemo.js';
 	import { quantileType7 } from '$lib/utils/sampleStats.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
+	import { isMissingCategory } from '$lib/utils/chisquare.js';
 	const displayName = 'Column Function';
 	const defaults = new Map([
 		['func', { val: 'add' }],
@@ -26,68 +27,79 @@
 
 		const columns = argsIN.xsIN.map((id) => getColumnById(id).getData());
 		const n = columns[0].length;
-		const nCols = columns.length;
+
+		// Every function reads the row's VALUES: a blank cell (null, NaN, '', undefined: the
+		// house rule, isInvalidValue) is left out of its row, and a row with no value is blank.
+		// Blanks used to count as 0 (null + 5 = 5, a row of blanks summed to 0) or join as text
+		// ('' + 5 = '5'), so a column padded with blanks to a longer one's length gave zeros
+		// (guard.blank-ends, 2026-12-03). Percentile always dropped them; now every function does.
+		const types = argsIN.xsIN.map((id) => getColumnById(id).type);
+		const anyCategory = types.includes('category');
+		const rowValues = (j) =>
+			columns
+				.map((col) => col[j])
+				.filter((v) => !isInvalidValue(v))
+				.map(Number);
 		let result = [];
 
 		switch (argsIN.func) {
 			case 'add': {
-				const firstType = getColumnById(argsIN.xsIN[0]).type;
-				result = [...columns[0]];
-				for (let i = 1; i < nCols; i++) {
-					const colType = getColumnById(argsIN.xsIN[i]).type;
-					result = result.map((x, j) =>
-						firstType === 'category' || colType === 'category'
-							? x + ' ' + columns[i][j]
-							: x + columns[i][j]
-					);
+				if (anyCategory) {
+					// Compound labels: the row's labels joined by a space, blank labels left out.
+					result = Array.from({ length: n }, (_, j) => {
+						const labels = columns
+							.map((col) => col[j])
+							.filter((v) => !isMissingCategory(v))
+							.map(String);
+						return labels.length ? labels.join(' ') : null;
+					});
+				} else {
+					result = Array.from({ length: n }, (_, j) => {
+						const vals = rowValues(j);
+						return vals.length ? vals.reduce((a, b) => a + b, 0) : NaN;
+					});
 				}
 				break;
 			}
 			case 'average': {
-				result = new Array(n).fill(0);
-				for (let i = 0; i < nCols; i++) {
-					result = result.map((x, j) => x + columns[i][j]);
-				}
-				result = result.map((x) => x / nCols);
+				result = Array.from({ length: n }, (_, j) => {
+					const vals = rowValues(j);
+					return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : NaN;
+				});
 				break;
 			}
 			case 'min': {
-				result = [...columns[0]];
-				for (let i = 1; i < nCols; i++) {
-					result = result.map((x, j) => Math.min(x, columns[i][j]));
-				}
+				result = Array.from({ length: n }, (_, j) => {
+					const vals = rowValues(j);
+					return vals.length ? Math.min(...vals) : NaN;
+				});
 				break;
 			}
 			case 'max': {
-				result = [...columns[0]];
-				for (let i = 1; i < nCols; i++) {
-					result = result.map((x, j) => Math.max(x, columns[i][j]));
-				}
+				result = Array.from({ length: n }, (_, j) => {
+					const vals = rowValues(j);
+					return vals.length ? Math.max(...vals) : NaN;
+				});
 				break;
 			}
 			case 'percentile': {
 				// Row-wise type-7 percentile across the selected columns (the shared
 				// house quantile — R/numpy default — so 50 is exactly the row median).
-				// Missing values (null/NaN/blank strings, isInvalidValue) are dropped
-				// per row; a row with no valid value is NaN.
+				// A row with no valid value is NaN.
 				const pctRaw = Number(argsIN.percentile ?? 50);
 				const q = (Number.isFinite(pctRaw) ? Math.min(100, Math.max(0, pctRaw)) : 50) / 100;
-				result = new Array(n).fill(NaN).map((_, j) => {
-					const vals = columns
-						.map((col) => col[j])
-						.filter((v) => !isInvalidValue(v))
-						.map(Number);
-					return quantileType7(vals, q);
-				});
+				result = Array.from({ length: n }, (_, j) => quantileType7(rowValues(j), q));
 				break;
 			}
 			case 'sd': {
-				// Element-wise SD across selected columns for each row (sample SD, n-1)
-				result = new Array(n).fill(0).map((_, j) => {
-					if (nCols < 2) return 0;
-					const vals = columns.map((col) => col[j]);
-					const mean = vals.reduce((a, b) => a + b, 0) / nCols;
-					const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (nCols - 1);
+				// Row-wise sample SD (n - 1) of the row's values; one value gives 0 (as one column
+				// always did), none gives NaN.
+				result = Array.from({ length: n }, (_, j) => {
+					const vals = rowValues(j);
+					if (vals.length === 0) return NaN;
+					if (vals.length === 1) return 0;
+					const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+					const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (vals.length - 1);
 					return Math.sqrt(variance);
 				});
 				break;
@@ -101,7 +113,7 @@
 		// with a category column, which joins the labels into strings and stays 'category'.
 		// (FormulaColumn, which this once mirrored, now always writes 'number'.)
 		writeOutputColumn(argsIN.out.result, result, {
-			type: typeof result[0] === 'string' ? 'category' : 'number',
+			type: argsIN.func === 'add' && anyCategory ? 'category' : 'number',
 			processHash: crypto.randomUUID()
 		});
 
