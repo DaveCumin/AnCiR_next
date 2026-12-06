@@ -133,10 +133,20 @@ describe('3. RhythmicityAnalysis emits the peak statistics the node adds', () =>
 		expect(out.stat_peak_correlation.length).toBe(2);
 	});
 
-	it('fft: stat_peak_period, stat_peak_frequency and stat_peak_magnitude', async () => {
+	it("fft: peak statistics plus Fisher's g and the red-noise check (v84.2)", async () => {
 		const res = await run({ analysis: 'fft' });
 		const keys = res.outputs.map((o) => o.key).filter((k) => k.startsWith('stat_'));
-		expect(keys.sort()).toEqual(['stat_peak_frequency', 'stat_peak_magnitude', 'stat_peak_period']);
+		expect(keys.sort()).toEqual([
+			'stat_fisher_g',
+			'stat_fisher_m',
+			'stat_fisher_p',
+			'stat_fisher_period',
+			'stat_peak_frequency',
+			'stat_peak_magnitude',
+			'stat_peak_period',
+			'stat_red_lag1',
+			'stat_red_p'
+		]);
 	});
 });
 

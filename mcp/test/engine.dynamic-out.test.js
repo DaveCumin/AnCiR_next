@@ -34,13 +34,15 @@ describe('dynamic-output processes auto-seed their out keys', () => {
 		});
 		expect(res.valid).toBe(true);
 		const keys = res.outputs.map((o) => o.key).sort();
-		// The per-y spectrum plus the peak statistics the node's standalone mode adds.
+		// The per-y spectrum plus the peak statistics the node's standalone mode adds, including
+		// the Lomb-Scargle white-noise threshold power (v84.2).
 		expect(keys).toEqual([
 			'1_period',
 			'1_power',
 			'stat_peak_period',
 			'stat_peak_power',
-			'stat_peak_pvalue'
+			'stat_peak_pvalue',
+			'stat_threshold_power'
 		]);
 	});
 
@@ -230,7 +232,8 @@ describe('a caller out seed for a dynamic-output node', () => {
 			'1_power',
 			'stat_peak_period',
 			'stat_peak_power',
-			'stat_peak_pvalue'
+			'stat_peak_pvalue',
+			'stat_threshold_power'
 		]);
 		const tp = s.exportSessionObject().tableProcesses.find((t) => t.id === res.tableProcessId);
 		expect(Object.keys(tp.args.out).some((k) => k.startsWith('rhythmicityy_'))).toBe(false);
