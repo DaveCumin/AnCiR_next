@@ -711,7 +711,7 @@
       "name": "R_34",
       "data": 453,
       "type": "number",
-      "tableProcessGUId": "61c8c51b-7f2a-4c1c-9cda-f901697182d7",
+      "tableProcessGUId": "58ff4483-7d84-44f9-b96b-c50f9ba89499",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -722,7 +722,7 @@
       "name": "acrophase_34",
       "data": 454,
       "type": "number",
-      "tableProcessGUId": "61c8c51b-7f2a-4c1c-9cda-f901697182d7",
+      "tableProcessGUId": "58ff4483-7d84-44f9-b96b-c50f9ba89499",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -967,7 +967,7 @@
             "method": "Lomb-Scargle",
             "chiSquaredAlpha": 0.05,
             "lsAlpha": 0.05,
-            "background": "white"
+            "background": "red"
           }
         ],
         "overlays": []
@@ -1216,5 +1216,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }

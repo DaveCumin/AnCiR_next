@@ -791,7 +791,7 @@
       "name": "x",
       "data": 855,
       "type": "number",
-      "tableProcessGUId": "b5520332-1e72-4317-bff4-676b1286a71b",
+      "tableProcessGUId": "a32c8f6f-cb37-4e4e-81a7-fff9da96de51",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -813,7 +813,7 @@
       "name": "856_period_84",
       "data": 857,
       "type": "number",
-      "tableProcessGUId": "b851a3f5-a621-45d5-b991-c1f27f7d26b5",
+      "tableProcessGUId": "e0dea20a-d15b-4761-abf1-f116555109e9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -824,7 +824,7 @@
       "name": "856_power_84",
       "data": 858,
       "type": "number",
-      "tableProcessGUId": "b851a3f5-a621-45d5-b991-c1f27f7d26b5",
+      "tableProcessGUId": "e0dea20a-d15b-4761-abf1-f116555109e9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -835,7 +835,7 @@
       "name": "rhythmicityy_856_84",
       "data": 859,
       "type": "number",
-      "tableProcessGUId": "b851a3f5-a621-45d5-b991-c1f27f7d26b5",
+      "tableProcessGUId": "e0dea20a-d15b-4761-abf1-f116555109e9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1156,7 +1156,7 @@
   "notes": [
     {
       "id": "note_76",
-      "text": "Runs a spectral / periodicity analysis over the series and reports the dominant period and its strength. Choose the method: a periodogram (Lomb-Scargle by default, which tolerates uneven sampling and gaps; chi-squared or Enright also available), a Fourier transform (FFT), or an autocorrelogram. Use it to detect whether a rhythm is present and to estimate its period without assuming a waveform. In the demo, read the output spectrum: a clear peak marks the dominant period, its height is the power/magnitude, and (for chi-squared) the significance line shows whether it exceeds chance. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold, because the threshold (like the noise level of Qp) grows with the period and the largest raw Qp drifts to long periods on a weak rhythm; the stat_peak_pvalue port gives the family-wise p of that peak, and a value at or above alpha means no period crossed its threshold. For Lomb-Scargle the same port gives the family-wise false-alarm probability of the peak (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the period range, a slightly conservative bound, and stat_threshold_power is the power where that probability equals alpha. That tests against uncorrelated (white) noise; activity records are autocorrelated, so it is optimistic. Background Red noise (AR(1)) adds REDFIT's background (Schulz and Mudelsee 2002): the power AR(1) noise with the record's own persistence (stat_red_tau) gives on average, its 1 - alpha curve, and stat_red_p, the peak against it at that one period only (not corrected for the many periods tested). The Surrogate Test node gives a resampling test. Enright has no p. For the FFT, stat_fisher_p is Fisher's g test of the largest peak against uncorrelated (white) noise over all the record's Fourier frequencies; activity records are autocorrelated, so it is optimistic, and the Red noise background adds stat_red_p, the peak against AR(1) noise at its own frequency only. Lomb-Scargle periodogram (Lomb 1976; Scargle 1982); chi-squared periodogram (Sokolove & Bushell 1978); false-alarm probability (Baluev 2008).",
+      "text": "Runs a spectral / periodicity analysis over the series and reports the dominant period and its strength. Choose the method: a periodogram (Lomb-Scargle by default, which tolerates uneven sampling and gaps; chi-squared or Enright also available), a Fourier transform (FFT), or an autocorrelogram. Use it to detect whether a rhythm is present and to estimate its period without assuming a waveform. In the demo, read the output spectrum: a clear peak marks the dominant period, its height is the power/magnitude, and (for chi-squared) the significance line shows whether it exceeds chance. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold, because the threshold (like the noise level of Qp) grows with the period and the largest raw Qp drifts to long periods on a weak rhythm; the stat_peak_pvalue port gives the family-wise p of that peak, and a value at or above alpha means no period crossed its threshold. For Lomb-Scargle the same port gives the family-wise false-alarm probability of the peak (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the period range, a slightly conservative bound, and stat_threshold_power is the power where that probability equals alpha. That tests against uncorrelated (white) noise; activity records are autocorrelated, so it is optimistic. Background Red noise (AR(1)), the default for a new node (a node saved before the setting existed keeps White noise, as it was computed), adds REDFIT's background (Schulz and Mudelsee 2002): the power AR(1) noise with the record's own persistence (stat_red_tau) gives on average, its 1 - alpha curve, and stat_red_p, the peak against it at that one period only (not corrected for the many periods tested). The Surrogate Test node gives a resampling test. Enright has no p. For the FFT, stat_fisher_p is Fisher's g test of the largest peak against uncorrelated (white) noise over all the record's Fourier frequencies; activity records are autocorrelated, so it is optimistic, and the Red noise background (a new node's default) adds stat_red_p, the peak against AR(1) noise at its own frequency only. Lomb-Scargle periodogram (Lomb 1976; Scargle 1982); chi-squared periodogram (Sokolove & Bushell 1978); false-alarm probability (Baluev 2008).",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -1274,5 +1274,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }

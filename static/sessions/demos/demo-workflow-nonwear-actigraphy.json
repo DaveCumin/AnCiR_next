@@ -8153,7 +8153,7 @@
       100
     ],
     "1019": [
-      0.7537171031581822
+      0.7537171031581821
     ],
     "1020": [
       0.25691479603672746
@@ -8194,7 +8194,7 @@
       7.9642857142857135
     ],
     "1025": [
-      0.9934190789348123
+      0.9786988140904594
     ],
     "1026": [
       0.2432726609239785
@@ -8265,7 +8265,7 @@
       "data": 1012,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8276,7 +8276,7 @@
       "name": "activity without non-wear",
       "data": 1013,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8287,7 +8287,7 @@
       "name": "nwwear_1011_105",
       "data": 1014,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8298,7 +8298,7 @@
       "name": "nwdata_1011_105",
       "data": 1015,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8309,7 +8309,7 @@
       "name": "nwworn_1011_105",
       "data": 1016,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8320,7 +8320,7 @@
       "name": "nwoff_1011_105",
       "data": 1017,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8331,7 +8331,7 @@
       "name": "nwpct_1011_105",
       "data": 1018,
       "type": "number",
-      "tableProcessGUId": "d9a3a71d-1c68-4710-a0e4-65b7ff0a0c0c",
+      "tableProcessGUId": "81161373-83ea-481b-9be3-9534aae108c0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8342,7 +8342,7 @@
       "name": "IS (raw)",
       "data": 1019,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8353,7 +8353,7 @@
       "name": "IV (raw)",
       "data": 1020,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8364,7 +8364,7 @@
       "name": "RA (raw)",
       "data": 1021,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8375,7 +8375,7 @@
       "name": "M10 (raw)",
       "data": 1022,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8386,7 +8386,7 @@
       "name": "L5 (raw)",
       "data": 1023,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8397,7 +8397,7 @@
       "name": "npcray_1011_106",
       "data": 1024,
       "type": "number",
-      "tableProcessGUId": "83016d6e-4ddc-4d0a-bf8c-366f89c164f3",
+      "tableProcessGUId": "10904efb-54a4-481c-a23f-c5d0c98af212",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8408,7 +8408,7 @@
       "name": "IS (non-wear removed)",
       "data": 1025,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8419,7 +8419,7 @@
       "name": "IV (non-wear removed)",
       "data": 1026,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8430,7 +8430,7 @@
       "name": "RA (non-wear removed)",
       "data": 1027,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8441,7 +8441,7 @@
       "name": "M10 (non-wear removed)",
       "data": 1028,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8452,7 +8452,7 @@
       "name": "L5 (non-wear removed)",
       "data": 1029,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8463,7 +8463,7 @@
       "name": "npcray_1013_107",
       "data": 1030,
       "type": "number",
-      "tableProcessGUId": "4271bd23-1088-4efd-a562-763fa1dd3125",
+      "tableProcessGUId": "8ab03e60-be9e-4954-9549-c751aab0b3b6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8847,7 +8847,7 @@
   "notes": [
     {
       "id": "note_92",
-      "text": "WORKFLOW: non-wear in actigraphy. Fourteen days of 10-minute wrist activity; the device was taken off three times and recorded zeros: for 8 h on day 4, for 20 h from 13:00 on day 9, and overnight from 22:00 on day 12 to 06:00 on day 13 (taken off at bedtime). Mark Non-wear sets every run of at least 60 min at or below 0 to missing; the three 30 min quiet spells at night are too short and stay as data. Its wear table shows 16 h worn on day 4, 13 h and 15 h on days 9 and 10, and 22 h and 18 h on days 12 and 13. The two Nonparametric RA nodes run on the raw and the cleaned activity. With the zeros counted as rest, IS is 0.75; with them removed, 0.99, because the off-wrist days no longer look unlike the others. Unmarked zeros at night read as deep rest: L5 falls from 9.5 to 8.1 counts, which pushes RA up. Unmarked zeros in the day lower M10 from 304 to 273 counts, which pushes RA down. Here the night wins and RA is inflated from 0.940 to 0.942: a small change, because RA near 1 moves little when L5 is small beside M10. IV falls a little (0.257 to 0.243). There is no agreed standard for non-wear (Tonon et al. 2026, Chronobiol Int): report the rule (the node gives a method line) and re-run at two or three other minimum run lengths to check that your conclusions hold. Synthetic data.",
+      "text": "WORKFLOW: non-wear in actigraphy. Fourteen days of 10-minute wrist activity; the device was taken off three times and recorded zeros: for 8 h on day 4, for 20 h from 13:00 on day 9, and overnight from 22:00 on day 12 to 06:00 on day 13 (taken off at bedtime). Mark Non-wear sets every run of at least 60 min at or below 0 to missing; the three 30 min quiet spells at night are too short and stay as data. Its wear table shows 16 h worn on day 4, 13 h and 15 h on days 9 and 10, and 22 h and 18 h on days 12 and 13. The two Nonparametric RA nodes run on the raw and the cleaned activity. With the zeros counted as rest, IS is 0.75; with them removed, 0.98, because the off-wrist days no longer look unlike the others. Unmarked zeros at night read as deep rest: L5 falls from 9.5 to 8.1 counts, which pushes RA up. Unmarked zeros in the day lower M10 from 304 to 273 counts, which pushes RA down. Here the night wins and RA is inflated from 0.940 to 0.942: a small change, because RA near 1 moves little when L5 is small beside M10. IV falls a little (0.257 to 0.243). There is no agreed standard for non-wear (Tonon et al. 2026, Chronobiol Int): report the rule (the node gives a method line) and re-run at two or three other minimum run lengths to check that your conclusions hold. Synthetic data.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -8977,5 +8977,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }

@@ -282,7 +282,7 @@
       "name": "statistic_18",
       "data": 230,
       "type": "number",
-      "tableProcessGUId": "09b68b59-fd34-473d-b473-79414560287b",
+      "tableProcessGUId": "08aab35c-b3ae-4e44-a4d3-8a3979b23896",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -293,7 +293,7 @@
       "name": "pvalue_18",
       "data": 231,
       "type": "number",
-      "tableProcessGUId": "09b68b59-fd34-473d-b473-79414560287b",
+      "tableProcessGUId": "08aab35c-b3ae-4e44-a4d3-8a3979b23896",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -304,7 +304,7 @@
       "name": "df_18",
       "data": 232,
       "type": "number",
-      "tableProcessGUId": "09b68b59-fd34-473d-b473-79414560287b",
+      "tableProcessGUId": "08aab35c-b3ae-4e44-a4d3-8a3979b23896",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -507,5 +507,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }

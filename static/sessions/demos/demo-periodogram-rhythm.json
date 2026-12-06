@@ -496,7 +496,7 @@
             "method": "Lomb-Scargle",
             "chiSquaredAlpha": 0.05,
             "lsAlpha": 0.05,
-            "background": "white"
+            "background": "red"
           }
         ],
         "overlays": []
@@ -510,7 +510,7 @@
   "notes": [
     {
       "id": "note_37",
-      "text": "Scans a range of candidate periods and plots spectral power against period, with a significance threshold; the tallest peak crossing the line estimates the dominant rhythm's period. Methods include Lomb-Scargle (handles uneven sampling/gaps) and the chi-squared (Sokolove-Bushell) periodogram. For Lomb-Scargle the panel and the peak p port give the peak's family-wise false-alarm probability (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the displayed period range, a slightly conservative bound, and a new series draws the white-noise line where that probability equals alpha (a session saved before the line existed keeps it hidden until Show is ticked). A peak above it stands out from uncorrelated noise; activity records are autocorrelated, so the line is optimistic. Background Red noise (AR(1)) draws REDFIT's dotted AR(1) background (Schulz and Mudelsee 2002) and its dashed 1 - alpha curve instead: a peak above the curve stands out from autocorrelated noise at that one period, a per-period test not corrected for the many periods tested. The Surrogate Test node gives a resampling test. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold (the largest raw Qp drifts to long periods on a weak rhythm, because the threshold grows with the period), and its p-value (the peak p port) is family-wise, corrected for every period tested as the threshold line is, so it is below alpha exactly when the peak crosses the line; the panel says when it does not. The y axis names the statistic: normalised power for Lomb-Scargle, Qp for chi-squared and the amplitude A_p for Enright (series of different methods on one plot are not comparable numbers). Log scale under Properties draws the power axis on a log scale, for display only. Use it to quantify period from a time-series. See the Periodograms chapter for details.",
+      "text": "Scans a range of candidate periods and plots spectral power against period, with a significance threshold; the tallest peak crossing the line estimates the dominant rhythm's period. Methods include Lomb-Scargle (handles uneven sampling/gaps) and the chi-squared (Sokolove-Bushell) periodogram. For Lomb-Scargle the panel and the peak p port give the peak's family-wise false-alarm probability (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the displayed period range, a slightly conservative bound, whichever Background is chosen. Background White noise draws the line where that probability equals alpha (a session saved before the line existed keeps it hidden until Show is ticked). A peak above it stands out from uncorrelated noise; activity records are autocorrelated, so the line is optimistic. Background Red noise (AR(1)), the default for a new series (a series saved before the setting existed keeps White noise, as it was computed), draws REDFIT's dotted AR(1) background (Schulz and Mudelsee 2002) and its dashed 1 - alpha curve instead: a peak above the curve stands out from autocorrelated noise at that one period, a per-period test not corrected for the many periods tested. The Surrogate Test node gives a resampling test. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold (the largest raw Qp drifts to long periods on a weak rhythm, because the threshold grows with the period), and its p-value (the peak p port) is family-wise, corrected for every period tested as the threshold line is, so it is below alpha exactly when the peak crosses the line; the panel says when it does not. The y axis names the statistic: normalised power for Lomb-Scargle, Qp for chi-squared and the amplitude A_p for Enright (series of different methods on one plot are not comparable numbers). Log scale under Properties draws the power axis on a log scale, for display only. Use it to quantify period from a time-series. See the Periodograms chapter for details.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -620,5 +620,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }

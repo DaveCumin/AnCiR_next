@@ -1467,7 +1467,7 @@
             "method": "Lomb-Scargle",
             "chiSquaredAlpha": 0.05,
             "lsAlpha": 0.05,
-            "background": "white"
+            "background": "red"
           }
         ],
         "overlays": []
@@ -1595,5 +1595,5 @@
       "No"
     ]
   },
-  "version": "β.84.2"
+  "version": "β.84.3"
 }
