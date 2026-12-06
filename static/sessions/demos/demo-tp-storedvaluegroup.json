@@ -11,7 +11,7 @@
       "name": "group_g1_91",
       "data": 893,
       "type": "number",
-      "tableProcessGUId": "7e96d07c-7b6e-4d76-8c3b-297b9e8e7eaf",
+      "tableProcessGUId": "4450b984-cec4-4964-95f6-53b9d3c2c292",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -211,5 +211,5 @@
       "No"
     ]
   },
-  "version": "β.84.0"
+  "version": "β.84.1"
 }
