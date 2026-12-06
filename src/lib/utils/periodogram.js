@@ -8,6 +8,7 @@ import { binData } from '$lib/components/plotbits/helpers/wrangleData.js';
 import { validPairs } from './validPairs.js';
 import { isInvalidValue } from './stats.js';
 import { medianSamplingInterval, samplingStep } from './samplingInterval.js';
+import { lsAr1Persistence, lsRedNoiseExpected } from './lombScargleSignificance.js';
 
 // Re-exported: callers have long imported medianSamplingInterval from here.
 export { medianSamplingInterval, samplingStep };
@@ -871,6 +872,8 @@ function populationVariance(values) {
 export function runPeriodogramCalculation(params, onProgress) {
 	let out = { x: [], y: [], threshold: [], pvalue: [], df: [] };
 	let lsStats = null;
+	// The red-noise background per period (Lomb-Scargle with background 'red' only).
+	let redNoise = null;
 	const binned = params.method === 'Chi-squared' || params.method === 'Enright';
 	// The binned series (binnedSeries): valid pairs only (a NaN last x makes binData's
 	// while(true) loop never break, and a null y would be averaged into its bin as a zero),
@@ -1014,6 +1017,20 @@ export function runPeriodogramCalculation(params, onProgress) {
 			// Grid points per peak width (lombScargleGrid); below 1 the grid can miss a peak.
 			lsOversampling
 		};
+		// Background 'red' (opt-in): the record's AR(1) persistence and the power AR(1) noise
+		// with it is expected to give at each period, at these sample times
+		// (lombScargleSignificance.js: REDFIT, Schulz and Mudelsee 2002). Flat data has no
+		// spectrum to compare, so no background.
+		const red = params.background === 'red' && !isFlatSeries(params.yData ?? []);
+		if (red) {
+			const { yy } = validPairs(params.xData ?? [], params.yData ?? []);
+			const times = tt.map(Number);
+			const ar1 = lsAr1Persistence(times, yy.map(Number));
+			redNoise = lsRedNoiseExpected(times, frequencies, ar1, {
+				degenerateBasis: LS_DEGENERATE_BASIS
+			});
+			lsStats.ar1 = ar1;
+		}
 		for (let p = 0; p < periods.length; p++) {
 			power[p] = powers[p];
 			// Lomb-Scargle/Enright have no analytic significance line here. Emit NaN
@@ -1047,6 +1064,7 @@ export function runPeriodogramCalculation(params, onProgress) {
 		threshold: threshold.filter((v, i) => !idxsToRemove.includes(i)),
 		pvalue: pvalue.filter((v, i) => !idxsToRemove.includes(i)),
 		df: dfOut.filter((v, i) => !idxsToRemove.includes(i)),
+		...(redNoise ? { redNoise: redNoise.filter((v, i) => !idxsToRemove.includes(i)) } : {}),
 		...(lsStats ?? {}),
 		// The sampling step a binned method phase-folded at, when binSize was finer than the
 		// data (binnedSeries); absent otherwise. fineBinNotice reads it.

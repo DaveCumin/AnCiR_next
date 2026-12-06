@@ -1132,6 +1132,12 @@ def run_periodogram_calculation(params, on_progress=None):
         ls_stats = {'nObs': len(tt),
                     'timeVar': (sum((v - mt) ** 2 for v in tt) / len(tt)) if tt else float('nan'),
                     'lsOversampling': ls_oversampling}
+        # Background 'red' (periodogram.js): the AR(1) persistence and the expected power.
+        if params.get('background') == 'red' and not is_flat_series(list(y)):
+            ar1 = ls_ar1_persistence(tt, [float(v) for v in _yy])
+            ls_stats['ar1'] = ar1
+            ls_stats['redNoise'] = ls_red_noise_expected(
+                tt, [1 / p for p in periods], ar1)
     elif method == 'Chi-squared':
         alpha = float(params.get('alpha', params.get('chiSquaredAlpha', 0.05)))
         powers, dfs, threshold, pvals = _chi_squared_pgram(t, y, periods, dt, alpha)
@@ -1142,6 +1148,8 @@ def run_periodogram_calculation(params, on_progress=None):
     # periodogram.js drops the periods whose power is NaN (a fold with < 2 occupied columns).
     keep = [i for i, v in enumerate(powers) if v == v and periods[i] == periods[i]]
     pick = (lambda a: None if a is None else [a[i] for i in keep])
+    if 'redNoise' in ls_stats:
+        ls_stats['redNoise'] = pick(ls_stats['redNoise'])
     return {'x': pick(periods), 'y': pick(powers), 'threshold': pick(threshold),
             'df': pick(dfs), 'pvalue': pick(pvals), **ls_stats}
 
@@ -1202,6 +1210,310 @@ def peak_familywise_p(res, idx, candidates=None):
     q = (res.get('y') or [None] * len(pv))[idx]
     p = float(sp_stats.chi2.sf(q, df)) if (_finite(df) and _finite(q)) else pv[idx]
     return float(-math.expm1(M * math.log1p(-min(1.0, max(0.0, p)))))
+
+
+# ---- Lomb-Scargle significance (lombScargleSignificance.js) --------------------------------
+# White noise: the power whose Baluev (2008) false-alarm probability over the band is alpha.
+# Red noise: REDFIT (Schulz and Mudelsee 2002, Computers & Geosciences 28:421), the persistence
+# by Mudelsee's (2002) TAUEST least squares as dplR's R translation of REDFIT 3.8e does it, and
+# the background as the Lomb-Scargle power AR(1) noise is EXPECTED to give at the record's own
+# times (REDFIT's Monte Carlo mean, computed exactly). See the JS module for every step.
+LS_ALPHA_MAX = 0.5
+LS_AR1_MIN_POINTS = 10
+
+
+def ls_false_alarm_level(alpha, n, time_var, fmax):
+    """lombScargleSignificance.js baluevFalseAlarmLevel: bisection to adjacent doubles on
+    lomb_scargle_familywise_p, returning the smallest power found with p < alpha."""
+    if not (_finite(alpha) and 0 < alpha <= LS_ALPHA_MAX):
+        return float('nan')
+    if not (n >= 5) or not (time_var > 0) or not (fmax > 0):
+        return float('nan')
+    lo, hi = 0.0, (n - 1) / 2
+    for _ in range(2000):
+        mid = lo + (hi - lo) / 2
+        if not (lo < mid < hi):
+            break
+        if lomb_scargle_familywise_p(mid, n, time_var, fmax) < alpha:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def brent_fmin(f, ax, bx, tol):
+    """R's Brent_fmin (stats/src/optimize.c, behind optimize()); lombScargleSignificance.js
+    brentFmin."""
+    c = (3 - math.sqrt(5)) * 0.5
+    eps = math.sqrt(sys.float_info.epsilon)
+    a, b = ax, bx
+    v = a + c * (b - a)
+    w = x = v
+    d = e = 0.0
+    fx = f(x)
+    fv = fw = fx
+    tol3 = tol / 3
+    while True:
+        xm = (a + b) * 0.5
+        tol1 = eps * abs(x) + tol3
+        t2 = tol1 * 2
+        if abs(x - xm) <= t2 - (b - a) * 0.5:
+            break
+        p = q = r = 0.0
+        if abs(e) > tol1:
+            r = (x - w) * (fx - fv)
+            q = (x - v) * (fx - fw)
+            p = (x - v) * q - (x - w) * r
+            q = (q - r) * 2
+            if q > 0:
+                p = -p
+            else:
+                q = -q
+            r = e
+            e = d
+        if abs(p) >= abs(q * 0.5 * r) or p <= q * (a - x) or p >= q * (b - x):
+            e = (b - x) if x < xm else (a - x)
+            d = c * e
+        else:
+            d = p / q
+            u = x + d
+            if u - a < t2 or b - u < t2:
+                d = tol1
+                if x >= xm:
+                    d = -d
+        if abs(d) >= tol1:
+            u = x + d
+        elif d > 0:
+            u = x + tol1
+        else:
+            u = x - tol1
+        fu = f(u)
+        if fu <= fx:
+            if u < x:
+                b = x
+            else:
+                a = x
+            v, w, x = w, x, u
+            fv, fw, fx = fw, fx, fu
+        else:
+            if u < x:
+                a = u
+            else:
+                b = u
+            if fu <= fw or w == x:
+                v, fv = w, fw
+                w, fw = u, fu
+            elif fu <= fv or v == x or v == w:
+                v, fv = u, fu
+    return x
+
+
+def _tauest_ls(a, difft, x_later, x_earlier):
+    """dplR redfitMinls's least-squares function, summed in order (as the JS)."""
+    if a > 0:
+        r = x_later - x_earlier * np.power(a, difft)
+    elif a < 0:
+        r = x_later + x_earlier * np.power(-a, difft)
+    else:
+        r = x_later
+    return float(np.cumsum(r * r)[-1]) if len(r) else 0.0
+
+
+def ls_ar1_persistence(times, values):
+    """lombScargleSignificance.js lsAr1Persistence: Mudelsee's (2002) least-squares persistence
+    of an unevenly spaced series with REDFIT's detrending and bias correction. Returns a dict
+    with status ('ok' | 'white' | 'failed' | 'tooFew'), rho, rhoRaw, tau, avgdt, n,
+    multipleMinima and note, as the JS."""
+    nan = float('nan')
+    pairs = [(float(t), float(y)) for t, y in zip(times or [], values or [])
+             if isinstance(t, (int, float)) and isinstance(y, (int, float))
+             and not isinstance(t, bool) and not isinstance(y, bool)
+             and math.isfinite(t) and math.isfinite(y)]
+    n = len(pairs)
+
+    def none(status, note, **extra):
+        out = {'status': status, 'rho': nan, 'rhoRaw': nan, 'tau': nan, 'avgdt': nan, 'n': n,
+               'multipleMinima': False, 'note': note}
+        out.update(extra)
+        return out
+    if n < LS_AR1_MIN_POINTS:
+        return none('tooFew', f'Red noise needs at least {LS_AR1_MIN_POINTS} points to estimate '
+                              f'the persistence; this record has {n}.')
+    # AGE order: latest first (stable for equal times), as REDFIT's input.
+    order = sorted(range(n), key=lambda i: (-pairs[i][0], i))
+    t = [-pairs[i][0] for i in order]
+    x0 = [pairs[i][1] for i in order]
+    avgdt = (t[n - 1] - t[0]) / (n - 1)
+    if not (avgdt > 0):
+        return none('failed', 'Red noise needs the record to span some time; every point has '
+                              'the same time.')
+    tm = xm = 0.0
+    for i in range(n):
+        tm += t[i]
+        xm += x0[i]
+    tm /= n
+    xm /= n
+    stt = stx = 0.0
+    for i in range(n):
+        stt += (t[i] - tm) * (t[i] - tm)
+        stx += (t[i] - tm) * (x0[i] - xm)
+    slope = stx / stt
+    resid = [x0[i] - xm - slope * (t[i] - tm) for i in range(n)]
+    rm = 0.0
+    for v in resid:
+        rm += v
+    rm /= n
+    ss = 0.0
+    for v in resid:
+        ss += (v - rm) * (v - rm)
+    sd = math.sqrt(ss / (n - 1))
+    if not (sd > 0) or not math.isfinite(sd):
+        return none('failed', 'Red noise needs values that vary about a straight line; these '
+                              'do not.', avgdt=avgdt)
+    x = [v / sd for v in resid]
+    num = den = 0.0
+    for i in range(n - 1):
+        num += x[i] * x[i + 1]
+        den += x[i] * x[i]
+    rho0 = num / den
+    if rho0 <= 0:
+        rho0 = 0.05
+    elif rho0 > 1:
+        rho0 = 0.95
+    scalt = -math.log(rho0) / avgdt
+    tscal = [v * scalt for v in t]
+    difft = np.array([tscal[i + 1] - tscal[i] for i in range(n - 1)], dtype=float)
+    x_later = np.array(x[:n - 1], dtype=float)
+    x_earlier = np.array(x[1:], dtype=float)
+
+    def f(a):
+        return _tauest_ls(a, difft, x_later, x_earlier)
+    a_ar1 = math.exp(-1)
+    tol, tol2 = 3e-8, 1e-6
+    a1 = brent_fmin(f, -2, 2, tol)
+    a2 = brent_fmin(f, a_ar1, 2, tol)
+    a3 = brent_fmin(f, -2, a_ar1, tol)
+    s = [f(a1), f(a2), f(a3)]
+    best = 0
+    for k in (1, 2):
+        if s[k] < s[best]:
+            best = k
+    amin = [a1, a2, a3][best]
+    multiple = ((abs(a2 - a1) > tol2 and abs(a2 - a_ar1) > tol2) or
+                (abs(a3 - a1) > tol2 and abs(a3 - a_ar1) > tol2))
+    several = (' The least-squares fit of the persistence had more than one minimum, so the '
+               'estimate is uncertain.') if multiple else ''
+    if amin <= 0:
+        return {'status': 'white', 'rho': 0.0, 'rhoRaw': nan, 'tau': nan, 'avgdt': avgdt,
+                'n': n, 'multipleMinima': multiple,
+                'note': 'The record shows no positive persistence (its estimated lag-one '
+                        'autocorrelation is not above 0), so the red-noise background is white '
+                        'noise.' + several}
+    if amin >= 1:
+        return none('failed', 'The persistence could not be estimated (the fit ran to a value of '
+                              '1, as for a record that drifts rather than fluctuates). No '
+                              'red-noise curve is drawn.' + several,
+                    avgdt=avgdt, multipleMinima=multiple)
+    tau_raw = -1 / (scalt * math.log(amin))
+    rho_raw = math.exp(-avgdt / tau_raw)
+    rho = (rho_raw * (n - 1) + 1) / (n - 4)
+    if not (rho < 1):
+        return none('failed', 'The persistence is too strong to model as AR(1) noise (the '
+                              'bias-corrected lag-one autocorrelation is 1 or more). No red-noise '
+                              'curve is drawn.' + several,
+                    avgdt=avgdt, multipleMinima=multiple, rhoRaw=rho_raw)
+    return {'status': 'ok', 'rho': rho, 'rhoRaw': rho_raw, 'tau': -avgdt / math.log(rho),
+            'avgdt': avgdt, 'n': n, 'multipleMinima': multiple, 'note': several.strip()}
+
+
+def ls_red_noise_expected(times, frequencies, ar1, degenerate_basis=LS_DEGENERATE_BASIS):
+    """lombScargleSignificance.js lsRedNoiseExpected: the Lomb-Scargle power (the app's
+    normalisation) expected at each frequency from AR(1) noise with persistence ar1['tau'] at
+    `times`. Vectorised over frequencies; the sums over the samples run in the JS's order."""
+    freqs = np.asarray(list(frequencies or []), dtype=float)
+    ok = (ar1 or {}).get('status') in ('ok', 'white')
+    t = np.sort(np.asarray([v for v in (times or []) if _finite(v)], dtype=float))
+    n = len(t)
+    if not ok or n < 2:
+        return [float('nan')] * len(freqs)
+    tau = 0.0 if ar1['status'] == 'white' else ar1['tau']
+    e = np.zeros(n)
+    for i in range(1, n):
+        d = t[i] - t[i - 1]
+        e[i] = (math.exp(-d / tau) if tau > 0 else 0.0) if d > 0 else 1.0
+
+    def quad(a):
+        # a: (n, F). sum a_i^2 + 2 sum a_i S_i, S_i = e_i (S_{i-1} + a_{i-1}); in sample order.
+        sq = np.zeros(a.shape[1])
+        cross = np.zeros(a.shape[1])
+        S = np.zeros(a.shape[1])
+        for i in range(n):
+            if i > 0:
+                S = e[i] * (S + a[i - 1])
+            sq = sq + a[i] * a[i]
+            cross = cross + a[i] * S
+        return sq + 2 * cross
+
+    exp_var = (n - float(quad(np.ones((n, 1)))[0]) / n) / (n - 1)
+    out = np.full(len(freqs), np.nan)
+    good = np.where(freqs > 0)[0]
+    if not (exp_var > 0) or not len(good):
+        return out.tolist()
+    min_spread = degenerate_basis * n
+    # In blocks of frequencies, so a long record does not hold n x F arrays at once.
+    block = max(1, int(2_000_000 // n))
+    for k in range(0, len(good), block):
+        idx = good[k:k + block]
+        omega = 2 * np.pi * freqs[idx]
+        tw = np.outer(t, 2 * omega)
+        sc = np.cumsum(np.cos(tw), axis=0)[-1]
+        ss = np.cumsum(np.sin(tw), axis=0)[-1]
+        off = np.arctan2(ss, sc) / (2 * omega)
+        arg = omega[None, :] * (t[:, None] - off[None, :])
+        c = np.cos(arg)
+        s = np.sin(arg)
+        c_sum = np.cumsum(c, axis=0)[-1]
+        s_sum = np.cumsum(s, axis=0)[-1]
+        c_den = np.cumsum(c * c, axis=0)[-1]
+        s_den = np.cumsum(s * s, axis=0)[-1]
+        c_var = (c_den - c_sum * c_sum / n) > min_spread
+        s_var = (s_den - s_sum * s_sum / n) > min_spread
+        qc = quad(c - c_sum / n)
+        qs = quad(s - s_sum / n)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            term_c = np.where(c_var & (c_den > 0), qc / c_den, 0.0)
+            term_s = np.where(s_var & (s_den > 0), qs / s_den, 0.0)
+        out[idx] = (term_c + term_s) / (2 * exp_var)
+    return out.tolist()
+
+
+def ls_red_noise_level(background, alpha):
+    """lombScargleSignificance.js lsRedNoiseLevel: B (-ln alpha), chi-square(2) over 2."""
+    factor = -math.log(alpha) if (_finite(alpha) and 0 < alpha <= LS_ALPHA_MAX) else float('nan')
+    return [b * factor if (_finite(b) and b > 0) else float('nan') for b in (background or [])]
+
+
+def ls_red_noise_p_value(power, background):
+    """lombScargleSignificance.js lsRedNoisePValue: exp(-P / B), the per-period p."""
+    if not (_finite(background) and background > 0) or not _finite(power):
+        return float('nan')
+    return math.exp(-max(0.0, power) / background)
+
+
+def ls_false_alarm_levels(alphas, ns, time_vars, fmaxs):
+    """Parity surface (emitParity lsFalseAlarmLevels): the level for each row."""
+    return {'level': [ls_false_alarm_level(a, n, v, f)
+                      for a, n, v, f in zip(alphas, ns, time_vars, fmaxs)]}
+
+
+def ls_red_noise_probe(t, y, freq):
+    """Parity surface (emitParity lsRedNoise): the persistence (scalars as one-element lists),
+    the expected background at `freq` and its 99% curve."""
+    ar1 = ls_ar1_persistence(t, y)
+    bg = ls_red_noise_expected(t, freq, ar1)
+    return {'n': [ar1['n']], 'avgdt': [ar1['avgdt']], 'rhoRaw': [ar1['rhoRaw']],
+            'rho': [ar1['rho']], 'tau': [ar1['tau']], 'background': bg,
+            'level': ls_red_noise_level(bg, 0.01)}
 
 
 def chi_squared_periodogram(t, y, opts):
@@ -1515,6 +1827,212 @@ def fft_peak_of(times, values, freq_step=None, period_min=None, period_max=None)
     if pk is None:
         return {'frequency': nan, 'period': nan, 'magnitude': nan, 'phase': nan}
     return {k: pk[k] for k in ('frequency', 'period', 'magnitude', 'phase')}
+
+
+# --- FFT significance (utils/fftSignificance.js, utils/redNoise.js) ---
+#
+# Fisher's g (Fisher 1929, Proc R Soc Lond A 125:54-59) on the record's own Fourier ordinates
+# k = 1 .. floor((N - 1) / 2) (no zero padding, Nyquist dropped for even N, as GeneCycle's
+# fisher.g.test), and the opt-in AR(1) red-noise background (Torrence and Compo 1998, Eq. 16
+# and 17). Every choice is documented in fftSignificance.js.
+
+FFT_SIGNIF_DEFAULT_ALPHA = 0.05
+_FISHER_LAMBDA_APPROX = 18  # fftSignificance.js LAMBDA_APPROX
+RED_NOISE_SHORT_SERIES_N = 30  # redNoise.js SHORT_SERIES_N
+
+
+def fisher_g_pvalue(g, m):
+    """P(G > g) for Fisher's g over m ordinates. Below lambda = m (1-g)^(m-1) = 18 the exact
+    alternating sum, here in 50-digit decimal arithmetic (an independent check on the JS
+    double-precision sum, which agrees to 1e-15 at small lambda and 3e-8 at 18); above it the
+    app's approximation 1 - (1 - (1 - g)^(m-1))^m, where p > 1 - 1e-8."""
+    import decimal
+    if not (isinstance(g, (int, float)) and math.isfinite(g)) or \
+            not float(m).is_integer() or m < 2:
+        return float('nan')
+    m = int(m)
+    if g <= 1 / m:
+        return 1.0
+    if g >= 1:
+        return 0.0
+    ln_lambda = math.log(m) + (m - 1) * math.log1p(-g)
+    if ln_lambda > math.log(_FISHER_LAMBDA_APPROX):
+        q = math.exp((m - 1) * math.log1p(-g))
+        return min(1.0, -math.expm1(m * math.log1p(-q)))
+    ctx = decimal.Context(prec=50)
+    gd = decimal.Decimal(g)
+    total = decimal.Decimal(0)
+    binom = decimal.Decimal(1)
+    tiny = decimal.Decimal('1e-30')
+    j = 1
+    while j <= m:
+        base = ctx.subtract(1, ctx.multiply(j, gd))
+        if base <= 0:
+            break
+        binom = ctx.divide(ctx.multiply(binom, m - j + 1), j)
+        term = ctx.multiply(binom, ctx.power(base, m - 1))
+        total = ctx.add(total, term) if j % 2 else ctx.subtract(total, term)
+        if j > 1 and term < tiny * abs(total) and term < prev:
+            break
+        prev = term
+        j += 1
+    return min(1.0, max(0.0, float(total)))
+
+
+def fisher_g_threshold(alpha, m):
+    """g_alpha with P(G > g_alpha) = alpha, by bisection on fisher_g_pvalue."""
+    if not (0 < alpha < 1) or not float(m).is_integer() or m < 2:
+        return float('nan')
+    lo, hi = 1.0 / m, 1.0
+    for _ in range(200):
+        if not (hi - lo > 1e-15 * hi):
+            break
+        mid = (lo + hi) / 2
+        if fisher_g_pvalue(mid, m) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def red_noise_lag1(values, detrend='mean'):
+    """redNoise.js lag1Autocorrelation: sum d_i d_(i-1) / sum d_i^2 over the detrended series
+    (mean removed, or a least-squares line on the index); NaN entries break pairs."""
+    y = np.array([float('nan') if v is None else float(v) for v in values])
+    fin = np.isfinite(y)
+    if fin.sum() < 3:
+        return float('nan')
+    idx = np.nonzero(fin)[0]
+    d = np.full(len(y), float('nan'))
+    if detrend == 'none':
+        d[idx] = y[idx]
+    else:
+        mx, my = idx.mean(), y[idx].mean()
+        slope = 0.0
+        if detrend == 'linear':
+            sxx = ((idx - mx) ** 2).sum()
+            slope = ((idx - mx) * (y[idx] - my)).sum() / sxx if sxx > 0 else 0.0
+        d[idx] = y[idx] - my - slope * (idx - mx)
+    den = float(np.nansum(d * d))
+    pairs = np.isfinite(d[1:]) & np.isfinite(d[:-1])
+    num = float((d[1:][pairs] * d[:-1][pairs]).sum())
+    return num / den if den > 0 else float('nan')
+
+
+def ar1_spectrum(alpha, fdt):
+    """Torrence and Compo (1998) Eq. 16 at f * dt = fdt."""
+    return (1 - alpha * alpha) / (1 + alpha * alpha - 2 * alpha * math.cos(2 * math.pi * fdt))
+
+
+def fft_significance(spec, alpha=FFT_SIGNIF_DEFAULT_ALPHA, background='white',
+                     period_min=None, period_max=None):
+    """Port of fftSignificance.js fftSignificance: Fisher's g over all the record's own Fourier
+    ordinates, and, for background 'red', the AR(1) background (lag-1 of the gridded,
+    mean-removed series; variance divisor N; per-frequency 2-dof chi-square). `line` is the
+    drawn threshold in magnitude units on spec['frequencies']."""
+    alpha = alpha if (isinstance(alpha, (int, float)) and 0 < alpha < 1) \
+        else FFT_SIGNIF_DEFAULT_ALPHA
+    background = 'red' if background == 'red' else 'white'
+    out = {'ok': False, 'reason': '', 'n': 0, 'm': 0, 'alpha': alpha,
+           'background': background, 'notes': [], 'fisher': None, 'red': None, 'line': []}
+    grid = (spec or {}).get('grid') or {}
+    y = grid.get('y') or []
+    dt = grid.get('dt')
+    if not y or not (dt and dt > 0):
+        out['reason'] = (spec or {}).get('reason') or 'no spectrum'
+        return out
+    n = len(y)
+    m = (n - 1) // 2
+    out['n'], out['m'] = n, m
+    if m < 2:
+        out['reason'] = 'too few samples for a significance test (need at least 5)'
+        return out
+    if spec.get('flat'):
+        out['reason'] = 'the series does not vary, so there is no peak to test'
+        return out
+    X = np.fft.fft(np.asarray(y, dtype=float))
+    amps = [2 * math.hypot(X[k].real, X[k].imag) / n for k in range(1, m + 1)]
+    sum_sq = sum(a * a for a in amps)
+    if not sum_sq > 0:
+        out['reason'] = 'the series does not vary, so there is no peak to test'
+        return out
+    k_max = max(range(m), key=lambda i: (amps[i], -i))
+    g = amps[k_max] ** 2 / sum_sq
+    g_thr = fisher_g_threshold(alpha, m)
+    threshold = math.sqrt(g_thr * sum_sq)
+    lo = period_min if period_min is not None else 0
+    hi = period_max if period_max is not None else math.inf
+
+    def in_range(i):
+        p = n * dt / (i + 1)
+        return lo <= p <= hi
+
+    fisher = {'g': g, 'p': fisher_g_pvalue(g, m), 'gThreshold': g_thr, 'threshold': threshold,
+              'k': k_max + 1, 'frequency': (k_max + 1) / (n * dt),
+              'period': n * dt / (k_max + 1), 'magnitude': amps[k_max],
+              'inRange': in_range(k_max)}
+    notes = []
+    nf = spec.get('nFilled') or 0
+    if nf > 0:
+        notes.append(f"{nf} missing sample{'s were' if nf > 1 else ' was'} filled by linear "
+                     'interpolation before the transform; the tests count them as data.')
+    freqs = spec.get('frequencies') or []
+    line = [threshold for _ in freqs]
+    red = None
+    if background == 'red':
+        lag1 = red_noise_lag1(y, 'mean')
+        fallback = not (lag1 > 0)
+        a1 = 0.0 if fallback else lag1
+        if fallback:
+            notes.append(
+                f'The lag-1 autocorrelation is {_js_to_fixed(lag1, 2)} (not positive), so the '
+                'red-noise background is white noise.' if math.isfinite(lag1) else
+                'The lag-1 autocorrelation could not be estimated, so the red-noise background '
+                'is white noise.')
+        if n < RED_NOISE_SHORT_SERIES_N:
+            notes.append(f'Only {n} samples: the lag-1 autocorrelation is imprecise (standard '
+                         f'error about {_js_to_fixed(1 / math.sqrt(n), 2)}).')
+        variance = sum(v * v for v in y) / n
+        factor = -math.log(alpha)
+        scale = 4 * variance / n
+        line = [math.sqrt(scale * ar1_spectrum(a1, f * dt) * factor) for f in freqs]
+        cands = [i for i in range(m) if in_range(i)]
+        kr = max(cands, key=lambda i: (amps[i], -i)) if cands else k_max
+        P = ar1_spectrum(a1, (kr + 1) / n)
+        pn = amps[kr] ** 2 / scale
+        conf = math.sqrt(scale * P * factor)
+        red = {'lag1': lag1, 'lag1Used': a1, 'fallback': fallback, 'variance': variance,
+               'k': kr + 1, 'frequency': (kr + 1) / (n * dt), 'period': n * dt / (kr + 1),
+               'magnitude': amps[kr], 'p': math.exp(-pn / P), 'confidence': conf,
+               'exceeds': amps[kr] > conf}
+    out.update({'ok': True, 'notes': notes, 'fisher': fisher, 'red': red, 'line': line})
+    return out
+
+
+def fft_significance_of(times, values, freq_step=None, alpha=FFT_SIGNIF_DEFAULT_ALPHA,
+                        background='white', period_min=None, period_max=None):
+    """Parity surface: fft_significance over compute_fft as scalars (NaN when not tested) and
+    the drawn line."""
+    s = fft_significance(compute_fft(times, values, freq_step), alpha, background,
+                         period_min, period_max)
+    nan = float('nan')
+    f, r = s['fisher'] or {}, s['red'] or {}
+    return {'ok': 1 if s['ok'] else 0, 'm': s['m'] if s['ok'] else nan,
+            'g': f.get('g', nan), 'p': f.get('p', nan), 'period': f.get('period', nan),
+            'threshold': f.get('threshold', nan), 'gThreshold': f.get('gThreshold', nan),
+            'lag1': r.get('lag1', nan), 'redP': r.get('p', nan),
+            'redPeriod': r.get('period', nan), 'redConfidence': r.get('confidence', nan),
+            'line': s['line']}
+
+
+def fisher_g_pvalues(gs, ms):
+    """Parity surface: fisher_g_pvalue element by element."""
+    return {'p': [fisher_g_pvalue(g, m) for g, m in zip(gs, ms)]}
+
+
+def fisher_g_thresholds(alphas, ms):
+    """Parity surface: fisher_g_threshold element by element."""
+    return {'g': [fisher_g_threshold(a, m) for a, m in zip(alphas, ms)]}
 
 
 def regrid_uniform_summary(times, values):
@@ -7314,11 +7832,56 @@ def tp_rectangularwave(args, cols, raw_data, _sv):
 
 # --- RhythmicityAnalysis ---
 
+def _rhythmicity_ls_red(args):
+    """RhythmicityAnalysis.svelte lsRedNoise: a Lomb-Scargle periodogram tested against red
+    (AR(1)) noise."""
+    return (args.get('analysis', 'periodogram') == 'periodogram' and
+            (args.get('pgMethod') or 'Lomb-Scargle') == 'Lomb-Scargle' and
+            args.get('pgBackground') == 'red')
+
+
+def rhythmicity_alpha_warning(args):
+    """RhythmicityAnalysis.svelte rhythmicityAlphaWarning: the node warning for a significance
+    level outside what the analysis accepts ('' when in range or not set). FFT: (0, 1), outside
+    it the tests use 0.05. Lomb-Scargle: (0, LS_ALPHA_MAX], outside it threshold_power (and
+    red_level) is blank."""
+    def shown(raw):
+        if isinstance(raw, bool):
+            return 'true' if raw else 'false'
+        if isinstance(raw, (int, float)):
+            return _js_number_to_string(float(raw))
+        return str(raw)
+    analysis = args.get('analysis', 'periodogram')
+    if analysis == 'fft':
+        raw = args.get('fftAlpha')
+        if raw is None:
+            return ''
+        a = _js_number(raw)
+        if a > 0 and a < 1:
+            return ''
+        return (f'Alpha {shown(raw)} is outside (0, 1), so the FFT significance tests '
+                '(fisher_p, red_p) use 0.05.')
+    if analysis == 'periodogram' and (args.get('pgMethod') or 'Lomb-Scargle') == 'Lomb-Scargle':
+        raw = args.get('pgAlpha')
+        if raw is None:
+            return ''
+        a = _js_number(raw)
+        if a > 0 and a <= LS_ALPHA_MAX:
+            return ''
+        blank = ('threshold_power and red_level are' if _rhythmicity_ls_red(args)
+                 else 'threshold_power is')
+        return (f'Alpha {shown(raw)} is outside (0, {_js_number_to_string(LS_ALPHA_MAX)}] '
+                f'for Lomb-Scargle, so {blank} blank.')
+    return ''
+
+
 def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
     x_in = args.get('xIN', -1)
     y_ins = _id_list(args.get('yIN'))
     if x_in == -1 or x_in not in cols or not y_ins:
         return False
+    # A significance level outside the analysis' range: the fallback is kept, and said.
+    node_warning('Rhythmicity Analysis', rhythmicity_alpha_warning(args))
     analysis = args.get('analysis', 'periodogram')
     x_col = cols[x_in]
     t = _t_for_col(x_col)
@@ -7349,11 +7912,19 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 # chiSquaredAlpha = pgAlpha ?? 0.05 (RhythmicityAnalysis.svelte:142).
                 'dt': args.get('pgBinSize', 0.25),
                 'alpha': args.get('pgAlpha', 0.05),
+                # Lomb-Scargle only: 'red' adds the AR(1) background (redNoise, ar1).
+                'background': 'red' if _rhythmicity_ls_red(args) else 'white',
             })
             xs, ys = pg['x'], pg['y']
             per_key = {'period': xs, 'power': ys}
             if pg.get('threshold') is not None:
                 per_key['threshold'] = list(pg['threshold'])
+            if _rhythmicity_ls_red(args):
+                per_key['red_background'] = list(pg.get('redNoise') or [])
+                per_key['red_level'] = ls_red_noise_level(
+                    per_key['red_background'], _js_number(args.get('pgAlpha', 0.05)))
+                # Why the background is white or missing (lsAr1Persistence's note).
+                node_warning('Rhythmicity Analysis', (pg.get('ar1') or {}).get('note') or '')
             # The app's notice under the series when the record is short (Chi-squared).
             if args.get('pgMethod') == 'Chi-squared':
                 node_warning('Rhythmicity Analysis', chi_squared_short_record_warning(
@@ -7393,6 +7964,19 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 st = {'peak_period': pg['x'][i_], 'peak_power': pg['y'][i_]}
                 if (args.get('pgMethod') or 'Lomb-Scargle') != 'Enright':
                     st['peak_pvalue'] = peak_familywise_p(pg, i_)
+                if _rhythmicity_ls_red(args):
+                    st['red_p'] = ls_red_noise_p_value(pg['y'][i_], (pg.get('redNoise') or [])[i_]
+                                                       if pg.get('redNoise') else float('nan'))
+            if (args.get('pgMethod') or 'Lomb-Scargle') == 'Lomb-Scargle':
+                # The white-noise threshold power over every period tested (the band of
+                # peak_pvalue), and the persistence of the red-noise background.
+                pos = [v for v in pg['x'] if v > 0]
+                st['threshold_power'] = ls_false_alarm_level(
+                    _js_number(args.get('pgAlpha', 0.05)), pg.get('nObs'), pg.get('timeVar'),
+                    1 / min(pos)) if pos else float('nan')
+                if _rhythmicity_ls_red(args) and pg.get('ar1'):
+                    st['red_tau'] = pg['ar1']['tau']
+                    st['red_lag1'] = pg['ar1']['rho']
             # The app's short-record note under the series (not beside a time column on y,
             # whose peak means nothing; not for a flat y, which has its own note in the app).
             if not kind['warnings']:
@@ -7414,6 +7998,16 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 st = {'peak_frequency': pk['frequency'],
                       'peak_period': pk['period'] if pk['frequency'] != 0 else float('nan'),
                       'peak_magnitude': pk['magnitude']}
+                # The significance of the largest peak (fftSignificance.js), over all
+                # frequencies; red_* only with the red-noise background.
+                fa = _js_number(args.get('fftAlpha', FFT_SIGNIF_DEFAULT_ALPHA))
+                sig = fft_significance(fft, fa, args.get('fftBackground') or 'white')
+                if sig['ok']:
+                    st.update({'fisher_period': sig['fisher']['period'],
+                               'fisher_g': sig['fisher']['g'], 'fisher_m': sig['m'],
+                               'fisher_p': sig['fisher']['p']})
+                    if sig['red']:
+                        st.update({'red_lag1': sig['red']['lag1'], 'red_p': sig['red']['p']})
         elif analysis == 'correlogram' and ac['lags']:
             lag, r_ = find_autocorrelation_peak(ac['lags'], ac['correlations'])
             if not math.isnan(lag):
@@ -7452,8 +8046,12 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
         _set_col(raw_data, cols, _out_id(args, f'rhythmicityy_{y_id}'), ys, type_='number')
     if any_valid:
         keys = {'periodogram': ['peak_period', 'peak_power'] +
-                (['peak_pvalue'] if (args.get('pgMethod') or 'Lomb-Scargle') != 'Enright' else []),
-                'fft': ['peak_period', 'peak_frequency', 'peak_magnitude'],
+                (['peak_pvalue'] if (args.get('pgMethod') or 'Lomb-Scargle') != 'Enright' else []) +
+                (['threshold_power'] if (args.get('pgMethod') or 'Lomb-Scargle') == 'Lomb-Scargle'
+                 else []) +
+                (['red_tau', 'red_lag1', 'red_p'] if _rhythmicity_ls_red(args) else []),
+                'fft': ['peak_period', 'peak_frequency', 'peak_magnitude', 'fisher_period',
+                        'fisher_g', 'fisher_m', 'fisher_p', 'red_lag1', 'red_p'],
                 'correlogram': ['peak_lag', 'peak_correlation']}.get(analysis, [])
         for k in keys:
             _set_col(raw_data, cols, _out_id(args, f'stat_{k}'),
@@ -16558,9 +17156,27 @@ def plot_fft(plot, columns_index, ax):
         label = series.get('label') or _display_name(y_col)
         resolved = _resolved_series_colours(plot, index)
         marks = _draw_series_marks(ax, xs, mags, series, index, label, resolved=resolved)
+        # The significance line (FFT.svelte, fftSignificance.js): flat at Fisher's g threshold
+        # (white noise) or the AR(1) confidence curve (red noise), drawn after the series with
+        # its own LineClass style (an automatic colour is the series' own). It counts as data
+        # for the magnitude range. A series saved without `thresholdline` does not draw it.
+        thr_json = fft_threshold_line(series)
+        thr = None
+        if thr_json['draw']:
+            sig = fft_significance(fft, _fft_signif_alpha(series),
+                                   series.get('background') or 'white')
+            if sig['ok']:
+                thr = {'y': [sig['line'][i] for i in keep],
+                       'label': fft_threshold_label(label, series)}
+                drawn += thr['y']
+                mags_all += list(sig['line'])
+                thr['marks'] = _draw_series_marks(
+                    ax, xs, thr['y'], {'line': thr_json, 'points': {'draw': False}}, index,
+                    thr['label'], resolved={'line': resolved.get('line')},
+                    gid_prefix=f'series-{index}-threshold')
         entry = {'index': index, 'series': series, 'label': label, 'x': xs, 'mag': mags,
                  'phase': phases, 'all_phases': list(fft['phases']), 'marks': marks,
-                 'phase_marks': None}
+                 'phase_marks': None, 'threshold': thr}
         if series.get('showPhase') and ax_phase is not None:
             # The phase line and points are LineClass / PointsClass of the same series: an
             # automatic colour is the series' own (the column's), as the magnitude's.
@@ -16630,6 +17246,12 @@ def plot_fft(plot, columns_index, ax):
                                      s.get('points') or {})
             if o:
                 out.append(o)
+            if e.get('threshold'):
+                ty = [v if (not log or (_ok_number(v) and v > 0)) else float('nan')
+                      for v in e['threshold']['y']]
+                o = line_series_obstacle(e['x'], ty, xs_, ys_, s.get('thresholdline') or {})
+                if o:
+                    out.append(o)
             if s.get('showPhase'):
                 o = line_series_obstacle(e['x'], e['phase'], xs_, ps_, s.get('phaseLine') or {},
                                          s.get('phasePoints') or {})
@@ -16648,6 +17270,19 @@ def plot_fft(plot, columns_index, ax):
         _legend_with_overlays(ax, ov['legend'], legend_json=legend_json, look=look,
                               layout=layout, entries=entries, on=ax_phase)
     ax._ancir_legend_layout = layout
+
+
+def _fft_signif_alpha(series):
+    """FFT.svelte FFTDataclass: the saved signifAlpha when in (0, 1), else 0.05."""
+    a = series.get('signifAlpha')
+    return a if (_finite(a) and 0 < a < 1) else FFT_SIGNIF_DEFAULT_ALPHA
+
+
+def fft_threshold_label(label, series):
+    """FFT.svelte getThresholdLegendItem: '<series> threshold (white noise, 5%)'."""
+    pct = _js_string(_js_to_precision_number(100 * _fft_signif_alpha(series), 3))
+    noise = 'red noise' if series.get('background') == 'red' else 'white noise'
+    return f'{label} threshold ({noise}, {pct}%)'
 
 
 def fft_phase_domain(series_out, series_list, phase_in=None):
@@ -16691,6 +17326,12 @@ def fft_legend_entries(series_out, series_list, columns_index):
             h = (e or {}).get('marks', {}) or {}
             if h.get('legend_handle') is not None:
                 entries.append((h['legend_handle'], label))
+        thr = (e or {}).get('threshold')
+        if thr:
+            labels.append(thr['label'])
+            h = thr.get('marks') or {}
+            if h.get('legend_handle') is not None:
+                entries.append((h['legend_handle'], thr['label']))
         if s.get('showPhase') and _marks_legend_drawn(s.get('phaseLine'), s.get('phasePoints')):
             labels.append(f'{label} phase')
             h = (e or {}).get('phase_marks') or {}
@@ -16733,6 +17374,92 @@ def periodogram_markers_fit(periods, lims, width_px, radius):
     return median >= 2 * (radius if math.isfinite(radius) else 0) + 1
 
 
+# strokeStyles.js THRESHOLD_LINE_STROKE / THRESHOLD_LINE_WIDTH / BACKGROUND_LINE_STROKE: the
+# default style of a spectrum's significance line (dashed, thin) and of the Periodogram's
+# red-noise background (dotted), for a style that was never stored.
+THRESHOLD_LINE_STROKE = '5, 5'
+THRESHOLD_LINE_WIDTH = 1.5
+BACKGROUND_LINE_STROKE = '2, 2'
+
+
+def _styled_line(saved, stroke, width):
+    """A stored LineClass style with `stroke` / `strokeWidth` defaulted as the plots'
+    constructors do (`saved?.stroke ?? stroke`), then the class defaults for the rest."""
+    saved = saved or {}
+    styled = {**saved,
+              'stroke': saved.get('stroke') if saved.get('stroke') is not None else stroke,
+              'strokeWidth': (saved.get('strokeWidth') if saved.get('strokeWidth') is not None
+                              else width)}
+    return {**styled, **_with_defaults(styled, _LINE_DEFAULTS)}
+
+
+def fft_threshold_line(series):
+    """The FFT series' significance-line style as FFTDataclass loads it: dashed and thin unless
+    stored otherwise; a series saved without `thresholdline` has it hidden."""
+    saved = series.get('thresholdline')
+    line = _styled_line(saved, THRESHOLD_LINE_STROKE, THRESHOLD_LINE_WIDTH)
+    return line if saved is not None else {**line, 'draw': False}
+
+
+def periodogram_threshold_line(series):
+    """The series' significance-line style as PeriodogramDataclass.fromJSON loads it: dashed
+    and thin unless stored otherwise; a Lomb-Scargle series saved before the line existed (a
+    stored `thresholdline`, no `lsAlpha`) starts with it hidden, so its figure is the one it
+    was saved with."""
+    line = _styled_line(series.get('thresholdline'), THRESHOLD_LINE_STROKE, THRESHOLD_LINE_WIDTH)
+    if (series.get('thresholdline') and 'lsAlpha' not in series and
+            (series.get('method') or 'Lomb-Scargle') == 'Lomb-Scargle'):
+        line = {**line, 'draw': False}
+    return line
+
+
+def periodogram_background_line(series):
+    """The red-noise background's style (`backgroundline`): dotted '2, 2' at 1.5 px unless
+    saved otherwise, as PeriodogramDataclass builds it."""
+    return _styled_line(series.get('backgroundline'), BACKGROUND_LINE_STROKE,
+                        THRESHOLD_LINE_WIDTH)
+
+
+def periodogram_significance_label(kind, ls_alpha):
+    """Periodogram.svelte periodogramSignificanceLabel: what the line tests."""
+    if kind == 'white':
+        return 'white-noise threshold'
+    if kind == 'red':
+        return f'red noise {100 * (1 - ls_alpha):.4g}% (per period)'
+    return 'threshold'
+
+
+def periodogram_significance(series, result, lims):
+    """Periodogram.svelte periodogramSignificance: the series' significance curve (and the
+    red-noise background) over result['x'], or None. The white-noise line is for the band the
+    reported peak is searched over: the displayed range when it holds a peak, else every
+    period."""
+    x = result.get('x') or []
+    if not x:
+        return None
+    method = series.get('method') or 'Lomb-Scargle'
+    alpha = series.get('lsAlpha', 0.05)
+    alpha = 0.05 if alpha is None else _js_number(alpha)
+    if method == 'Chi-squared':
+        return {'kind': 'chisq', 'curve': list(result.get('threshold') or []),
+                'background': None, 'alpha': alpha}
+    if method != 'Lomb-Scargle':
+        return None
+    if series.get('background') == 'red':
+        bg = result.get('redNoise')
+        if not bg:
+            return {'kind': 'red', 'curve': None, 'background': None, 'alpha': alpha}
+        return {'kind': 'red', 'curve': ls_red_noise_level(bg, alpha), 'background': list(bg),
+                'alpha': alpha}
+    shown = [i for i, v in enumerate(x) if lims[0] <= v <= lims[1]]
+    band = shown if periodogram_peak_index(result, shown) >= 0 else range(len(x))
+    pos = [x[i] for i in band if x[i] > 0]
+    level = (ls_false_alarm_level(alpha, result.get('nObs'), result.get('timeVar'), 1 / min(pos))
+             if pos else float('nan'))
+    return {'kind': 'white', 'curve': [level] * len(x) if _finite(level) else None,
+            'background': None, 'alpha': alpha}
+
+
 def plot_periodogram(plot, columns_index, ax):
     p = plot.get('plot', {})
     look = plot_look(plot)
@@ -16759,13 +17486,10 @@ def plot_periodogram(plot, columns_index, ax):
             node_warning(who, text)
         label = series.get('label') or _display_name(y_col)
         method = series.get('method') or 'Lomb-Scargle'
-        threshold_line = series.get('thresholdline') or {}
-        show_threshold = method == 'Chi-squared' and \
-            _with_defaults(threshold_line, _LINE_DEFAULTS)['draw']
+        threshold_line = periodogram_threshold_line(series)
+        background_line = periodogram_background_line(series)
         if _marks_legend_drawn(series.get('line'), series.get('points')):
             labels.append(label)
-        if show_threshold:
-            labels.append(f'{label} threshold')
         t = (x_col.hours_since_start if x_col.type == 'time'
              else x_col.get_data())
         params = _periodogram_series_params(p, series, t)
@@ -16805,8 +17529,17 @@ def plot_periodogram(plot, columns_index, ax):
             elif len(set(y)) > 1:
                 node_warning(who, short_record_warning(
                     length, lims[1], hours=x_col.type == 'time', no_peak=True))
-        threshold = result.get('threshold') if show_threshold else None
-        drawn += list(result['y']) + list(threshold or [])
+        # The significance line and the red-noise background (periodogramSignificance), each
+        # only when its style's Show is on, listed in the legend in the app's order.
+        sig = periodogram_significance(series, result, p.get('periodlimsIN') or [1, 30])
+        threshold = (sig['curve'] if sig and sig['curve'] and threshold_line['draw'] else None)
+        background = (sig['background'] if sig and sig['background'] and background_line['draw']
+                      else None)
+        if threshold is not None:
+            labels.append(f"{label} {periodogram_significance_label(sig['kind'], sig['alpha'])}")
+        if background is not None:
+            labels.append(f'{label} AR(1) background')
+        drawn += list(result['y']) + list(threshold or []) + list(background or [])
         resolved = _resolved_series_colours(plot, index)
         pts = _with_defaults(series.get('points'), _POINTS_DEFAULTS)
         if pts['draw'] and not periodogram_markers_fit(
@@ -16819,14 +17552,24 @@ def plot_periodogram(plot, columns_index, ax):
         _draw_series_marks(ax, result['x'], result['y'], series, index, label,
                            resolved=resolved)
         if threshold is not None:
-            # The Sidak line is per fold (its df follows the occupied columns), so it is a
-            # curve over period, not one horizontal value; drawn as the series' threshold
-            # line (`thresholdline`, the series' colour unless chosen), only for Chi-squared.
+            # The significance line, drawn with the series' threshold line style
+            # (`thresholdline`, the series' colour unless chosen): Chi-squared's Sidak line per
+            # fold, Lomb-Scargle's flat white-noise line or its red-noise curve.
             _draw_series_marks(ax, result['x'], threshold,
                                {'line': threshold_line, 'points': {'draw': False}}, index,
-                               f'{label} threshold', resolved={'line': resolved.get('line')},
+                               f"{label} {periodogram_significance_label(sig['kind'], sig['alpha'])}",
+                               resolved={'line': resolved.get('line')},
                                gid_prefix=f'series-{index}-threshold')
-        series_out.append((series, result, threshold))
+        if background is not None:
+            # The AR(1) background (`backgroundline`, dotted by default). Drawn after the
+            # significance line so the legend lists it second, as the app's does; the two never
+            # cross (the line is the background times -ln alpha).
+            _draw_series_marks(ax, result['x'], background,
+                               {'line': background_line, 'points': {'draw': False}}, index,
+                               f'{label} AR(1) background',
+                               resolved={'line': resolved.get('line')},
+                               gid_prefix=f'series-{index}-background')
+        series_out.append((series, result, threshold, background))
     # Overlays widen the power axis only: the period range is an analysis parameter. The app's
     # `logScale` is the power axis (display only, as FFT's): a mark at or below 0 is skipped.
     log = bool(p.get('logScale', False))
@@ -16871,15 +17614,19 @@ def plot_periodogram(plot, columns_index, ax):
         xs = _px_scale(xd[0], xd[1], w)
         ys = _px_scale(yd[0], yd[1], h, log=log, flip=True)
         out = []
-        for series, result, threshold in series_out:
+        for series, result, threshold, background in series_out:
             o = line_series_obstacle(result['x'], result['y'], xs, ys, series.get('line') or {},
                                      series.get('points') or {})
             if o:
                 out.append(o)
-            if (series.get('method') or 'Lomb-Scargle') == 'Chi-squared' and \
-                    result.get('threshold') is not None:
-                o = line_series_obstacle(result['x'], result['threshold'], xs, ys,
-                                         series.get('thresholdline') or {})
+            if threshold is not None:
+                o = line_series_obstacle(result['x'], threshold, xs, ys,
+                                         periodogram_threshold_line(series))
+                if o:
+                    out.append(o)
+            if background is not None:
+                o = line_series_obstacle(result['x'], background, xs, ys,
+                                         periodogram_background_line(series))
                 if o:
                     out.append(o)
         return out
@@ -19793,6 +20540,9 @@ def _periodogram_series_params(plot_inner, series, x_hours=None):
         'stepSize': float(plot_inner.get('periodSteps') or 0.25),
         'dt': periodogram_series_bin_size(series, x_hours),
         'alpha': float(series.get('chiSquaredAlpha') or 0.05),
+        # Lomb-Scargle's red-noise background (PeriodogramDataclass.background).
+        'background': 'red' if (method == 'Lomb-Scargle' and
+                                series.get('background') == 'red') else 'white',
     }
 
 
@@ -19806,23 +20556,23 @@ def periodogram_download_data(plot, columns_index):
     last 'Method' column when the series mix methods (the values header is then
     'Statistic (mixed methods)').
     Threshold and P-value are per fold, as in the app (the p-value is the
-    chi-square upper tail, computed directly). Each series is computed with its
+    chi-square upper tail, computed directly). A Lomb-Scargle series' drawn
+    significance line also fills Threshold (the column then appears without
+    P-value when no series is Chi-squared), and a drawn red-noise background
+    adds 'AR(1) background'. Each series is computed with its
     own method and bin size (_periodogram_series_params).
     """
     p = plot.get('plot', {})
     series_list = p.get('data', [])
     methods = [s.get('method') or 'Lomb-Scargle' for s in series_list]
     mixed = len(set(methods)) > 1
-    has_threshold = 'Chi-squared' in methods
-    headers = ['DataSeries', 'Period (hours)', periodogram_y_label(methods)]
-    if has_threshold:
-        headers += ['Threshold', 'P-value']
-    if mixed:
-        headers.append('Method')
-    rows = []
-    for d, series in enumerate(series_list):
+    has_chi = 'Chi-squared' in methods
+    lims = p.get('periodlimsIN') or [1, 30]
+    computed = []
+    for series in series_list:
         t, y = _series_time_and_y(series, columns_index)
         if t is None:
+            computed.append(None)
             continue
         # The bin size of a series that follows its x reads the WHOLE x, as the app's does
         # (Periodogram.svelte passes datum.x.hoursSinceStart), not the y-paired subset.
@@ -19830,13 +20580,49 @@ def periodogram_download_data(plot, columns_index):
         x_all = x_col.hours_since_start if x_col.type == 'time' else x_col.get_data()
         result = run_periodogram_calculation({
             't': t, 'y': y, **_periodogram_series_params(p, series, x_all)})
-        thr = result.get('threshold') or []
-        pv = result.get('pvalue') or []
+        method = series.get('method') or 'Lomb-Scargle'
+        # The significance line: Chi-squared's per-fold threshold always; a Lomb-Scargle
+        # series' white-noise line or red-noise level, and its AR(1) background, only when
+        # drawn (significanceCurve / backgroundCurve).
+        sig = periodogram_significance(series, result, lims)
+        line = None
+        background = None
+        if method == 'Chi-squared':
+            line = list(result.get('threshold') or [])
+        elif method == 'Lomb-Scargle' and sig:
+            if sig['curve'] and periodogram_threshold_line(series)['draw']:
+                line = sig['curve']
+            if sig['background'] and periodogram_background_line(series)['draw']:
+                background = sig['background']
+        computed.append((result, line, background))
+    has_threshold = has_chi or any(c and c[1] for c in computed)
+    has_background = any(c and c[2] for c in computed)
+    headers = ['DataSeries', 'Period (hours)', periodogram_y_label(methods)]
+    if has_threshold:
+        headers.append('Threshold')
+    if has_chi:
+        headers.append('P-value')
+    if has_background:
+        headers.append('AR(1) background')
+    if mixed:
+        headers.append('Method')
+    rows = []
+    for d, c in enumerate(computed):
+        if c is None:
+            continue
+        result, line, background = c
+        line = line or []
+        background = background or []
+        pv = (result.get('pvalue') or []) if methods[d] == 'Chi-squared' else []
         for i, per in enumerate(result['x']):
             row = [d, per, result['y'][i]]
             if has_threshold:
-                # Per-fold threshold and the per-fold chi-square UPPER-tail p (SPEC-14).
-                row += [thr[i] if i < len(thr) else '', pv[i] if i < len(pv) else '']
+                row.append(line[i] if i < len(line) else '')
+            if has_chi:
+                # The per-fold chi-square UPPER-tail p (SPEC-14).
+                row.append(pv[i] if i < len(pv) else '')
+            if has_background:
+                row.append(background[i] if i < len(background) else '')
             if mixed:
                 row.append(methods[d])
             rows.append(row)
@@ -19848,9 +20634,17 @@ def fft_download_data(plot, columns_index):
     p = plot.get('plot', {})
     series_list = p.get('data', [])
     has_phase = any(s.get('showPhase') for s in series_list)
+
+    def draws_threshold(s):
+        tj = s.get('thresholdline')
+        return tj is not None and bool(_with_defaults(tj, _LINE_DEFAULTS)['draw'])
+    # The significance line's values when a series draws it (blank for one that does not).
+    has_threshold = any(draws_threshold(s) for s in series_list)
     headers = ['DataSeries', 'Frequency (cycles/hr)', 'Period (hours)', 'Magnitude']
     if has_phase:
         headers.append('Phase (radians)')
+    if has_threshold:
+        headers.append('Threshold')
     rows = []
     for d, series in enumerate(series_list):
         t, y = _series_time_and_y(series, columns_index)
@@ -19858,11 +20652,18 @@ def fft_download_data(plot, columns_index):
             continue
         fft = compute_fft(t, y, series.get('freqStep'))
         freqs = fft['frequencies']
+        line = None
+        if draws_threshold(series):
+            sig = fft_significance(fft, _fft_signif_alpha(series),
+                                   series.get('background') or 'white')
+            line = sig['line'] if sig['ok'] else None
         for i, freq in enumerate(freqs):
             row = [d, freq, (1.0 / freq if freq else ''), fft['magnitudes'][i]]
             if has_phase:
                 phases = fft.get('phases') or []
                 row.append(phases[i] if i < len(phases) else '')
+            if has_threshold:
+                row.append(line[i] if line is not None and i < len(line) else '')
             rows.append(row)
     return headers, rows
 

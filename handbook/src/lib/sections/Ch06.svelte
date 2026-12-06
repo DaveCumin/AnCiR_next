@@ -33,6 +33,9 @@
 		['Enright', '0.05', '0.15', '0.26', '0.45', '0.53', '0.81', '0.94', '1.00']
 	];
 	const _tex1 = String.raw`Q_P = \frac{N}{k} \cdot \frac{\displaystyle\sum_j (\bar{x}_j - \bar{x})^2}{s^2}`;
+	// Significance lines for Lomb-Scargle (src/lib/utils/lombScargleSignificance.js).
+	const _texBaluev = String.raw`\mathrm{FAP}(P) = 1 - \bigl(1 - (1 - z)^{(N-3)/2}\bigr)\, e^{-\tau(z)}, \qquad z = \frac{2P}{N - 1}`;
+	const _texRed = String.raw`G(f) = \frac{1 - \rho^2}{1 + \rho^2 - 2\rho \cos(2\pi f\,\overline{\Delta t})}, \qquad \text{level}(f) = B(f)\,(-\ln \alpha), \qquad p = e^{-P/B(f)}`;
 </script>
 
 <ChapterSection id="ch6" num="Chapter 6" title="Periodograms">
@@ -283,6 +286,69 @@
 		sampling pattern when it is structured (e.g. daytime-only clinical sampling).
 	</p>
 
+	<h4 class="sub-head" id="ch6-significance-lines">
+		Significance lines: white noise and red noise
+	</h4>
+	<p>
+		A significance line answers one question: how high could this peak be if there were no rhythm?
+		The answer depends on what &ldquo;no rhythm&rdquo; is taken to mean, and AnCiR offers two
+		meanings for Lomb-Scargle, chosen under <strong>Background</strong>.
+	</p>
+	<p>
+		<strong>White noise</strong> (the default) means independent samples. The line is drawn at the
+		power whose Baluev false-alarm probability<sup class="cite"><a href="#ref-42">[42]</a></sup>
+		over the period range equals <strong>Alpha</strong> (0.05 unless you change it): the chance that
+		white noise alone puts a peak this high <em>anywhere</em> in the range. It is the inverse of the peak&rsquo;s
+		family-wise p, found by bisection on the same formula, so a peak is above the line exactly when its
+		p is below alpha. With N samples, z the power as a share of the variance and &tau;(z) Baluev&rsquo;s
+		term for the number of independent peaks the range can hold (it grows with the highest frequency searched
+		and the spread of the sample times):
+	</p>
+	<Formula tex={_texBaluev} />
+	<p>
+		The levels match astropy&rsquo;s <code>false_alarm_level(method="baluev")</code> to nine
+		significant figures. The catch is the assumption. Activity, temperature and most physiological
+		records are <strong>autocorrelated</strong>: a busy minute is followed by another, so slow
+		wandering alone piles power into long periods. Against that kind of noise the white-noise line
+		is optimistic, and it will call peaks significant that are not.
+	</p>
+	<p>
+		<strong>Red noise (AR(1))</strong> means first-order autoregressive noise, in which each value
+		remembers the last with a persistence time &tau;. AnCiR follows REDFIT<sup class="cite"
+			><a href="#ref-73">[73]</a></sup
+		>, which was built for unevenly spaced series. &tau; is estimated from the record itself by
+		Mudelsee&rsquo;s least-squares method for uneven spacing<sup class="cite"
+			><a href="#ref-74">[74]</a></sup
+		>, after removing a straight-line trend, with REDFIT&rsquo;s bias correction, following the dplR
+		translation of REDFIT step by step<sup class="cite"><a href="#ref-75">[75]</a></sup>. For evenly
+		spaced data the expected AR(1) spectrum is the textbook G(f) below (lag-one correlation &rho; at
+		the mean spacing; the same shape as Torrence and Compo&rsquo;s<sup class="cite"
+			><a href="#ref-43">[43]</a></sup
+		>). For uneven or gappy data the Lomb-Scargle spectrum of AR(1) noise departs from G(f), which
+		REDFIT corrects by simulating about a thousand AR(1) series. AnCiR computes that average, B(f),
+		exactly instead, at the record&rsquo;s own sample times, at about the cost of one periodogram.
+		The dotted curve on the plot is B(f); the dashed curve is its 1 &minus; alpha level, using the
+		chi-squared distribution with 2 degrees of freedom (one untapered periodogram of the whole
+		record, as REDFIT with a single segment):
+	</p>
+	<Formula tex={_texRed} />
+	<p>
+		REDFIT can also average overlapping segments to narrow the curve; AnCiR does not, because the
+		curve must be read against the spectrum on the screen, which is computed from the whole record.
+		A peak above the solid curve stands out from autocorrelated noise <strong
+			>at that one period</strong
+		>. This is a per-period test, not corrected for the many periods tested: pure red noise crosses
+		the curve at about alpha of its periods, so a single tall peak among many is weaker evidence
+		than its p suggests. The persistence is estimated from the record with its rhythm in it, so a
+		strong rhythm raises &tau; and the curve with it (a conservative bias). When the record shows no
+		positive persistence the background falls back to white noise, and with fewer than 10 points
+		there is no red-noise curve; the panel says which.
+	</p>
+	<p>
+		For a test that keeps the record&rsquo;s own autocorrelation without assuming AR(1), use the
+		<strong>Surrogate Test</strong> node (see <em>Surrogate Testing</em> below).
+	</p>
+
 	<h3 class="section-head">Enright Periodogram</h3>
 	<p>
 		The <a class="gloss" href="#gloss-enright-periodogram">Enright periodogram</a><sup class="cite"
@@ -473,10 +539,16 @@
 				(one sample per bin); type a value to set your own. A bin narrower than the sampling
 				interval leaves bins empty, which both methods treat as missing. For Chi-squared, also set
 				the significance level <strong>Alpha</strong> (default 0.05); a significance threshold line
-				is then drawn across the plot. The Lomb-Scargle and Enright methods do not draw a
-				significance line; Lomb-Scargle still reports its peak's family-wise p (Baluev's false-alarm
-				probability<sup class="cite"><a href="#ref-42">[42]</a></sup>), and for Enright judge the
-				peak against a permutation threshold if you need a formal test.
+				is then drawn across the plot. For <strong>Lomb-Scargle</strong>, set
+				<strong>Alpha</strong> (at most 0.5) and the <strong>Background</strong>: White noise draws
+				the flat line where Baluev's false-alarm probability<sup class="cite"
+					><a href="#ref-42">[42]</a></sup
+				>
+				equals alpha, Red noise (AR(1)) the dotted AR(1) background and its dashed 1 &minus; alpha curve
+				(<a href="#ch6-significance-lines">Significance lines</a>). A periodogram saved before the
+				line existed keeps it hidden until you tick
+				<strong>Show</strong> under White-noise line. Enright draws no significance line; judge its peak
+				against a permutation threshold if you need a formal test.
 			</li>
 			<li>
 				The dominant <strong>Peak period</strong> and its <strong>Peak power</strong>
@@ -485,7 +557,8 @@
 				<em>not significant</em> when the peak does not cross the line. For Lomb-Scargle the
 				family-wise p is Baluev's false-alarm probability<sup class="cite"
 					><a href="#ref-42">[42]</a></sup
-				>, marked <em>not significant</em> at 0.05 or above.
+				>, marked <em>not significant</em> at alpha or above; with the red-noise background the node
+				adds the peak's <strong>Red-noise p (this period only)</strong>.
 			</li>
 			<li>
 				The y axis is titled after the statistic each method computes: <strong

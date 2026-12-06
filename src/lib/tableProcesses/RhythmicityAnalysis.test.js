@@ -128,11 +128,13 @@ describe('getOutputKeys', () => {
 
 describe('getStatKeys', () => {
 	it('returns peak stats for periodogram', () => {
-		// Lomb-Scargle (the default) has Baluev's family-wise peak p; Enright has none.
+		// Lomb-Scargle (the default) has Baluev's family-wise peak p and its threshold power;
+		// Enright has none.
 		expect(getStatKeys({ analysis: 'periodogram' })).toEqual([
 			'peak_period',
 			'peak_power',
-			'peak_pvalue'
+			'peak_pvalue',
+			'threshold_power'
 		]);
 		expect(getStatKeys({ analysis: 'periodogram', pgMethod: 'Enright' })).toEqual([
 			'peak_period',
@@ -152,7 +154,13 @@ describe('getStatKeys', () => {
 		expect(getStatKeys({ analysis: 'fft' })).toEqual([
 			'peak_period',
 			'peak_frequency',
-			'peak_magnitude'
+			'peak_magnitude',
+			'fisher_period',
+			'fisher_g',
+			'fisher_m',
+			'fisher_p',
+			'red_lag1',
+			'red_p'
 		]);
 	});
 
@@ -296,7 +304,12 @@ describe('rhythmicityanalysis', () => {
 		expect(result.y_results[2]).toBeDefined();
 		expect(result.y_results[3]).toBeDefined();
 		expect(result.outputKeys).toEqual(['period', 'power']);
-		expect(result.statKeys).toEqual(['peak_period', 'peak_power', 'peak_pvalue']);
+		expect(result.statKeys).toEqual([
+			'peak_period',
+			'peak_power',
+			'peak_pvalue',
+			'threshold_power'
+		]);
 	});
 
 	it('skips rows where x or y is NaN', async () => {

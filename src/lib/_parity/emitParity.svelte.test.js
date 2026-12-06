@@ -32,6 +32,7 @@ import { loadPlots } from '$test/plotRegistry.js';
 import { loadTableProcesses } from '$test/tableProcessRegistry.js';
 import { setWorkerFactory } from '$lib/workers/workerPool.js';
 import { computeFFT, fftPeak, regridUniform } from '$lib/utils/fft.js';
+import { fftSignificance, fisherGPValue, fisherGThreshold } from '$lib/utils/fftSignificance.js';
 import { computeAutocorrelation } from '$lib/utils/correlogram.js';
 import { gaussianKDE } from '$lib/utils/kde.js';
 import { meanSemByGroup } from '$lib/utils/meanSem.js';
@@ -95,6 +96,13 @@ import { columnToPhaseHours } from '$lib/utils/circularPlot.js';
 import { encodingValues } from '$lib/components/plotbits/encodings.js';
 import { colourBarTitle } from '$lib/components/plotbits/encodingHost.js';
 import { rowLabelText } from '$lib/plots/Actogram/rowLabels.js';
+import {
+	baluevFalseAlarmLevel,
+	lsAr1Persistence,
+	lsRedNoiseExpected,
+	lsRedNoiseLevel
+} from '$lib/utils/lombScargleSignificance.js';
+import { LS_DEGENERATE_BASIS } from '$lib/utils/periodogram.js';
 
 const PARITY_DIR = join(process.cwd(), 'tools', 'parity');
 
@@ -190,6 +198,28 @@ const PURE_UTIL_FNS = {
 		const an = oneWayAnova(groups);
 		return an.valid ? tukeyKramerPostHoc(groups, an.msWithin, an.dfWithin, alpha) : [];
 	},
+	// Lomb-Scargle significance (lombScargleSignificance.js): Baluev's white-noise level for
+	// each (alpha, n, var(t), fmax) row.
+	lsFalseAlarmLevels: (alphas, ns, timeVars, fmaxs) => ({
+		level: alphas.map((a, i) => baluevFalseAlarmLevel(a, ns[i], timeVars[i], fmaxs[i]))
+	}),
+	// The AR(1) persistence of (t, y) (scalars as one-element arrays) and the expected
+	// red-noise background at `freq`.
+	lsRedNoise: (t, y, freq) => {
+		const ar1 = lsAr1Persistence(t, y);
+		return {
+			n: [ar1.n],
+			avgdt: [ar1.avgdt],
+			rhoRaw: [ar1.rhoRaw],
+			rho: [ar1.rho],
+			tau: [ar1.tau],
+			background: lsRedNoiseExpected(t, freq, ar1, { degenerateBasis: LS_DEGENERATE_BASIS }),
+			level: lsRedNoiseLevel(
+				lsRedNoiseExpected(t, freq, ar1, { degenerateBasis: LS_DEGENERATE_BASIS }),
+				0.01
+			)
+		};
+	},
 	// The first n draws of createSeededRNG(seed) (@stdlib minstd-shuffle). The input array is
 	// unused: the harness always passes at least one.
 	seededSequence: (_unused, n, seed) => {
@@ -225,6 +255,35 @@ const PURE_UTIL_FNS = {
 			? { frequency: pk.frequency, period: pk.period, magnitude: pk.magnitude, phase: pk.phase }
 			: { frequency: NaN, period: NaN, magnitude: NaN, phase: NaN };
 	},
+	// FFT significance (fftSignificance.js) over computeFFT, flattened to scalars (NaN when not
+	// tested) plus the drawn line. jsArgs = [freqStep, alpha, background, periodMin, periodMax].
+	fftSignificanceOf: (t, y, freqStep, alpha, background, periodMin, periodMax) => {
+		const s = fftSignificance(computeFFT(t, y, freqStep ?? null), {
+			alpha: alpha ?? undefined,
+			background: background ?? undefined,
+			periodMin: periodMin ?? undefined,
+			periodMax: periodMax ?? undefined
+		});
+		const f = s.fisher ?? {};
+		const r = s.red ?? {};
+		return {
+			ok: s.ok ? 1 : 0,
+			m: s.ok ? s.m : NaN,
+			g: f.g ?? NaN,
+			p: f.p ?? NaN,
+			period: f.period ?? NaN,
+			threshold: f.threshold ?? NaN,
+			gThreshold: f.gThreshold ?? NaN,
+			lag1: r.lag1 ?? NaN,
+			redP: r.p ?? NaN,
+			redPeriod: r.period ?? NaN,
+			redConfidence: r.confidence ?? NaN,
+			line: s.line
+		};
+	},
+	// Fisher's g p-value and critical value, element by element.
+	fisherGPValues: (gs, ms) => ({ p: gs.map((g, i) => fisherGPValue(g, ms[i])) }),
+	fisherGThresholds: (alphas, ms) => ({ g: alphas.map((a, i) => fisherGThreshold(a, ms[i])) }),
 	// The FFT grid (regridUniform): ok flag, step, filled count, longest run and the gridded y.
 	regridUniform: (t, y) => {
 		const g = regridUniform(t, y);

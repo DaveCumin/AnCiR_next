@@ -180,6 +180,13 @@ const CONCEPT = {
 	peak_pvalue: /peak_pvalue/,
 	peak_frequency: /peak_frequency|cycles per hour/,
 	peak_magnitude: /peak_magnitude|magnitude/,
+	// FFT significance (Fisher's g; AR(1) red noise), on the plot and Rhythmicity Analysis.
+	fisher_period: /fisher_period/,
+	fisher_g: /fisher_g/,
+	fisher_m: /fisher_m/,
+	fisher_p: /fisher_p/,
+	red_lag1: /red_lag1/,
+	red_p: /red_p/,
 	peak_lag: /peak_lag/,
 	peak_correlation: /peak_correlation/,
 	qq_r: /probability-plot correlation/,

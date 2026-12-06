@@ -2,9 +2,10 @@
 // The periodogram's shared series legend: what it contributes, what it must NOT
 // contribute, and what actually reaches the SVG.
 //
-// Two things here are specific to this plot. First, the significance threshold is
-// drawn only for the Chi-squared method, so it earns its OWN legend entry and that
-// entry has to vanish the moment the method changes. Second, the legend defaults
+// Two things here are specific to this plot. First, the significance line depends on the
+// method (Chi-squared's threshold, Lomb-Scargle's white-noise line or red-noise curve, none
+// for Enright), so it earns its OWN legend entry, named for what it tests, that has to
+// change or vanish the moment the method does. Second, the legend defaults
 // OFF: every saved session already contains periodograms, and a legend switching
 // itself on at load would silently change a finished figure.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -108,14 +109,33 @@ describe('Periodogram markers on a dense trial grid', () => {
 	});
 });
 
+/** A computed spectrum on the series (no component is mounted here to compute one). */
+function withSpectrum(datum) {
+	datum.periodData = {
+		x: [2, 3, 4],
+		y: [1, 5, 2],
+		threshold: [6, 7, 8],
+		pvalue: [0.5, 0.1, 0.4],
+		df: [1, 2, 3],
+		nObs: 100,
+		timeVar: 800
+	};
+	return datum;
+}
+
 describe('Periodogram threshold legend entry', () => {
-	it('appears only for the Chi-squared method, and carries the threshold line colour', () => {
+	it('names what the line tests for each method, and carries the threshold line colour', () => {
 		const plot = makePeriodogram();
-		const datum = plot.plot.data[0];
+		const datum = withSpectrum(plot.plot.data[0]);
 		datum.thresholdline.colour = '#123456';
 
-		// Lomb-Scargle (the default) draws no threshold, so it contributes nothing.
+		// Lomb-Scargle (the default) draws the white-noise line (Baluev 2008) on a new series.
 		expect(datum.method).toBe('Lomb-Scargle');
+		expect(datum.getThresholdLegendItem().label).toBe('a white-noise threshold');
+		expect(labels(plot)).toEqual(['a', 'a white-noise threshold', 'b']);
+
+		// Enright has no significance line.
+		datum.method = 'Enright';
 		expect(datum.getThresholdLegendItem()).toBeNull();
 		expect(labels(plot)).toEqual(['a', 'b']);
 
@@ -128,25 +148,44 @@ describe('Periodogram threshold legend entry', () => {
 		expect(entry.elements[0].color).toBe('#123456');
 		expect(entry.elements[0].strokeWidth).toBe(datum.thresholdline.strokeWidth);
 		expect(entry.elements[0].stroke).toBe(datum.thresholdline.stroke);
+		// A new series' line is dashed and thin (strokeStyles.js), and its swatch shows it.
+		expect(entry.elements[0]).toMatchObject({ strokeWidth: 1.5, stroke: '5, 5' });
 		// The plot orders series entry then its threshold entry.
 		expect(labels(plot)).toEqual(['a', 'a threshold', 'b']);
 
+		// Red noise: the dashed 1 - alpha curve and the dotted AR(1) background, each its own entry.
 		datum.method = 'Lomb-Scargle';
-		expect(labels(plot)).toEqual(['a', 'b']);
+		datum.background = 'red';
+		datum.periodData = { ...datum.periodData, redNoise: [1, 0.8, 0.6] };
+		expect(labels(plot)).toEqual(['a', 'a red noise 95% (per period)', 'a AR(1) background', 'b']);
+		const bg = datum.getBackgroundLegendItem();
+		// The background is dotted, so it stays apart from the dashed 1 - alpha curve.
+		expect(bg.elements[0]).toMatchObject({ strokeWidth: 1.5, stroke: '2, 2' });
+		datum.lsAlpha = 0.01;
+		expect(datum.getThresholdLegendItem().label).toBe('a red noise 99% (per period)');
 	});
 
 	it('never appears when the threshold line itself is hidden', () => {
 		const plot = makePeriodogram();
-		const datum = plot.plot.data[0];
+		const datum = withSpectrum(plot.plot.data[0]);
 		datum.method = 'Chi-squared';
 		datum.thresholdline.draw = false;
 		expect(datum.getThresholdLegendItem()).toBeNull();
 		expect(labels(plot)).toEqual(['a', 'b']);
+		datum.method = 'Lomb-Scargle';
+		expect(labels(plot)).toEqual(['a', 'b']);
+	});
+
+	it('never appears for a series with no spectrum', () => {
+		const plot = makePeriodogram();
+		const datum = plot.plot.data[0];
+		datum.method = 'Chi-squared';
+		expect(datum.getThresholdLegendItem()).toBeNull();
 	});
 
 	it('a Chi-squared series whose own line and points are hidden still contributes its threshold', () => {
 		const plot = makePeriodogram();
-		const datum = plot.plot.data[0];
+		const datum = withSpectrum(plot.plot.data[0]);
 		datum.method = 'Chi-squared';
 		datum.line.draw = false;
 		datum.points.draw = false;

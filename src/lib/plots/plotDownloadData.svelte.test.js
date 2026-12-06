@@ -88,7 +88,21 @@ describe('calculating-plot getDownloadData contract', () => {
 	});
 
 	it('FFT: frequency/period/magnitude rows (no phase column by default)', () => {
-		const { headers, rows } = build(FFTclass).getDownloadData();
+		const fft = build(FFTclass);
+		// A new series draws its significance line, which adds a Threshold column; without it
+		// (a series from a session saved before the line existed) the columns are as before.
+		expect(fft.getDownloadData().headers).toEqual([
+			'DataSeries',
+			'Frequency (cycles/hr)',
+			'Period (hours)',
+			'Magnitude',
+			'Threshold'
+		]);
+		const line = fft.getDownloadData().rows.map((r) => r[4]);
+		expect(new Set(line).size).toBe(1); // white noise: one level
+		expect(line[0]).toBeGreaterThan(0);
+		for (const d of fft.data) d.thresholdline.draw = false;
+		const { headers, rows } = fft.getDownloadData();
 		expect(headers).toEqual(['DataSeries', 'Frequency (cycles/hr)', 'Period (hours)', 'Magnitude']);
 		expect(rows.length).toBeGreaterThan(0);
 		for (const r of rows) expect(r).toHaveLength(4);

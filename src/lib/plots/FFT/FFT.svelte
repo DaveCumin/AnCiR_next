@@ -28,9 +28,18 @@
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 
 	import Line, { LineClass } from '$lib/components/plotbits/Line.svelte';
+	import {
+		THRESHOLD_LINE_STROKE,
+		THRESHOLD_LINE_WIDTH
+	} from '$lib/components/plotbits/strokeStyles.js';
 	import Points, { PointsClass } from '$lib/components/plotbits/Points.svelte';
 	import { dataSettingsScrollTo } from '$lib/components/views/dataSettingsScroll.js';
 	import { computeFFT, fftPeak } from '$lib/utils/fft.js';
+	import {
+		fftSignificance,
+		FFT_SIGNIF_DEFAULT_ALPHA,
+		FFT_BACKGROUNDS
+	} from '$lib/utils/fftSignificance.js';
 	import { refusalLines as buildRefusalLines } from '$lib/plots/plotRefusal.js';
 	import { minMax, minMaxAcross, max as arrMax } from '$lib/utils/stats.js';
 	import {
@@ -68,6 +77,16 @@
 		points = $state();
 		phaseLine = $state();
 		phasePoints = $state();
+		// The significance line (utils/fftSignificance.js), styled like the Periodogram's
+		// chi-squared threshold. Drawn on a NEW series; a saved series without the field keeps
+		// its finished figure (fromJSON passes draw: false).
+		thresholdline = $state();
+		// Level of the line and the tests, and the noise they test against: 'white' (Fisher's g,
+		// all frequencies, the default) or 'red' (AR(1) background, per frequency, opt-in).
+		// Saved as given; a level outside (0, 1) is tested (and labelled) at 0.05
+		// (fftSignificance's rule, mirrored by the Python export). The Data tab box refuses one.
+		signifAlpha = $state(FFT_SIGNIF_DEFAULT_ALPHA);
+		background = $state('white');
 
 		fftData = $derived.by(() => {
 			const times = this.x.hoursSinceStart;
@@ -109,6 +128,26 @@
 			return this.peakOf(fftPeak(this.fftData, { indices: visibleIndices }));
 		});
 
+		// The shown x range as periods in hours (the red-noise peak is picked inside it).
+		shownPeriodRange = $derived.by(() => {
+			const [a, b] = this.parentPlot?.xlims ?? [null, null];
+			if (this.parentPlot?.showPeriod ?? false) return { periodMin: a, periodMax: b };
+			return {
+				periodMin: b > 0 ? 1 / b : null,
+				periodMax: a > 0 ? 1 / a : null
+			};
+		});
+
+		// Fisher's g (white noise, all Fourier frequencies) and, when chosen, the AR(1)
+		// red-noise background; `line` is the drawn threshold on fftData.frequencies.
+		significance = $derived.by(() =>
+			fftSignificance(this.fftData, {
+				alpha: this.signifAlpha,
+				background: this.background,
+				...this.shownPeriodRange
+			})
+		);
+
 		// The transform runs on the series' own sampling grid (computeFFT -> regridUniform):
 		// a few missing samples are interpolated, a long gap or heavy missingness is refused.
 		// Both are reported here, as is the record's true frequency resolution.
@@ -148,7 +187,21 @@
 			this.points = new PointsClass(dataIN?.points, this);
 			this.phasePoints = new PointsClass(dataIN?.phasePoints, this);
 			this.showPhase = dataIN?.showPhase ?? false;
-			this.freqStep = dataIN?.freqStep ?? 0.0001;
+			// null is the saved "Auto" (the record's own grid, the Reset button's choice) and must
+			// survive a reload; only a missing value (a new series, a legacy session) is 0.0001.
+			// It used to read `?? 0.0001`, so Auto came back padded while the Python export,
+			// reading the same null, drew the unpadded spectrum.
+			this.freqStep = dataIN?.freqStep === null ? null : (dataIN?.freqStep ?? 0.0001);
+			// Dashed and thin unless a saved style says otherwise (strokeStyles.js: the
+			// Periodogram's significance lines share the default), so it is not read as a
+			// second spectrum. A saved style is kept exactly.
+			this.thresholdline = new LineClass(dataIN?.thresholdline, this);
+			this.thresholdline.stroke = dataIN?.thresholdline?.stroke ?? THRESHOLD_LINE_STROKE;
+			this.thresholdline.strokeWidth = dataIN?.thresholdline?.strokeWidth ?? THRESHOLD_LINE_WIDTH;
+			this.signifAlpha = Number.isFinite(dataIN?.signifAlpha)
+				? dataIN.signifAlpha
+				: FFT_SIGNIF_DEFAULT_ALPHA;
+			this.background = FFT_BACKGROUNDS.includes(dataIN?.background) ? dataIN.background : 'white';
 		}
 
 		get displayLabel() {
@@ -180,6 +233,27 @@
 			}
 			if (elements.length === 0) return null;
 			return { label: this.displayLabel, elements };
+		}
+
+		/**
+		 * The significance line's entry, or null when it is not drawn (a hidden line never
+		 * occupies a legend row). Says which noise it tests against, at what level.
+		 */
+		getThresholdLegendItem() {
+			if (!this.thresholdline?.draw || !this.significance?.ok) return null;
+			const pct = `${+(100 * this.significance.alpha).toPrecision(3)}%`;
+			const noise = this.background === 'red' ? 'red noise' : 'white noise';
+			return {
+				label: `${this.displayLabel} threshold (${noise}, ${pct})`,
+				elements: [
+					{
+						type: 'line',
+						color: this.thresholdline.colour,
+						strokeWidth: this.thresholdline.strokeWidth,
+						stroke: this.thresholdline.stroke
+					}
+				]
+			};
 		}
 
 		/**
@@ -226,7 +300,10 @@
 				phasePoints: this.phasePoints.toJSON(),
 				points: this.points.toJSON(),
 				showPhase: this.showPhase,
-				freqStep: this.freqStep
+				freqStep: this.freqStep,
+				thresholdline: this.thresholdline.toJSON(),
+				signifAlpha: this.signifAlpha,
+				background: this.background
 			};
 		}
 
@@ -241,7 +318,14 @@
 				phasePoints: PointsClass.fromJSON(json.phasePoints),
 				points: PointsClass.fromJSON(json.points),
 				showPhase: json.showPhase,
-				freqStep: json.freqStep
+				freqStep: json.freqStep,
+				// A series saved before the significance line existed loads without it, so a
+				// finished figure is unchanged; the test results still show in the Data tab.
+				// The stored style is passed as saved, so the constructor's dashed default only
+				// fills what was never stored (a LineClass built here would read as solid).
+				thresholdline: json.thresholdline ?? { draw: false },
+				signifAlpha: json.signifAlpha,
+				background: json.background
 			});
 		}
 	}
@@ -357,6 +441,16 @@
 					d.points
 				);
 				if (mag) out.push(mag);
+				if (d.thresholdline?.draw && d.significance?.ok) {
+					const thr = lineSeriesObstacle(
+						x,
+						this.drawableY(d.significance.line.filter(keep)),
+						xs,
+						ys,
+						d.thresholdline
+					);
+					if (thr) out.push(thr);
+				}
 				if (d.showPhase) {
 					const phase = lineSeriesObstacle(
 						x,
@@ -468,7 +562,11 @@
 
 		ylimsIN = $state([null, null]);
 		ylims = $derived.by(() => {
-			const extent = minMaxAcross(this.data.map((d) => d.fftData.magnitudes));
+			// A drawn significance line counts as data: it must fit (as the Periodogram's).
+			const extent = minMaxAcross([
+				...this.data.map((d) => d.fftData.magnitudes),
+				...this.drawnThresholds
+			]);
 			// Overlays (reference lines / bands) widen the automatic magnitude range so a mark is
 			// never silently off-screen; the user's limits below still win. Never the x range
 			// (overlayCapabilities.domain), and never the phase axis.
@@ -511,6 +609,13 @@
 			];
 		});
 
+		// Every series' drawn significance line (magnitude units, on its frequencies).
+		drawnThresholds = $derived(
+			this.data
+				.filter((d) => d.thresholdline?.draw && d.significance?.ok)
+				.map((d) => d.significance.line)
+		);
+
 		// Display only: the magnitude axis drawn on a log scale, the Periodogram's log axis
 		// (plots/logAxis.js). Nothing computed changes.
 		logScale = $state(false);
@@ -522,6 +627,7 @@
 				const f = d.fftData?.frequencies ?? [];
 				return this.showPeriod ? m.filter((_, i) => f[i] > 0) : m;
 			});
+			arrs.push(...this.drawnThresholds);
 			return minPositiveOf(arrs, overlayExtentOf(this.overlays, 'y') ?? []);
 		});
 		yLogDomain = $derived(logAxisDomain(this.ylimsIN[0], this.minPositiveY, this.ylims[1]));
@@ -548,6 +654,8 @@
 			this.data.forEach((datum) => {
 				const mag = datum.getLegendItem();
 				if (mag) items.push(mag);
+				const threshold = datum.getThresholdLegendItem();
+				if (threshold) items.push(threshold);
 				const phase = datum.getPhaseLegendItem();
 				if (phase) items.push(phase);
 			});
@@ -754,17 +862,23 @@
 
 		getDownloadData() {
 			const hasPhase = this.data.some((d) => d.showPhase);
+			// The significance line's values, when a series draws it (blank for one that does not).
+			const hasThreshold = this.data.some((d) => d.thresholdline?.draw);
 			const headers = ['DataSeries', 'Frequency (cycles/hr)', 'Period (hours)', 'Magnitude'];
 			if (hasPhase) headers.push('Phase (radians)');
+			if (hasThreshold) headers.push('Threshold');
 			const rows = [];
 			this.data.forEach((datum, d) => {
 				const fft = datum.fftData;
+				const line =
+					datum.thresholdline?.draw && datum.significance?.ok ? datum.significance.line : null;
 				for (let i = 0; i < fft.frequencies.length; i++) {
 					const freq = fft.frequencies[i];
 					const row = [d, freq, freq !== 0 ? 1 / freq : '', fft.magnitudes[i]];
 					if (hasPhase) {
 						row.push(fft.phases?.[i] ?? '');
 					}
+					if (hasThreshold) row.push(line?.[i] ?? '');
 					rows.push(row);
 				}
 			});
@@ -906,6 +1020,7 @@
 	import { usePlotMetricOutputs, ownsPlotMetrics } from '$lib/plots/plotMetricOutputs.svelte.js';
 	import OverlayLayers from '$lib/components/plotbits/OverlayLayers.svelte';
 	import OverlaysTab from '$lib/components/plotbits/OverlaysTab.svelte';
+	import { formatNumber, pEquals } from '$lib/utils/formatNumber.js';
 
 	let { theData, which, brushable = false, zoomMode = false } = $props();
 	// Prefix for the ids that tie each series row's label to its column picker.
@@ -1333,8 +1448,88 @@
 							</p>
 						{/if}
 
+						<!-- Significance (utils/fftSignificance.js): Fisher's g always; the AR(1)
+						     background when chosen. The line shows the chosen background. -->
+						{#if datum.significance}
+							{@const sig = datum.significance}
+							<div class="fft-signif" data-testid="fft-significance">
+								<ControlInput label="Background">
+									<select
+										value={datum.background}
+										onchange={(e) => (datum.background = e.currentTarget.value)}
+									>
+										<option value="white">White noise</option>
+										<option value="red">Red noise (AR(1))</option>
+									</select>
+								</ControlInput>
+								<!-- One row each: side by side, the select cut "Red noise (AR(1))" to
+								     "Red nois..." in the narrowest (200 px) panel. -->
+								<ControlInput label="Alpha">
+									<input
+										type="number"
+										min="0.0001"
+										max="0.9999"
+										step="0.01"
+										value={datum.signifAlpha}
+										onchange={(e) => {
+											const v = Number(e.currentTarget.value);
+											if (v > 0 && v < 1) datum.signifAlpha = v;
+											else e.currentTarget.value = String(datum.signifAlpha);
+										}}
+									/>
+								</ControlInput>
+								{#if !sig.ok}
+									<p class="control-note">No significance test: {sig.reason}.</p>
+								{:else}
+									<p data-testid="fft-fisher">
+										<strong
+											>Largest peak {sig.fisher.period.toFixed(2)} h: g = {formatNumber(
+												sig.fisher.g,
+												{
+													sig: 3
+												}
+											)}, m = {sig.m}, p {pEquals(sig.fisher.p)}</strong
+										>
+									</p>
+									<p class="control-note">
+										White noise (Fisher's g): does the largest peak stand out from uncorrelated
+										noise? All {sig.m} Fourier frequencies of the record are considered, not only the
+										range shown, so p is already corrected for looking at all of them.{#if !sig.fisher.inRange}
+											This peak is outside the range shown.{/if}
+										{#if datum.fftData.nTransform > sig.n}
+											It uses the record's own frequencies; the finer frequency step only fills in
+											the drawn curve between them.{/if}
+									</p>
+									{#if sig.red}
+										<p data-testid="fft-red">
+											<strong
+												>Peak {sig.red.period.toFixed(2)} h: {sig.red.exceeds ? 'above' : 'below'} the
+												red-noise line, p {pEquals(sig.red.p)}
+												<span class="nowrap">(lag-1 {formatNumber(sig.red.lag1, { sig: 3 })})</span
+												></strong
+											>
+										</p>
+										<p class="control-note">
+											Red noise (AR(1)): is this peak higher than noise in which each value follows
+											on from the last? Tested at this frequency only, not corrected for the others,
+											so about {+(100 * sig.alpha).toPrecision(3)}% of the frequencies of pure noise
+											cross the line.
+										</p>
+									{/if}
+									{#each sig.notes as note, ni (ni)}
+										<p class="control-note">⚠ {note}</p>
+									{/each}
+									<p class="control-note">
+										Activity records are autocorrelated, so the white-noise test is optimistic. For
+										a resampling test, use the Surrogate Test node.
+									</p>
+								{/if}
+							</div>
+						{/if}
+
 						<Line lineData={datum.line} which="controls" title="Magnitude" />
 						<Points pointsData={datum.points} which="controls" />
+						<Line lineData={datum.thresholdline} which="controls" title="Threshold" />
 						{#if datum.showPhase}
 							<Line lineData={datum.phaseLine} which="controls" title="Phase" />
 							<Points pointsData={datum.phasePoints} which="controls" />
@@ -1463,6 +1658,24 @@
 					which="plot"
 				/>
 
+				<!-- Significance line: flat (white noise, Fisher's g) or the AR(1) curve. -->
+				{#if datum.thresholdline.draw && datum.significance.ok}
+					<Line
+						lineData={datum.thresholdline}
+						x={xData}
+						y={theData.plot.drawableY(
+							theData.plot.showPeriod
+								? datum.significance.line.filter((_, i) => datum.fftData.frequencies[i] > 0)
+								: datum.significance.line
+						)}
+						xscale={xScale}
+						yscale={yScale}
+						yoffset={theData.plot.padding.top}
+						xoffset={theData.plot.padding.left}
+						which="plot"
+					/>
+				{/if}
+
 				<!-- Phase Line (if enabled) -->
 				{#if datum.showPhase}
 					<Line
@@ -1585,3 +1798,19 @@
 {:else if which === 'controls'}
 	{@render controls(theData)}
 {/if}
+
+<style>
+	/* The Background and Alpha fields stack; keep the panel's usual gap between them. */
+	.fft-signif :global(.control-input) {
+		margin-bottom: var(--space-3);
+	}
+	.nowrap {
+		white-space: nowrap;
+	}
+	.control-note {
+		font-size: var(--font-xs);
+		color: var(--color-text-muted);
+		line-height: 1.4;
+		margin: 0 0 var(--space-3) 0;
+	}
+</style>

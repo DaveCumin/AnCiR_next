@@ -118,6 +118,71 @@ const CASES = [
 		}
 	},
 
+	// ---- FFT significance line (fftSignificance.js) ---------------------------------------
+	// The demo's series was saved before the line existed, so it loads with it hidden; these
+	// cases switch it on as the Data tab's Threshold "Draw" does. Auto frequency step (no
+	// zero padding) keeps the fixture small; padding is pinned by the util-fft-signif-* parity
+	// fixtures.
+	{
+		name: 'fftSignifWhite',
+		kind: 'fftSignif',
+		demo: 'demo-fft-rhythm',
+		plot: 'Signal FFT',
+		edit: (p) => {
+			p.plot.data[0].freqStep = null;
+			p.plot.data[0].thresholdline = { colour: null, strokeWidth: 3, stroke: 'solid', draw: true };
+			legendOn(p, 'topright');
+		}
+	},
+	// A line stored with no width or dash (as an AI-built inner can be) takes a new series'
+	// default style (strokeStyles.js): dashed '5, 5' at 1.5 px.
+	{
+		name: 'fftSignifDefaultStyle',
+		kind: 'fftSignif',
+		demo: 'demo-fft-rhythm',
+		plot: 'Signal FFT',
+		edit: (p) => {
+			p.plot.data[0].freqStep = null;
+			p.plot.data[0].thresholdline = { draw: true };
+			legendOn(p, 'topright');
+		}
+	},
+	{
+		name: 'fftSignifRedFrequency',
+		kind: 'fftSignif',
+		demo: 'demo-fft-rhythm',
+		plot: 'Signal FFT',
+		edit: (p) => {
+			p.plot.data[0].freqStep = null;
+			p.plot.showPeriod = false;
+			p.plot.xlimsIN = [null, null];
+			p.plot.xAxis.label = 'Frequency (cycles/h)';
+			p.plot.data[0].background = 'red';
+			p.plot.data[0].signifAlpha = 0.01;
+			p.plot.data[0].thresholdline = {
+				colour: '#cc3300',
+				strokeWidth: 1.5,
+				stroke: '5, 5',
+				draw: true
+			};
+			legendOn(p, 'auto');
+		}
+	},
+	{
+		name: 'fftSignifRedLog',
+		kind: 'fftSignif',
+		demo: 'demo-fft-rhythm',
+		plot: 'Signal FFT',
+		edit: (p) => {
+			p.plot.data[0].freqStep = null;
+			p.plot.logScale = true;
+			p.plot.data[0].background = 'red';
+			p.plot.data[0].thresholdline = { colour: null, strokeWidth: 2, stroke: 'solid', draw: true };
+			p.plot.data[0].showPhase = true;
+			legendOn(p, 'outsideright');
+		}
+	},
+
 	// ---- Legend: 'auto' and outside -------------------------------------------------------
 	{
 		name: 'legendAutoScatter',
@@ -198,6 +263,43 @@ const CASES = [
 		demo: 'demo-workflow-arrhythmic',
 		plot: 'Periodogram: both records',
 		edit: (p) => legendOn(p, 'outsideright', { orientation: 'vertical' })
+	},
+	// ---- Periodogram significance (lombScargleSignificance.js) --------------------------
+	// The demo's Lomb-Scargle series as saved (no lsAlpha): its white-noise line starts hidden.
+	{
+		name: 'periodogramSavedNoLine',
+		kind: 'periodogram',
+		demo: 'demo-periodogram-rhythm',
+		plot: 'Activity periodogram',
+		edit: (p) => legendOn(p, 'topright')
+	},
+	// The white-noise line (Baluev 2008) at alpha 0.01, as a series that has the setting.
+	{
+		name: 'periodogramWhiteLine',
+		kind: 'periodogram',
+		demo: 'demo-periodogram-rhythm',
+		plot: 'Activity periodogram',
+		edit: (p) => {
+			p.plot.data[0].lsAlpha = 0.01;
+			legendOn(p, 'topright');
+		}
+	},
+	// Red noise (REDFIT): the 95% curve in a chosen colour and the AR(1) background, both
+	// with the DEFAULT styles a new series gets (strokeStyles.js: the curve dashed '5, 5', the
+	// background dotted '2, 2', both 1.5 px). The white-noise case above keeps the demo's
+	// saved solid line, so the two cases pin "default" and "as saved".
+	{
+		name: 'periodogramRedNoise',
+		kind: 'periodogram',
+		demo: 'demo-periodogram-rhythm',
+		plot: 'Activity periodogram',
+		edit: (p) => {
+			p.plot.data[0].lsAlpha = 0.05;
+			p.plot.data[0].background = 'red';
+			p.plot.data[0].thresholdline = { colour: '#cc3300', draw: true };
+			delete p.plot.data[0].backgroundline;
+			legendOn(p, 'topright');
+		}
 	},
 	{
 		name: 'legendAutoFft',
@@ -677,8 +779,17 @@ function drawnFft(inner) {
 		series: inner.data.map((d) => {
 			const f = d.fftData?.frequencies ?? [];
 			const keep = (_, i) => !inner.showPeriod || f[i] > 0;
+			const sigOn = !!d.thresholdline?.draw && !!d.significance?.ok;
 			return {
 				showPhase: !!d.showPhase,
+				threshold: {
+					draw: sigOn,
+					y: sigOn ? roundAll(inner.drawableY(d.significance.line.filter(keep))) : [],
+					colour: d.thresholdline?.colour ?? null,
+					strokeWidth: d.thresholdline?.strokeWidth ?? null,
+					stroke: d.thresholdline?.stroke ?? null,
+					label: d.getThresholdLegendItem?.()?.label ?? null
+				},
 				x: roundAll(inner.showPeriod ? f.filter((v) => v > 0).map((v) => 1 / v) : f),
 				phase: roundAll((d.fftData?.phases ?? []).filter(keep)),
 				phaseLine: {
@@ -695,6 +806,30 @@ function drawnFft(inner) {
 				}
 			};
 		})
+	};
+}
+
+/** A Line's style as drawn. */
+const lineStyle = (l) => ({
+	colour: l.colour,
+	strokeWidth: l.strokeWidth,
+	stroke: l.stroke,
+	draw: l.draw
+});
+
+/** The periodogram's significance line and red-noise background, per series, as drawn. */
+function drawnPeriodogram(inner) {
+	return {
+		ylims: roundAll(inner.ylims),
+		series: inner.data.map((d) => ({
+			kind: d.significance?.kind ?? null,
+			x: roundAll(d.periodData?.x),
+			y: roundAll(d.periodData?.y),
+			curve: d.significanceCurve ? roundAll(d.significanceCurve) : null,
+			background: d.backgroundCurve ? roundAll(d.backgroundCurve) : null,
+			thresholdline: lineStyle(d.thresholdline),
+			backgroundline: lineStyle(d.backgroundline)
+		}))
 	};
 }
 
@@ -976,7 +1111,8 @@ function record(c, container, live) {
 		legend: inner.legendLayout ? drawnLegend(container, inner) : null
 	};
 	if (live.type === 'scatterplot') out.keys = drawnKeys(inner);
-	if (c.kind === 'fft') out.fft = drawnFft(inner);
+	if (c.kind === 'fft' || c.kind === 'fftSignif') out.fft = drawnFft(inner);
+	if (c.kind === 'periodogram') out.periodogram = drawnPeriodogram(inner);
 	if (live.type === 'actogram') out.actogram = drawnActogram(container, inner);
 	if (live.type === 'cwt') out.cwt = drawnCwt(container, inner);
 	return out;

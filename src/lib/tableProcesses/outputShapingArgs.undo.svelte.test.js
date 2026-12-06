@@ -113,6 +113,8 @@ const CASES = [
 	],
 	['RhythmicityAnalysis', 'rhythmicityanalysis', {}, 'analysis', 'fft'],
 	['RhythmicityAnalysis', 'rhythmicityanalysis', {}, 'pgMethod', 'Chi-squared'],
+	// Lomb-Scargle's red-noise background adds the red_* arrays and stat ports.
+	['RhythmicityAnalysis', 'rhythmicityanalysis', {}, 'pgBackground', 'red'],
 	['Split', 'split', {}, 'splitTimes', [15, 30, 40]],
 	['JoinData', 'joindata', {}, 'sourceColumn', true],
 	// Pair B's 'hive temp' with A's 'ambient temp': one joined value port instead of two.

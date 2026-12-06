@@ -89,11 +89,23 @@ export const STAT_LABELS = Object.freeze({
 	peak_pvalue: 'Peak p (family-wise)',
 	peak_frequency: 'Peak frequency (1/h)',
 	peak_magnitude: 'Peak magnitude',
+	// FFT significance (utils/fftSignificance.js).
+	fisher_period: "Fisher's g peak period (h)",
+	fisher_g: "Fisher's g",
+	fisher_m: 'Fourier frequencies tested (m)',
+	fisher_p: 'Fisher p (all frequencies)',
+	red_lag1: 'Lag-1 autocorrelation',
+	red_p: 'Red-noise p (this frequency)',
+	// Lomb-Scargle significance (utils/lombScargleSignificance.js).
+	threshold_power: 'White-noise threshold power',
+	red_tau: 'Red-noise persistence tau (h)',
 	peak_lag: 'Peak lag (h)',
 	peak_correlation: 'Peak correlation (r)',
 	// Spectral / autocorrelation curves (one array per input)
 	power: 'Power',
 	threshold: 'Significance threshold',
+	red_background: 'AR(1) red-noise background',
+	red_level: 'Red-noise level (1 - α)',
 	frequency: 'Frequency (1/h)',
 	magnitude: 'Magnitude',
 	phase: 'Phase (rad)',
@@ -660,7 +672,13 @@ export const PLOT_OUTPUT_LABELS = {
 	fft: {
 		peak_period: STAT_LABELS.peak_period,
 		peak_frequency: STAT_LABELS.peak_frequency,
-		peak_magnitude: STAT_LABELS.peak_magnitude
+		peak_magnitude: STAT_LABELS.peak_magnitude,
+		fisher_period: STAT_LABELS.fisher_period,
+		fisher_g: STAT_LABELS.fisher_g,
+		fisher_m: STAT_LABELS.fisher_m,
+		fisher_p: STAT_LABELS.fisher_p,
+		red_lag1: STAT_LABELS.red_lag1,
+		red_p: STAT_LABELS.red_p
 	},
 	correlogram: {
 		peak_lag: STAT_LABELS.peak_lag,

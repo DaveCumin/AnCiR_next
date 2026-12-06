@@ -45,9 +45,16 @@ describe('finiteExtent', () => {
 describe('Periodogram y domain', () => {
 	function withData(y, threshold, method = 'Chi-squared') {
 		const p = Periodogramclass.fromJSON(null, { data: [] });
-		// Stand-in series: only the fields ylims reads.
+		// Stand-in series: only the fields ylims reads (the drawn significance curve, which for
+		// Chi-squared is the threshold, and no red-noise background).
 		p.data = [
-			{ method, periodData: { x: y.map((_, i) => i), y, threshold }, thresholdline: { draw: true } }
+			{
+				method,
+				periodData: { x: y.map((_, i) => i), y, threshold },
+				thresholdline: { draw: true },
+				significanceCurve: threshold,
+				backgroundCurve: null
+			}
 		];
 		return p;
 	}

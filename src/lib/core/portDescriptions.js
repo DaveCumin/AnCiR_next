@@ -175,6 +175,25 @@ export const STAT_DESCRIPTIONS = {
 		'Family-wise p of the peak, corrected for every period tested (Chi-squared folds; Lomb-Scargle by Baluev’s false-alarm probability). Blank for Enright.',
 	peak_frequency: (ctx) => `Frequency of the highest FFT peak, in cycles ${perXUnit(ctx)}.`,
 	peak_magnitude: 'Amplitude of the highest FFT peak, in y units.',
+	fisher_period: (ctx) =>
+		`Period of the largest FFT ordinate over all the record's Fourier frequencies (the one Fisher's g tests), in ${xUnit(ctx)}.`,
+	fisher_g: "Fisher's g: the largest periodogram ordinate over the sum of all m (0 to 1).",
+	fisher_m:
+		"Number of Fourier frequencies Fisher's g covers: (N - 1) / 2 rounded down, N the samples on the grid.",
+	fisher_p:
+		"Fisher's g test p (Fisher 1929): does the largest peak stand out from white noise? Family-wise over all m frequencies; optimistic for autocorrelated data.",
+	red_lag1: (ctx) =>
+		ctx?.args?.analysis === 'periodogram'
+			? 'Lag-1 autocorrelation of the AR(1) red-noise background at the mean sample spacing (bias-corrected, as in REDFIT). 0 when the record shows no positive persistence.'
+			: 'Lag-1 autocorrelation of the mean-removed series, the AR(1) red-noise parameter. Blank unless the background is red noise.',
+	red_p: (ctx) =>
+		ctx?.args?.analysis === 'periodogram'
+			? 'p of the peak against AR(1) red noise with the record’s own persistence (REDFIT), at that one period only (not corrected for the others).'
+			: 'p of the peak against AR(1) red noise (Torrence and Compo 1998), at its frequency only (not corrected for the others). Blank unless the background is red noise.',
+	red_tau: (ctx) =>
+		`Persistence time tau of the AR(1) red-noise background, in ${xUnit(ctx)} (REDFIT). Blank when the record shows no positive persistence.`,
+	threshold_power:
+		'Lomb-Scargle power whose white-noise false-alarm probability over the period range is α (Baluev 2008). A peak above it stands out from uncorrelated noise.',
 	peak_lag: (ctx) =>
 		`Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r at any lag), in ${xUnit(ctx)}.`,
 	peak_correlation:
@@ -532,7 +551,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			'<colId>_<key>':
 				'One array per wired y column and quantity of the analysis: periods and power (and the threshold), periods, frequencies, magnitudes and phases, or lags and r.',
 			'stat_*':
-				'A peak statistic, one value per wired y column: period, power or p; frequency or magnitude; or lag and r, by analysis.'
+				"A peak statistic, one value per wired y column: period, power or p; frequency, magnitude or the peak's significance (Fisher's g, red noise); or lag and r, by analysis."
 		},
 		special: [
 			{
@@ -546,7 +565,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			// A standalone node writes one array per y and quantity: `<yId>_<key>`.
 			{
 				name: '<colId>_<key>',
-				re: /^(\d+)_(period|power|threshold|frequency|magnitude|phase|lag|correlation)$/,
+				re: /^(\d+)_(period|power|threshold|red_background|red_level|frequency|magnitude|phase|lag|correlation)$/,
 				text: (m, ctx) =>
 					({
 						period: `Trial periods of the spectrum, in ${xUnit(ctx)}.`,
@@ -554,6 +573,10 @@ export const NODE_PORT_DESCRIPTIONS = {
 							'Periodogram power at each trial period: unitless for Lomb-Scargle, Qp for Chi-squared, y units for Enright.',
 						threshold:
 							'Chi-squared significance threshold at each trial period; a peak above it is significant.',
+						red_background:
+							'Lomb-Scargle power AR(1) red noise with the record’s persistence gives on average at each trial period, at these sample times (REDFIT).',
+						red_level:
+							'The 1 - α red-noise curve at each trial period: power above it stands out from AR(1) noise at that period only.',
 						frequency: `Frequency of each FFT point, in cycles ${perXUnit(ctx)}.`,
 						magnitude: 'FFT magnitude (an amplitude, in y units) at each frequency.',
 						phase: 'FFT phase at each frequency, in radians.',
@@ -1166,7 +1189,17 @@ export const PLOT_PORT_DESCRIPTIONS = {
 		outputs: {
 			peak_period: `Period of ${VISIBLE_PEAK}, in hours. One value per series.`,
 			peak_frequency: 'Frequency of that peak, in cycles per hour. One value per series.',
-			peak_magnitude: 'Amplitude of that peak, in y units. One value per series.'
+			peak_magnitude: 'Amplitude of that peak, in y units. One value per series.',
+			fisher_period:
+				"Period of the largest ordinate over ALL the record's Fourier frequencies, the one Fisher's g tests (it may differ from the peak period above), in hours. One value per series.",
+			fisher_g: "Fisher's g: that ordinate's power over the sum of all m. One value per series.",
+			fisher_m: 'Number of Fourier frequencies the test covers. One value per series.',
+			fisher_p:
+				"Fisher's g test p against white noise, family-wise over all m frequencies; optimistic for autocorrelated data. One value per series.",
+			red_lag1:
+				'Lag-1 autocorrelation (the AR(1) parameter) when the background is red noise; blank otherwise. One value per series.',
+			red_p:
+				'p of the largest peak in the shown range against AR(1) red noise, at its frequency only; blank unless the background is red noise. One value per series.'
 		}
 	},
 	histogram: {

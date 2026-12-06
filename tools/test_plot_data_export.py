@@ -115,6 +115,34 @@ def test_periodogram_values_header_names_the_statistic_and_mixed_rows_say_which(
     assert all(len(r) == len(headers) for r in rows)
 
 
+def test_periodogram_lomb_scargle_line_and_red_background_columns():
+    """Periodogram.getDownloadData: a Lomb-Scargle series' DRAWN significance line goes in
+    "Threshold" (the white-noise line, or the red-noise level) and its drawn AR(1) background
+    in "AR(1) background"; neither column appears while its curve is hidden."""
+    plot, cols = _load("demo-periodogram-rhythm")
+    series = plot["plot"]["data"][0]
+    # A series saved with lsAlpha (current) draws its line: the demo's is from before it.
+    series["lsAlpha"] = 0.05
+    headers, rows = rt.periodogram_download_data(plot, cols)
+    assert headers == ["DataSeries", "Period (hours)", "Normalised power", "Threshold"]
+    levels = {r[3] for r in rows}
+    assert len(levels) == 1 and _finite(next(iter(levels))) and next(iter(levels)) > 0
+    series["background"] = "red"
+    headers, rows = rt.periodogram_download_data(plot, cols)
+    assert headers == ["DataSeries", "Period (hours)", "Normalised power", "Threshold",
+                       "AR(1) background"]
+    finite = [r for r in rows if _finite(r[3]) and _finite(r[4])]
+    assert finite, "no red-noise values"
+    for r in finite:
+        assert r[3] == pytest.approx(r[4] * -math.log(0.05), rel=1e-12)
+    series["backgroundline"] = {"draw": False}
+    headers, _ = rt.periodogram_download_data(plot, cols)
+    assert headers == ["DataSeries", "Period (hours)", "Normalised power", "Threshold"]
+    series["thresholdline"] = {**(series.get("thresholdline") or {}), "draw": False}
+    headers, _ = rt.periodogram_download_data(plot, cols)
+    assert headers == ["DataSeries", "Period (hours)", "Normalised power"]
+
+
 LEGACY_VERSION = "β.72.29"
 
 

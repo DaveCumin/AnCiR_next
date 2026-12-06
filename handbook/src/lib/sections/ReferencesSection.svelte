@@ -440,6 +440,32 @@
 				>https://doi.org/10.1249/MSS.0b013e3181ed61a3</a
 			>
 		</li>
+		<li id="ref-72">
+			Fisher RA. Tests of significance in harmonic analysis. <em>Proc R Soc Lond A.</em>
+			1929;125(796):54&ndash;59.
+			<a href="https://doi.org/10.1098/rspa.1929.0151">https://doi.org/10.1098/rspa.1929.0151</a>
+		</li>
+		<li id="ref-73">
+			Schulz M, Mudelsee M. REDFIT: estimating red-noise spectra directly from unevenly spaced
+			paleoclimatic time series. <em>Comput Geosci.</em> 2002;28(3):421&ndash;426.
+			<a href="https://doi.org/10.1016/S0098-3004(01)00044-9"
+				>https://doi.org/10.1016/S0098-3004(01)00044-9</a
+			>
+		</li>
+		<li id="ref-74">
+			Mudelsee M. TAUEST: a computer program for estimating persistence in unevenly spaced
+			weather/climate time series. <em>Comput Geosci.</em> 2002;28(1):69&ndash;72.
+			<a href="https://doi.org/10.1016/S0098-3004(01)00041-3"
+				>https://doi.org/10.1016/S0098-3004(01)00041-3</a
+			>
+		</li>
+		<li id="ref-75">
+			Bunn AG. A dendrochronology program library in R (dplR). <em>Dendrochronologia.</em>
+			2008;26(2):115&ndash;124.
+			<a href="https://doi.org/10.1016/j.dendro.2008.01.002"
+				>https://doi.org/10.1016/j.dendro.2008.01.002</a
+			>
+		</li>
 	</ol>
 </ChapterSection>
 

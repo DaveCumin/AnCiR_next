@@ -42,6 +42,12 @@
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 
 	import Line, { LineClass } from '$lib/components/plotbits/Line.svelte';
+	import {
+		THRESHOLD_LINE_STROKE,
+		THRESHOLD_LINE_WIDTH,
+		BACKGROUND_LINE_STROKE,
+		strokeStyleName
+	} from '$lib/components/plotbits/strokeStyles.js';
 	import Points, { PointsClass } from '$lib/components/plotbits/Points.svelte';
 	import {
 		findNearestY,
@@ -60,6 +66,12 @@
 		periodogramPeakIndex,
 		peakFamilywiseP as peakFamilywisePImpl
 	} from '$lib/utils/periodogramPeak.js';
+	import {
+		baluevFalseAlarmLevel,
+		lsRedNoiseLevel,
+		lsRedNoisePValue,
+		LS_ALPHA_MAX
+	} from '$lib/utils/lombScargleSignificance.js';
 	// Side-effect import: registers 'periodogram.compute' on the main thread so the
 	// sync fallback works when there is no Worker (tests, older browsers).
 	import '$lib/utils/periodogram.worker-task.js';
@@ -123,20 +135,106 @@
 
 	/**
 	 * The level a peak's family-wise p is judged at: the chi-squared threshold line's alpha, or
-	 * 0.05 for Lomb-Scargle, which draws no line and has no alpha setting.
+	 * the Lomb-Scargle alpha (lsAlpha, 0.05 unless set), the level of its white-noise line.
 	 */
 	function peakAlpha(datum) {
-		return datum.method === 'Chi-squared' ? datum.chiSquaredAlpha : 0.05;
+		return datum.method === 'Chi-squared' ? datum.chiSquaredAlpha : datum.lsAlpha;
 	}
 	function peakPTitle(method) {
 		return method === 'Chi-squared'
 			? 'Corrected for every period tested, as the threshold line is: below alpha exactly when the peak crosses the line'
-			: "The chance that noise alone puts a peak this high anywhere in the period range: Baluev's (2008) false-alarm probability, a slightly conservative bound";
+			: "The chance that uncorrelated (white) noise alone puts a peak this high anywhere in the period range: Baluev's (2008) false-alarm probability, a slightly conservative bound. Below alpha exactly when the peak is above the white-noise line";
 	}
 	function peakNotSignificant(datum) {
-		return datum.method === 'Chi-squared'
-			? '(not significant: below the threshold line)'
-			: '(not significant at 0.05)';
+		if (datum.method === 'Chi-squared') return '(not significant: below the threshold line)';
+		return datum.background === 'red'
+			? `(not significant against white noise at ${datum.lsAlpha})`
+			: `(not significant at ${datum.lsAlpha}: below the white-noise line)`;
+	}
+
+	/** A persistence time as the notes print it: 3 significant digits. */
+	function formatTau(tau) {
+		return String(Number(Number(tau).toPrecision(3)));
+	}
+
+	/** The Lomb-Scargle backgrounds a series can be tested against (`background`). */
+	export const PERIODOGRAM_BACKGROUNDS = Object.freeze(['white', 'red']);
+	export const PERIODOGRAM_BACKGROUND_LABELS = Object.freeze({
+		white: 'White noise',
+		red: 'Red noise (AR(1))'
+	});
+
+	/**
+	 * The significance line(s) a series draws, or null for none (Enright, an empty spectrum):
+	 *   - Chi-squared: the Sidak-corrected threshold per fold (unchanged);
+	 *   - Lomb-Scargle, white noise: the power whose Baluev (2008) false-alarm probability over
+	 *     `band` (the periods the reported peak is searched over) is lsAlpha, flat across the
+	 *     periods; a peak is above it exactly when its family-wise p is below lsAlpha;
+	 *   - Lomb-Scargle, red noise: the AR(1) background expected at each period (REDFIT,
+	 *     periodogram.js `redNoise`) and its 1 - lsAlpha curve, a PER-PERIOD test.
+	 * `curve` is drawn with the series' threshold line style, `background` with its
+	 * background line style (dotted by default). Mirrored in tools/ancir_runtime.py
+	 * (periodogram_significance).
+	 *
+	 * @param {{method:string, background?:string, lsAlpha?:number, periodData:any}} datum
+	 * @param {number[]} [band] indices into periodData.x (default every period)
+	 */
+	export function periodogramSignificance(datum, band) {
+		const pd = datum?.periodData ?? {};
+		const x = pd.x ?? [];
+		if (!x.length) return null;
+		if (datum.method === 'Chi-squared') {
+			return { kind: 'chisq', curve: pd.threshold ?? [], background: null, level: NaN };
+		}
+		if (datum.method !== 'Lomb-Scargle') return null;
+		if (datum.background === 'red') {
+			const bg = pd.redNoise;
+			if (!bg?.length) return { kind: 'red', curve: null, background: null, level: NaN };
+			return {
+				kind: 'red',
+				curve: lsRedNoiseLevel(bg, datum.lsAlpha),
+				background: bg,
+				level: NaN
+			};
+		}
+		let pMin = Infinity;
+		for (const i of band ?? x.keys()) if (x[i] > 0 && x[i] < pMin) pMin = x[i];
+		const level = Number.isFinite(pMin)
+			? baluevFalseAlarmLevel(datum.lsAlpha, pd.nObs, pd.timeVar, 1 / pMin)
+			: NaN;
+		return {
+			kind: 'white',
+			curve: Number.isFinite(level) ? x.map(() => level) : null,
+			background: null,
+			level
+		};
+	}
+
+	/**
+	 * What a series' significance line is called in the legend: what it tests.
+	 * @param {'chisq'|'white'|'red'} kind
+	 * @param {number} lsAlpha
+	 */
+	export function periodogramSignificanceLabel(kind, lsAlpha) {
+		if (kind === 'white') return 'white-noise threshold';
+		if (kind === 'red')
+			return `red noise ${Number((100 * (1 - lsAlpha)).toPrecision(4))}% (per period)`;
+		return 'threshold';
+	}
+
+	/**
+	 * How the Data tab names the red-noise curves: by their drawn style ("the dashed curve",
+	 * "the dotted curve"; dashed and dotted by default), or by what they are when the two
+	 * styles read the same, so the note never points at a curve the plot does not show.
+	 * @param {{stroke?: unknown}} level  the 1 - alpha curve's line (thresholdline)
+	 * @param {{stroke?: unknown}} background  the AR(1) background's line (backgroundline)
+	 */
+	export function redNoiseCurveNames(level, background) {
+		const a = strokeStyleName(level?.stroke);
+		const b = strokeStyleName(background?.stroke);
+		return a === b
+			? { level: 'level curve', background: 'background curve' }
+			: { level: `${a} curve`, background: `${b} curve` };
 	}
 
 	export const Periodogram_defaultDataInputs = ['time', 'values'];
@@ -158,7 +256,8 @@
 		chiSquaredAlpha,
 		periodSteps,
 		xDataHash,
-		yDataHash
+		yDataHash,
+		background
 	) {
 		return JSON.stringify({
 			xLen: xData?.length ?? 0,
@@ -172,7 +271,9 @@
 			chiSquaredAlpha,
 			periodSteps,
 			xDataHash,
-			yDataHash
+			yDataHash,
+			// Lomb-Scargle with the red-noise background also computes the AR(1) background.
+			background: method === 'Lomb-Scargle' && background === 'red' ? 'red' : 'white'
 		});
 	}
 
@@ -186,7 +287,15 @@
 				input: 'select',
 				options: ['Lomb-Scargle', 'Chi-squared', 'Enright']
 			},
-			chiSquaredAlpha: { label: 'Alpha', step: 0.01 }
+			chiSquaredAlpha: { label: 'Alpha', step: 0.01 },
+			// Lomb-Scargle's significance level (white-noise line, red-noise curve).
+			lsAlpha: { label: 'Alpha (Lomb-Scargle)', step: 0.01, min: 0.0001, max: LS_ALPHA_MAX },
+			background: {
+				label: 'Background',
+				input: 'select',
+				options: PERIODOGRAM_BACKGROUNDS,
+				optionLabels: PERIODOGRAM_BACKGROUNDS.map((b) => PERIODOGRAM_BACKGROUND_LABELS[b])
+			}
 		};
 
 		parentPlot = $state();
@@ -238,6 +347,15 @@
 		points = $state();
 		thresholdline = $state();
 		chiSquaredAlpha = $state(0.05);
+		// Lomb-Scargle significance (lombScargleSignificance.js). `lsAlpha`: the level of the
+		// white-noise line (Baluev 2008) and of the red-noise curve; it used to be a fixed 0.05,
+		// which is still the default. `background`: 'white' (default, new and saved) or 'red'
+		// (opt-in: REDFIT's AR(1) background, computed with the spectrum). `backgroundline`: the
+		// style of the expected AR(1) spectrum (dotted by default); the significance line itself
+		// is drawn with `thresholdline` (dashed by default), shared with chi-squared's threshold.
+		lsAlpha = $state(0.05);
+		background = $state('white');
+		backgroundline = $state();
 
 		// Calculation state
 		calculating = $state(false);
@@ -363,7 +481,12 @@
 			const idx = periodogramPeakIndex(this.periodData);
 			return idx < 0
 				? null
-				: { period: x[idx], power: y[idx], pvalue: peakFamilywiseP(this.periodData, idx) };
+				: {
+						period: x[idx],
+						power: y[idx],
+						pvalue: peakFamilywiseP(this.periodData, idx),
+						redPvalue: this.redPvalueAt(idx)
+					};
 		});
 
 		// Peak within the visible x-axis range
@@ -383,9 +506,55 @@
 				: {
 						period: x[idx],
 						power: y[idx],
-						pvalue: peakFamilywiseP(this.periodData, idx, visibleIndices)
+						pvalue: peakFamilywiseP(this.periodData, idx, visibleIndices),
+						redPvalue: this.redPvalueAt(idx)
 					};
 		});
+
+		/**
+		 * The per-period red-noise p of the power at index `idx` (Lomb-Scargle with the red-noise
+		 * background), NaN otherwise. Below lsAlpha exactly when the power is above the curve.
+		 */
+		redPvalueAt(idx) {
+			if (this.method !== 'Lomb-Scargle' || this.background !== 'red') return NaN;
+			return lsRedNoisePValue(this.periodData.y?.[idx], this.periodData.redNoise?.[idx]);
+		}
+
+		// The periods the reported peak is searched over: the displayed range when it holds a
+		// peak (visiblePeak), else every calculated period (peak). The white-noise line is drawn
+		// for the same band as the p it is compared with.
+		significanceBand = $derived.by(() => {
+			if (!this.visiblePeak) return undefined;
+			const x = this.periodData?.x ?? [];
+			const [lo, hi] = this.parentPlot?.periodlimsIN ?? [0, Infinity];
+			const shown = [];
+			for (let i = 0; i < x.length; i++) if (x[i] >= lo && x[i] <= hi) shown.push(i);
+			return shown;
+		});
+
+		// The significance line(s) and background (periodogramSignificance), null for none.
+		significance = $derived(periodogramSignificance(this, this.significanceBand));
+
+		/** The significance line on screen: a curve to draw, with its style's Show on. */
+		get significanceCurve() {
+			return this.thresholdline?.draw && this.significance?.curve?.length
+				? this.significance.curve
+				: null;
+		}
+		/** The red-noise background on screen. */
+		get backgroundCurve() {
+			return this.backgroundline?.draw && this.significance?.background?.length
+				? this.significance.background
+				: null;
+		}
+
+		// Why the red-noise background is missing or white (lombScargleSignificance.js
+		// lsAr1Persistence's note), '' when there is nothing to say.
+		redNoiseNote = $derived(
+			this.method === 'Lomb-Scargle' && this.background === 'red'
+				? (this.periodData?.ar1?.note ?? '')
+				: ''
+		);
 
 		// Cache for smart recalculation
 		_cache = {
@@ -427,7 +596,19 @@
 				this.y = new ColumnClass({ refId: -1 });
 			}
 			this.line = new LineClass(dataIN?.line, this);
+			// The significance line (chi-squared threshold, white-noise line, red-noise level) is
+			// dashed and thin unless a saved style says otherwise, as the correlogram's confidence
+			// bounds: in AnCiR a dashed line is a significance bound, and a solid one at the
+			// spectrum's width read as a second spectrum. The red-noise background is the
+			// EXPECTED spectrum, not a bound, so it is dotted: the two stay apart in the plot and
+			// the legend whatever the colour. Saved styles (every toJSON writes both fields) are
+			// kept exactly, so a saved figure is unchanged.
 			this.thresholdline = new LineClass(dataIN?.thresholdline, this);
+			this.thresholdline.stroke = dataIN?.thresholdline?.stroke ?? THRESHOLD_LINE_STROKE;
+			this.thresholdline.strokeWidth = dataIN?.thresholdline?.strokeWidth ?? THRESHOLD_LINE_WIDTH;
+			this.backgroundline = new LineClass(dataIN?.backgroundline, this);
+			this.backgroundline.stroke = dataIN?.backgroundline?.stroke ?? BACKGROUND_LINE_STROKE;
+			this.backgroundline.strokeWidth = dataIN?.backgroundline?.strokeWidth ?? THRESHOLD_LINE_WIDTH;
 			this.points = new PointsClass(dataIN?.points, this);
 			this.method = dataIN?.method ?? 'Lomb-Scargle';
 			// A series built here from column refs only (the add-series button, a new plot's
@@ -435,6 +616,10 @@
 			this.#binSize = dataIN?.binSize ?? 0.25;
 			this.binSizeAuto = dataIN?.binSizeAuto ?? dataIN?.binSize == null;
 			this.chiSquaredAlpha = dataIN?.chiSquaredAlpha ?? 0.05;
+			this.lsAlpha = dataIN?.lsAlpha ?? 0.05;
+			this.background = PERIODOGRAM_BACKGROUNDS.includes(dataIN?.background)
+				? dataIN.background
+				: 'white';
 		}
 
 		cleanup() {
@@ -474,7 +659,8 @@
 			displayMin,
 			displayMax,
 			xDataHash,
-			yDataHash
+			yDataHash,
+			background = 'white'
 		) {
 			// Why there may be nothing to draw, and how long the record is (for the notes the
 			// panel and the plot show). Only when both inputs are wired: an unwired series is
@@ -579,7 +765,8 @@
 				chiSquaredAlpha,
 				periodSteps,
 				xDataHash,
-				yDataHash
+				yDataHash,
+				background
 			);
 
 			// Check cache
@@ -625,7 +812,9 @@
 						chiSquaredAlpha,
 						periodMin: calcMin,
 						periodMax: calcMax,
-						periodSteps
+						periodSteps,
+						// Only Lomb-Scargle reads it: 'red' adds the AR(1) background.
+						background
 					},
 					{ dataFingerprint: fp, calcMin, calcMax }
 				);
@@ -747,16 +936,14 @@
 			return item;
 		}
 
-		// A SEPARATE entry for the significance threshold, which the renderer draws only
-		// for the Chi-squared method. Mirroring that condition exactly is the point: an
-		// entry for a line that is not on screen is worse than no legend at all. The
-		// series label is carried through so a multi-series figure stays unambiguous
-		// about whose threshold it is.
+		// A SEPARATE entry for the significance line, exactly when the renderer draws it
+		// (significanceCurve): an entry for a line that is not on screen is worse than no
+		// legend at all. The series label is carried through so a multi-series figure stays
+		// unambiguous about whose line it is, and the label says what the line tests.
 		getThresholdLegendItem() {
-			if (this.method !== 'Chi-squared') return null;
-			if (!this.thresholdline?.draw) return null;
+			if (!this.significanceCurve) return null;
 			return {
-				label: `${this.displayLabel} threshold`,
+				label: `${this.displayLabel} ${periodogramSignificanceLabel(this.significance.kind, this.lsAlpha)}`,
 				elements: [
 					{
 						type: 'line',
@@ -768,28 +955,50 @@
 			};
 		}
 
+		// The red-noise background's entry, when it is drawn (backgroundCurve).
+		getBackgroundLegendItem() {
+			if (!this.backgroundCurve) return null;
+			return {
+				label: `${this.displayLabel} AR(1) background`,
+				elements: [
+					{
+						type: 'line',
+						color: this.backgroundline.colour,
+						strokeWidth: this.backgroundline.strokeWidth,
+						stroke: this.backgroundline.stroke
+					}
+				]
+			};
+		}
+
 		toJSON() {
 			return {
 				x: this.x,
 				y: this.y,
 				line: this.line.toJSON(),
 				thresholdline: this.thresholdline.toJSON(),
+				backgroundline: this.backgroundline.toJSON(),
 				points: this.points.toJSON(),
 				binSize: this.binSize,
 				binSizeAuto: this.binSizeAuto,
 				method: this.method,
-				chiSquaredAlpha: this.chiSquaredAlpha
+				chiSquaredAlpha: this.chiSquaredAlpha,
+				lsAlpha: this.lsAlpha,
+				background: this.background
 			};
 		}
 
 		static fromJSON(json, parent) {
-			return new PeriodogramDataclass(parent, {
+			const datum = new PeriodogramDataclass(parent, {
 				// `?? json.time` / `?? json.values`: this re-map runs BEFORE the constructor, so
 				// without it the constructor's port-name fallback would never see them.
 				x: json.x ?? json.time,
 				y: json.y ?? json.values,
 				line: LineClass.fromJSON(json.line),
-				thresholdline: LineClass.fromJSON(json.thresholdline),
+				// The stored style as saved (or none, for an inner built without one: a
+				// Quick-Plot or AI-built plot), so the constructor's dashed default only fills
+				// what was never stored. A LineClass built here would read as a saved solid line.
+				...(json.thresholdline ? { thresholdline: json.thresholdline } : {}),
 				points: PointsClass.fromJSON(json.points),
 				// Saved state, never "new": a session saved before binSizeAuto existed keeps its
 				// stored bin size (or the old 0.25 h default when it stored none) and does not
@@ -798,8 +1007,24 @@
 				binSize: json.binSize ?? 0.25,
 				binSizeAuto: json.binSizeAuto === true,
 				method: json.method,
-				chiSquaredAlpha: json.chiSquaredAlpha
+				chiSquaredAlpha: json.chiSquaredAlpha,
+				lsAlpha: json.lsAlpha,
+				background: json.background,
+				...(json.backgroundline ? { backgroundline: json.backgroundline } : {})
 			});
+			// A Lomb-Scargle series saved before it had a significance line (a stored threshold
+			// style, no lsAlpha) keeps the figure it was saved with: its line starts hidden, one
+			// Show away in the Data tab. A NEW series draws it, and so does an inner built without
+			// a stored style (a Quick-Plot or AI-built plot). The threshold style is shared with
+			// Chi-squared, so a saved series switched to Chi-squared also starts with it hidden.
+			if (
+				json.thresholdline &&
+				json.lsAlpha === undefined &&
+				(json.method ?? 'Lomb-Scargle') === 'Lomb-Scargle'
+			) {
+				datum.thresholdline.draw = false;
+			}
+			return datum;
 		}
 	}
 
@@ -926,12 +1151,16 @@
 			const ys = this.yScaleFor(h);
 			const out = [];
 			for (const d of this.data) {
-				const { x, y, threshold } = d.periodData ?? {};
+				const { x, y } = d.periodData ?? {};
 				const series = lineSeriesObstacle(x, y, xs, ys, d.line, d.pointsShown ? d.points : null);
 				if (series) out.push(series);
-				if (d.method === 'Chi-squared') {
-					const t = lineSeriesObstacle(x, threshold, xs, ys, d.thresholdline);
+				if (d.significanceCurve) {
+					const t = lineSeriesObstacle(x, d.significanceCurve, xs, ys, d.thresholdline);
 					if (t) out.push(t);
+				}
+				if (d.backgroundCurve) {
+					const b = lineSeriesObstacle(x, d.backgroundCurve, xs, ys, d.backgroundline);
+					if (b) out.push(b);
 				}
 			}
 			return out;
@@ -947,13 +1176,10 @@
 				return [0, 1];
 			}
 
-			// The significance threshold counts as data here: it is drawn, so it must fit. A
-			// threshold hidden by the user (draw off) does not stretch the axis.
+			// The significance line (and the red-noise background) counts as data here: it is
+			// drawn, so it must fit. A line hidden by the user (draw off) does not stretch the axis.
 			const extent = finiteExtent(
-				this.data.flatMap((d) => [
-					d.periodData.y,
-					d.method === 'Chi-squared' && d.thresholdline?.draw ? d.periodData.threshold : null
-				])
+				this.data.flatMap((d) => [d.periodData.y, d.significanceCurve, d.backgroundCurve])
 			);
 			// Overlays (reference lines / bands) widen the automatic power range so a mark is never
 			// silently off-screen; the user's limits below still win. Never the period range
@@ -982,7 +1208,8 @@
 			const arrs = [];
 			for (const d of this.data) {
 				arrs.push(d.periodData?.y);
-				if (d.method === 'Chi-squared' && d.thresholdline?.draw) arrs.push(d.periodData?.threshold);
+				if (d.significanceCurve) arrs.push(d.significanceCurve);
+				if (d.backgroundCurve) arrs.push(d.backgroundCurve);
 			}
 			return minPositiveOf(arrs, overlayExtentOf(this.overlays, 'y') ?? []);
 		});
@@ -1014,6 +1241,8 @@
 				if (item) items.push(item);
 				const threshold = datum.getThresholdLegendItem();
 				if (threshold) items.push(threshold);
+				const background = datum.getBackgroundLegendItem();
+				if (background) items.push(background);
 			});
 			items.push(...overlayLegendItems(this.overlays));
 			return items;
@@ -1208,21 +1437,40 @@
 		// A download mixing methods is headed "Statistic (mixed methods)" and gains a last
 		// "Method" column naming each row's statistic, since the numbers are not comparable.
 		// Column positions are the same either way; the Python export mirrors this.
+		//
+		// The significance line goes in "Threshold" as the FFT's does: Chi-squared's per-fold
+		// threshold always (with its per-fold "P-value"), a Lomb-Scargle series' white-noise
+		// line or red-noise level when it draws it (significanceCurve). "AR(1) background" holds
+		// the red-noise background of a series that draws it. A cell a series has no value for
+		// is blank.
 		getDownloadData() {
 			const methods = this.data.map((d) => d.method);
 			const mixed = new Set(methods.filter(Boolean)).size > 1;
-			const hasThreshold = methods.includes('Chi-squared');
+			const hasChi = methods.includes('Chi-squared');
+			const lineOf = (datum) =>
+				datum.method === 'Chi-squared'
+					? (datum.periodData?.threshold ?? null)
+					: datum.method === 'Lomb-Scargle'
+						? datum.significanceCurve
+						: null;
+			const hasThreshold = hasChi || this.data.some((d) => lineOf(d));
+			const hasBackground = this.data.some((d) => d.backgroundCurve);
 			const headers = ['DataSeries', 'Period (hours)', periodogramYLabel(methods)];
-			if (hasThreshold) headers.push('Threshold', 'P-value');
+			if (hasThreshold) headers.push('Threshold');
+			if (hasChi) headers.push('P-value');
+			if (hasBackground) headers.push('AR(1) background');
 			if (mixed) headers.push('Method');
 			const rows = [];
 			this.data.forEach((datum, d) => {
 				const pd = datum.periodData;
+				const line = lineOf(datum);
+				const pvalue = datum.method === 'Chi-squared' ? pd.pvalue : null;
+				const background = datum.backgroundCurve;
 				for (let i = 0; i < pd.x.length; i++) {
 					const row = [d, pd.x[i], pd.y[i]];
-					if (hasThreshold) {
-						row.push(pd.threshold?.[i] ?? '', pd.pvalue?.[i] ?? '');
-					}
+					if (hasThreshold) row.push(line?.[i] ?? '');
+					if (hasChi) row.push(pvalue?.[i] ?? '');
+					if (hasBackground) row.push(background?.[i] ?? '');
 					if (mixed) row.push(datum.method);
 					rows.push(row);
 				}
@@ -1432,6 +1680,7 @@
 				const binSize = datum.binSize;
 				const method = datum.method;
 				const chiSquaredAlpha = datum.chiSquaredAlpha;
+				const background = datum.background;
 				const periodSteps = datum.parentPlot.periodSteps;
 				const displayMin = datum.parentPlot.periodlimsIN[0];
 				const displayMax = datum.parentPlot.periodlimsIN[1];
@@ -1446,7 +1695,8 @@
 					displayMin,
 					displayMax,
 					xDataHash,
-					yDataHash
+					yDataHash,
+					background
 				);
 			});
 		}
@@ -1465,6 +1715,23 @@
 		}
 	});
 </script>
+
+<!-- The peak against the red-noise curve: its per-period p and which side of the curve it is. -->
+{#snippet redPeak(datum, pk)}
+	{#if datum.method === 'Lomb-Scargle' && datum.background === 'red' && Number.isFinite(pk.redPvalue)}
+		<p
+			data-testid="periodogram-red-p"
+			title="The chance that AR(1) noise with this record's persistence gives power this high at this one period (chi-square, 2 degrees of freedom). Not corrected for the number of periods tested."
+		>
+			<strong>Red-noise p (this period only): {formatP(pk.redPvalue)}</strong>
+			<span class="peak-ns">
+				{pk.redPvalue < datum.lsAlpha
+					? '(above the red-noise curve)'
+					: '(not significant: below the red-noise curve)'}
+			</span>
+		</p>
+	{/if}
+{/snippet}
 
 {#snippet controls(theData)}
 	{#if appState.currentControlTab === 'properties'}
@@ -1662,6 +1929,69 @@
 							{/if}
 						{/if}
 
+						<!-- Lomb-Scargle's significance: the alpha of the white-noise line (Baluev 2008)
+						     and of the red-noise curve, and which noise the spectrum is tested against. -->
+						{#if datum.method === 'Lomb-Scargle'}
+							<!-- One row each: side by side, the select cut "Red noise (AR(1))" short in
+							     the narrowest (200 px) panel. -->
+							<ControlInput label="Background">
+								<select
+									value={datum.background}
+									onchange={(e) => (datum.background = e.currentTarget.value)}
+									data-testid="periodogram-background"
+								>
+									{#each PERIODOGRAM_BACKGROUNDS as b (b)}
+										<option value={b}>{PERIODOGRAM_BACKGROUND_LABELS[b]}</option>
+									{/each}
+								</select>
+							</ControlInput>
+							<ControlInput label="Alpha">
+								<input
+									type="number"
+									min="0.0001"
+									max={LS_ALPHA_MAX}
+									step="0.01"
+									title="Significance level of the white-noise line and the red-noise curve (at most {LS_ALPHA_MAX})"
+									bind:value={datum.lsAlpha}
+								/>
+							</ControlInput>
+							{#if !(datum.lsAlpha > 0 && datum.lsAlpha <= LS_ALPHA_MAX)}
+								<div class="data-warning" data-testid="periodogram-alpha-range">
+									<p>
+										⚠ Alpha must be above 0 and at most {LS_ALPHA_MAX}; no significance line is
+										drawn.
+									</p>
+								</div>
+							{/if}
+							<p class="control-note" data-testid="periodogram-significance-note">
+								{#if datum.background === 'red'}
+									{@const curves = redNoiseCurveNames(datum.thresholdline, datum.backgroundline)}
+									The {curves.level} is the {Number((100 * (1 - datum.lsAlpha)).toPrecision(4))}%
+									level of red (AR(1)) noise with this record's own persistence{Number.isFinite(
+										datum.periodData?.ar1?.tau
+									)
+										? ` (tau ${formatTau(datum.periodData.ar1.tau)} h)`
+										: ''}; the {curves.background} is the power that noise gives on average at these sample
+									times (REDFIT, Schulz and Mudelsee 2002). A peak above the {curves.level} stands out
+									from autocorrelated noise at that one period. It is a per-period test, not corrected
+									for the many periods tested: pure red noise crosses it at about {Number(
+										(100 * datum.lsAlpha).toPrecision(3)
+									)}% of periods. The persistence is estimated with the rhythm in the record, so a
+									strong rhythm raises the curve. The Surrogate Test node gives a resampling test.
+								{:else}
+									The line is the power that uncorrelated (white) noise exceeds anywhere in the
+									period range with probability alpha (Baluev 2008): a peak above it stands out from
+									white noise. Activity records are autocorrelated, so this line is optimistic: try
+									Red noise, or the Surrogate Test node for a resampling test.
+								{/if}
+							</p>
+							{#if datum.redNoiseNote}
+								<div class="data-warning" data-testid="periodogram-red-noise-note">
+									<p>⚠ {datum.redNoiseNote}</p>
+								</div>
+							{/if}
+						{/if}
+
 						{#if (datum.method === 'Chi-squared' || datum.method === 'Enright') && datum.dataWarnings && datum.dataWarnings.length > 0}
 							<div class="data-warning">
 								{#each datum.dataWarnings as warning, wi (wi)}
@@ -1713,6 +2043,7 @@
 									{/if}
 								</p>
 							{/if}
+							{@render redPeak(datum, datum.visiblePeak)}
 							{#if datum.peak && Math.abs(datum.visiblePeak.period - datum.peak.period) > 0.001}
 								<div class="data-warning">
 									<p>
@@ -1749,6 +2080,7 @@
 									{/if}
 								</p>
 							{/if}
+							{@render redPeak(datum, datum.peak)}
 						{/if}
 
 						{#if datum.shortRecordNote}
@@ -1772,6 +2104,15 @@
 						{/if}
 						{#if datum.method === 'Chi-squared'}
 							<Line lineData={datum.thresholdline} which="controls" title="Threshold" />
+						{:else if datum.method === 'Lomb-Scargle'}
+							<Line
+								lineData={datum.thresholdline}
+								which="controls"
+								title={datum.background === 'red' ? 'Red-noise curve' : 'White-noise line'}
+							/>
+							{#if datum.background === 'red'}
+								<Line lineData={datum.backgroundline} which="controls" title="AR(1) background" />
+							{/if}
 						{/if}
 
 						<div class="div-line"></div>
@@ -1893,11 +2234,25 @@
 					which="plot"
 				/>
 			{/if}
-			{#if datum.method === 'Chi-squared'}
+			{#if datum.backgroundCurve}
+				<Line
+					lineData={datum.backgroundline}
+					x={datum.periodData.x}
+					y={theData.plot.drawableY(datum.backgroundCurve)}
+					xscale={scaleLinear()
+						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+						.range([0, theData.plot.plotwidth])}
+					yscale={theData.plot.yScale}
+					yoffset={theData.plot.padding.top}
+					xoffset={theData.plot.padding.left}
+					which="plot"
+				/>
+			{/if}
+			{#if datum.significanceCurve}
 				<Line
 					lineData={datum.thresholdline}
 					x={datum.periodData.x}
-					y={theData.plot.drawableY(datum.periodData.threshold)}
+					y={theData.plot.drawableY(datum.significanceCurve)}
 					xscale={scaleLinear()
 						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
 						.range([0, theData.plot.plotwidth])}

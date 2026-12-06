@@ -118,6 +118,45 @@
 		closer than Δf still merge into one peak.
 	</p>
 
+	<h4 class="sub-head" id="ch8-significance">Is the peak more than noise?</h4>
+	<p>
+		The Fourier plot draws a <strong>threshold line</strong> for each series (new plots; switch it
+		on in the Data tab for a plot from an older session). Which line depends on the
+		<strong>Background</strong> you choose.
+	</p>
+	<ul>
+		<li>
+			<strong>White noise</strong> (the default) is Fisher's g test<sup class="cite"
+				><a href="#ref-72">[72]</a></sup
+			>. g is the largest spectral peak's share of the total: the power of the biggest ordinate
+			divided by the sum over all the record's Fourier frequencies (frequency 0 and, for an even
+			number of samples, the Nyquist frequency left out). Fisher gave the exact chance that noise
+			with no rhythm and no correlation between samples puts that large a share in one place. The
+			test asks whether the <em>largest</em> peak stands out, with every frequency considered, so
+			its p is already corrected for looking at all of them, whatever period range the plot shows.
+			The line is the height a peak needs for p below alpha. The test uses the record's own
+			frequencies; a finer <strong>Frequency step</strong> only fills in the drawn curve between them.
+		</li>
+		<li>
+			<strong>Red noise (AR(1))</strong> compares each frequency with noise in which every value
+			follows on from the last (a first-order autoregressive process), which has more power at long
+			periods<sup class="cite"><a href="#ref-43">[43]</a></sup>. AnCiR estimates the lag-1
+			autocorrelation from the series, scales the background to its variance and draws the 1 &minus;
+			alpha level of that noise. This is a test <em>at one frequency</em>: it is not corrected for
+			the many frequencies on the plot, so about 5% of the frequencies of pure noise cross a 5%
+			line. If the lag-1 autocorrelation is not positive the background is white noise, and the Data
+			tab says so.
+		</li>
+	</ul>
+	<p>
+		Both assume the samples are evenly spaced; the few interpolated samples the FFT allows are
+		counted as data, and the Data tab says when there were any. Activity records are autocorrelated,
+		so the white-noise test is <strong>optimistic</strong>: it finds "significant" peaks in noise
+		more often than alpha. Read it as a screen. For a resampling test that keeps the record's own
+		structure, use the <strong>Surrogate Test</strong> node (<a href="#ch6">Chapter 6</a>). The
+		Rhythmicity Analysis node reports the same numbers (fisher_p, red_p) in FFT mode.
+	</p>
+
 	<FftAnim />
 
 	<NoteBox title="FFT vs. periodogram">

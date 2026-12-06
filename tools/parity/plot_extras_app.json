@@ -56,7 +56,17 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_period": 566, "peak_frequency": 567, "peak_magnitude": 568 },
+				"metricOut": {
+					"peak_period": 566,
+					"peak_frequency": 567,
+					"peak_magnitude": 568,
+					"fisher_period": 569,
+					"fisher_g": 570,
+					"fisher_m": 571,
+					"fisher_p": 572,
+					"red_lag1": 573,
+					"red_p": 574
+				},
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -128,7 +138,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": true,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": false,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -151,7 +170,13 @@
 			"columnLabels": {
 				"566": "Peak period (h)",
 				"567": "Peak frequency (1/h)",
-				"568": "Peak magnitude"
+				"568": "Peak magnitude",
+				"569": "Fisher's g peak period (h)",
+				"570": "Fisher's g",
+				"571": "Fourier frequencies tested (m)",
+				"572": "Fisher p (all frequencies)",
+				"573": "Lag-1 autocorrelation",
+				"574": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -224,6 +249,14 @@
 					"series": [
 						{
 							"showPhase": true,
+							"threshold": {
+								"draw": false,
+								"y": [],
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"label": null
+							},
 							"x": [
 								10000, 5000, 3333.333333333, 2500, 2000, 1666.666666667, 1428.571428571, 1250,
 								1111.111111111, 1000, 909.090909091, 833.333333333, 769.230769231, 714.285714286,
@@ -1923,7 +1956,17 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_period": 573, "peak_frequency": 574, "peak_magnitude": 575 },
+				"metricOut": {
+					"peak_period": 579,
+					"peak_frequency": 580,
+					"peak_magnitude": 581,
+					"fisher_period": 582,
+					"fisher_g": 583,
+					"fisher_m": 584,
+					"fisher_p": 585,
+					"red_lag1": 586,
+					"red_p": 587
+				},
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -2000,7 +2043,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": false },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": true,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": false,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -2021,9 +2073,15 @@
 				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
 			},
 			"columnLabels": {
-				"573": "Peak period (h)",
-				"574": "Peak frequency (1/h)",
-				"575": "Peak magnitude"
+				"579": "Peak period (h)",
+				"580": "Peak frequency (1/h)",
+				"581": "Peak magnitude",
+				"582": "Fisher's g peak period (h)",
+				"583": "Fisher's g",
+				"584": "Fourier frequencies tested (m)",
+				"585": "Fisher p (all frequencies)",
+				"586": "Lag-1 autocorrelation",
+				"587": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -2095,6 +2153,14 @@
 					"series": [
 						{
 							"showPhase": true,
+							"threshold": {
+								"draw": false,
+								"y": [],
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"label": null
+							},
 							"x": [
 								0.0001, 0.0002, 0.0003, 0.0004, 0.0005, 0.0006, 0.0007, 0.0008, 0.0009, 0.001,
 								0.0011, 0.0012, 0.0013, 0.0014, 0.0015, 0.0016, 0.0017, 0.0018, 0.0019, 0.002,
@@ -3461,7 +3527,17 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_period": 580, "peak_frequency": 581, "peak_magnitude": 582 },
+				"metricOut": {
+					"peak_period": 592,
+					"peak_frequency": 593,
+					"peak_magnitude": 594,
+					"fisher_period": 595,
+					"fisher_g": 596,
+					"fisher_m": 597,
+					"fisher_p": 598,
+					"red_lag1": 599,
+					"red_p": 600
+				},
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -3533,7 +3609,16 @@
 							"phasePoints": { "colour": null, "radius": 2, "shape": "square", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": true,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": false,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -3554,9 +3639,15 @@
 				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
 			},
 			"columnLabels": {
-				"580": "Peak period (h)",
-				"581": "Peak frequency (1/h)",
-				"582": "Peak magnitude"
+				"592": "Peak period (h)",
+				"593": "Peak frequency (1/h)",
+				"594": "Peak magnitude",
+				"595": "Fisher's g peak period (h)",
+				"596": "Fisher's g",
+				"597": "Fourier frequencies tested (m)",
+				"598": "Fisher p (all frequencies)",
+				"599": "Lag-1 autocorrelation",
+				"600": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -3679,6 +3770,14 @@
 					"series": [
 						{
 							"showPhase": true,
+							"threshold": {
+								"draw": false,
+								"y": [],
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"label": null
+							},
 							"x": [
 								10000, 5000, 3333.333333333, 2500, 2000, 1666.666666667, 1428.571428571, 1250,
 								1111.111111111, 1000, 909.090909091, 833.333333333, 769.230769231, 714.285714286,
@@ -5356,6 +5455,1158 @@
 								"draw": false
 							},
 							"phasePoints": { "colour": "#234154", "radius": 2, "shape": "square", "draw": true }
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "fftSignifWhite",
+			"kind": "fftSignif",
+			"demo": "demo-fft-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 82,
+				"name": "Signal FFT",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "fft",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {
+					"peak_period": 605,
+					"peak_frequency": 606,
+					"peak_magnitude": 607,
+					"fisher_period": 608,
+					"fisher_g": 609,
+					"fisher_m": 610,
+					"fisher_p": 611,
+					"red_lag1": 612,
+					"red_p": 613
+				},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [4, 30],
+					"ylimsIN": [null, null],
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisMag": { "label": "Magnitude", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisPhase": {
+						"label": "Phase (radians)",
+						"gridlines": false,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"phaseYlimsIN": [null, null],
+					"logScale": false,
+					"showPeriod": true,
+					"data": [
+						{
+							"x": {
+								"id": 564,
+								"name": "hour",
+								"refId": 562,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 565,
+								"name": "signal",
+								"refId": 563,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phaseLine": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"showPhase": false,
+							"freqStep": null,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "topright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"605": "Peak period (h)",
+				"606": "Peak frequency (1/h)",
+				"607": "Peak magnitude",
+				"608": "Fisher's g peak period (h)",
+				"609": "Fisher's g",
+				"610": "Fourier frequencies tested (m)",
+				"611": "Fisher p (all frequencies)",
+				"612": "Lag-1 autocorrelation",
+				"613": "Red-noise p (this frequency)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true },
+							{ "value": 35, "label": "35", "grid": true }
+						],
+						"label": "Magnitude"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [450, 255],
+				"basePlotWidth": 450,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+				"legend": {
+					"labels": ["signal", "signal threshold (white noise, 5%)"],
+					"items": [
+						{
+							"label": "signal",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" },
+								{ "type": "points", "color": "#234154", "size": 4, "shape": "circle" }
+							]
+						},
+						{
+							"label": "signal threshold (white noise, 5%)",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": { "width": 275.4, "height": 56, "lineH": 20, "padding": 8, "margin": 10 },
+					"area": [450, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 214.6, "y": 25, "width": 275.4, "height": 56 }
+				},
+				"fft": {
+					"phaseDomain": [-3.141592654, 3.141592654],
+					"series": [
+						{
+							"showPhase": false,
+							"threshold": {
+								"draw": true,
+								"y": [
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425
+								],
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"label": "signal threshold (white noise, 5%)"
+							},
+							"x": [
+								192, 96, 64, 48, 38.4, 32, 27.428571429, 24, 21.333333333, 19.2, 17.454545455, 16,
+								14.769230769, 13.714285714, 12.8, 12, 11.294117647, 10.666666667, 10.105263158, 9.6,
+								9.142857143, 8.727272727, 8.347826087, 8, 7.68, 7.384615385, 7.111111111,
+								6.857142857, 6.620689655, 6.4, 6.193548387, 6, 5.818181818, 5.647058824,
+								5.485714286, 5.333333333, 5.189189189, 5.052631579, 4.923076923, 4.8, 4.682926829,
+								4.571428571, 4.465116279, 4.363636364, 4.266666667, 4.173913043, 4.085106383, 4,
+								3.918367347, 3.84, 3.764705882, 3.692307692, 3.622641509, 3.555555556, 3.490909091,
+								3.428571429, 3.368421053, 3.310344828, 3.254237288, 3.2, 3.147540984, 3.096774194,
+								3.047619048, 3, 2.953846154, 2.909090909, 2.865671642, 2.823529412, 2.782608696,
+								2.742857143, 2.704225352, 2.666666667, 2.630136986, 2.594594595, 2.56, 2.526315789,
+								2.493506494, 2.461538462, 2.430379747, 2.4, 2.37037037, 2.341463415, 2.313253012,
+								2.285714286, 2.258823529, 2.23255814, 2.206896552, 2.181818182, 2.157303371,
+								2.133333333, 2.10989011, 2.086956522, 2.064516129, 2.042553191, 2.021052632
+							],
+							"phase": [
+								-1.324300511, -2.059628999, -2.078850225, -0.434449716, -0.340766278, 2.542364618,
+								-2.775245912, -1.549302782, 2.171807401, 3.089568445, -0.096271901, -0.421027902,
+								1.113794574, -0.228679374, 1.805996691, -1.592393851, -1.073622844, -2.77652545,
+								0.263730807, -0.397738983, -2.708864995, -0.973128626, -1.161743231, 1.461398262,
+								0.342402629, -1.049899319, -1.51449204, 0.264029212, 1.657692785, 2.47541814,
+								2.709976527, 1.031817618, 0.820768514, -1.135787773, 1.994336784, 0.99189805,
+								-0.025383117, 0.322164683, -0.023101329, 2.311602479, -0.085665298, 0.841704547,
+								-0.982443842, 1.078069001, -0.625251849, -0.648716221, -0.775906792, 3.138030709,
+								1.200111055, -0.124760241, -0.187283387, 1.472379105, 2.189081839, 0.831052501,
+								2.216564217, -0.832037978, 1.782270067, -0.508312526, -2.359381398, -0.56237603,
+								-1.364329314, -2.729897165, 2.168950808, 1.325447903, 0.5372238, 1.723561576,
+								-0.000361178, -1.27225971, -1.759617148, 1.755149142, 1.834287218, -3.130563158,
+								3.090270139, -0.814630948, 1.69694961, -2.466822448, -2.44758313, 1.32643611,
+								0.100535869, -1.261179056, 1.312164346, -2.184199314, 0.332727163, -0.205225209,
+								-0.530670811, -1.007420826, 2.742409393, -1.62623055, -1.603000223, 0.253848607,
+								1.266126421, -0.419934877, -1.999610049, 1.8979911, 1.445480678
+							],
+							"phaseLine": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true
+							},
+							"phasePoints": { "colour": "#234154", "radius": 4, "shape": "circle", "draw": true }
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "fftSignifDefaultStyle",
+			"kind": "fftSignif",
+			"demo": "demo-fft-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 82,
+				"name": "Signal FFT",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "fft",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {
+					"peak_period": 618,
+					"peak_frequency": 619,
+					"peak_magnitude": 620,
+					"fisher_period": 621,
+					"fisher_g": 622,
+					"fisher_m": 623,
+					"fisher_p": 624,
+					"red_lag1": 625,
+					"red_p": 626
+				},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [4, 30],
+					"ylimsIN": [null, null],
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisMag": { "label": "Magnitude", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisPhase": {
+						"label": "Phase (radians)",
+						"gridlines": false,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"phaseYlimsIN": [null, null],
+					"logScale": false,
+					"showPeriod": true,
+					"data": [
+						{
+							"x": {
+								"id": 564,
+								"name": "hour",
+								"refId": 562,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 565,
+								"name": "signal",
+								"refId": 563,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phaseLine": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"showPhase": false,
+							"freqStep": null,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "topright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"618": "Peak period (h)",
+				"619": "Peak frequency (1/h)",
+				"620": "Peak magnitude",
+				"621": "Fisher's g peak period (h)",
+				"622": "Fisher's g",
+				"623": "Fourier frequencies tested (m)",
+				"624": "Fisher p (all frequencies)",
+				"625": "Lag-1 autocorrelation",
+				"626": "Red-noise p (this frequency)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true },
+							{ "value": 35, "label": "35", "grid": true }
+						],
+						"label": "Magnitude"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [450, 255],
+				"basePlotWidth": 450,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+				"legend": {
+					"labels": ["signal", "signal threshold (white noise, 5%)"],
+					"items": [
+						{
+							"label": "signal",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" },
+								{ "type": "points", "color": "#234154", "size": 4, "shape": "circle" }
+							]
+						},
+						{
+							"label": "signal threshold (white noise, 5%)",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 1.5, "stroke": "5, 5" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": { "width": 275.4, "height": 56, "lineH": 20, "padding": 8, "margin": 10 },
+					"area": [450, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 214.6, "y": 25, "width": 275.4, "height": 56 }
+				},
+				"fft": {
+					"phaseDomain": [-3.141592654, 3.141592654],
+					"series": [
+						{
+							"showPhase": false,
+							"threshold": {
+								"draw": true,
+								"y": [
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425,
+									9.482145425, 9.482145425, 9.482145425, 9.482145425, 9.482145425
+								],
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"label": "signal threshold (white noise, 5%)"
+							},
+							"x": [
+								192, 96, 64, 48, 38.4, 32, 27.428571429, 24, 21.333333333, 19.2, 17.454545455, 16,
+								14.769230769, 13.714285714, 12.8, 12, 11.294117647, 10.666666667, 10.105263158, 9.6,
+								9.142857143, 8.727272727, 8.347826087, 8, 7.68, 7.384615385, 7.111111111,
+								6.857142857, 6.620689655, 6.4, 6.193548387, 6, 5.818181818, 5.647058824,
+								5.485714286, 5.333333333, 5.189189189, 5.052631579, 4.923076923, 4.8, 4.682926829,
+								4.571428571, 4.465116279, 4.363636364, 4.266666667, 4.173913043, 4.085106383, 4,
+								3.918367347, 3.84, 3.764705882, 3.692307692, 3.622641509, 3.555555556, 3.490909091,
+								3.428571429, 3.368421053, 3.310344828, 3.254237288, 3.2, 3.147540984, 3.096774194,
+								3.047619048, 3, 2.953846154, 2.909090909, 2.865671642, 2.823529412, 2.782608696,
+								2.742857143, 2.704225352, 2.666666667, 2.630136986, 2.594594595, 2.56, 2.526315789,
+								2.493506494, 2.461538462, 2.430379747, 2.4, 2.37037037, 2.341463415, 2.313253012,
+								2.285714286, 2.258823529, 2.23255814, 2.206896552, 2.181818182, 2.157303371,
+								2.133333333, 2.10989011, 2.086956522, 2.064516129, 2.042553191, 2.021052632
+							],
+							"phase": [
+								-1.324300511, -2.059628999, -2.078850225, -0.434449716, -0.340766278, 2.542364618,
+								-2.775245912, -1.549302782, 2.171807401, 3.089568445, -0.096271901, -0.421027902,
+								1.113794574, -0.228679374, 1.805996691, -1.592393851, -1.073622844, -2.77652545,
+								0.263730807, -0.397738983, -2.708864995, -0.973128626, -1.161743231, 1.461398262,
+								0.342402629, -1.049899319, -1.51449204, 0.264029212, 1.657692785, 2.47541814,
+								2.709976527, 1.031817618, 0.820768514, -1.135787773, 1.994336784, 0.99189805,
+								-0.025383117, 0.322164683, -0.023101329, 2.311602479, -0.085665298, 0.841704547,
+								-0.982443842, 1.078069001, -0.625251849, -0.648716221, -0.775906792, 3.138030709,
+								1.200111055, -0.124760241, -0.187283387, 1.472379105, 2.189081839, 0.831052501,
+								2.216564217, -0.832037978, 1.782270067, -0.508312526, -2.359381398, -0.56237603,
+								-1.364329314, -2.729897165, 2.168950808, 1.325447903, 0.5372238, 1.723561576,
+								-0.000361178, -1.27225971, -1.759617148, 1.755149142, 1.834287218, -3.130563158,
+								3.090270139, -0.814630948, 1.69694961, -2.466822448, -2.44758313, 1.32643611,
+								0.100535869, -1.261179056, 1.312164346, -2.184199314, 0.332727163, -0.205225209,
+								-0.530670811, -1.007420826, 2.742409393, -1.62623055, -1.603000223, 0.253848607,
+								1.266126421, -0.419934877, -1.999610049, 1.8979911, 1.445480678
+							],
+							"phaseLine": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true
+							},
+							"phasePoints": { "colour": "#234154", "radius": 4, "shape": "circle", "draw": true }
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "fftSignifRedFrequency",
+			"kind": "fftSignif",
+			"demo": "demo-fft-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 82,
+				"name": "Signal FFT",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "fft",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {
+					"peak_period": 631,
+					"peak_frequency": 632,
+					"peak_magnitude": 633,
+					"fisher_period": 634,
+					"fisher_g": 635,
+					"fisher_m": 636,
+					"fisher_p": 637,
+					"red_lag1": 638,
+					"red_p": 639
+				},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [null, null],
+					"ylimsIN": [null, null],
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+					"xAxis": {
+						"label": "Frequency (cycles/h)",
+						"gridlines": true,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"yAxisMag": { "label": "Magnitude", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisPhase": {
+						"label": "Phase (radians)",
+						"gridlines": false,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"phaseYlimsIN": [null, null],
+					"logScale": false,
+					"showPeriod": false,
+					"data": [
+						{
+							"x": {
+								"id": 564,
+								"name": "hour",
+								"refId": 562,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 565,
+								"name": "signal",
+								"refId": 563,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phaseLine": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"showPhase": false,
+							"freqStep": null,
+							"thresholdline": {
+								"colour": "#cc3300",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.01,
+							"background": "red"
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "auto",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"631": "Peak period (h)",
+				"632": "Peak frequency (1/h)",
+				"633": "Peak magnitude",
+				"634": "Fisher's g peak period (h)",
+				"635": "Fisher's g",
+				"636": "Fourier frequencies tested (m)",
+				"637": "Fisher p (all frequencies)",
+				"638": "Lag-1 autocorrelation",
+				"639": "Red-noise p (this frequency)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 30, "label": "30", "grid": true },
+							{ "value": 40, "label": "40", "grid": true }
+						],
+						"label": "Magnitude"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 0, "label": "0.0", "grid": false },
+							{ "value": 0.1, "label": "0.1", "grid": true },
+							{ "value": 0.2, "label": "0.2", "grid": true },
+							{ "value": 0.3, "label": "0.3", "grid": true },
+							{ "value": 0.4, "label": "0.4", "grid": true },
+							{ "value": 0.5, "label": "0.5", "grid": true }
+						],
+						"label": "Frequency (cycles/h)"
+					}
+				},
+				"plotSize": [450, 255],
+				"basePlotWidth": 450,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+				"legend": {
+					"labels": ["signal", "signal threshold (red noise, 1%)"],
+					"items": [
+						{
+							"label": "signal",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" },
+								{ "type": "points", "color": "#234154", "size": 4, "shape": "circle" }
+							]
+						},
+						{
+							"label": "signal threshold (red noise, 1%)",
+							"elements": [
+								{ "type": "line", "color": "#cc3300", "strokeWidth": 1.5, "stroke": "5, 5" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": {
+						"width": 262.20000000000005,
+						"height": 56,
+						"lineH": 20,
+						"padding": 8,
+						"margin": 10
+					},
+					"area": [450, 255],
+					"occupancy": {
+						"cols": 113,
+						"rows": 64,
+						"cell": 4,
+						"rle": [
+							1018, 1, 112, 1, 112, 1, 112, 1, 112, 1, 112, 1, 6, 3, 104, 1, 5, 3, 104, 1, 5, 3,
+							104, 1, 6, 1, 105, 1, 6, 1, 105, 1, 6, 1, 105, 1, 6, 1, 105, 1, 6, 1, 105, 2, 5, 1,
+							106, 1, 5, 1, 106, 1, 5, 1, 106, 1, 5, 1, 106, 1, 5, 1, 106, 1, 5, 1, 106, 2, 4, 1,
+							107, 1, 4, 1, 107, 1, 4, 1, 107, 1, 3, 2, 107, 1, 3, 2, 107, 2, 2, 2, 108, 1, 2, 2,
+							108, 1, 2, 2, 108, 1, 2, 2, 108, 2, 1, 2, 109, 1, 1, 2, 109, 1, 1, 2, 7, 3, 99, 4, 7,
+							3, 100, 2, 1, 1, 6, 3, 100, 2, 1, 1, 7, 1, 101, 2, 1, 1, 7, 1, 102, 1, 1, 1, 7, 1,
+							102, 3, 7, 2, 101, 3, 7, 2, 101, 1, 1, 1, 7, 2, 101, 1, 1, 2, 6, 2, 101, 1, 1, 3, 5,
+							2, 101, 1, 1, 1, 1, 2, 4, 2, 101, 1, 1, 1, 2, 2, 3, 2, 101, 1, 1, 1, 3, 2, 2, 2, 101,
+							1, 1, 1, 5, 4, 101, 1, 1, 1, 6, 3, 101, 1, 1, 1, 6, 1, 1, 4, 98, 1, 1, 1, 6, 1, 1, 1,
+							2, 4, 95, 1, 1, 1, 6, 1, 1, 1, 6, 5, 90, 1, 1, 1, 6, 1, 1, 1, 11, 7, 83, 1, 1, 1, 6,
+							1, 1, 1, 18, 13, 70, 1, 1, 1, 6, 1, 1, 1, 30, 27, 12, 3, 6, 3, 12, 35, 1, 33, 1, 42,
+							1, 226
+						]
+					},
+					"auto": {
+						"outside": false,
+						"name": "topright",
+						"x": 177.79999999999995,
+						"y": 10,
+						"covered": 0
+					},
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 227.8, "y": 25, "width": 262.2, "height": 56 }
+				},
+				"fft": {
+					"phaseDomain": [-3.141592654, 3.141592654],
+					"series": [
+						{
+							"showPhase": false,
+							"threshold": {
+								"draw": true,
+								"y": [
+									34.296360449, 28.884366311, 23.709544387, 19.647655338, 16.592134032,
+									14.280426699, 12.497314979, 11.091838173, 9.961201816, 9.034970754, 8.264017745,
+									7.613353752, 7.057533049, 6.577682065, 6.159545866, 5.792178805, 5.467049626,
+									5.177418204, 4.917893669, 4.684115907, 4.472522425, 4.280175264, 4.104630803,
+									3.943840623, 3.796075177, 3.659864396, 3.53395104, 3.417253713, 3.308837306,
+									3.207889182, 3.113699852, 3.025647193, 2.943183457, 2.865824538, 2.793141033,
+									2.724750768, 2.660312514, 2.599520679, 2.542100806, 2.487805729, 2.436412294,
+									2.387718533, 2.341541232, 2.297713829, 2.25608458, 2.216514973, 2.178878335,
+									2.143058614, 2.108949309, 2.076452524, 2.04547814, 2.015943076, 1.98777063,
+									1.960889904, 1.935235281, 1.910745962, 1.887365551, 1.865041685, 1.843725697,
+									1.823372318, 1.803939406, 1.785387697, 1.76768059, 1.750783943, 1.734665891,
+									1.719296684, 1.704648535, 1.690695484, 1.677413275, 1.664779241, 1.652772202,
+									1.641372372, 1.630561269, 1.62032164, 1.610637387, 1.601493503, 1.59287601,
+									1.584771904, 1.577169107, 1.570056419, 1.563423474, 1.557260709, 1.551559321,
+									1.546311239, 1.541509099, 1.53714621, 1.53321654, 1.529714687, 1.526635868,
+									1.523975897, 1.521731175, 1.519898676, 1.518475937, 1.517461052, 1.516852662
+								],
+								"colour": "#cc3300",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"label": "signal threshold (red noise, 1%)"
+							},
+							"x": [
+								0.005208333, 0.010416667, 0.015625, 0.020833333, 0.026041667, 0.03125, 0.036458333,
+								0.041666667, 0.046875, 0.052083333, 0.057291667, 0.0625, 0.067708333, 0.072916667,
+								0.078125, 0.083333333, 0.088541667, 0.09375, 0.098958333, 0.104166667, 0.109375,
+								0.114583333, 0.119791667, 0.125, 0.130208333, 0.135416667, 0.140625, 0.145833333,
+								0.151041667, 0.15625, 0.161458333, 0.166666667, 0.171875, 0.177083333, 0.182291667,
+								0.1875, 0.192708333, 0.197916667, 0.203125, 0.208333333, 0.213541667, 0.21875,
+								0.223958333, 0.229166667, 0.234375, 0.239583333, 0.244791667, 0.25, 0.255208333,
+								0.260416667, 0.265625, 0.270833333, 0.276041667, 0.28125, 0.286458333, 0.291666667,
+								0.296875, 0.302083333, 0.307291667, 0.3125, 0.317708333, 0.322916667, 0.328125,
+								0.333333333, 0.338541667, 0.34375, 0.348958333, 0.354166667, 0.359375, 0.364583333,
+								0.369791667, 0.375, 0.380208333, 0.385416667, 0.390625, 0.395833333, 0.401041667,
+								0.40625, 0.411458333, 0.416666667, 0.421875, 0.427083333, 0.432291667, 0.4375,
+								0.442708333, 0.447916667, 0.453125, 0.458333333, 0.463541667, 0.46875, 0.473958333,
+								0.479166667, 0.484375, 0.489583333, 0.494791667
+							],
+							"phase": [
+								-1.324300511, -2.059628999, -2.078850225, -0.434449716, -0.340766278, 2.542364618,
+								-2.775245912, -1.549302782, 2.171807401, 3.089568445, -0.096271901, -0.421027902,
+								1.113794574, -0.228679374, 1.805996691, -1.592393851, -1.073622844, -2.77652545,
+								0.263730807, -0.397738983, -2.708864995, -0.973128626, -1.161743231, 1.461398262,
+								0.342402629, -1.049899319, -1.51449204, 0.264029212, 1.657692785, 2.47541814,
+								2.709976527, 1.031817618, 0.820768514, -1.135787773, 1.994336784, 0.99189805,
+								-0.025383117, 0.322164683, -0.023101329, 2.311602479, -0.085665298, 0.841704547,
+								-0.982443842, 1.078069001, -0.625251849, -0.648716221, -0.775906792, 3.138030709,
+								1.200111055, -0.124760241, -0.187283387, 1.472379105, 2.189081839, 0.831052501,
+								2.216564217, -0.832037978, 1.782270067, -0.508312526, -2.359381398, -0.56237603,
+								-1.364329314, -2.729897165, 2.168950808, 1.325447903, 0.5372238, 1.723561576,
+								-0.000361178, -1.27225971, -1.759617148, 1.755149142, 1.834287218, -3.130563158,
+								3.090270139, -0.814630948, 1.69694961, -2.466822448, -2.44758313, 1.32643611,
+								0.100535869, -1.261179056, 1.312164346, -2.184199314, 0.332727163, -0.205225209,
+								-0.530670811, -1.007420826, 2.742409393, -1.62623055, -1.603000223, 0.253848607,
+								1.266126421, -0.419934877, -1.999610049, 1.8979911, 1.445480678
+							],
+							"phaseLine": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true
+							},
+							"phasePoints": { "colour": "#234154", "radius": 4, "shape": "circle", "draw": true }
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "fftSignifRedLog",
+			"kind": "fftSignif",
+			"demo": "demo-fft-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 82,
+				"name": "Signal FFT",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "fft",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {
+					"peak_period": 644,
+					"peak_frequency": 645,
+					"peak_magnitude": 646,
+					"fisher_period": 647,
+					"fisher_g": 648,
+					"fisher_m": 649,
+					"fisher_p": 650,
+					"red_lag1": 651,
+					"red_p": 652
+				},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [4, 30],
+					"ylimsIN": [null, null],
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisMag": { "label": "Magnitude", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisPhase": {
+						"label": "Phase (radians)",
+						"gridlines": false,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"phaseYlimsIN": [null, null],
+					"logScale": true,
+					"showPeriod": true,
+					"data": [
+						{
+							"x": {
+								"id": 564,
+								"name": "hour",
+								"refId": 562,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 565,
+								"name": "signal",
+								"refId": 563,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phaseLine": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"showPhase": true,
+							"freqStep": null,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "red"
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "outsideright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"644": "Peak period (h)",
+				"645": "Peak frequency (1/h)",
+				"646": "Peak magnitude",
+				"647": "Fisher's g peak period (h)",
+				"648": "Fisher's g",
+				"649": "Fourier frequencies tested (m)",
+				"650": "Fisher p (all frequencies)",
+				"651": "Lag-1 autocorrelation",
+				"652": "Red-noise p (this frequency)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0.09, "label": "", "grid": false },
+							{ "value": 0.1, "label": "0.1", "grid": true },
+							{ "value": 0.2, "label": "0.2", "grid": true },
+							{ "value": 0.3, "label": "", "grid": false },
+							{ "value": 0.4, "label": "", "grid": false },
+							{ "value": 0.5, "label": "", "grid": false },
+							{ "value": 0.6, "label": "", "grid": false },
+							{ "value": 0.7, "label": "", "grid": false },
+							{ "value": 0.8, "label": "", "grid": false },
+							{ "value": 0.9, "label": "", "grid": false },
+							{ "value": 1, "label": "1", "grid": true },
+							{ "value": 2, "label": "2", "grid": true },
+							{ "value": 3, "label": "", "grid": false },
+							{ "value": 4, "label": "", "grid": false },
+							{ "value": 5, "label": "", "grid": false },
+							{ "value": 6, "label": "", "grid": false },
+							{ "value": 7, "label": "", "grid": false },
+							{ "value": 8, "label": "", "grid": false },
+							{ "value": 9, "label": "", "grid": false },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 30, "label": "", "grid": false }
+						],
+						"label": "Magnitude"
+					},
+					"right": {
+						"ticks": [
+							{ "value": -2, "label": "−2", "grid": false },
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 2, "label": "2", "grid": false }
+						],
+						"label": "Phase (radians)"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [167.8, 255],
+				"basePlotWidth": 450,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 50 },
+				"legend": {
+					"labels": ["signal", "signal threshold (red noise, 5%)", "signal phase"],
+					"items": [
+						{
+							"label": "signal",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" },
+								{ "type": "points", "color": "#234154", "size": 4, "shape": "circle" }
+							]
+						},
+						{
+							"label": "signal threshold (red noise, 5%)",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 2, "stroke": "solid" }
+							]
+						},
+						{
+							"label": "signal phase",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" },
+								{ "type": "points", "color": "#234154", "size": 4, "shape": "circle" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": {
+						"width": 262.20000000000005,
+						"height": 76,
+						"lineH": 20,
+						"padding": 8,
+						"margin": 10
+					},
+					"area": [450, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": { "x": 197.79999999999995, "y": 0 },
+					"reserveW": 282.20000000000005,
+					"drawn": { "x": 247.8, "y": 15, "width": 262.2, "height": 76 }
+				},
+				"fft": {
+					"phaseDomain": [-3.757422545, 3.764890095],
+					"series": [
+						{
+							"showPhase": true,
+							"threshold": {
+								"draw": true,
+								"y": [
+									27.661561457, 23.296544106, 19.122816841, 15.846720134, 13.382304397,
+									11.517808175, 10.079648155, 8.946067725, 8.034158512, 7.287111388, 6.665303016,
+									6.140513161, 5.692218696, 5.305197237, 4.967951534, 4.671653432, 4.409422086,
+									4.175821281, 3.966503039, 3.777950731, 3.607291045, 3.452154385, 3.31056986,
+									3.180885329, 3.061705832, 2.951845694, 2.850290894, 2.756169237, 2.668726515,
+									2.5873073, 2.511339358, 2.440320917, 2.373810195, 2.311416738, 2.252794213,
+									2.19763438, 2.145662022, 2.096630666, 2.050318948, 2.00652752, 1.965076396,
+									1.925802682, 1.888558607, 1.853209829, 1.819633962, 1.78771929, 1.757363644,
+									1.728473424, 1.700962731, 1.674752608, 1.649770371, 1.625949009, 1.603226661,
+									1.581546143, 1.560854533, 1.541102792, 1.522245436, 1.504240231, 1.487047926,
+									1.470632008, 1.454958488, 1.439995698, 1.425714118, 1.41208621, 1.399086274,
+									1.386690315, 1.374875922, 1.363622158, 1.352909457, 1.342719539, 1.333035321,
+									1.323840843, 1.315121201, 1.306862479, 1.299051692, 1.291676737, 1.28472634,
+									1.278190013, 1.272058015, 1.266321311, 1.260971542, 1.256000994, 1.251402567,
+									1.247169753, 1.24329661, 1.239777743, 1.236608287, 1.233783885, 1.231300678,
+									1.229155292, 1.227344822, 1.225866829, 1.224719326, 1.223900775, 1.223410082
+								],
+								"colour": "#234154",
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"label": "signal threshold (red noise, 5%)"
+							},
+							"x": [
+								192, 96, 64, 48, 38.4, 32, 27.428571429, 24, 21.333333333, 19.2, 17.454545455, 16,
+								14.769230769, 13.714285714, 12.8, 12, 11.294117647, 10.666666667, 10.105263158, 9.6,
+								9.142857143, 8.727272727, 8.347826087, 8, 7.68, 7.384615385, 7.111111111,
+								6.857142857, 6.620689655, 6.4, 6.193548387, 6, 5.818181818, 5.647058824,
+								5.485714286, 5.333333333, 5.189189189, 5.052631579, 4.923076923, 4.8, 4.682926829,
+								4.571428571, 4.465116279, 4.363636364, 4.266666667, 4.173913043, 4.085106383, 4,
+								3.918367347, 3.84, 3.764705882, 3.692307692, 3.622641509, 3.555555556, 3.490909091,
+								3.428571429, 3.368421053, 3.310344828, 3.254237288, 3.2, 3.147540984, 3.096774194,
+								3.047619048, 3, 2.953846154, 2.909090909, 2.865671642, 2.823529412, 2.782608696,
+								2.742857143, 2.704225352, 2.666666667, 2.630136986, 2.594594595, 2.56, 2.526315789,
+								2.493506494, 2.461538462, 2.430379747, 2.4, 2.37037037, 2.341463415, 2.313253012,
+								2.285714286, 2.258823529, 2.23255814, 2.206896552, 2.181818182, 2.157303371,
+								2.133333333, 2.10989011, 2.086956522, 2.064516129, 2.042553191, 2.021052632
+							],
+							"phase": [
+								-1.324300511, -2.059628999, -2.078850225, -0.434449716, -0.340766278, 2.542364618,
+								-2.775245912, -1.549302782, 2.171807401, 3.089568445, -0.096271901, -0.421027902,
+								1.113794574, -0.228679374, 1.805996691, -1.592393851, -1.073622844, -2.77652545,
+								0.263730807, -0.397738983, -2.708864995, -0.973128626, -1.161743231, 1.461398262,
+								0.342402629, -1.049899319, -1.51449204, 0.264029212, 1.657692785, 2.47541814,
+								2.709976527, 1.031817618, 0.820768514, -1.135787773, 1.994336784, 0.99189805,
+								-0.025383117, 0.322164683, -0.023101329, 2.311602479, -0.085665298, 0.841704547,
+								-0.982443842, 1.078069001, -0.625251849, -0.648716221, -0.775906792, 3.138030709,
+								1.200111055, -0.124760241, -0.187283387, 1.472379105, 2.189081839, 0.831052501,
+								2.216564217, -0.832037978, 1.782270067, -0.508312526, -2.359381398, -0.56237603,
+								-1.364329314, -2.729897165, 2.168950808, 1.325447903, 0.5372238, 1.723561576,
+								-0.000361178, -1.27225971, -1.759617148, 1.755149142, 1.834287218, -3.130563158,
+								3.090270139, -0.814630948, 1.69694961, -2.466822448, -2.44758313, 1.32643611,
+								0.100535869, -1.261179056, 1.312164346, -2.184199314, 0.332727163, -0.205225209,
+								-0.530670811, -1.007420826, 2.742409393, -1.62623055, -1.603000223, 0.253848607,
+								1.266126421, -0.419934877, -1.999610049, 1.8979911, 1.445480678
+							],
+							"phaseLine": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true
+							},
+							"phasePoints": { "colour": "#234154", "radius": 4, "shape": "circle", "draw": true }
 						}
 					]
 				}
@@ -7437,6 +8688,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7444,7 +8702,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						},
 						{
 							"x": {
@@ -7480,6 +8740,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7487,7 +8754,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						},
 						{
 							"x": {
@@ -7523,6 +8792,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7530,7 +8806,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						},
 						{
 							"x": {
@@ -7566,6 +8844,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7573,7 +8858,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"overlays": []
@@ -7792,6 +9079,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7799,7 +9093,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						},
 						{
 							"x": {
@@ -7835,6 +9131,13 @@
 								"colour": null,
 								"strokeWidth": 3,
 								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -7842,7 +9145,9 @@
 							"binSize": 1,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"overlays": []
@@ -7921,6 +9226,1712 @@
 			}
 		},
 		{
+			"name": "periodogramSavedNoLine",
+			"kind": "periodogram",
+			"demo": "demo-periodogram-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 80,
+				"name": "Activity periodogram",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "periodogram",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": { "peak_period": 885, "peak_power": 886, "peak_pvalue": 887 },
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"periodlimsIN": [1, 30],
+					"periodSteps": 0.25,
+					"ylimsIN": [null, null],
+					"logScale": false,
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"legend": {
+						"show": true,
+						"position": "topright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"data": [
+						{
+							"x": {
+								"id": 556,
+								"name": "hour",
+								"refId": 554,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 557,
+								"name": "activity",
+								"refId": 555,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"binSize": 1,
+							"binSizeAuto": true,
+							"method": "Lomb-Scargle",
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
+						}
+					],
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"885": "Peak period (h)",
+				"886": "Peak power",
+				"887": "Peak p (family-wise)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 40, "label": "40", "grid": true },
+							{ "value": 60, "label": "60", "grid": true },
+							{ "value": 80, "label": "80", "grid": true },
+							{ "value": 100, "label": "100", "grid": true }
+						],
+						"label": "Normalised power"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [470, 255],
+				"basePlotWidth": 470,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": ["activity"],
+					"items": [
+						{
+							"label": "activity",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": {
+						"width": 103.80000000000001,
+						"height": 36,
+						"lineH": 20,
+						"padding": 8,
+						"margin": 10
+					},
+					"area": [470, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 386.2, "y": 25, "width": 103.8, "height": 36 }
+				},
+				"periodogram": {
+					"ylims": [0, 100],
+					"series": [
+						{
+							"kind": "white",
+							"x": [
+								0.01, 0.26, 0.51, 0.76, 1.01, 1.26, 1.51, 1.76, 2.01, 2.014845242, 2.019713899,
+								2.024606143, 2.029522145, 2.034462078, 2.039426118, 2.044414441, 2.049427226,
+								2.054464654, 2.059526907, 2.064614169, 2.069726624, 2.074864462, 2.080027872,
+								2.085217044, 2.090432173, 2.095673453, 2.100941082, 2.106235259, 2.111556184,
+								2.116904062, 2.122279098, 2.127681499, 2.133111474, 2.138569235, 2.144054997,
+								2.149568974, 2.155111386, 2.160682453, 2.166282397, 2.171911444, 2.177569821,
+								2.183257758, 2.188975487, 2.194723243, 2.200501264, 2.206309788, 2.212149058,
+								2.218019319, 2.223920817, 2.229853804, 2.235818532, 2.241815256, 2.247844234,
+								2.253905728, 2.26, 2.266100194, 2.272233409, 2.278399913, 2.284599978, 2.290833879,
+								2.297101893, 2.303404302, 2.309741389, 2.316113441, 2.322520748, 2.328963604,
+								2.335442306, 2.341957152, 2.348508448, 2.355096499, 2.361721616, 2.368384112,
+								2.375084305, 2.381822515, 2.388599067, 2.395414289, 2.402268513, 2.409162075,
+								2.416095315, 2.423068575, 2.430082204, 2.437136554, 2.444231979, 2.451368839,
+								2.458547499, 2.465768327, 2.473031696, 2.480337982, 2.487687567, 2.495080837,
+								2.502518183, 2.51, 2.517355527, 2.524754291, 2.532196675, 2.539683065, 2.547213854,
+								2.554789436, 2.562410214, 2.570076592, 2.577788981, 2.585547797, 2.59335346,
+								2.601206395, 2.609107034, 2.617055813, 2.625053172, 2.633099559, 2.641195425,
+								2.649341229, 2.657537433, 2.665784508, 2.674082929, 2.682433175, 2.690835735,
+								2.699291101, 2.707799773, 2.716362257, 2.724979064, 2.733650713, 2.74237773,
+								2.751160646, 2.76, 2.76884502, 2.777746914, 2.786706231, 2.795723531, 2.804799377,
+								2.813934341, 2.823129003, 2.83238395, 2.841699776, 2.851077086, 2.860516488,
+								2.870018602, 2.879584055, 2.889213483, 2.898907529, 2.908666846, 2.918492096,
+								2.928383948, 2.938343083, 2.948370188, 2.958465964, 2.968631116, 2.978866363,
+								2.989172433, 2.999550062, 3.01, 3.020528893, 3.031131705, 3.041809215, 3.052562217,
+								3.063391514, 3.074297921, 3.085282264, 3.096345382, 3.107488124, 3.118711355,
+								3.130015949, 3.141402794, 3.152872791, 3.164426854, 3.176065911, 3.187790904,
+								3.199602786, 3.211502529, 3.223491115, 3.235569544, 3.24773883, 3.26, 3.272266707,
+								3.284626076, 3.297079163, 3.309627036, 3.322270782, 3.335011505, 3.347850323,
+								3.360788375, 3.373826816, 3.386966817, 3.400209571, 3.413556288, 3.427008197,
+								3.440566545, 3.454232602, 3.468007657, 3.481893017, 3.495890014, 3.51, 3.52464697,
+								3.539416695, 3.554310722, 3.569330629, 3.584478017, 3.599754518, 3.615161787,
+								3.630701513, 3.64637541, 3.662185224, 3.678132729, 3.694219734, 3.710448076,
+								3.726819626, 3.743336288, 3.76, 3.776818751, 3.793788641, 3.810911717, 3.828190062,
+								3.845625797, 3.863221083, 3.880978121, 3.89889915, 3.916986454, 3.935242356,
+								3.953669226, 3.972269477, 3.991045566, 4.01, 4.028184292, 4.046534257, 4.065052169,
+								4.083740346, 4.102601145, 4.121636971, 4.14085027, 4.160243537, 4.179819311,
+								4.199580182, 4.219528786, 4.239667812, 4.26, 4.281576175, 4.303372022, 4.325390913,
+								4.347636289, 4.370111663, 4.392820619, 4.41576682, 4.438954001, 4.46238598,
+								4.486066653, 4.51, 4.533812038, 4.557876858, 4.582198506, 4.606781116, 4.63162891,
+								4.656746204, 4.682137405, 4.707807018, 4.733759647, 4.76, 4.786538805, 4.813375196,
+								4.840514208, 4.867960989, 4.895720803, 4.923799036, 4.9522012, 4.980932931, 5.01,
+								5.039942625, 5.07024531, 5.10091459, 5.131957157, 5.163379868, 5.195189749,
+								5.227394, 5.26, 5.290002282, 5.320348784, 5.351045465, 5.382098422, 5.413513892,
+								5.445298262, 5.477458068, 5.51, 5.54437734, 5.579186339, 5.614435178, 5.650132248,
+								5.686286153, 5.722905719, 5.76, 5.794433286, 5.829280731, 5.864549855, 5.900248356,
+								5.936384125, 5.972965245, 6.01, 6.050270705, 6.091084727, 6.132453138, 6.174387309,
+								6.216898926, 6.26, 6.300324659, 6.341172199, 6.382552858, 6.424477141, 6.466955832,
+								6.51, 6.558509687, 6.607747748, 6.657730711, 6.70847561, 6.76, 6.808563218,
+								6.857829233, 6.907813411, 6.958531571, 7.01, 7.058613037, 7.107905028, 7.157890295,
+								7.208583569, 7.26, 7.320926485, 7.382884225, 7.445899624, 7.51, 7.57097759,
+								7.632953504, 7.69595246, 7.76, 7.82102548, 7.883018389, 7.946001918, 8.01,
+								8.071070448, 8.133079287, 8.196048312, 8.26, 8.341685127, 8.425001998, 8.51,
+								8.591732616, 8.675050427, 8.76, 8.841777446, 8.925096118, 9.01, 9.091819833,
+								9.175139296, 9.26, 9.341859972, 9.425180164, 9.51, 9.591898037, 9.675218902, 9.76,
+								9.841934184, 9.925255672, 10.01, 10.091968556, 10.175290621, 10.26, 10.383495426,
+								10.51, 10.633530795, 10.76, 10.883564538, 11.01, 11.133596767, 11.26, 11.38362758,
+								11.51, 11.633657069, 11.76, 11.883685318, 12.01, 12.133712402, 12.26, 12.383738393,
+								12.51, 12.633763356, 12.76, 12.88378735, 13.01, 13.13381043, 13.26, 13.383832648,
+								13.51, 13.633854052, 13.76, 13.883874685, 14.01, 14.133894588, 14.26, 14.383913799,
+								14.51, 14.76, 15.01, 15.26, 15.51, 15.76, 16.01, 16.26, 16.51, 16.76, 17.01, 17.26,
+								17.51, 17.76, 18.01, 18.26, 18.51, 18.76, 19.01, 19.26, 19.51, 19.76, 20.01, 20.26,
+								20.51, 20.76, 21.01, 21.26, 21.51, 21.76, 22.01, 22.26, 22.51, 22.76, 23.01, 23.26,
+								23.51, 23.76, 24.01, 24.26, 24.51, 24.76, 25.01, 25.26, 25.51, 25.76, 26.01, 26.26,
+								26.51, 26.76, 27.01, 27.26, 27.51, 27.76, 28.01, 28.26, 28.51, 28.76, 29.01, 29.26,
+								29.51, 29.76, 30.01, 30.26, 30.51, 30.76, 31.01, 31.26, 31.51, 31.76, 32.01, 32.26,
+								32.51, 32.76, 33.01, 33.26, 33.51, 33.76, 34.01, 34.26, 34.51, 34.76, 35.01, 35.26,
+								35.51, 35.76, 36.01, 36.26, 36.51, 36.76, 37.01
+							],
+							"y": [
+								0, 0.006398392, 46.719325908, 0.010802816, 0.637890753, 0.057337816, 0.001995972,
+								0.000675121, 0.105453454, 0.101763634, 0.096418748, 0.086482595, 0.051871236,
+								0.014934117, 0.00552784, 0.018853112, 0.037489384, 0.047571684, 0.046386261,
+								0.035739313, 0.021914417, 0.018452434, 0.026056336, 0.034047769, 0.036261595,
+								0.03136327, 0.022734497, 0.015470698, 0.011253893, 0.009031664, 0.006853649,
+								0.004055954, 0.001733244, 0.001632758, 0.004774225, 0.01316746, 0.031567383,
+								0.061354491, 0.096771176, 0.126627462, 0.134580933, 0.112854504, 0.072943674,
+								0.033493948, 0.008232711, 0.000687423, 0.00302833, 0.005153599, 0.003902992,
+								0.002535576, 0.00511923, 0.010612614, 0.013842167, 0.012058795, 0.007967857,
+								0.007757591, 0.015980499, 0.030124873, 0.041385829, 0.042738074, 0.033771294,
+								0.018987341, 0.005759101, 0.000648285, 0.004159122, 0.011576213, 0.017203429,
+								0.017488263, 0.013710211, 0.010439259, 0.010826007, 0.015039751, 0.021336325,
+								0.02772121, 0.032959398, 0.035996321, 0.036459774, 0.035461644, 0.034595226,
+								0.03602591, 0.042204095, 0.052496589, 0.062279633, 0.067306812, 0.067610097,
+								0.065780471, 0.062020884, 0.053740958, 0.04032081, 0.025333243, 0.015655777,
+								0.018797542, 0.035606871, 0.057898953, 0.073768638, 0.07516388, 0.060669989,
+								0.036340135, 0.014443972, 0.00571538, 0.012004543, 0.02629398, 0.036281942,
+								0.032278853, 0.016677785, 0.003141241, 0.006736794, 0.032647001, 0.06835339,
+								0.090718076, 0.084670215, 0.053609058, 0.017745101, 0.00230128, 0.017741641,
+								0.051398757, 0.078929634, 0.081129939, 0.056958503, 0.024359038, 0.004096458,
+								0.003445254, 0.014346868, 0.023164982, 0.024349668, 0.026201829, 0.042300766,
+								0.076871065, 0.119627011, 0.151632905, 0.156111687, 0.130663856, 0.089898999,
+								0.052241668, 0.027165722, 0.014590443, 0.01043681, 0.011118083, 0.014174911,
+								0.016668262, 0.015288294, 0.009423873, 0.003152352, 0.001538817, 0.004985026,
+								0.008617646, 0.008294009, 0.007710015, 0.017055043, 0.043155159, 0.079809661,
+								0.107491785, 0.108769561, 0.085069579, 0.054381543, 0.03709479, 0.041517148,
+								0.056953062, 0.065465199, 0.058944422, 0.041772112, 0.023942751, 0.012307683,
+								0.006091962, 0.002392688, 0.00242525, 0.00984657, 0.02478311, 0.040093737,
+								0.045487041, 0.03669532, 0.019763993, 0.005510875, 0.000814393, 0.003941481,
+								0.007963178, 0.008298646, 0.007394923, 0.011630525, 0.023837845, 0.039622194,
+								0.04979166, 0.047072226, 0.032859633, 0.01653372, 0.007554398, 0.009209526,
+								0.017976173, 0.027060556, 0.031853884, 0.032626331, 0.0321056, 0.032130995,
+								0.032974242, 0.034887633, 0.03876523, 0.044444411, 0.048459782, 0.04553797,
+								0.033576983, 0.016638764, 0.003160969, 0.000698883, 0.01017973, 0.024796054,
+								0.035489169, 0.03694841, 0.029625012, 0.018624096, 0.010006509, 0.006886297,
+								0.008416188, 0.011161435, 0.011482808, 0.00799165, 0.003068662, 0.001560347,
+								0.006464267, 0.015626013, 0.02269273, 0.022317184, 0.014902361, 0.005356018,
+								0.000180945, 0.002656632, 0.0104487, 0.017947285, 0.020400535, 0.01718511,
+								0.012124258, 0.009689052, 0.011754701, 0.017215008, 0.023308036, 0.027777484,
+								0.031155373, 0.033390807, 0.033230132, 0.0290445, 0.021775226, 0.018800401,
+								0.029282878, 0.055795289, 0.090372144, 0.116066692, 0.119452789, 0.098866224,
+								0.064387982, 0.030490311, 0.008214694, 0.001065611, 0.007151632, 0.022476748,
+								0.041400136, 0.057083742, 0.063568137, 0.059236104, 0.048802144, 0.039188671,
+								0.033061228, 0.028000764, 0.020803226, 0.011761915, 0.004897269, 0.004338723,
+								0.009509195, 0.01653625, 0.023368851, 0.030872457, 0.038923868, 0.044426694,
+								0.043784754, 0.036788623, 0.026225261, 0.016591496, 0.010850257, 0.009684061,
+								0.013341812, 0.02281777, 0.038860683, 0.056533713, 0.06613539, 0.059158651,
+								0.037355239, 0.013540698, 0.001341195, 0.003873009, 0.013688643, 0.021544377,
+								0.021795192, 0.015294983, 0.00692741, 0.001289903, 0.000534259, 0.006360616,
+								0.020666213, 0.043170492, 0.06724293, 0.080400823, 0.073634432, 0.050205809,
+								0.022253995, 0.00366315, 0.000675989, 0.008669696, 0.017185656, 0.015903794,
+								0.007606922, 0.001018214, 0.000572868, 0.004239866, 0.011046779, 0.024123592,
+								0.04589972, 0.071620652, 0.08803786, 0.086776354, 0.067894229, 0.044594267,
+								0.033420112, 0.043852004, 0.065672453, 0.072504947, 0.051783246, 0.021340283,
+								0.003212367, 0.006469601, 0.020509725, 0.028235434, 0.025112753, 0.018687978,
+								0.020916729, 0.03449624, 0.052787789, 0.066759676, 0.073560225, 0.079079821,
+								0.088029184, 0.092117982, 0.078021418, 0.049093063, 0.03277738, 0.054790772,
+								0.108155252, 0.157590071, 0.1672717, 0.132664998, 0.077224462, 0.039429811,
+								0.032889299, 0.046116714, 0.053601909, 0.04219312, 0.018102958, 0.00320117,
+								0.013964227, 0.052352805, 0.098744966, 0.131023777, 0.131310315, 0.078018407,
+								0.015191906, 0.003719663, 0.04152349, 0.080322636, 0.082325044, 0.050106524,
+								0.014356738, 0.000227606, 0.004629874, 0.010232589, 0.006619052, 0.000315893,
+								0.005668426, 0.027866209, 0.056859696, 0.072350695, 0.062245008, 0.032453048,
+								0.004676827, 0.00534654, 0.046535543, 0.117117675, 0.192788001, 0.240065467,
+								0.239563712, 0.19065239, 0.112567681, 0.040584916, 0.002112944, 0.012515666,
+								0.066693666, 0.141999058, 0.21282037, 0.248432981, 0.137252689, 0.031786304,
+								0.058625729, 0.171311563, 0.22242307, 0.135374948, 0.014331358, 0.064762387,
+								0.393483129, 0.903609447, 1.348483135, 1.471920918, 1.170688863, 0.598223524,
+								0.106617873, 0.042773669, 0.560128711, 1.556416318, 2.716732987, 3.615677532,
+								3.866415935, 3.298105167, 2.088597168, 0.760750277, 0.034591142, 0.63222586,
+								3.133147669, 7.897928927, 15.023727175, 24.301097408, 35.178699224, 46.776596394,
+								57.992993811, 67.707150385, 75.013566143, 79.388114243, 80.723761165, 79.249889411,
+								75.399814937, 69.6890886, 62.635346893, 54.720682567, 46.382785816, 38.018559615,
+								29.987149509, 22.604731562, 16.129730357, 10.74322139, 6.533029114, 3.489548848,
+								1.516713585, 0.455438491, 0.112709152, 0.288968549, 0.798868578, 1.483768284,
+								2.216916009, 2.903455416, 3.47748918, 3.897942977, 4.144326011, 4.212914962,
+								4.113477378, 3.866405834, 3.500038035, 3.047964703, 2.54624111, 2.0305709,
+								1.533665506, 1.083048714, 0.699549239, 0.396616427, 0.180447349, 0.050779444,
+								0.002120356, 0.025168467, 0.108212932, 0.238366656, 0.402555531, 0.58824559,
+								0.783929491, 0.979414832, 1.165963471, 1.336328244, 1.484725691, 1.606773784,
+								1.699414129, 1.760829671, 1.79036212
+							],
+							"curve": null,
+							"background": null,
+							"thresholdline": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": false
+							},
+							"backgroundline": {
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "periodogramWhiteLine",
+			"kind": "periodogram",
+			"demo": "demo-periodogram-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 80,
+				"name": "Activity periodogram",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "periodogram",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": { "peak_period": 892, "peak_power": 893, "peak_pvalue": 894 },
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"periodlimsIN": [1, 30],
+					"periodSteps": 0.25,
+					"ylimsIN": [null, null],
+					"logScale": false,
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"legend": {
+						"show": true,
+						"position": "topright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"data": [
+						{
+							"x": {
+								"id": 556,
+								"name": "hour",
+								"refId": 554,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 557,
+								"name": "activity",
+								"refId": 555,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"binSize": 1,
+							"binSizeAuto": true,
+							"method": "Lomb-Scargle",
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.01,
+							"background": "white"
+						}
+					],
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"892": "Peak period (h)",
+				"893": "Peak power",
+				"894": "Peak p (family-wise)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 40, "label": "40", "grid": true },
+							{ "value": 60, "label": "60", "grid": true },
+							{ "value": 80, "label": "80", "grid": true },
+							{ "value": 100, "label": "100", "grid": true }
+						],
+						"label": "Normalised power"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [470, 255],
+				"basePlotWidth": 470,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": ["activity", "activity white-noise threshold"],
+					"items": [
+						{
+							"label": "activity",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" }
+							]
+						},
+						{
+							"label": "activity white-noise threshold",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": {
+						"width": 249.00000000000003,
+						"height": 56,
+						"lineH": 20,
+						"padding": 8,
+						"margin": 10
+					},
+					"area": [470, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 241, "y": 25, "width": 249, "height": 56 }
+				},
+				"periodogram": {
+					"ylims": [0, 100],
+					"series": [
+						{
+							"kind": "white",
+							"x": [
+								0.01, 0.26, 0.51, 0.76, 1.01, 1.26, 1.51, 1.76, 2.01, 2.014845242, 2.019713899,
+								2.024606143, 2.029522145, 2.034462078, 2.039426118, 2.044414441, 2.049427226,
+								2.054464654, 2.059526907, 2.064614169, 2.069726624, 2.074864462, 2.080027872,
+								2.085217044, 2.090432173, 2.095673453, 2.100941082, 2.106235259, 2.111556184,
+								2.116904062, 2.122279098, 2.127681499, 2.133111474, 2.138569235, 2.144054997,
+								2.149568974, 2.155111386, 2.160682453, 2.166282397, 2.171911444, 2.177569821,
+								2.183257758, 2.188975487, 2.194723243, 2.200501264, 2.206309788, 2.212149058,
+								2.218019319, 2.223920817, 2.229853804, 2.235818532, 2.241815256, 2.247844234,
+								2.253905728, 2.26, 2.266100194, 2.272233409, 2.278399913, 2.284599978, 2.290833879,
+								2.297101893, 2.303404302, 2.309741389, 2.316113441, 2.322520748, 2.328963604,
+								2.335442306, 2.341957152, 2.348508448, 2.355096499, 2.361721616, 2.368384112,
+								2.375084305, 2.381822515, 2.388599067, 2.395414289, 2.402268513, 2.409162075,
+								2.416095315, 2.423068575, 2.430082204, 2.437136554, 2.444231979, 2.451368839,
+								2.458547499, 2.465768327, 2.473031696, 2.480337982, 2.487687567, 2.495080837,
+								2.502518183, 2.51, 2.517355527, 2.524754291, 2.532196675, 2.539683065, 2.547213854,
+								2.554789436, 2.562410214, 2.570076592, 2.577788981, 2.585547797, 2.59335346,
+								2.601206395, 2.609107034, 2.617055813, 2.625053172, 2.633099559, 2.641195425,
+								2.649341229, 2.657537433, 2.665784508, 2.674082929, 2.682433175, 2.690835735,
+								2.699291101, 2.707799773, 2.716362257, 2.724979064, 2.733650713, 2.74237773,
+								2.751160646, 2.76, 2.76884502, 2.777746914, 2.786706231, 2.795723531, 2.804799377,
+								2.813934341, 2.823129003, 2.83238395, 2.841699776, 2.851077086, 2.860516488,
+								2.870018602, 2.879584055, 2.889213483, 2.898907529, 2.908666846, 2.918492096,
+								2.928383948, 2.938343083, 2.948370188, 2.958465964, 2.968631116, 2.978866363,
+								2.989172433, 2.999550062, 3.01, 3.020528893, 3.031131705, 3.041809215, 3.052562217,
+								3.063391514, 3.074297921, 3.085282264, 3.096345382, 3.107488124, 3.118711355,
+								3.130015949, 3.141402794, 3.152872791, 3.164426854, 3.176065911, 3.187790904,
+								3.199602786, 3.211502529, 3.223491115, 3.235569544, 3.24773883, 3.26, 3.272266707,
+								3.284626076, 3.297079163, 3.309627036, 3.322270782, 3.335011505, 3.347850323,
+								3.360788375, 3.373826816, 3.386966817, 3.400209571, 3.413556288, 3.427008197,
+								3.440566545, 3.454232602, 3.468007657, 3.481893017, 3.495890014, 3.51, 3.52464697,
+								3.539416695, 3.554310722, 3.569330629, 3.584478017, 3.599754518, 3.615161787,
+								3.630701513, 3.64637541, 3.662185224, 3.678132729, 3.694219734, 3.710448076,
+								3.726819626, 3.743336288, 3.76, 3.776818751, 3.793788641, 3.810911717, 3.828190062,
+								3.845625797, 3.863221083, 3.880978121, 3.89889915, 3.916986454, 3.935242356,
+								3.953669226, 3.972269477, 3.991045566, 4.01, 4.028184292, 4.046534257, 4.065052169,
+								4.083740346, 4.102601145, 4.121636971, 4.14085027, 4.160243537, 4.179819311,
+								4.199580182, 4.219528786, 4.239667812, 4.26, 4.281576175, 4.303372022, 4.325390913,
+								4.347636289, 4.370111663, 4.392820619, 4.41576682, 4.438954001, 4.46238598,
+								4.486066653, 4.51, 4.533812038, 4.557876858, 4.582198506, 4.606781116, 4.63162891,
+								4.656746204, 4.682137405, 4.707807018, 4.733759647, 4.76, 4.786538805, 4.813375196,
+								4.840514208, 4.867960989, 4.895720803, 4.923799036, 4.9522012, 4.980932931, 5.01,
+								5.039942625, 5.07024531, 5.10091459, 5.131957157, 5.163379868, 5.195189749,
+								5.227394, 5.26, 5.290002282, 5.320348784, 5.351045465, 5.382098422, 5.413513892,
+								5.445298262, 5.477458068, 5.51, 5.54437734, 5.579186339, 5.614435178, 5.650132248,
+								5.686286153, 5.722905719, 5.76, 5.794433286, 5.829280731, 5.864549855, 5.900248356,
+								5.936384125, 5.972965245, 6.01, 6.050270705, 6.091084727, 6.132453138, 6.174387309,
+								6.216898926, 6.26, 6.300324659, 6.341172199, 6.382552858, 6.424477141, 6.466955832,
+								6.51, 6.558509687, 6.607747748, 6.657730711, 6.70847561, 6.76, 6.808563218,
+								6.857829233, 6.907813411, 6.958531571, 7.01, 7.058613037, 7.107905028, 7.157890295,
+								7.208583569, 7.26, 7.320926485, 7.382884225, 7.445899624, 7.51, 7.57097759,
+								7.632953504, 7.69595246, 7.76, 7.82102548, 7.883018389, 7.946001918, 8.01,
+								8.071070448, 8.133079287, 8.196048312, 8.26, 8.341685127, 8.425001998, 8.51,
+								8.591732616, 8.675050427, 8.76, 8.841777446, 8.925096118, 9.01, 9.091819833,
+								9.175139296, 9.26, 9.341859972, 9.425180164, 9.51, 9.591898037, 9.675218902, 9.76,
+								9.841934184, 9.925255672, 10.01, 10.091968556, 10.175290621, 10.26, 10.383495426,
+								10.51, 10.633530795, 10.76, 10.883564538, 11.01, 11.133596767, 11.26, 11.38362758,
+								11.51, 11.633657069, 11.76, 11.883685318, 12.01, 12.133712402, 12.26, 12.383738393,
+								12.51, 12.633763356, 12.76, 12.88378735, 13.01, 13.13381043, 13.26, 13.383832648,
+								13.51, 13.633854052, 13.76, 13.883874685, 14.01, 14.133894588, 14.26, 14.383913799,
+								14.51, 14.76, 15.01, 15.26, 15.51, 15.76, 16.01, 16.26, 16.51, 16.76, 17.01, 17.26,
+								17.51, 17.76, 18.01, 18.26, 18.51, 18.76, 19.01, 19.26, 19.51, 19.76, 20.01, 20.26,
+								20.51, 20.76, 21.01, 21.26, 21.51, 21.76, 22.01, 22.26, 22.51, 22.76, 23.01, 23.26,
+								23.51, 23.76, 24.01, 24.26, 24.51, 24.76, 25.01, 25.26, 25.51, 25.76, 26.01, 26.26,
+								26.51, 26.76, 27.01, 27.26, 27.51, 27.76, 28.01, 28.26, 28.51, 28.76, 29.01, 29.26,
+								29.51, 29.76, 30.01, 30.26, 30.51, 30.76, 31.01, 31.26, 31.51, 31.76, 32.01, 32.26,
+								32.51, 32.76, 33.01, 33.26, 33.51, 33.76, 34.01, 34.26, 34.51, 34.76, 35.01, 35.26,
+								35.51, 35.76, 36.01, 36.26, 36.51, 36.76, 37.01
+							],
+							"y": [
+								0, 0.006398392, 46.719325908, 0.010802816, 0.637890753, 0.057337816, 0.001995972,
+								0.000675121, 0.105453454, 0.101763634, 0.096418748, 0.086482595, 0.051871236,
+								0.014934117, 0.00552784, 0.018853112, 0.037489384, 0.047571684, 0.046386261,
+								0.035739313, 0.021914417, 0.018452434, 0.026056336, 0.034047769, 0.036261595,
+								0.03136327, 0.022734497, 0.015470698, 0.011253893, 0.009031664, 0.006853649,
+								0.004055954, 0.001733244, 0.001632758, 0.004774225, 0.01316746, 0.031567383,
+								0.061354491, 0.096771176, 0.126627462, 0.134580933, 0.112854504, 0.072943674,
+								0.033493948, 0.008232711, 0.000687423, 0.00302833, 0.005153599, 0.003902992,
+								0.002535576, 0.00511923, 0.010612614, 0.013842167, 0.012058795, 0.007967857,
+								0.007757591, 0.015980499, 0.030124873, 0.041385829, 0.042738074, 0.033771294,
+								0.018987341, 0.005759101, 0.000648285, 0.004159122, 0.011576213, 0.017203429,
+								0.017488263, 0.013710211, 0.010439259, 0.010826007, 0.015039751, 0.021336325,
+								0.02772121, 0.032959398, 0.035996321, 0.036459774, 0.035461644, 0.034595226,
+								0.03602591, 0.042204095, 0.052496589, 0.062279633, 0.067306812, 0.067610097,
+								0.065780471, 0.062020884, 0.053740958, 0.04032081, 0.025333243, 0.015655777,
+								0.018797542, 0.035606871, 0.057898953, 0.073768638, 0.07516388, 0.060669989,
+								0.036340135, 0.014443972, 0.00571538, 0.012004543, 0.02629398, 0.036281942,
+								0.032278853, 0.016677785, 0.003141241, 0.006736794, 0.032647001, 0.06835339,
+								0.090718076, 0.084670215, 0.053609058, 0.017745101, 0.00230128, 0.017741641,
+								0.051398757, 0.078929634, 0.081129939, 0.056958503, 0.024359038, 0.004096458,
+								0.003445254, 0.014346868, 0.023164982, 0.024349668, 0.026201829, 0.042300766,
+								0.076871065, 0.119627011, 0.151632905, 0.156111687, 0.130663856, 0.089898999,
+								0.052241668, 0.027165722, 0.014590443, 0.01043681, 0.011118083, 0.014174911,
+								0.016668262, 0.015288294, 0.009423873, 0.003152352, 0.001538817, 0.004985026,
+								0.008617646, 0.008294009, 0.007710015, 0.017055043, 0.043155159, 0.079809661,
+								0.107491785, 0.108769561, 0.085069579, 0.054381543, 0.03709479, 0.041517148,
+								0.056953062, 0.065465199, 0.058944422, 0.041772112, 0.023942751, 0.012307683,
+								0.006091962, 0.002392688, 0.00242525, 0.00984657, 0.02478311, 0.040093737,
+								0.045487041, 0.03669532, 0.019763993, 0.005510875, 0.000814393, 0.003941481,
+								0.007963178, 0.008298646, 0.007394923, 0.011630525, 0.023837845, 0.039622194,
+								0.04979166, 0.047072226, 0.032859633, 0.01653372, 0.007554398, 0.009209526,
+								0.017976173, 0.027060556, 0.031853884, 0.032626331, 0.0321056, 0.032130995,
+								0.032974242, 0.034887633, 0.03876523, 0.044444411, 0.048459782, 0.04553797,
+								0.033576983, 0.016638764, 0.003160969, 0.000698883, 0.01017973, 0.024796054,
+								0.035489169, 0.03694841, 0.029625012, 0.018624096, 0.010006509, 0.006886297,
+								0.008416188, 0.011161435, 0.011482808, 0.00799165, 0.003068662, 0.001560347,
+								0.006464267, 0.015626013, 0.02269273, 0.022317184, 0.014902361, 0.005356018,
+								0.000180945, 0.002656632, 0.0104487, 0.017947285, 0.020400535, 0.01718511,
+								0.012124258, 0.009689052, 0.011754701, 0.017215008, 0.023308036, 0.027777484,
+								0.031155373, 0.033390807, 0.033230132, 0.0290445, 0.021775226, 0.018800401,
+								0.029282878, 0.055795289, 0.090372144, 0.116066692, 0.119452789, 0.098866224,
+								0.064387982, 0.030490311, 0.008214694, 0.001065611, 0.007151632, 0.022476748,
+								0.041400136, 0.057083742, 0.063568137, 0.059236104, 0.048802144, 0.039188671,
+								0.033061228, 0.028000764, 0.020803226, 0.011761915, 0.004897269, 0.004338723,
+								0.009509195, 0.01653625, 0.023368851, 0.030872457, 0.038923868, 0.044426694,
+								0.043784754, 0.036788623, 0.026225261, 0.016591496, 0.010850257, 0.009684061,
+								0.013341812, 0.02281777, 0.038860683, 0.056533713, 0.06613539, 0.059158651,
+								0.037355239, 0.013540698, 0.001341195, 0.003873009, 0.013688643, 0.021544377,
+								0.021795192, 0.015294983, 0.00692741, 0.001289903, 0.000534259, 0.006360616,
+								0.020666213, 0.043170492, 0.06724293, 0.080400823, 0.073634432, 0.050205809,
+								0.022253995, 0.00366315, 0.000675989, 0.008669696, 0.017185656, 0.015903794,
+								0.007606922, 0.001018214, 0.000572868, 0.004239866, 0.011046779, 0.024123592,
+								0.04589972, 0.071620652, 0.08803786, 0.086776354, 0.067894229, 0.044594267,
+								0.033420112, 0.043852004, 0.065672453, 0.072504947, 0.051783246, 0.021340283,
+								0.003212367, 0.006469601, 0.020509725, 0.028235434, 0.025112753, 0.018687978,
+								0.020916729, 0.03449624, 0.052787789, 0.066759676, 0.073560225, 0.079079821,
+								0.088029184, 0.092117982, 0.078021418, 0.049093063, 0.03277738, 0.054790772,
+								0.108155252, 0.157590071, 0.1672717, 0.132664998, 0.077224462, 0.039429811,
+								0.032889299, 0.046116714, 0.053601909, 0.04219312, 0.018102958, 0.00320117,
+								0.013964227, 0.052352805, 0.098744966, 0.131023777, 0.131310315, 0.078018407,
+								0.015191906, 0.003719663, 0.04152349, 0.080322636, 0.082325044, 0.050106524,
+								0.014356738, 0.000227606, 0.004629874, 0.010232589, 0.006619052, 0.000315893,
+								0.005668426, 0.027866209, 0.056859696, 0.072350695, 0.062245008, 0.032453048,
+								0.004676827, 0.00534654, 0.046535543, 0.117117675, 0.192788001, 0.240065467,
+								0.239563712, 0.19065239, 0.112567681, 0.040584916, 0.002112944, 0.012515666,
+								0.066693666, 0.141999058, 0.21282037, 0.248432981, 0.137252689, 0.031786304,
+								0.058625729, 0.171311563, 0.22242307, 0.135374948, 0.014331358, 0.064762387,
+								0.393483129, 0.903609447, 1.348483135, 1.471920918, 1.170688863, 0.598223524,
+								0.106617873, 0.042773669, 0.560128711, 1.556416318, 2.716732987, 3.615677532,
+								3.866415935, 3.298105167, 2.088597168, 0.760750277, 0.034591142, 0.63222586,
+								3.133147669, 7.897928927, 15.023727175, 24.301097408, 35.178699224, 46.776596394,
+								57.992993811, 67.707150385, 75.013566143, 79.388114243, 80.723761165, 79.249889411,
+								75.399814937, 69.6890886, 62.635346893, 54.720682567, 46.382785816, 38.018559615,
+								29.987149509, 22.604731562, 16.129730357, 10.74322139, 6.533029114, 3.489548848,
+								1.516713585, 0.455438491, 0.112709152, 0.288968549, 0.798868578, 1.483768284,
+								2.216916009, 2.903455416, 3.47748918, 3.897942977, 4.144326011, 4.212914962,
+								4.113477378, 3.866405834, 3.500038035, 3.047964703, 2.54624111, 2.0305709,
+								1.533665506, 1.083048714, 0.699549239, 0.396616427, 0.180447349, 0.050779444,
+								0.002120356, 0.025168467, 0.108212932, 0.238366656, 0.402555531, 0.58824559,
+								0.783929491, 0.979414832, 1.165963471, 1.336328244, 1.484725691, 1.606773784,
+								1.699414129, 1.760829671, 1.79036212
+							],
+							"curve": [
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232, 10.397961232,
+								10.397961232, 10.397961232, 10.397961232, 10.397961232
+							],
+							"background": null,
+							"thresholdline": {
+								"colour": "#234154",
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true
+							},
+							"backgroundline": {
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "periodogramRedNoise",
+			"kind": "periodogram",
+			"demo": "demo-periodogram-rhythm",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 80,
+				"name": "Activity periodogram",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "periodogram",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": { "peak_period": 899, "peak_power": 900, "peak_pvalue": 901 },
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"periodlimsIN": [1, 30],
+					"periodSteps": 0.25,
+					"ylimsIN": [null, null],
+					"logScale": false,
+					"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+					"xAxis": { "label": "Period (h)", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"legend": {
+						"show": true,
+						"position": "topright",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"data": [
+						{
+							"x": {
+								"id": 556,
+								"name": "hour",
+								"refId": 554,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 557,
+								"name": "activity",
+								"refId": 555,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"line": {
+								"colour": null,
+								"strokeWidth": 3,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"thresholdline": {
+								"colour": "#cc3300",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"binSize": 1,
+							"binSizeAuto": true,
+							"method": "Lomb-Scargle",
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "red"
+						}
+					],
+					"overlays": []
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"899": "Peak period (h)",
+				"900": "Peak power",
+				"901": "Peak p (family-wise)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 40, "label": "40", "grid": true },
+							{ "value": 60, "label": "60", "grid": true },
+							{ "value": 80, "label": "80", "grid": true },
+							{ "value": 100, "label": "100", "grid": true }
+						],
+						"label": "Normalised power"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 5, "label": "5", "grid": true },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 30, "label": "30", "grid": true }
+						],
+						"label": "Period (h)"
+					}
+				},
+				"plotSize": [470, 255],
+				"basePlotWidth": 470,
+				"padding": { "top": 15, "right": 20, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": [
+						"activity",
+						"activity red noise 95% (per period)",
+						"activity AR(1) background"
+					],
+					"items": [
+						{
+							"label": "activity",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 3, "stroke": "solid" }
+							]
+						},
+						{
+							"label": "activity red noise 95% (per period)",
+							"elements": [
+								{ "type": "line", "color": "#cc3300", "strokeWidth": 1.5, "stroke": "5, 5" }
+							]
+						},
+						{
+							"label": "activity AR(1) background",
+							"elements": [
+								{ "type": "line", "color": "#234154", "strokeWidth": 1.5, "stroke": "2, 2" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": { "width": 282, "height": 76, "lineH": 20, "padding": 8, "margin": 10 },
+					"area": [470, 255],
+					"occupancy": null,
+					"auto": null,
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 208, "y": 25, "width": 282, "height": 76 }
+				},
+				"periodogram": {
+					"ylims": [0, 100],
+					"series": [
+						{
+							"kind": "red",
+							"x": [
+								0.01, 0.26, 0.51, 0.76, 1.01, 1.26, 1.51, 1.76, 2.01, 2.014845242, 2.019713899,
+								2.024606143, 2.029522145, 2.034462078, 2.039426118, 2.044414441, 2.049427226,
+								2.054464654, 2.059526907, 2.064614169, 2.069726624, 2.074864462, 2.080027872,
+								2.085217044, 2.090432173, 2.095673453, 2.100941082, 2.106235259, 2.111556184,
+								2.116904062, 2.122279098, 2.127681499, 2.133111474, 2.138569235, 2.144054997,
+								2.149568974, 2.155111386, 2.160682453, 2.166282397, 2.171911444, 2.177569821,
+								2.183257758, 2.188975487, 2.194723243, 2.200501264, 2.206309788, 2.212149058,
+								2.218019319, 2.223920817, 2.229853804, 2.235818532, 2.241815256, 2.247844234,
+								2.253905728, 2.26, 2.266100194, 2.272233409, 2.278399913, 2.284599978, 2.290833879,
+								2.297101893, 2.303404302, 2.309741389, 2.316113441, 2.322520748, 2.328963604,
+								2.335442306, 2.341957152, 2.348508448, 2.355096499, 2.361721616, 2.368384112,
+								2.375084305, 2.381822515, 2.388599067, 2.395414289, 2.402268513, 2.409162075,
+								2.416095315, 2.423068575, 2.430082204, 2.437136554, 2.444231979, 2.451368839,
+								2.458547499, 2.465768327, 2.473031696, 2.480337982, 2.487687567, 2.495080837,
+								2.502518183, 2.51, 2.517355527, 2.524754291, 2.532196675, 2.539683065, 2.547213854,
+								2.554789436, 2.562410214, 2.570076592, 2.577788981, 2.585547797, 2.59335346,
+								2.601206395, 2.609107034, 2.617055813, 2.625053172, 2.633099559, 2.641195425,
+								2.649341229, 2.657537433, 2.665784508, 2.674082929, 2.682433175, 2.690835735,
+								2.699291101, 2.707799773, 2.716362257, 2.724979064, 2.733650713, 2.74237773,
+								2.751160646, 2.76, 2.76884502, 2.777746914, 2.786706231, 2.795723531, 2.804799377,
+								2.813934341, 2.823129003, 2.83238395, 2.841699776, 2.851077086, 2.860516488,
+								2.870018602, 2.879584055, 2.889213483, 2.898907529, 2.908666846, 2.918492096,
+								2.928383948, 2.938343083, 2.948370188, 2.958465964, 2.968631116, 2.978866363,
+								2.989172433, 2.999550062, 3.01, 3.020528893, 3.031131705, 3.041809215, 3.052562217,
+								3.063391514, 3.074297921, 3.085282264, 3.096345382, 3.107488124, 3.118711355,
+								3.130015949, 3.141402794, 3.152872791, 3.164426854, 3.176065911, 3.187790904,
+								3.199602786, 3.211502529, 3.223491115, 3.235569544, 3.24773883, 3.26, 3.272266707,
+								3.284626076, 3.297079163, 3.309627036, 3.322270782, 3.335011505, 3.347850323,
+								3.360788375, 3.373826816, 3.386966817, 3.400209571, 3.413556288, 3.427008197,
+								3.440566545, 3.454232602, 3.468007657, 3.481893017, 3.495890014, 3.51, 3.52464697,
+								3.539416695, 3.554310722, 3.569330629, 3.584478017, 3.599754518, 3.615161787,
+								3.630701513, 3.64637541, 3.662185224, 3.678132729, 3.694219734, 3.710448076,
+								3.726819626, 3.743336288, 3.76, 3.776818751, 3.793788641, 3.810911717, 3.828190062,
+								3.845625797, 3.863221083, 3.880978121, 3.89889915, 3.916986454, 3.935242356,
+								3.953669226, 3.972269477, 3.991045566, 4.01, 4.028184292, 4.046534257, 4.065052169,
+								4.083740346, 4.102601145, 4.121636971, 4.14085027, 4.160243537, 4.179819311,
+								4.199580182, 4.219528786, 4.239667812, 4.26, 4.281576175, 4.303372022, 4.325390913,
+								4.347636289, 4.370111663, 4.392820619, 4.41576682, 4.438954001, 4.46238598,
+								4.486066653, 4.51, 4.533812038, 4.557876858, 4.582198506, 4.606781116, 4.63162891,
+								4.656746204, 4.682137405, 4.707807018, 4.733759647, 4.76, 4.786538805, 4.813375196,
+								4.840514208, 4.867960989, 4.895720803, 4.923799036, 4.9522012, 4.980932931, 5.01,
+								5.039942625, 5.07024531, 5.10091459, 5.131957157, 5.163379868, 5.195189749,
+								5.227394, 5.26, 5.290002282, 5.320348784, 5.351045465, 5.382098422, 5.413513892,
+								5.445298262, 5.477458068, 5.51, 5.54437734, 5.579186339, 5.614435178, 5.650132248,
+								5.686286153, 5.722905719, 5.76, 5.794433286, 5.829280731, 5.864549855, 5.900248356,
+								5.936384125, 5.972965245, 6.01, 6.050270705, 6.091084727, 6.132453138, 6.174387309,
+								6.216898926, 6.26, 6.300324659, 6.341172199, 6.382552858, 6.424477141, 6.466955832,
+								6.51, 6.558509687, 6.607747748, 6.657730711, 6.70847561, 6.76, 6.808563218,
+								6.857829233, 6.907813411, 6.958531571, 7.01, 7.058613037, 7.107905028, 7.157890295,
+								7.208583569, 7.26, 7.320926485, 7.382884225, 7.445899624, 7.51, 7.57097759,
+								7.632953504, 7.69595246, 7.76, 7.82102548, 7.883018389, 7.946001918, 8.01,
+								8.071070448, 8.133079287, 8.196048312, 8.26, 8.341685127, 8.425001998, 8.51,
+								8.591732616, 8.675050427, 8.76, 8.841777446, 8.925096118, 9.01, 9.091819833,
+								9.175139296, 9.26, 9.341859972, 9.425180164, 9.51, 9.591898037, 9.675218902, 9.76,
+								9.841934184, 9.925255672, 10.01, 10.091968556, 10.175290621, 10.26, 10.383495426,
+								10.51, 10.633530795, 10.76, 10.883564538, 11.01, 11.133596767, 11.26, 11.38362758,
+								11.51, 11.633657069, 11.76, 11.883685318, 12.01, 12.133712402, 12.26, 12.383738393,
+								12.51, 12.633763356, 12.76, 12.88378735, 13.01, 13.13381043, 13.26, 13.383832648,
+								13.51, 13.633854052, 13.76, 13.883874685, 14.01, 14.133894588, 14.26, 14.383913799,
+								14.51, 14.76, 15.01, 15.26, 15.51, 15.76, 16.01, 16.26, 16.51, 16.76, 17.01, 17.26,
+								17.51, 17.76, 18.01, 18.26, 18.51, 18.76, 19.01, 19.26, 19.51, 19.76, 20.01, 20.26,
+								20.51, 20.76, 21.01, 21.26, 21.51, 21.76, 22.01, 22.26, 22.51, 22.76, 23.01, 23.26,
+								23.51, 23.76, 24.01, 24.26, 24.51, 24.76, 25.01, 25.26, 25.51, 25.76, 26.01, 26.26,
+								26.51, 26.76, 27.01, 27.26, 27.51, 27.76, 28.01, 28.26, 28.51, 28.76, 29.01, 29.26,
+								29.51, 29.76, 30.01, 30.26, 30.51, 30.76, 31.01, 31.26, 31.51, 31.76, 32.01, 32.26,
+								32.51, 32.76, 33.01, 33.26, 33.51, 33.76, 34.01, 34.26, 34.51, 34.76, 35.01, 35.26,
+								35.51, 35.76, 36.01, 36.26, 36.51, 36.76, 37.01
+							],
+							"y": [
+								0, 0.006398392, 46.719325908, 0.010802816, 0.637890753, 0.057337816, 0.001995972,
+								0.000675121, 0.105453454, 0.101763634, 0.096418748, 0.086482595, 0.051871236,
+								0.014934117, 0.00552784, 0.018853112, 0.037489384, 0.047571684, 0.046386261,
+								0.035739313, 0.021914417, 0.018452434, 0.026056336, 0.034047769, 0.036261595,
+								0.03136327, 0.022734497, 0.015470698, 0.011253893, 0.009031664, 0.006853649,
+								0.004055954, 0.001733244, 0.001632758, 0.004774225, 0.01316746, 0.031567383,
+								0.061354491, 0.096771176, 0.126627462, 0.134580933, 0.112854504, 0.072943674,
+								0.033493948, 0.008232711, 0.000687423, 0.00302833, 0.005153599, 0.003902992,
+								0.002535576, 0.00511923, 0.010612614, 0.013842167, 0.012058795, 0.007967857,
+								0.007757591, 0.015980499, 0.030124873, 0.041385829, 0.042738074, 0.033771294,
+								0.018987341, 0.005759101, 0.000648285, 0.004159122, 0.011576213, 0.017203429,
+								0.017488263, 0.013710211, 0.010439259, 0.010826007, 0.015039751, 0.021336325,
+								0.02772121, 0.032959398, 0.035996321, 0.036459774, 0.035461644, 0.034595226,
+								0.03602591, 0.042204095, 0.052496589, 0.062279633, 0.067306812, 0.067610097,
+								0.065780471, 0.062020884, 0.053740958, 0.04032081, 0.025333243, 0.015655777,
+								0.018797542, 0.035606871, 0.057898953, 0.073768638, 0.07516388, 0.060669989,
+								0.036340135, 0.014443972, 0.00571538, 0.012004543, 0.02629398, 0.036281942,
+								0.032278853, 0.016677785, 0.003141241, 0.006736794, 0.032647001, 0.06835339,
+								0.090718076, 0.084670215, 0.053609058, 0.017745101, 0.00230128, 0.017741641,
+								0.051398757, 0.078929634, 0.081129939, 0.056958503, 0.024359038, 0.004096458,
+								0.003445254, 0.014346868, 0.023164982, 0.024349668, 0.026201829, 0.042300766,
+								0.076871065, 0.119627011, 0.151632905, 0.156111687, 0.130663856, 0.089898999,
+								0.052241668, 0.027165722, 0.014590443, 0.01043681, 0.011118083, 0.014174911,
+								0.016668262, 0.015288294, 0.009423873, 0.003152352, 0.001538817, 0.004985026,
+								0.008617646, 0.008294009, 0.007710015, 0.017055043, 0.043155159, 0.079809661,
+								0.107491785, 0.108769561, 0.085069579, 0.054381543, 0.03709479, 0.041517148,
+								0.056953062, 0.065465199, 0.058944422, 0.041772112, 0.023942751, 0.012307683,
+								0.006091962, 0.002392688, 0.00242525, 0.00984657, 0.02478311, 0.040093737,
+								0.045487041, 0.03669532, 0.019763993, 0.005510875, 0.000814393, 0.003941481,
+								0.007963178, 0.008298646, 0.007394923, 0.011630525, 0.023837845, 0.039622194,
+								0.04979166, 0.047072226, 0.032859633, 0.01653372, 0.007554398, 0.009209526,
+								0.017976173, 0.027060556, 0.031853884, 0.032626331, 0.0321056, 0.032130995,
+								0.032974242, 0.034887633, 0.03876523, 0.044444411, 0.048459782, 0.04553797,
+								0.033576983, 0.016638764, 0.003160969, 0.000698883, 0.01017973, 0.024796054,
+								0.035489169, 0.03694841, 0.029625012, 0.018624096, 0.010006509, 0.006886297,
+								0.008416188, 0.011161435, 0.011482808, 0.00799165, 0.003068662, 0.001560347,
+								0.006464267, 0.015626013, 0.02269273, 0.022317184, 0.014902361, 0.005356018,
+								0.000180945, 0.002656632, 0.0104487, 0.017947285, 0.020400535, 0.01718511,
+								0.012124258, 0.009689052, 0.011754701, 0.017215008, 0.023308036, 0.027777484,
+								0.031155373, 0.033390807, 0.033230132, 0.0290445, 0.021775226, 0.018800401,
+								0.029282878, 0.055795289, 0.090372144, 0.116066692, 0.119452789, 0.098866224,
+								0.064387982, 0.030490311, 0.008214694, 0.001065611, 0.007151632, 0.022476748,
+								0.041400136, 0.057083742, 0.063568137, 0.059236104, 0.048802144, 0.039188671,
+								0.033061228, 0.028000764, 0.020803226, 0.011761915, 0.004897269, 0.004338723,
+								0.009509195, 0.01653625, 0.023368851, 0.030872457, 0.038923868, 0.044426694,
+								0.043784754, 0.036788623, 0.026225261, 0.016591496, 0.010850257, 0.009684061,
+								0.013341812, 0.02281777, 0.038860683, 0.056533713, 0.06613539, 0.059158651,
+								0.037355239, 0.013540698, 0.001341195, 0.003873009, 0.013688643, 0.021544377,
+								0.021795192, 0.015294983, 0.00692741, 0.001289903, 0.000534259, 0.006360616,
+								0.020666213, 0.043170492, 0.06724293, 0.080400823, 0.073634432, 0.050205809,
+								0.022253995, 0.00366315, 0.000675989, 0.008669696, 0.017185656, 0.015903794,
+								0.007606922, 0.001018214, 0.000572868, 0.004239866, 0.011046779, 0.024123592,
+								0.04589972, 0.071620652, 0.08803786, 0.086776354, 0.067894229, 0.044594267,
+								0.033420112, 0.043852004, 0.065672453, 0.072504947, 0.051783246, 0.021340283,
+								0.003212367, 0.006469601, 0.020509725, 0.028235434, 0.025112753, 0.018687978,
+								0.020916729, 0.03449624, 0.052787789, 0.066759676, 0.073560225, 0.079079821,
+								0.088029184, 0.092117982, 0.078021418, 0.049093063, 0.03277738, 0.054790772,
+								0.108155252, 0.157590071, 0.1672717, 0.132664998, 0.077224462, 0.039429811,
+								0.032889299, 0.046116714, 0.053601909, 0.04219312, 0.018102958, 0.00320117,
+								0.013964227, 0.052352805, 0.098744966, 0.131023777, 0.131310315, 0.078018407,
+								0.015191906, 0.003719663, 0.04152349, 0.080322636, 0.082325044, 0.050106524,
+								0.014356738, 0.000227606, 0.004629874, 0.010232589, 0.006619052, 0.000315893,
+								0.005668426, 0.027866209, 0.056859696, 0.072350695, 0.062245008, 0.032453048,
+								0.004676827, 0.00534654, 0.046535543, 0.117117675, 0.192788001, 0.240065467,
+								0.239563712, 0.19065239, 0.112567681, 0.040584916, 0.002112944, 0.012515666,
+								0.066693666, 0.141999058, 0.21282037, 0.248432981, 0.137252689, 0.031786304,
+								0.058625729, 0.171311563, 0.22242307, 0.135374948, 0.014331358, 0.064762387,
+								0.393483129, 0.903609447, 1.348483135, 1.471920918, 1.170688863, 0.598223524,
+								0.106617873, 0.042773669, 0.560128711, 1.556416318, 2.716732987, 3.615677532,
+								3.866415935, 3.298105167, 2.088597168, 0.760750277, 0.034591142, 0.63222586,
+								3.133147669, 7.897928927, 15.023727175, 24.301097408, 35.178699224, 46.776596394,
+								57.992993811, 67.707150385, 75.013566143, 79.388114243, 80.723761165, 79.249889411,
+								75.399814937, 69.6890886, 62.635346893, 54.720682567, 46.382785816, 38.018559615,
+								29.987149509, 22.604731562, 16.129730357, 10.74322139, 6.533029114, 3.489548848,
+								1.516713585, 0.455438491, 0.112709152, 0.288968549, 0.798868578, 1.483768284,
+								2.216916009, 2.903455416, 3.47748918, 3.897942977, 4.144326011, 4.212914962,
+								4.113477378, 3.866405834, 3.500038035, 3.047964703, 2.54624111, 2.0305709,
+								1.533665506, 1.083048714, 0.699549239, 0.396616427, 0.180447349, 0.050779444,
+								0.002120356, 0.025168467, 0.108212932, 0.238366656, 0.402555531, 0.58824559,
+								0.783929491, 0.979414832, 1.165963471, 1.336328244, 1.484725691, 1.606773784,
+								1.699414129, 1.760829671, 1.79036212
+							],
+							"curve": [
+								null,
+								0.456403334,
+								6.230247598,
+								0.14140359,
+								57.942255057,
+								0.269811091,
+								0.129474941,
+								0.103043896,
+								0.100587509,
+								0.097399846,
+								0.100196862,
+								0.098918094,
+								0.098725466,
+								0.098972979,
+								0.098074005,
+								0.099510652,
+								0.099107303,
+								0.098864232,
+								0.098863451,
+								0.098399932,
+								0.099503624,
+								0.099310486,
+								0.099072297,
+								0.098966163,
+								0.098707582,
+								0.099668364,
+								0.099569772,
+								0.099340494,
+								0.099183338,
+								0.099053343,
+								0.099938937,
+								0.099894396,
+								0.099673671,
+								0.099491265,
+								0.099455239,
+								0.100297436,
+								0.100288136,
+								0.10007527,
+								0.09988193,
+								0.099921358,
+								0.100737631,
+								0.100753345,
+								0.100547831,
+								0.100352449,
+								0.100456382,
+								0.101257388,
+								0.101291978,
+								0.10109353,
+								0.100902123,
+								0.101063657,
+								0.10185641,
+								0.101905941,
+								0.101714461,
+								0.101531397,
+								0.101746006,
+								0.10253304,
+								0.102599307,
+								0.10241448,
+								0.102243882,
+								0.102490089,
+								0.103281466,
+								0.103374561,
+								0.103195501,
+								0.103037869,
+								0.103313619,
+								0.104112849,
+								0.104230821,
+								0.104058737,
+								0.103914758,
+								0.10421931,
+								0.105029343,
+								0.105170848,
+								0.105006746,
+								0.104877076,
+								0.105210079,
+								0.106033492,
+								0.106197636,
+								0.106042393,
+								0.105927678,
+								0.106289091,
+								0.107128214,
+								0.107314446,
+								0.10716886,
+								0.10706976,
+								0.107459793,
+								0.108316798,
+								0.108524842,
+								0.108389668,
+								0.108306869,
+								0.108725953,
+								0.109602916,
+								0.109832723,
+								0.109711228,
+								0.109640499,
+								0.110035064,
+								0.11092585,
+								0.111247666,
+								0.1111445,
+								0.111073748,
+								0.111412692,
+								0.112324935,
+								0.112758879,
+								0.112683284,
+								0.112614358,
+								0.112902372,
+								0.113820777,
+								0.114369449,
+								0.114332323,
+								0.114266807,
+								0.11450958,
+								0.115420026,
+								0.11608302,
+								0.116096588,
+								0.116036154,
+								0.116240005,
+								0.117129963,
+								0.117903899,
+								0.117981304,
+								0.11792808,
+								0.11809961,
+								0.118958488,
+								0.119837148,
+								0.119991979,
+								0.11994897,
+								0.120089928,
+								0.120894797,
+								0.121873996,
+								0.122134545,
+								0.122105875,
+								0.122217875,
+								0.12295456,
+								0.124024567,
+								0.1244119,
+								0.124406053,
+								0.124498356,
+								0.125161869,
+								0.126299764,
+								0.126829153,
+								0.126857731,
+								0.126938413,
+								0.127528421,
+								0.128709381,
+								0.129391844,
+								0.129469779,
+								0.129545848,
+								0.130066081,
+								0.131264954,
+								0.132106234,
+								0.132251619,
+								0.132329537,
+								0.132787823,
+								0.133981953,
+								0.134980844,
+								0.135213339,
+								0.135299674,
+								0.135706046,
+								0.136874828,
+								0.138024282,
+								0.138365389,
+								0.13846716,
+								0.138831806,
+								0.13995835,
+								0.141246804,
+								0.141718824,
+								0.141844729,
+								0.142178332,
+								0.143250051,
+								0.144660841,
+								0.145285377,
+								0.14544659,
+								0.145759722,
+								0.146758556,
+								0.148262712,
+								0.149069951,
+								0.14928332,
+								0.149573641,
+								0.150475459,
+								0.152050691,
+								0.153080198,
+								0.153374684,
+								0.153657452,
+								0.154466099,
+								0.15606993,
+								0.157331049,
+								0.157739476,
+								0.158027945,
+								0.158754505,
+								0.160346598,
+								0.161836164,
+								0.162396203,
+								0.162716069,
+								0.163429251,
+								0.165079648,
+								0.166753518,
+								0.167418463,
+								0.167782863,
+								0.168541178,
+								0.170263041,
+								0.172051041,
+								0.172797787,
+								0.173211215,
+								0.17401944,
+								0.175818675,
+								0.177729114,
+								0.178565088,
+								0.17903258,
+								0.17989654,
+								0.181780899,
+								0.183822998,
+								0.184755627,
+								0.185283165,
+								0.1862098,
+								0.18818739,
+								0.190370146,
+								0.191407623,
+								0.192001372,
+								0.192997499,
+								0.195076808,
+								0.197411753,
+								0.198564168,
+								0.199194226,
+								0.200157526,
+								0.202101459,
+								0.204578273,
+								0.206059169,
+								0.206787865,
+								0.207684622,
+								0.209428438,
+								0.21208003,
+								0.214050511,
+								0.214968107,
+								0.215847381,
+								0.217399451,
+								0.220225686,
+								0.22272802,
+								0.22391085,
+								0.224910926,
+								0.226625132,
+								0.229621842,
+								0.232344766,
+								0.233673821,
+								0.234783652,
+								0.236618808,
+								0.239802384,
+								0.242733878,
+								0.244224467,
+								0.245425966,
+								0.247300756,
+								0.250559708,
+								0.253854221,
+								0.2556199,
+								0.256938715,
+								0.258874684,
+								0.262243196,
+								0.265916556,
+								0.268006502,
+								0.269466948,
+								0.271487899,
+								0.274967228,
+								0.279030815,
+								0.281497676,
+								0.283128326,
+								0.285259507,
+								0.288933915,
+								0.293459881,
+								0.296330656,
+								0.298196845,
+								0.300587173,
+								0.304560716,
+								0.309477418,
+								0.312661906,
+								0.314561107,
+								0.316840898,
+								0.320339399,
+								0.325219919,
+								0.329293295,
+								0.331693682,
+								0.333930551,
+								0.336984148,
+								0.341930454,
+								0.347326482,
+								0.350743949,
+								0.353266697,
+								0.356429636,
+								0.361281155,
+								0.367401572,
+								0.371564518,
+								0.37425791,
+								0.377087048,
+								0.380902456,
+								0.386487833,
+								0.392499277,
+								0.396599649,
+								0.399775252,
+								0.403516076,
+								0.408910401,
+								0.416161183,
+								0.4221565,
+								0.425967057,
+								0.42951735,
+								0.434108993,
+								0.440668461,
+								0.448068677,
+								0.453455151,
+								0.45727141,
+								0.462004523,
+								0.468508722,
+								0.477500243,
+								0.485481347,
+								0.490639449,
+								0.495383342,
+								0.501410883,
+								0.509862306,
+								0.519299659,
+								0.526129759,
+								0.530899112,
+								0.536243303,
+								0.543020169,
+								0.552190895,
+								0.562017317,
+								0.570224357,
+								0.576688276,
+								0.584443373,
+								0.595062402,
+								0.60737793,
+								0.61729785,
+								0.624374018,
+								0.632039656,
+								0.641015343,
+								0.652973197,
+								0.665890504,
+								0.675548897,
+								0.682668776,
+								0.690593113,
+								0.700189487,
+								0.712660274,
+								0.730080803,
+								0.742749836,
+								0.753440683,
+								0.765605943,
+								0.781584304,
+								0.800731421,
+								0.815203226,
+								0.826269138,
+								0.838642871,
+								0.852898476,
+								0.871247516,
+								0.890840312,
+								0.905166231,
+								0.916869296,
+								0.929973139,
+								0.944621099,
+								0.962817476,
+								0.983854555,
+								1.001560895,
+								1.015083892,
+								1.027912016,
+								1.041880745,
+								1.057952923,
+								1.077401066,
+								1.109272213,
+								1.134897197,
+								1.154859642,
+								1.178217821,
+								1.205336325,
+								1.239174927,
+								1.270300574,
+								1.293853401,
+								1.315803101,
+								1.341605276,
+								1.370781835,
+								1.406284469,
+								1.440851447,
+								1.468500162,
+								1.491442099,
+								1.517130121,
+								1.545356555,
+								1.578036891,
+								1.615122819,
+								1.653364443,
+								1.684572508,
+								1.71049502,
+								1.735995194,
+								1.765082557,
+								1.796247069,
+								1.831528916,
+								1.870776741,
+								1.912391337,
+								1.949061712,
+								1.979723614,
+								2.006613434,
+								2.035409353,
+								2.066669162,
+								2.100846128,
+								2.177883527,
+								2.265747745,
+								2.338356845,
+								2.398351194,
+								2.466665009,
+								2.543732715,
+								2.633205847,
+								2.728005502,
+								2.806629086,
+								2.872269484,
+								2.943728177,
+								3.024190478,
+								3.112154462,
+								3.211708351,
+								3.315906697,
+								3.407597244,
+								3.483141817,
+								3.556252866,
+								3.637971375,
+								3.727537607,
+								3.822893289,
+								3.927244517,
+								4.041018009,
+								4.154881937,
+								4.256644797,
+								4.343372064,
+								4.42354355,
+								4.508039916,
+								4.601348233,
+								4.701530198,
+								4.806313782,
+								4.917014909,
+								5.03631375,
+								5.163274423,
+								5.291403861,
+								5.411921185,
+								5.519353292,
+								5.614839195,
+								5.704932576,
+								5.797354842,
+								5.896972152,
+								6.004448123,
+								6.11777621,
+								6.235003451,
+								6.356058427,
+								6.482617843,
+								6.616410617,
+								6.757268199,
+								6.902199674,
+								7.046032178,
+								7.183242167,
+								7.310018686,
+								7.425592425,
+								7.532331075,
+								7.634712378,
+								7.737724441,
+								7.845365711,
+								7.95975794,
+								8.081070564,
+								8.208127606,
+								8.339345717,
+								8.473596113,
+								8.610684647,
+								8.751335148,
+								8.896754,
+								9.047982587,
+								9.205282878,
+								9.367759229,
+								9.533325228,
+								9.699012718,
+								9.861523827,
+								10.017870021,
+								10.165935377,
+								10.30483896,
+								10.435035257,
+								10.558159777,
+								10.676680667,
+								10.793447228,
+								10.911231766,
+								11.032347242,
+								11.158396855,
+								11.290179962,
+								11.42774769,
+								11.570576184,
+								11.717809158,
+								11.868516083,
+								12.021917414,
+								12.177541313,
+								12.335293586,
+								12.495440079
+							],
+							"background": [
+								0, 0.152351176, 2.079707741, 0.047201678, 19.341599905, 0.090065155, 0.043219797,
+								0.034396898, 0.033576935, 0.032512868, 0.033446534, 0.033019671, 0.03295537,
+								0.033037992, 0.032737907, 0.033217472, 0.033082831, 0.033001691, 0.033001431,
+								0.032846704, 0.033215126, 0.033150655, 0.033071145, 0.033035717, 0.0329494,
+								0.033270117, 0.033237207, 0.033160672, 0.033108212, 0.033064818, 0.033360437,
+								0.033345569, 0.033271889, 0.033211, 0.033198975, 0.033480107, 0.033477002,
+								0.033405946, 0.033341407, 0.033354569, 0.033627047, 0.033632293, 0.03356369,
+								0.03349847, 0.033533164, 0.033800546, 0.033812093, 0.033745849, 0.033681956,
+								0.033735878, 0.034000505, 0.034017039, 0.033953121, 0.033892013, 0.033963651,
+								0.03422637, 0.03424849, 0.034186793, 0.034129846, 0.034212032, 0.0344762,
+								0.034507276, 0.034447505, 0.034394886, 0.034486933, 0.034753723, 0.034793103,
+								0.03473566, 0.034687598, 0.03478926, 0.035059656, 0.035106892, 0.035052113,
+								0.035008828, 0.035119987, 0.035394849, 0.035449642, 0.035397821, 0.035359528,
+								0.03548017, 0.035760276, 0.035822442, 0.035773844, 0.035740764, 0.03587096,
+								0.036157036, 0.036226482, 0.03618136, 0.036153721, 0.036293615, 0.036586352,
+								0.036663064, 0.036622508, 0.036598898, 0.036730607, 0.037027958, 0.037135383,
+								0.037100946, 0.037077328, 0.03719047, 0.037494985, 0.037639839, 0.037614604,
+								0.037591596, 0.037687738, 0.037994309, 0.03817746, 0.038165067, 0.038143197,
+								0.038224237, 0.038528151, 0.038749464, 0.038753993, 0.03873382, 0.038801867,
+								0.039098942, 0.039357288, 0.039383127, 0.03936536, 0.039422618, 0.039709319,
+								0.040002623, 0.040054307, 0.04003995, 0.040087003, 0.040355675, 0.040682539,
+								0.040769513, 0.040759943, 0.040797329, 0.04104324, 0.041400418, 0.041529713,
+								0.041527761, 0.041558572, 0.041780058, 0.042159897, 0.042336611, 0.042346151,
+								0.042373083, 0.042570033, 0.042964247, 0.043192059, 0.043218074, 0.043243466,
+								0.043417124, 0.043817318, 0.044098144, 0.044146675, 0.044172685, 0.044325664,
+								0.044724275, 0.045057713, 0.045135321, 0.045164141, 0.045299791, 0.04568994,
+								0.046073637, 0.046187501, 0.046221474, 0.046343195, 0.046719245, 0.047149341,
+								0.047306906, 0.047348934, 0.047460293, 0.047818042, 0.048288975, 0.04849745,
+								0.048551264, 0.048655791, 0.04898921, 0.049491309, 0.049760772, 0.049831997,
+								0.049928908, 0.050229942, 0.050755768, 0.051099425, 0.051197727, 0.051292118,
+								0.051562051, 0.052097423, 0.052518394, 0.052654731, 0.052751024, 0.052993556,
+								0.053525009, 0.054022239, 0.054209184, 0.054315958, 0.054554024, 0.05510494,
+								0.055663692, 0.055885656, 0.056007296, 0.056260427, 0.0568352, 0.057432048,
+								0.057681318, 0.057819324, 0.058089116, 0.058689716, 0.059327436, 0.059606491,
+								0.059762543, 0.06005094, 0.060679955, 0.061361624, 0.061672943, 0.06184904,
+								0.062158358, 0.062818494, 0.063547116, 0.063893434, 0.064091632, 0.064424148,
+								0.065118238, 0.065897662, 0.066282348, 0.066492666, 0.066814223, 0.067463124,
+								0.068289905, 0.068784241, 0.069027485, 0.06932683, 0.06990893, 0.070794053,
+								0.071451816, 0.071758117, 0.072051626, 0.07256972, 0.07351314, 0.07434844,
+								0.074743278, 0.075077111, 0.075649328, 0.076649654, 0.077558588, 0.078002238,
+								0.078372708, 0.078985299, 0.080048002, 0.081026559, 0.08152413, 0.0819252,
+								0.08255102, 0.083638885, 0.084738621, 0.085328019, 0.08576825, 0.086414493,
+								0.087538929, 0.088765127, 0.089462768, 0.089950277, 0.090624887, 0.091786316,
+								0.093142774, 0.093966233, 0.094510557, 0.095221963, 0.09644851, 0.097959315,
+								0.098917603, 0.099540552, 0.100338463, 0.101664865, 0.1033061, 0.104369108,
+								0.105003077, 0.10576409, 0.106931918, 0.108561076, 0.109920802, 0.110722071,
+								0.111468756, 0.112488072, 0.11413919, 0.115940428, 0.117081207, 0.117923321,
+								0.118979135, 0.120598612, 0.122641658, 0.124031283, 0.12493036, 0.125874749,
+								0.127148363, 0.129012808, 0.131019477, 0.132388215, 0.133448257, 0.134696975,
+								0.136497645, 0.138918016, 0.140919302, 0.142191297, 0.143376414, 0.144909142,
+								0.147098746, 0.149568999, 0.151367048, 0.152640946, 0.154220899, 0.156392054,
+								0.159393497, 0.162057655, 0.163779472, 0.165363022, 0.167375065, 0.170196219,
+								0.173346485, 0.175626428, 0.177218477, 0.179002412, 0.181264586, 0.184325849,
+								0.187605989, 0.190345567, 0.192503276, 0.195091991, 0.19863671, 0.202747734,
+								0.206059084, 0.208421168, 0.21098002, 0.213976178, 0.217967808, 0.222279711,
+								0.225503762, 0.227880436, 0.230525644, 0.233728993, 0.237891844, 0.243706959,
+								0.247935986, 0.251504679, 0.255565542, 0.26089925, 0.267290715, 0.272121522,
+								0.275815414, 0.279945868, 0.284704506, 0.290829566, 0.297369802, 0.302151911,
+								0.30605849, 0.31043266, 0.315322269, 0.321396369, 0.328418719, 0.33432924,
+								0.338843328, 0.343125461, 0.347788337, 0.353153361, 0.359645311, 0.370284162,
+								0.378837991, 0.385501619, 0.393298771, 0.40235115, 0.413646753, 0.424036749,
+								0.431898876, 0.439225866, 0.447838843, 0.457578218, 0.469429288, 0.480968029,
+								0.490197397, 0.497855604, 0.506430476, 0.515852691, 0.526761655, 0.539141242,
+								0.55190661, 0.562324118, 0.570977265, 0.579489432, 0.589199033, 0.599602002,
+								0.611379372, 0.624480618, 0.638371911, 0.650612783, 0.660847977, 0.66982402,
+								0.679436334, 0.689871115, 0.701279666, 0.726995381, 0.756325178, 0.780562691,
+								0.800589297, 0.823393008, 0.849118841, 0.878985706, 0.910630608, 0.936875805,
+								0.958787108, 0.982640606, 1.009499582, 1.038862681, 1.072094586, 1.106876848,
+								1.137483905, 1.162701303, 1.18710637, 1.214384679, 1.244282622, 1.27611313,
+								1.310946426, 1.348924951, 1.386933664, 1.420902941, 1.449853214, 1.476615113,
+								1.504820693, 1.535967774, 1.569409336, 1.604386956, 1.6413399, 1.681162831,
+								1.723543345, 1.766314002, 1.806543673, 1.842405391, 1.874279369, 1.904353278,
+								1.935204589, 1.968457664, 2.004334024, 2.042163869, 2.081295283, 2.121704427,
+								2.163950998, 2.208612123, 2.255631539, 2.304010854, 2.352023323, 2.397825143,
+								2.440144185, 2.478723646, 2.514353883, 2.548529602, 2.582915873, 2.618847412,
+								2.657032476, 2.697527625, 2.739940307, 2.783741989, 2.828555872, 2.874317149,
+								2.92126744, 2.969809445, 3.020290787, 3.072798914, 3.127034853, 3.182302141,
+								3.237609984, 3.291857525, 3.344047166, 3.393472597, 3.439839752, 3.483300343,
+								3.524400318, 3.563963563, 3.602941198, 3.642258643, 3.682687982, 3.724764377,
+								3.768754659, 3.814675894, 3.862353217, 3.911500791, 3.961807999, 4.013014621,
+								4.064963155, 4.117622157, 4.17108037
+							],
+							"thresholdline": {
+								"colour": "#cc3300",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true
+							},
+							"backgroundline": {
+								"colour": "#234154",
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
+								"draw": true
+							}
+						}
+					]
+				}
+			}
+		},
+		{
 			"name": "legendAutoFft",
 			"kind": "legend",
 			"demo": "demo-fft-rhythm",
@@ -7937,7 +10948,17 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_period": 885, "peak_frequency": 886, "peak_magnitude": 887 },
+				"metricOut": {
+					"peak_period": 906,
+					"peak_frequency": 907,
+					"peak_magnitude": 908,
+					"fisher_period": 909,
+					"fisher_g": 910,
+					"fisher_m": 911,
+					"fisher_p": 912,
+					"red_lag1": 913,
+					"red_p": 914
+				},
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -8009,7 +11030,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": true,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": false,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -8030,9 +11060,15 @@
 				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
 			},
 			"columnLabels": {
-				"885": "Peak period (h)",
-				"886": "Peak frequency (1/h)",
-				"887": "Peak magnitude"
+				"906": "Peak period (h)",
+				"907": "Peak frequency (1/h)",
+				"908": "Peak magnitude",
+				"909": "Fisher's g peak period (h)",
+				"910": "Fisher's g",
+				"911": "Fourier frequencies tested (m)",
+				"912": "Fisher p (all frequencies)",
+				"913": "Lag-1 autocorrelation",
+				"914": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -8173,7 +11209,17 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_period": 892, "peak_frequency": 893, "peak_magnitude": 894 },
+				"metricOut": {
+					"peak_period": 919,
+					"peak_frequency": 920,
+					"peak_magnitude": 921,
+					"fisher_period": 922,
+					"fisher_g": 923,
+					"fisher_m": 924,
+					"fisher_p": 925,
+					"red_lag1": 926,
+					"red_p": 927
+				},
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -8245,7 +11291,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": true,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": false,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -8266,9 +11321,15 @@
 				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
 			},
 			"columnLabels": {
-				"892": "Peak period (h)",
-				"893": "Peak frequency (1/h)",
-				"894": "Peak magnitude"
+				"919": "Peak period (h)",
+				"920": "Peak frequency (1/h)",
+				"921": "Peak magnitude",
+				"922": "Fisher's g peak period (h)",
+				"923": "Fisher's g",
+				"924": "Fourier frequencies tested (m)",
+				"925": "Fisher p (all frequencies)",
+				"926": "Lag-1 autocorrelation",
+				"927": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -8355,7 +11416,7 @@
 				"facet": false,
 				"facetRows": 0,
 				"setRefs": {},
-				"metricOut": { "peak_lag": 899, "peak_correlation": 900 },
+				"metricOut": { "peak_lag": 932, "peak_correlation": 933 },
 				"sourceNodeId": null,
 				"style": {
 					"fontFamily": "sans",
@@ -8446,7 +11507,7 @@
 				},
 				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
 			},
-			"columnLabels": { "899": "Peak lag (h)", "900": "Peak correlation (r)" },
+			"columnLabels": { "932": "Peak lag (h)", "933": "Peak correlation (r)" },
 			"expected": {
 				"axes": {
 					"left": {
@@ -10673,16 +13734,16 @@
 				"facetRows": 0,
 				"setRefs": {},
 				"metricOut": {
-					"r1_tau": 975,
-					"r1_phi": 976,
-					"r1_r2": 977,
-					"r1_rmse": 978,
-					"r1_n": 979,
-					"r2_tau": 980,
-					"r2_phi": 981,
-					"r2_r2": 982,
-					"r2_rmse": 983,
-					"r2_n": 984
+					"r1_tau": 1008,
+					"r1_phi": 1009,
+					"r1_r2": 1010,
+					"r1_rmse": 1011,
+					"r1_n": 1012,
+					"r2_tau": 1013,
+					"r2_phi": 1014,
+					"r2_r2": 1015,
+					"r2_rmse": 1016,
+					"r2_n": 1017
 				},
 				"sourceNodeId": null,
 				"style": {
@@ -10833,16 +13894,16 @@
 				"349": "Peak power",
 				"350": "Power: intact",
 				"351": "Power: arrhythmic",
-				"975": "Onset τ (h)",
-				"976": "Onset φ (h)",
-				"977": "Onset R²",
-				"978": "Onset RMSE (h)",
-				"979": "Onset n",
-				"980": "Offset τ (h)",
-				"981": "Offset φ (h)",
-				"982": "Offset R²",
-				"983": "Offset RMSE (h)",
-				"984": "Offset n"
+				"1008": "Onset τ (h)",
+				"1009": "Onset φ (h)",
+				"1010": "Onset R²",
+				"1011": "Onset RMSE (h)",
+				"1012": "Onset n",
+				"1013": "Offset τ (h)",
+				"1014": "Offset φ (h)",
+				"1015": "Offset R²",
+				"1016": "Offset RMSE (h)",
+				"1017": "Offset n"
 			},
 			"expected": {
 				"axes": {

@@ -2446,7 +2446,13 @@
 			"columnLabels": {
 				"1033": "Peak period (h)",
 				"1034": "Peak frequency (1/h)",
-				"1035": "Peak magnitude"
+				"1035": "Peak magnitude",
+				"1036": "Fisher's g peak period (h)",
+				"1037": "Fisher's g",
+				"1038": "Fourier frequencies tested (m)",
+				"1039": "Fisher p (all frequencies)",
+				"1040": "Lag-1 autocorrelation",
+				"1041": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -2609,9 +2615,15 @@
 				}
 			},
 			"columnLabels": {
-				"1040": "Peak period (h)",
-				"1041": "Peak frequency (1/h)",
-				"1042": "Peak magnitude"
+				"1046": "Peak period (h)",
+				"1047": "Peak frequency (1/h)",
+				"1048": "Peak magnitude",
+				"1049": "Fisher's g peak period (h)",
+				"1050": "Fisher's g",
+				"1051": "Fourier frequencies tested (m)",
+				"1052": "Fisher p (all frequencies)",
+				"1053": "Lag-1 autocorrelation",
+				"1054": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -2805,7 +2817,7 @@
 					"overlays": []
 				}
 			},
-			"columnLabels": { "1047": "Peak lag (h)", "1048": "Peak correlation (r)" },
+			"columnLabels": { "1059": "Peak lag (h)", "1060": "Peak correlation (r)" },
 			"expected": {
 				"axes": {
 					"left": {

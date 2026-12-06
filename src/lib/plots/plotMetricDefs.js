@@ -105,6 +105,12 @@ function tableColumnData(rows, index, type) {
 	});
 }
 
+// The FFT's significance ports read as what they carry (the keys stay short and stable).
+const FFT_METRIC_LABELS = Object.freeze({
+	fisher_p: 'Fisher p (all frequencies)',
+	red_p: 'Red-noise p (this frequency)'
+});
+
 /**
  * Per-plot-type metric definitions. `statsFor(datum)` reads the same deriveds
  * the plot's stats panel shows (visiblePeak preferred, matching the display
@@ -151,13 +157,39 @@ export const PLOT_METRIC_DEFS = {
 		}
 	},
 	fft: {
-		keys: ['peak_period', 'peak_frequency', 'peak_magnitude'],
+		keys: [
+			'peak_period',
+			'peak_frequency',
+			'peak_magnitude',
+			'fisher_period',
+			'fisher_g',
+			'fisher_m',
+			'fisher_p',
+			'red_lag1',
+			'red_p'
+		],
+		labelFor(_inner, key) {
+			return FFT_METRIC_LABELS[key] ?? key;
+		},
 		statsFor(datum) {
 			const p = datum?.visiblePeak ?? datum?.peak;
+			// Fisher's g (utils/fftSignificance.js): the largest ordinate over ALL the record's
+			// Fourier frequencies (its period may differ from the refined, shown-range peak above),
+			// p family-wise over all m. red_*: the AR(1) background's lag-1 and the per-frequency
+			// p of the largest ordinate in the shown range; NaN unless the background is red.
+			const s = datum?.significance;
+			const f = s?.ok ? s.fisher : null;
+			const r = s?.ok ? s.red : null;
 			return {
 				peak_period: p?.period ?? NaN,
 				peak_frequency: p?.frequency ?? NaN,
-				peak_magnitude: p?.magnitude ?? NaN
+				peak_magnitude: p?.magnitude ?? NaN,
+				fisher_period: f?.period ?? NaN,
+				fisher_g: f?.g ?? NaN,
+				fisher_m: f ? s.m : NaN,
+				fisher_p: f?.p ?? NaN,
+				red_lag1: r?.lag1 ?? NaN,
+				red_p: r?.p ?? NaN
 			};
 		}
 	},

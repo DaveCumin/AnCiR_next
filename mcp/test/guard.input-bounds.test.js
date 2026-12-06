@@ -43,6 +43,7 @@ await ensureRegistry();
 const TP_DIR = join(import.meta.dirname, '..', '..', 'src', 'lib', 'tableProcesses');
 
 const ALPHA = 'a significance level is a probability, at most 1';
+const RHYTHMICITY_ALPHA = `${ALPHA}; a value past the analysis' own range (FFT (0, 1), Lomb-Scargle (0, 0.5]) keeps its fallback and the node warns, naming it (RhythmicityAnalysis.svelte rhythmicityAlphaWarning)`;
 const DUTY = 'a duty cycle is the fraction of the cycle that is active, below 1';
 const PERCENT = 'a percentile is at most 100';
 const SEED =
@@ -58,7 +59,8 @@ export const REVIEWED_MAX = {
 	'GroupComparison.alpha': ALPHA,
 	'NormalityTest.alpha': ALPHA,
 	'PopulationCosinor.alpha': ALPHA,
-	'RhythmicityAnalysis.pgAlpha': ALPHA,
+	'RhythmicityAnalysis.pgAlpha': RHYTHMICITY_ALPHA,
+	'RhythmicityAnalysis.fftAlpha': RHYTHMICITY_ALPHA,
 	'Random.probability': 'a probability is at most 1',
 	'FitFunction.fixedDutyCycle': DUTY,
 	'MovingAnalysis.rwFixedDutyCycle': DUTY,
@@ -150,6 +152,7 @@ export const FLOORS = new Set([
 	'RectangularWave.permutationSeed',
 	'RhythmicityAnalysis.corrMaxLag',
 	'RhythmicityAnalysis.corrMinLag',
+	'RhythmicityAnalysis.fftAlpha',
 	'RhythmicityAnalysis.fftFreqStep',
 	'RhythmicityAnalysis.periodMax',
 	'RhythmicityAnalysis.periodMin',

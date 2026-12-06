@@ -54,7 +54,10 @@ function mkFFT(labels = ['a']) {
 	return { wrapper, f };
 }
 
-const labels = (f) => f.getLegendItems.map((i) => i.label);
+// The magnitude and phase entries; the significance line's entries are tested on their own.
+const isThreshold = (i) => / threshold \(/.test(i.label);
+const seriesItems = (f) => f.getLegendItems.filter((i) => !isThreshold(i));
+const labels = (f) => seriesItems(f).map((i) => i.label);
 
 beforeEach(() => {
 	core.data = [];
@@ -71,7 +74,7 @@ describe('FFT legend items', () => {
 		f.data[1].line.colour = '#654321';
 		f.data[1].points.colour = '#fedcba';
 
-		const items = f.getLegendItems;
+		const items = seriesItems(f);
 		expect(items.map((i) => i.label)).toEqual(['activity', 'temperature']);
 		// Line and points are both drawn by default, so each entry carries both.
 		expect(items[0].elements.map((e) => e.type)).toEqual(['line', 'points']);
@@ -104,7 +107,7 @@ describe('FFT legend items', () => {
 		// Turning just the line back on brings the series back with a line only.
 		f.data[0].line.draw = true;
 		expect(labels(f)).toEqual(['activity', 'temperature']);
-		expect(f.getLegendItems[0].elements.map((e) => e.type)).toEqual(['line']);
+		expect(seriesItems(f)[0].elements.map((e) => e.type)).toEqual(['line']);
 	});
 
 	it('a phase entry appears only when that series actually draws phase', () => {
@@ -114,7 +117,7 @@ describe('FFT legend items', () => {
 
 		f.data[0].showPhase = true;
 		expect(labels(f)).toEqual(['activity', 'activity phase']);
-		const phase = f.getLegendItems[1];
+		const phase = seriesItems(f)[1];
 		expect(phase.elements.map((e) => e.type)).toEqual(['line', 'points']);
 
 		// showPhase on but both phase marks hidden: nothing to show, no entry.
@@ -126,7 +129,7 @@ describe('FFT legend items', () => {
 		f.data[0].phasePoints.draw = true;
 		f.data[0].phasePoints.colour = '#00ff00';
 		expect(labels(f)).toEqual(['activity', 'activity phase']);
-		expect(f.getLegendItems[1].elements).toEqual([
+		expect(seriesItems(f)[1].elements).toEqual([
 			{ type: 'points', color: '#00ff00', size: 4, shape: 'circle' }
 		]);
 
@@ -134,6 +137,34 @@ describe('FFT legend items', () => {
 		f.data[0].line.draw = false;
 		f.data[0].points.draw = false;
 		expect(labels(f)).toEqual(['activity phase']);
+	});
+});
+
+describe('FFT significance-line legend entry', () => {
+	it('follows each series, says which noise and level, and goes when the line is hidden', () => {
+		const { f } = mkFFT(['activity', 'temperature']);
+		expect(f.getLegendItems.map((i) => i.label)).toEqual([
+			'activity',
+			'activity threshold (white noise, 5%)',
+			'temperature',
+			'temperature threshold (white noise, 5%)'
+		]);
+		f.data[0].background = 'red';
+		f.data[0].signifAlpha = 0.01;
+		f.data[0].thresholdline.colour = '#ff0000';
+		// A new series' line is dashed and thin (strokeStyles.js), and its swatch shows it.
+		expect(f.getLegendItems[1].elements[0]).toMatchObject({ strokeWidth: 1.5, stroke: '5, 5' });
+		f.data[0].thresholdline.stroke = '2, 2';
+		f.data[0].thresholdline.strokeWidth = 2;
+		const entry = f.getLegendItems[1];
+		expect(entry.label).toBe('activity threshold (red noise, 1%)');
+		expect(entry.elements).toEqual([
+			{ type: 'line', color: '#ff0000', strokeWidth: 2, stroke: '2, 2' }
+		]);
+		f.data[1].thresholdline.draw = false;
+		expect(f.getLegendItems.filter(isThreshold).map((i) => i.label)).toEqual([
+			'activity threshold (red noise, 1%)'
+		]);
 	});
 });
 

@@ -10,7 +10,14 @@
 	import ControlGroup from '$lib/components/inputs/ControlGroup.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import { computeFFT, fftPeak } from '$lib/utils/fft.js';
+	import { fftSignificance } from '$lib/utils/fftSignificance.js';
 	import { periodogramPeakIndex, peakFamilywiseP } from '$lib/utils/periodogramPeak.js';
+	import {
+		baluevFalseAlarmLevel,
+		lsRedNoiseLevel,
+		lsRedNoisePValue,
+		LS_ALPHA_MAX
+	} from '$lib/utils/lombScargleSignificance.js';
 	import { computeAutocorrelation, findAutocorrelationPeak } from '$lib/utils/correlogram.js';
 	import { chiSquaredShortRecordWarning, recordLength } from '$lib/utils/chiSquaredShortRecord.js';
 	import {
@@ -44,8 +51,16 @@
 		['periodStep', { val: 0.1 }],
 		['pgBinSize', { val: 0.25 }],
 		['pgAlpha', { val: 0.05 }],
+		// Lomb-Scargle significance (utils/lombScargleSignificance.js): 'white' reports Baluev's
+		// threshold power at pgAlpha; 'red' (opt-in) adds REDFIT's AR(1) background, its
+		// 1 - pgAlpha curve and the peak's per-period red-noise p.
+		['pgBackground', { val: 'white' }],
 		// fft params
 		['fftFreqStep', { val: 0 }],
+		// FFT significance (utils/fftSignificance.js): Fisher's g against white noise always;
+		// 'red' adds the AR(1) background's per-frequency p. Alpha sets the level of both.
+		['fftBackground', { val: 'white' }],
+		['fftAlpha', { val: 0.05 }],
 		// correlogram params
 		['corrMinLag', { val: 0 }],
 		['corrMaxLag', { val: 0 }],
@@ -67,7 +82,7 @@
 		// The args that add or remove output ports: an edit of one is recorded with the port
 		// reconcile it sets off as ONE undo step (mutationService.setFreeTableProcessArg).
 		// The args getOutputKeys and getStatKeys read.
-		outputShapingArgs: ['analysis', 'pgMethod'],
+		outputShapingArgs: ['analysis', 'pgMethod', 'pgBackground'],
 		defaults,
 		func: rhythmicityanalysis,
 		// A NEW node's periodogram bin size follows its x (binSizeAuto.svelte.js). Not in
@@ -158,6 +173,43 @@
 		return { x: null, y: null };
 	}
 
+	/** A Lomb-Scargle periodogram tested against red (AR(1)) noise. */
+	function lsRedNoise(args) {
+		return (
+			args.analysis === 'periodogram' &&
+			(args.pgMethod ?? 'Lomb-Scargle') === 'Lomb-Scargle' &&
+			args.pgBackground === 'red'
+		);
+	}
+
+	/**
+	 * The node warning for a significance level outside what the analysis accepts, '' when it
+	 * is in range (or not set, which is the default). The fallback is unchanged; this says it
+	 * happened, naming the value and the range:
+	 *  - FFT: alpha in (0, 1) (fftSignificance.js); outside it the tests run at 0.05.
+	 *  - Lomb-Scargle: alpha in (0, LS_ALPHA_MAX] (lombScargleSignificance.js); outside it the
+	 *    white-noise threshold (and the red-noise level) has no value and is left blank.
+	 * Mirrored by tools/ancir_runtime.py rhythmicity_alpha_warning and the R port.
+	 */
+	export function rhythmicityAlphaWarning(args) {
+		if (args.analysis === 'fft') {
+			const raw = args.fftAlpha;
+			if (raw == null) return '';
+			const a = Number(raw);
+			if (a > 0 && a < 1) return '';
+			return `Alpha ${raw} is outside (0, 1), so the FFT significance tests (fisher_p, red_p) use 0.05.`;
+		}
+		if (args.analysis === 'periodogram' && (args.pgMethod ?? 'Lomb-Scargle') === 'Lomb-Scargle') {
+			const raw = args.pgAlpha;
+			if (raw == null) return '';
+			const a = Number(raw);
+			if (a > 0 && a <= LS_ALPHA_MAX) return '';
+			const blank = lsRedNoise(args) ? 'threshold_power and red_level are' : 'threshold_power is';
+			return `Alpha ${raw} is outside (0, ${LS_ALPHA_MAX}] for Lomb-Scargle, so ${blank} blank.`;
+		}
+		return '';
+	}
+
 	/**
 	 * Per-Y output array-columns produced by the current analysis.
 	 * Names are suffixed onto each Y id to form the output-map key.
@@ -166,6 +218,8 @@
 		if (args.analysis === 'periodogram') {
 			const keys = ['period', 'power'];
 			if (args.pgMethod === 'Chi-squared') keys.push('threshold');
+			// The AR(1) background expected at each period and its 1 - alpha curve.
+			if (lsRedNoise(args)) keys.push('red_background', 'red_level');
 			return keys;
 		}
 		if (args.analysis === 'fft') return ['frequency', 'period', 'magnitude', 'phase'];
@@ -184,11 +238,36 @@
 			// Periodogram plot's port reports. Chi-squared: at or above alpha the peak does not
 			// cross the threshold line (SPEC-9). Lomb-Scargle (the default method): Baluev's
 			// (2008) false-alarm probability over the period range. Enright has no analytic p.
-			return (args.pgMethod ?? 'Lomb-Scargle') !== 'Enright'
-				? ['peak_period', 'peak_power', 'peak_pvalue']
-				: ['peak_period', 'peak_power'];
+			// Lomb-Scargle also reports threshold_power, the power whose false-alarm probability
+			// is pgAlpha (the plot's white-noise line), and with the red-noise background the
+			// persistence (red_tau, in the units of x; red_lag1 at the mean spacing) and the
+			// peak's per-period red-noise p (red_p).
+			const method = args.pgMethod ?? 'Lomb-Scargle';
+			if (method === 'Enright') return ['peak_period', 'peak_power'];
+			if (method !== 'Lomb-Scargle') return ['peak_period', 'peak_power', 'peak_pvalue'];
+			return [
+				'peak_period',
+				'peak_power',
+				'peak_pvalue',
+				'threshold_power',
+				...(lsRedNoise(args) ? ['red_tau', 'red_lag1', 'red_p'] : [])
+			];
 		}
-		if (args.analysis === 'fft') return ['peak_period', 'peak_frequency', 'peak_magnitude'];
+		// fisher_*: Fisher's g over all the record's Fourier frequencies (family-wise p);
+		// red_*: the AR(1) background (NaN unless fftBackground is 'red'). Static, so the
+		// background is not an output-shaping arg.
+		if (args.analysis === 'fft')
+			return [
+				'peak_period',
+				'peak_frequency',
+				'peak_magnitude',
+				'fisher_period',
+				'fisher_g',
+				'fisher_m',
+				'fisher_p',
+				'red_lag1',
+				'red_p'
+			];
 		if (args.analysis === 'correlogram') return ['peak_lag', 'peak_correlation'];
 		return [];
 	}
@@ -227,7 +306,9 @@
 				periodMax: args.periodMax,
 				periodSteps: args.periodStep,
 				binSize: args.pgBinSize ?? 0.25,
-				chiSquaredAlpha: args.pgAlpha ?? 0.05
+				chiSquaredAlpha: args.pgAlpha ?? 0.05,
+				// Lomb-Scargle only: 'red' adds the AR(1) background (res.redNoise, res.ar1).
+				background: lsRedNoise(args) ? 'red' : 'white'
 			};
 			const res = shouldUseWorkers({ inputLen: tt.length })
 				? await runComputeTask('periodogram.compute', params)
@@ -245,6 +326,25 @@
 						})
 					: '';
 			if (args.pgMethod === 'Chi-squared') outputs.threshold = res.threshold ?? [];
+			const alpha = Number(args.pgAlpha ?? 0.05);
+			const red = lsRedNoise(args);
+			if (red) {
+				outputs.red_background = res.redNoise ?? [];
+				outputs.red_level = lsRedNoiseLevel(res.redNoise ?? [], alpha);
+			}
+			// The white-noise threshold power over every period tested (the band peak_pvalue is
+			// over), and the persistence the red-noise background was built from.
+			if ('threshold_power' in stats) {
+				let pMin = Infinity;
+				for (const v of res.x ?? []) if (v > 0 && v < pMin) pMin = v;
+				stats.threshold_power = Number.isFinite(pMin)
+					? baluevFalseAlarmLevel(alpha, res.nObs, res.timeVar, 1 / pMin)
+					: NaN;
+			}
+			if (red && res.ar1) {
+				stats.red_tau = res.ar1.tau;
+				stats.red_lag1 = res.ar1.rho;
+			}
 			// The largest Qp - threshold for Chi-squared, the largest power otherwise (SPEC-9). No
 			// positive power anywhere (flat or all-zero data) is no rhythm: NaN, not the first
 			// trial period (ROB-13; MovingAnalysis used to report 18 h on off-wrist windows).
@@ -263,7 +363,9 @@
 					hours,
 					lsOversampling: res.lsOversampling,
 					trend: !flat
-				})
+				}),
+				// Why the red-noise background is white or missing (lsAr1Persistence).
+				red ? (res.ar1?.note ?? '') : ''
 			]
 				.filter(Boolean)
 				.join(' ');
@@ -283,6 +385,7 @@
 			stats.peak_period = res.x[bestIdx];
 			stats.peak_power = res.y[bestIdx];
 			if ('peak_pvalue' in stats) stats.peak_pvalue = peakFamilywiseP(res, bestIdx);
+			if ('red_p' in stats) stats.red_p = lsRedNoisePValue(res.y[bestIdx], res.redNoise?.[bestIdx]);
 			return {
 				outputs,
 				stats,
@@ -321,7 +424,23 @@
 			stats.peak_frequency = pk.frequency;
 			stats.peak_period = pk.frequency !== 0 ? pk.period : NaN;
 			stats.peak_magnitude = pk.magnitude;
-			return { outputs, stats, notice };
+			// Significance of the largest peak, as the FFT plot reports it over all frequencies.
+			const sig = fftSignificance(r, {
+				alpha: Number(args.fftAlpha),
+				background: args.fftBackground
+			});
+			if (!sig.ok) return { outputs, stats, notice };
+			stats.fisher_period = sig.fisher.period;
+			stats.fisher_g = sig.fisher.g;
+			stats.fisher_m = sig.m;
+			stats.fisher_p = sig.fisher.p;
+			if (sig.red) {
+				stats.red_lag1 = sig.red.lag1;
+				stats.red_p = sig.red.p;
+			}
+			// The interpolation note is already in `notice`; add the red-noise notes.
+			const extra = sig.notes.filter((n) => !/linear interpolation/.test(n));
+			return { outputs, stats, notice: [notice, ...extra].filter(Boolean).join(' ') };
 		}
 
 		if (args.analysis === 'correlogram') {
@@ -490,6 +609,8 @@
 		// node (tp.warnings): each y's notice (a short chi-squared record, an FFT gap), its
 		// warnings, and why a y has no result. Named by y when there are several.
 		const warnings = [];
+		const alphaNote = rhythmicityAlphaWarning(argsIN);
+		if (alphaNote) warnings.push(alphaNote);
 		for (const yId of yINs) {
 			const lines = [
 				...(y_results[yId]?.notice ? [y_results[yId].notice] : []),
@@ -536,6 +657,12 @@
 
 	// Backward compat: ensure yIN is always an array
 	migrateLegacyYIN(p.args);
+	// A node saved before the FFT significance settings existed: the defaults the compute
+	// already uses for them, so the controls show them (the results do not change).
+	if (p.args.fftBackground === undefined) p.args.fftBackground = 'white';
+	if (p.args.fftAlpha === undefined) p.args.fftAlpha = 0.05;
+	// The same for the Lomb-Scargle background (white noise, what the compute assumes).
+	if (p.args.pgBackground === undefined) p.args.pgBackground = 'white';
 	if (typeof p.args.out !== 'object' || p.args.out === null) {
 		p.args.out = {};
 	}
@@ -577,7 +704,13 @@
 			'|' +
 			p.args.pgAlpha +
 			'|' +
+			p.args.pgBackground +
+			'|' +
 			p.args.fftFreqStep +
+			'|' +
+			p.args.fftBackground +
+			'|' +
+			p.args.fftAlpha +
 			'|' +
 			p.args.corrMinLag +
 			'|' +
@@ -1024,12 +1157,79 @@
 				</p>
 			{/if}
 		{/if}
+		{#if (p.args.pgMethod ?? 'Lomb-Scargle') === 'Lomb-Scargle'}
+			<!-- One row each: side by side, "Red noise (AR(1))" was cut short at 200 px. -->
+			<div class="control-input-horizontal">
+				<ControlInput label="Background">
+					<AttributeSelect
+						bind:value={p.args.pgBackground}
+						options={['white', 'red']}
+						optionsDisplay={['White noise', 'Red noise (AR(1))']}
+					/>
+				</ControlInput>
+			</div>
+			<div class="control-input-horizontal">
+				<ControlInput label="α (significance)">
+					<NumberWithUnits
+						bind:value={p.args.pgAlpha}
+						min="0.0001"
+						max={LS_ALPHA_MAX}
+						step="0.01"
+					/>
+				</ControlInput>
+			</div>
+			{#if rhythmicityAlphaWarning(p.args)}
+				<p class="pg-note" data-testid="rhythmicity-alpha-warning">
+					⚠ {rhythmicityAlphaWarning(p.args)}
+				</p>
+			{/if}
+			<p class="pg-note" data-testid="rhythmicity-significance-note">
+				{#if p.args.pgBackground === 'red'}
+					red_p: the peak against red (AR(1)) noise with the record's own persistence (red_tau), at
+					that one period only (REDFIT, Schulz and Mudelsee 2002), so it is not corrected for the
+					many periods tested. red_level is the 1 - α curve, red_background the power that noise
+					gives on average at these sample times. peak_pvalue still tests against white noise.
+				{:else}
+					threshold_power: the power that uncorrelated (white) noise exceeds anywhere in the period
+					range with probability α (Baluev 2008); the peak stands out from white noise when
+					peak_pvalue is below α. Activity records are autocorrelated, so this is optimistic: try
+					Red noise, or the Surrogate Test node for a resampling test.
+				{/if}
+			</p>
+		{/if}
 	{:else if p.args.analysis === 'fft'}
 		<div class="control-input-horizontal">
 			<ControlInput label={`Frequency step (${perXUnit}; 0 = auto)`}>
 				<NumberWithUnits bind:value={p.args.fftFreqStep} min="0" step="0.001" />
 			</ControlInput>
 		</div>
+		<!-- One row each: side by side, the select cut "Red noise (AR(1))" in a 200 px panel. -->
+		<div class="control-input-horizontal">
+			<ControlInput label="Background">
+				<AttributeSelect
+					bind:value={p.args.fftBackground}
+					options={['white', 'red']}
+					optionsDisplay={['White noise', 'Red noise (AR(1))']}
+				/>
+			</ControlInput>
+		</div>
+		<div class="control-input-horizontal">
+			<ControlInput label="Alpha">
+				<NumberWithUnits bind:value={p.args.fftAlpha} min="0.0001" max="0.9999" step="0.01" />
+			</ControlInput>
+		</div>
+		{#if rhythmicityAlphaWarning(p.args)}
+			<p class="pg-note" data-testid="rhythmicity-alpha-warning">
+				⚠ {rhythmicityAlphaWarning(p.args)}
+			</p>
+		{/if}
+		<p class="pg-note">
+			fisher_p tests whether the largest peak stands out from uncorrelated (white) noise, all the
+			record's Fourier frequencies considered (Fisher's g). red_p (red noise only) tests that peak
+			against noise in which each value follows on from the last (AR(1)), at its frequency only.
+			Activity records are autocorrelated, so the white-noise test is optimistic; the Surrogate Test
+			node gives a resampling test.
+		</p>
 	{:else if p.args.analysis === 'correlogram'}
 		<div class="control-input-horizontal">
 			<ControlInput label={`Min lag (${xUnit})`}>

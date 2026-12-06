@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.84.1",
+  "generatedFromVersion": "β.84.2",
   "count": 64,
   "nodes": [
     {
@@ -300,6 +300,48 @@
           "cardinality": "one",
           "metric": true,
           "description": "Amplitude of that peak, in y units. One value per series."
+        },
+        {
+          "name": "fisher_period",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Period of the largest ordinate over ALL the record's Fourier frequencies, the one Fisher's g tests (it may differ from the peak period above), in hours. One value per series."
+        },
+        {
+          "name": "fisher_g",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Fisher's g: that ordinate's power over the sum of all m. One value per series."
+        },
+        {
+          "name": "fisher_m",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Number of Fourier frequencies the test covers. One value per series."
+        },
+        {
+          "name": "fisher_p",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Fisher's g test p against white noise, family-wise over all m frequencies; optimistic for autocorrelated data. One value per series."
+        },
+        {
+          "name": "red_lag1",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Lag-1 autocorrelation (the AR(1) parameter) when the background is red noise; blank otherwise. One value per series."
+        },
+        {
+          "name": "red_p",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "p of the largest peak in the shown range against AR(1) red noise, at its frequency only; blank unless the background is red noise. One value per series."
         }
       ],
       "demo": "sessions/demos/demo-fft-rhythm.json"
@@ -4093,8 +4135,20 @@
           "default": 0.05
         },
         {
+          "name": "pgBackground",
+          "default": "white"
+        },
+        {
           "name": "fftFreqStep",
           "default": 0
+        },
+        {
+          "name": "fftBackground",
+          "default": "white"
+        },
+        {
+          "name": "fftAlpha",
+          "default": 0.05
         },
         {
           "name": "corrMinLag",
@@ -4135,7 +4189,7 @@
           "cardinality": "many",
           "metric": true,
           "dynamicPrefix": "stat_",
-          "description": "A peak statistic, one value per wired y column: period, power or p; frequency or magnitude; or lag and r, by analysis."
+          "description": "A peak statistic, one value per wired y column: period, power or p; frequency, magnitude or the peak's significance (Fisher's g, red noise); or lag and r, by analysis."
         }
       ],
       "demo": "sessions/demos/demo-workflow-free-running.json"
