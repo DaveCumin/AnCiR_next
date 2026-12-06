@@ -122,11 +122,14 @@
 	<p>
 		The Fourier plot draws a <strong>threshold line</strong> for each series (new plots; switch it
 		on in the Data tab for a plot from an older session). Which line depends on the
-		<strong>Background</strong> you choose.
+		<strong>Background</strong> you choose. A new series, and a new Rhythmicity Analysis node in FFT
+		mode, start with <strong>Red noise</strong>; one from a session saved before the Background
+		setting existed keeps <strong>White noise</strong>, the test it was computed with. Fisher's g is
+		reported whichever is chosen.
 	</p>
 	<ul>
 		<li>
-			<strong>White noise</strong> (the default) is Fisher's g test<sup class="cite"
+			<strong>White noise</strong> is Fisher's g test<sup class="cite"
 				><a href="#ref-72">[72]</a></sup
 			>. g is the largest spectral peak's share of the total: the power of the biggest ordinate
 			divided by the sum over all the record's Fourier frequencies (frequency 0 and, for an even
@@ -138,14 +141,15 @@
 			frequencies; a finer <strong>Frequency step</strong> only fills in the drawn curve between them.
 		</li>
 		<li>
-			<strong>Red noise (AR(1))</strong> compares each frequency with noise in which every value
-			follows on from the last (a first-order autoregressive process), which has more power at long
-			periods<sup class="cite"><a href="#ref-43">[43]</a></sup>. AnCiR estimates the lag-1
-			autocorrelation from the series, scales the background to its variance and draws the 1 &minus;
-			alpha level of that noise. This is a test <em>at one frequency</em>: it is not corrected for
-			the many frequencies on the plot, so about 5% of the frequencies of pure noise cross a 5%
-			line. If the lag-1 autocorrelation is not positive the background is white noise, and the Data
-			tab says so.
+			<strong>Red noise (AR(1))</strong>, the default for a new series or node, compares each
+			frequency with noise in which every value follows on from the last (a first-order
+			autoregressive process), which has more power at long periods<sup class="cite"
+				><a href="#ref-43">[43]</a></sup
+			>. AnCiR estimates the lag-1 autocorrelation from the series, scales the background to its
+			variance and draws the 1 &minus; alpha level of that noise. This is a test
+			<em>at one frequency</em>: it is not corrected for the many frequencies on the plot, so about
+			5% of the frequencies of pure noise cross a 5% line. If the lag-1 autocorrelation is not
+			positive the background is white noise, and the Data tab says so.
 		</li>
 	</ul>
 	<p>

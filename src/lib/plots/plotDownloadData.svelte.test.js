@@ -98,6 +98,11 @@ describe('calculating-plot getDownloadData contract', () => {
 			'Magnitude',
 			'Threshold'
 		]);
+		// A new series tests against red noise: a curve, one level per frequency.
+		expect(fft.data.every((d) => d.background === 'red')).toBe(true);
+		const red = fft.getDownloadData().rows.map((r) => r[4]);
+		expect(new Set(red).size).toBeGreaterThan(1);
+		for (const d of fft.data) d.background = 'white';
 		const line = fft.getDownloadData().rows.map((r) => r[4]);
 		expect(new Set(line).size).toBe(1); // white noise: one level
 		expect(line[0]).toBeGreaterThan(0);

@@ -35,11 +35,13 @@
 	import Points, { PointsClass } from '$lib/components/plotbits/Points.svelte';
 	import { dataSettingsScrollTo } from '$lib/components/views/dataSettingsScroll.js';
 	import { computeFFT, fftPeak } from '$lib/utils/fft.js';
+	import { markersFit as markersFitOnAxis } from '$lib/plots/markersFit.js';
+	import { fftSignificance, FFT_SIGNIF_DEFAULT_ALPHA } from '$lib/utils/fftSignificance.js';
 	import {
-		fftSignificance,
-		FFT_SIGNIF_DEFAULT_ALPHA,
-		FFT_BACKGROUNDS
-	} from '$lib/utils/fftSignificance.js';
+		NEW_SIGNIFICANCE_BACKGROUND,
+		newSeriesBackground,
+		savedSeriesBackground
+	} from '$lib/utils/significanceBackgrounds.js';
 	import { refusalLines as buildRefusalLines } from '$lib/plots/plotRefusal.js';
 	import { minMax, minMaxAcross, max as arrMax } from '$lib/utils/stats.js';
 	import {
@@ -82,11 +84,12 @@
 		// its finished figure (fromJSON passes draw: false).
 		thresholdline = $state();
 		// Level of the line and the tests, and the noise they test against: 'white' (Fisher's g,
-		// all frequencies, the default) or 'red' (AR(1) background, per frequency, opt-in).
+		// all frequencies; what a saved series that stored none is read with) or 'red' (AR(1)
+		// background, per frequency; the default for a NEW series). Fisher's g is reported either way.
 		// Saved as given; a level outside (0, 1) is tested (and labelled) at 0.05
 		// (fftSignificance's rule, mirrored by the Python export). The Data tab box refuses one.
 		signifAlpha = $state(FFT_SIGNIF_DEFAULT_ALPHA);
-		background = $state('white');
+		background = $state(NEW_SIGNIFICANCE_BACKGROUND);
 
 		fftData = $derived.by(() => {
 			const times = this.x.hoursSinceStart;
@@ -108,6 +111,44 @@
 
 		// Peak detection - find the highest magnitude across ALL calculated data
 		peak = $derived.by(() => this.peakOf(fftPeak(this.fftData)));
+
+		// The x of every point as drawn: the frequencies, or in period mode the periods of the
+		// f > 0 terms (the f = 0 term has no period), as the plot snippet draws them.
+		drawnX = $derived.by(() => {
+			const f = this.fftData?.frequencies ?? [];
+			return this.parentPlot?.showPeriod ? f.filter((v) => v > 0).map((v) => 1 / v) : f;
+		});
+
+		// At the default 0.0001 cycles/h step a new series has thousands of frequencies, and
+		// radius-4 markers on every one ran into a thick beaded chain (2026-12-07). As on the
+		// Periodogram (plots/markersFit.js), markers are drawn only when the points on screen
+		// are, on median, at least a marker's width apart; otherwise the line carries the
+		// spectrum. Judged on the width before a legend takes its share.
+		markersFit = $derived(
+			markersFitOnAxis(
+				this.drawnX,
+				this.parentPlot?.xlims,
+				this.parentPlot?.basePlotWidth,
+				this.points?.radius
+			)
+		);
+		phaseMarkersFit = $derived(
+			markersFitOnAxis(
+				this.drawnX,
+				this.parentPlot?.xlims,
+				this.parentPlot?.basePlotWidth,
+				this.phasePoints?.radius
+			)
+		);
+
+		/** Whether the magnitude markers are on screen: asked for, and not crowded. */
+		get pointsShown() {
+			return Boolean(this.points?.draw) && this.markersFit;
+		}
+		/** Whether the phase markers are on screen: phase shown, asked for, and not crowded. */
+		get phasePointsShown() {
+			return Boolean(this.showPhase && this.phasePoints?.draw) && this.phaseMarkersFit;
+		}
 
 		// Peak within the visible x-axis range
 		visiblePeak = $derived.by(() => {
@@ -201,7 +242,10 @@
 			this.signifAlpha = Number.isFinite(dataIN?.signifAlpha)
 				? dataIN.signifAlpha
 				: FFT_SIGNIF_DEFAULT_ALPHA;
-			this.background = FFT_BACKGROUNDS.includes(dataIN?.background) ? dataIN.background : 'white';
+			// A series built here from column refs only (the add-series button, a new plot's
+			// wiring, the engine's add_plot) is new and tests against red noise; fromJSON passes
+			// a saved series' background explicitly ('white' when it stored none).
+			this.background = newSeriesBackground(dataIN?.background);
 		}
 
 		get displayLabel() {
@@ -223,7 +267,7 @@
 					stroke: this.line.stroke
 				});
 			}
-			if (this.points.draw) {
+			if (this.pointsShown) {
 				elements.push({
 					type: 'points',
 					color: this.points.colour,
@@ -279,7 +323,7 @@
 					stroke: this.phaseLine.stroke
 				});
 			}
-			if (this.phasePoints.draw) {
+			if (this.phasePointsShown) {
 				elements.push({
 					type: 'points',
 					color: this.phasePoints.colour,
@@ -325,7 +369,9 @@
 				// fills what was never stored (a LineClass built here would read as solid).
 				thresholdline: json.thresholdline ?? { draw: false },
 				signifAlpha: json.signifAlpha,
-				background: json.background
+				// Saved state, never "new": a series saved before the background existed was
+				// computed against white noise and keeps it (as the Python and R exports read it).
+				background: savedSeriesBackground(json.background)
 			});
 		}
 	}
@@ -438,7 +484,7 @@
 					xs,
 					ys,
 					d.line,
-					d.points
+					d.pointsShown ? d.points : null
 				);
 				if (mag) out.push(mag);
 				if (d.thresholdline?.draw && d.significance?.ok) {
@@ -458,7 +504,7 @@
 						xs,
 						phaseYs,
 						d.phaseLine,
-						d.phasePoints
+						d.phasePointsShown ? d.phasePoints : null
 					);
 					if (phase) out.push(phase);
 				}
@@ -1520,8 +1566,9 @@
 										<p class="control-note">⚠ {note}</p>
 									{/each}
 									<p class="control-note">
-										Activity records are autocorrelated, so the white-noise test is optimistic. For
-										a resampling test, use the Surrogate Test node.
+										Activity records are autocorrelated, so the white-noise test is optimistic{#if !sig.red}:
+											the Red noise background allows for that{/if}. For a resampling test, use the
+										Surrogate Test node.
 									</p>
 								{/if}
 							</div>
@@ -1529,6 +1576,13 @@
 
 						<Line lineData={datum.line} which="controls" title="Magnitude" />
 						<Points pointsData={datum.points} which="controls" />
+						{#if (datum.points.draw && !datum.markersFit) || (datum.showPhase && datum.phasePoints.draw && !datum.phaseMarkersFit)}
+							<p class="control-note" data-testid="fft-markers-hidden">
+								Markers are hidden: the {theData.showPeriod ? 'periods' : 'frequencies'} are closer together
+								than a marker is wide. Zoom into a narrower range, choose a coarser frequency step (or
+								Auto), or make the markers smaller, to see them.
+							</p>
+						{/if}
 						<Line lineData={datum.thresholdline} which="controls" title="Threshold" />
 						{#if datum.showPhase}
 							<Line lineData={datum.phaseLine} which="controls" title="Phase" />
@@ -1641,22 +1695,24 @@
 					siblings={fftMagnitudeSiblings}
 					which="plot"
 				/>
-				<Points
-					pointsData={datum.points}
-					x={xData}
-					y={yData}
-					xscale={xScale}
-					yscale={yScale}
-					yoffset={theData.plot.padding.top}
-					xoffset={theData.plot.padding.left}
-					tooltip={true}
-					dataLabel={displayNameOf(datum.y) || ''}
-					dataColour={datum.points.colour}
-					xLabel={fftXAxisLabel(theData.plot.xAxis.label || 'Frequency', theData.plot.showPeriod)}
-					yLabel={theData.plot.yAxisMag.label || 'Magnitude'}
-					siblings={fftMagnitudeSiblings}
-					which="plot"
-				/>
+				{#if datum.pointsShown}
+					<Points
+						pointsData={datum.points}
+						x={xData}
+						y={yData}
+						xscale={xScale}
+						yscale={yScale}
+						yoffset={theData.plot.padding.top}
+						xoffset={theData.plot.padding.left}
+						tooltip={true}
+						dataLabel={displayNameOf(datum.y) || ''}
+						dataColour={datum.points.colour}
+						xLabel={fftXAxisLabel(theData.plot.xAxis.label || 'Frequency', theData.plot.showPeriod)}
+						yLabel={theData.plot.yAxisMag.label || 'Magnitude'}
+						siblings={fftMagnitudeSiblings}
+						which="plot"
+					/>
+				{/if}
 
 				<!-- Significance line: flat (white noise, Fisher's g) or the AR(1) curve. -->
 				{#if datum.thresholdline.draw && datum.significance.ok}
@@ -1694,22 +1750,27 @@
 						siblings={fftPhaseSiblings}
 						which="plot"
 					/>
-					<Points
-						pointsData={datum.phasePoints}
-						x={xData}
-						y={phaseData}
-						xscale={xScale}
-						yscale={phaseYScale}
-						yoffset={theData.plot.padding.top}
-						xoffset={theData.plot.padding.left}
-						tooltip={true}
-						dataLabel={displayNameOf(datum.y) ? displayNameOf(datum.y) + ' (phase)' : 'Phase'}
-						dataColour={datum.phasePoints.colour}
-						xLabel={fftXAxisLabel(theData.plot.xAxis.label || 'Frequency', theData.plot.showPeriod)}
-						yLabel={theData.plot.yAxisPhase.label || 'Phase (radians)'}
-						siblings={fftPhaseSiblings}
-						which="plot"
-					/>
+					{#if datum.phasePointsShown}
+						<Points
+							pointsData={datum.phasePoints}
+							x={xData}
+							y={phaseData}
+							xscale={xScale}
+							yscale={phaseYScale}
+							yoffset={theData.plot.padding.top}
+							xoffset={theData.plot.padding.left}
+							tooltip={true}
+							dataLabel={displayNameOf(datum.y) ? displayNameOf(datum.y) + ' (phase)' : 'Phase'}
+							dataColour={datum.phasePoints.colour}
+							xLabel={fftXAxisLabel(
+								theData.plot.xAxis.label || 'Frequency',
+								theData.plot.showPeriod
+							)}
+							yLabel={theData.plot.yAxisPhase.label || 'Phase (radians)'}
+							siblings={fftPhaseSiblings}
+							which="plot"
+						/>
+					{/if}
 				{/if}
 			{/each}
 

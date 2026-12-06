@@ -35,6 +35,7 @@ import {
 	mappedShape,
 	mappedDash,
 	pinAppearance,
+	plotAutoColours,
 	releaseAppearance
 } from '$lib/plots/appearanceIdentity.js';
 
@@ -195,6 +196,10 @@ export function applyFigureAppearance(plot) {
 
 	if (!Array.isArray(data)) return n;
 
+	// The colours the series draw in automatically, unique within this plot (two series of
+	// one column are two colours), read before any of them is written below.
+	const autos = plotAutoColours(data);
+
 	data.forEach((datum, i) => {
 		const colId = seriesColumnId(datum);
 		// Monochrome is per FIGURE, so the grey depends on the series' position in this
@@ -205,7 +210,11 @@ export function applyFigureAppearance(plot) {
 		// reading the old ones meant turning monochrome off restored nothing, because the
 		// colour identity had already moved and colourForColumn returned null for every
 		// column, and it meant vary-markers kept claiming into a second, divergent map.
-		const colour = mono ? greyForIndex(i, data.length) : colId == null ? null : mappedColour(colId);
+		const colour = mono
+			? greyForIndex(i, data.length)
+			: colId == null || mappedColour(colId) == null
+				? null
+				: autos[i];
 		// Claim into the merged map for a column nothing has pinned yet — "apply to all" can
 		// run before the pinning effect has seen a newly wired series. Idempotent, and this is
 		// an event handler rather than a render, so writing here is safe.

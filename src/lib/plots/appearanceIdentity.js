@@ -385,6 +385,64 @@ export function resolveColour(explicit, columnId, fallbackIndex = 0) {
 	return mappedColour(columnId) ?? getPaletteColor(fallbackIndex);
 }
 
+/** The column a plot series is bound to (`y`, or `column` on Histogram/QQPlot), or null. */
+function seriesColId(series) {
+	const ref = series?.y?.refId ?? series?.column?.refId ?? null;
+	return typeof ref === 'number' && ref >= 0 ? ref : null;
+}
+
+/**
+ * The AUTOMATIC colour of every series of one plot, in order: tier 2 (the column's record)
+ * or tier 3 (the palette slot of its place), then made unique WITHIN the plot.
+ *
+ * Column identity alone gave two series of the same column (or of one family, through
+ * ancestry adoption) the same colour on the same figure: adding a second Lomb-Scargle series
+ * of `activity` beside the first drew both navy, so they could not be told apart. The first
+ * series of a colour keeps it (the column's identity); a later one that would repeat it
+ * takes the first palette colour no series before it in this plot uses, preferring one no
+ * other live column has claimed (so it does not borrow another column's identity). Nothing
+ * is recorded: it is a read, safe from a getter, and a pick (tier 1) still wins over it.
+ *
+ * @param {any[]} seriesList the plot's series (`plot.data`)
+ * @returns {string[]}
+ */
+export function plotAutoColours(seriesList) {
+	if (!Array.isArray(seriesList)) return [];
+	const palette = appState.appColours ?? [];
+	const size = palette.length;
+	const key = (c) => String(c).toLowerCase();
+	const used = new Set();
+	let claimed = null;
+	return seriesList.map((series, i) => {
+		let colour = mappedColour(seriesColId(series)) ?? getPaletteColor(i);
+		if (used.has(key(colour)) && size > 0) {
+			claimed ??= claimedSlots();
+			const free = (slot) => !used.has(key(palette[slot]));
+			const order = Array.from({ length: size }, (_, n) => n);
+			const slot = order.find((s) => free(s) && !claimed.has(s)) ?? order.find(free);
+			if (slot != null) colour = palette[slot];
+		}
+		used.add(key(colour));
+		return colour;
+	});
+}
+
+/**
+ * LEVEL 1 → 2 → 3 for the colour of a plot SERIES, unique within its plot (plotAutoColours).
+ * The one entry point for every series colour getter (Line, Points, Box and the plots with
+ * their own `colour` field), so no plot type can miss the in-plot rule.
+ *
+ * @param {any} series   the series (its `parentPlot.data` gives its place and its siblings)
+ * @param {string|null|undefined} explicit the user's pick, or null for automatic
+ */
+export function seriesColour(series, explicit) {
+	if (explicit) return explicit;
+	const siblings = series?.parentPlot?.data;
+	const index = Array.isArray(siblings) ? siblings.indexOf(series) : -1;
+	if (index < 0) return resolveColour(null, seriesColId(series), 0);
+	return plotAutoColours(siblings)[index];
+}
+
 /** LEVEL 1 → 2 → default, for marker shape. */
 export function resolveShape(explicit, columnId, varyMarkers = false) {
 	if (typeof explicit === 'string' && POINT_SHAPES.includes(explicit)) return explicit;

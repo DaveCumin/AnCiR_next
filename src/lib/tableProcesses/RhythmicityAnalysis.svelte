@@ -11,10 +11,12 @@
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import { computeFFT, fftPeak } from '$lib/utils/fft.js';
 	import { fftSignificance } from '$lib/utils/fftSignificance.js';
+	import { NEW_RHYTHMICITY_BACKGROUNDS } from '$lib/utils/significanceBackgrounds.js';
 	import { periodogramPeakIndex, peakFamilywiseP } from '$lib/utils/periodogramPeak.js';
 	import {
 		baluevFalseAlarmLevel,
 		lsRedNoiseLevel,
+		lsRedNoiseNyquistNote,
 		lsRedNoisePValue,
 		LS_ALPHA_MAX
 	} from '$lib/utils/lombScargleSignificance.js';
@@ -52,13 +54,16 @@
 		['pgBinSize', { val: 0.25 }],
 		['pgAlpha', { val: 0.05 }],
 		// Lomb-Scargle significance (utils/lombScargleSignificance.js): 'white' reports Baluev's
-		// threshold power at pgAlpha; 'red' (opt-in) adds REDFIT's AR(1) background, its
-		// 1 - pgAlpha curve and the peak's per-period red-noise p.
+		// threshold power at pgAlpha; 'red' adds REDFIT's AR(1) background, its 1 - pgAlpha
+		// curve and the peak's per-period red-noise p. 'white' here is what a SAVED node that
+		// never stored it is read with (it was computed so); a NEW node starts 'red'
+		// (newNodeArgs below).
 		['pgBackground', { val: 'white' }],
 		// fft params
 		['fftFreqStep', { val: 0 }],
 		// FFT significance (utils/fftSignificance.js): Fisher's g against white noise always;
 		// 'red' adds the AR(1) background's per-frequency p. Alpha sets the level of both.
+		// 'white' for a saved node that never stored it; a NEW node starts 'red' (newNodeArgs).
 		['fftBackground', { val: 'white' }],
 		['fftAlpha', { val: 0.05 }],
 		// correlogram params
@@ -85,9 +90,11 @@
 		outputShapingArgs: ['analysis', 'pgMethod', 'pgBackground'],
 		defaults,
 		func: rhythmicityanalysis,
-		// A NEW node's periodogram bin size follows its x (binSizeAuto.svelte.js). Not in
-		// `defaults`, so a loaded node keeps its stored pgBinSize (or 0.25 h).
-		newNodeArgs: newBinSizeArgs,
+		// A NEW node's periodogram bin size follows its x (binSizeAuto.svelte.js), and it tests
+		// against red noise (AR(1)) for both Lomb-Scargle and the FFT, as the Periodogram and
+		// FFT plots' new series do. Not in `defaults`, so a loaded node keeps its stored
+		// pgBinSize (or 0.25 h) and its stored backgrounds (or white noise).
+		newNodeArgs: (explicit) => ({ ...newBinSizeArgs(explicit), ...NEW_RHYTHMICITY_BACKGROUNDS }),
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		// NB: these two keys exist ONLY in collected / L2W mode (see syncOutputColumns). A
 		// standalone node emits per-Y `<yId>_<key>` columns instead, so anything resolving an
@@ -189,6 +196,9 @@
 	 *  - FFT: alpha in (0, 1) (fftSignificance.js); outside it the tests run at 0.05.
 	 *  - Lomb-Scargle: alpha in (0, LS_ALPHA_MAX] (lombScargleSignificance.js); outside it the
 	 *    white-noise threshold (and the red-noise level) has no value and is left blank.
+	 *  - Chi-squared: alpha in (0, 1) (periodogram.js, the Sidak line at (1 - alpha)^(1/M));
+	 *    outside it `threshold` is Infinity, 0 or NaN, none a significance level, and the peak
+	 *    is the largest power instead of the largest power above the line (periodogramPeakIndex).
 	 * Mirrored by tools/ancir_runtime.py rhythmicity_alpha_warning and the R port.
 	 */
 	export function rhythmicityAlphaWarning(args) {
@@ -206,6 +216,16 @@
 			if (a > 0 && a <= LS_ALPHA_MAX) return '';
 			const blank = lsRedNoise(args) ? 'threshold_power and red_level are' : 'threshold_power is';
 			return `Alpha ${raw} is outside (0, ${LS_ALPHA_MAX}] for Lomb-Scargle, so ${blank} blank.`;
+		}
+		if (args.analysis === 'periodogram' && args.pgMethod === 'Chi-squared') {
+			const raw = args.pgAlpha;
+			if (raw == null) return '';
+			const a = Number(raw);
+			if (a > 0 && a < 1) return '';
+			return (
+				`Alpha ${raw} is outside (0, 1) for Chi-squared, so threshold is not a significance ` +
+				'level and peak_period is the period of largest power, not of largest power above threshold.'
+			);
 		}
 		return '';
 	}
@@ -365,7 +385,9 @@
 					trend: !flat
 				}),
 				// Why the red-noise background is white or missing (lsAr1Persistence).
-				red ? (res.ar1?.note ?? '') : ''
+				red ? (res.ar1?.note ?? '') : '',
+				// The red-noise outputs are blank below the Nyquist period (aliases there).
+				red ? lsRedNoiseNyquistNote(res.redNoiseFromPeriod, args.periodMin, { hours }) : ''
 			]
 				.filter(Boolean)
 				.join(' ');
@@ -1147,6 +1169,11 @@
 					</ControlInput>
 				{/if}
 			</div>
+			{#if p.args.pgMethod === 'Chi-squared' && rhythmicityAlphaWarning(p.args)}
+				<p class="pg-note" data-testid="rhythmicity-alpha-warning">
+					⚠ {rhythmicityAlphaWarning(p.args)}
+				</p>
+			{/if}
 			{#if p.args.pgBinSizeAuto}
 				<p class="pg-note">Bin size follows the median sampling interval.</p>
 			{/if}
@@ -1192,8 +1219,9 @@
 				{:else}
 					threshold_power: the power that uncorrelated (white) noise exceeds anywhere in the period
 					range with probability α (Baluev 2008); the peak stands out from white noise when
-					peak_pvalue is below α. Activity records are autocorrelated, so this is optimistic: try
-					Red noise, or the Surrogate Test node for a resampling test.
+					peak_pvalue is below α. Activity records are autocorrelated, so this is optimistic: the
+					Red noise background (the default for a new node) allows for that, and the Surrogate Test
+					node gives a resampling test.
 				{/if}
 			</p>
 		{/if}

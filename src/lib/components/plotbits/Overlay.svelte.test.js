@@ -390,6 +390,45 @@ describe('geometry', () => {
 		});
 	});
 
+	// TODO C6 (2026-10-16 size gates note): blanks were dropped per column BEFORE pairing,
+	// so a blank in only one column shifted every later start/end onto the wrong partner.
+	// Pairing is by ROW; a row with a blank on either side is dropped as a whole.
+	it('a blank in only one paired column drops that row, not a shift of the rest', () => {
+		const b = new OverlayClass(mkParent(), { kind: 'band', form: 'vertical' });
+		b.setWire('start', mkCol([0, null, 20, 30]));
+		b.setWire('end', mkCol([5, 15, 25, 35]));
+		expect(b.geometry({}).segments).toEqual([
+			{ x0: 0, x1: 5 },
+			{ x0: 20, x1: 25 },
+			{ x0: 30, x1: 35 }
+		]);
+		// Same rows, so the lengths agree and nothing is "ignored".
+		expect(b.warning).toBeNull();
+
+		const h = new OverlayClass(mkParent(), { kind: 'band', form: 'horizontal' });
+		h.setWire('lower', mkCol([1, 2, 3]));
+		h.setWire('upper', mkCol(['', 4, 6]));
+		expect(h.geometry({}).segments).toEqual([
+			{ y0: 2, y1: 4 },
+			{ y0: 3, y1: 6 }
+		]);
+	});
+
+	it('a ribbon drops a row with a blank in any channel and keeps the others aligned', () => {
+		const b = new OverlayClass(mkParent(), { kind: 'band', form: 'ribbon' });
+		b.setWire('x', mkCol([0, 1, 2, 3]));
+		b.setWire('lower', mkCol([10, NaN, 12, 13]));
+		b.setWire('upper', mkCol([20, 21, null, 23]));
+		expect(b.geometry({})).toEqual({
+			kind: 'band',
+			form: 'ribbon',
+			x: [0, 3],
+			lower: [10, 13],
+			upper: [20, 23]
+		});
+		expect(b.warning).toBeNull();
+	});
+
 	it('ribbon with mismatched lengths draws nothing', () => {
 		const b = new OverlayClass(mkParent(), { kind: 'band', form: 'ribbon' });
 		b.setTyped('x', [0, 1, 2]);

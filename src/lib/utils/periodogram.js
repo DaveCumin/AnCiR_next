@@ -911,6 +911,9 @@ export function runPeriodogramCalculation(params, onProgress) {
 	// (lombScargleGrid).
 	let periods;
 	let lsOversampling = NaN;
+	// Lomb-Scargle: twice the sampling interval, the (pseudo-)Nyquist period (NaN when the
+	// sampling step is unknown).
+	let lsNyquistPeriod = NaN;
 	const { tt } = validPairs(params.xData ?? [], params.yData ?? []);
 	let lo = Infinity;
 	let hi = -Infinity;
@@ -925,8 +928,9 @@ export function runPeriodogramCalculation(params, onProgress) {
 			nObs: tt.length
 		}).periods;
 	} else {
+		lsNyquistPeriod = 2 * samplingStep(tt);
 		const grid = lombScargleGrid(requested, hi - lo, {
-			nyquistPeriod: 2 * samplingStep(tt),
+			nyquistPeriod: lsNyquistPeriod,
 			nObs: tt.length
 		});
 		periods = grid.periods;
@@ -1017,8 +1021,9 @@ export function runPeriodogramCalculation(params, onProgress) {
 			// Grid points per peak width (lombScargleGrid); below 1 the grid can miss a peak.
 			lsOversampling
 		};
-		// Background 'red' (opt-in): the record's AR(1) persistence and the power AR(1) noise
-		// with it is expected to give at each period, at these sample times
+		// Background 'red' (the default for a new series or node): the record's AR(1)
+		// persistence and the power AR(1) noise with it is expected to give at each period, at
+		// these sample times
 		// (lombScargleSignificance.js: REDFIT, Schulz and Mudelsee 2002). Flat data has no
 		// spectrum to compare, so no background.
 		const red = params.background === 'red' && !isFlatSeries(params.yData ?? []);
@@ -1026,10 +1031,14 @@ export function runPeriodogramCalculation(params, onProgress) {
 			const { yy } = validPairs(params.xData ?? [], params.yData ?? []);
 			const times = tt.map(Number);
 			const ar1 = lsAr1Persistence(times, yy.map(Number));
+			// Not below the Nyquist period: there a period is an alias of a longer one and the
+			// expected power is that longer period's (lombScargleSignificance.js header).
 			redNoise = lsRedNoiseExpected(times, frequencies, ar1, {
-				degenerateBasis: LS_DEGENERATE_BASIS
+				degenerateBasis: LS_DEGENERATE_BASIS,
+				nyquistPeriod: lsNyquistPeriod
 			});
 			lsStats.ar1 = ar1;
+			lsStats.redNoiseFromPeriod = lsNyquistPeriod;
 		}
 		for (let p = 0; p < periods.length; p++) {
 			power[p] = powers[p];

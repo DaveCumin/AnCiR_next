@@ -4,7 +4,8 @@ import { lag1Autocorrelation, ar1Spectrum, SHORT_SERIES_N } from './redNoise.js'
 
 /**
  * Significance of the FFT spectrum's peak: Fisher's g test against white noise, and an
- * opt-in AR(1) red-noise background.
+ * AR(1) red-noise background (the default for a new FFT series and Rhythmicity Analysis node;
+ * a saved one that stored no background is read as white, as it was computed then).
  *
  * ── White noise: Fisher's g ────────────────────────────────────────────────────────────────
  * Fisher RA. Tests of significance in harmonic analysis. Proc R Soc Lond A 1929;125:54-59.
@@ -51,7 +52,7 @@ import { lag1Autocorrelation, ar1Spectrum, SHORT_SERIES_N } from './redNoise.js'
  * ~1e-15. (GeneCycle 1.1.6's fisher.g.test sums the same terms with lchoose and no switch;
  * it agrees to 1e-15 at small lambda and drifts by 6e-9 at m = 5000, g = 0.0012.)
  *
- * ── Red noise: AR(1) background (opt-in) ──────────────────────────────────────────────────
+ * ── Red noise: AR(1) background ────────────────────────────────────────────────────────────
  * Torrence and Compo 1998 (see redNoise.js). lag-1 autocorrelation from the same gridded,
  * mean-removed series the spectrum is computed from (lag1Autocorrelation, detrend 'mean');
  * background scaled to that series' variance sigma^2 (divisor N); the confidence curve in
@@ -64,8 +65,6 @@ import { lag1Autocorrelation, ar1Spectrum, SHORT_SERIES_N } from './redNoise.js'
 
 /** Significance level of the line and the tests, unless the user chooses another. */
 export const FFT_SIGNIF_DEFAULT_ALPHA = 0.05;
-/** 'white' (Fisher's g, the default) or 'red' (AR(1) background, opt-in). */
-export const FFT_BACKGROUNDS = ['white', 'red'];
 
 // Past this first-term size the exact alternating sum cancels badly (see the header); p is
 // then above 1 - 1e-8 and the approximation is the more accurate of the two.

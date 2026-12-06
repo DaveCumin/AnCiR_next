@@ -874,7 +874,12 @@ def _chi_squared_pgram(t, y, periods, dt, alpha=0.05):
         dfs.append(df)
         pvals.append(float(sp_stats.chi2.sf(qp, df)))
     m = sum(1 for d in dfs if d == d and d >= 1)
-    corrected = (1.0 - alpha) ** (1.0 / m) if m else nan
+    # JS Math.pow: an alpha above 1 (a negative base, a fractional power) is NaN, not the
+    # complex number Python's ** makes, which crashed chi2.ppf (2026-12-07).
+    try:
+        corrected = math.pow(1.0 - alpha, 1.0 / m) if m else nan
+    except ValueError:
+        corrected = nan
     thresholds = [float(sp_stats.chi2.ppf(corrected, d)) if (d == d and d >= 1) else nan
                   for d in dfs]
     return powers, dfs, thresholds, pvals
@@ -1117,7 +1122,8 @@ def run_periodogram_calculation(params, on_progress=None):
         tt_ls, _ = _pgram_pairs(t, y)
         tt_ls = [float(v) for v in tt_ls]
         span = (max(tt_ls) - min(tt_ls)) if tt_ls else float('nan')
-        periods, ls_oversampling = _ls_grid(periods, span, 2 * sampling_step(tt_ls), len(tt_ls))
+        ls_nyquist = 2 * sampling_step(tt_ls)
+        periods, ls_oversampling = _ls_grid(periods, span, ls_nyquist, len(tt_ls))
     pvals = None
     ls_stats = {}
     if method == 'Lomb-Scargle':
@@ -1136,8 +1142,10 @@ def run_periodogram_calculation(params, on_progress=None):
         if params.get('background') == 'red' and not is_flat_series(list(y)):
             ar1 = ls_ar1_persistence(tt, [float(v) for v in _yy])
             ls_stats['ar1'] = ar1
+            # Not below the Nyquist period (aliases: lombScargleSignificance.js header).
             ls_stats['redNoise'] = ls_red_noise_expected(
-                tt, [1 / p for p in periods], ar1)
+                tt, [1 / p for p in periods], ar1, nyquist_period=ls_nyquist)
+            ls_stats['redNoiseFromPeriod'] = ls_nyquist
     elif method == 'Chi-squared':
         alpha = float(params.get('alpha', params.get('chiSquaredAlpha', 0.05)))
         powers, dfs, threshold, pvals = _chi_squared_pgram(t, y, periods, dt, alpha)
@@ -1426,10 +1434,20 @@ def ls_ar1_persistence(times, values):
             'avgdt': avgdt, 'n': n, 'multipleMinima': multiple, 'note': several.strip()}
 
 
-def ls_red_noise_expected(times, frequencies, ar1, degenerate_basis=LS_DEGENERATE_BASIS):
+def ls_red_noise_max_frequency(nyquist_period):
+    """lombScargleSignificance.js lsRedNoiseMaxFrequency: 1 / nyquist_period (relative
+    allowance 1e-9), infinity without a usable Nyquist period."""
+    if _finite(nyquist_period) and nyquist_period > 0:
+        return (1 / nyquist_period) * (1 + 1e-9)
+    return float('inf')
+
+
+def ls_red_noise_expected(times, frequencies, ar1, degenerate_basis=LS_DEGENERATE_BASIS,
+                          nyquist_period=0.0):
     """lombScargleSignificance.js lsRedNoiseExpected: the Lomb-Scargle power (the app's
     normalisation) expected at each frequency from AR(1) noise with persistence ar1['tau'] at
-    `times`. Vectorised over frequencies; the sums over the samples run in the JS's order."""
+    `times`. NaN above 1 / nyquist_period (periods below the Nyquist period are aliases of
+    longer ones). Vectorised over frequencies; the sums over the samples run in the JS's order."""
     freqs = np.asarray(list(frequencies or []), dtype=float)
     ok = (ar1 or {}).get('status') in ('ok', 'white')
     t = np.sort(np.asarray([v for v in (times or []) if _finite(v)], dtype=float))
@@ -1456,7 +1474,7 @@ def ls_red_noise_expected(times, frequencies, ar1, degenerate_basis=LS_DEGENERAT
 
     exp_var = (n - float(quad(np.ones((n, 1)))[0]) / n) / (n - 1)
     out = np.full(len(freqs), np.nan)
-    good = np.where(freqs > 0)[0]
+    good = np.where((freqs > 0) & (freqs <= ls_red_noise_max_frequency(nyquist_period)))[0]
     if not (exp_var > 0) or not len(good):
         return out.tolist()
     min_spread = degenerate_basis * n
@@ -1833,8 +1851,9 @@ def fft_peak_of(times, values, freq_step=None, period_min=None, period_max=None)
 #
 # Fisher's g (Fisher 1929, Proc R Soc Lond A 125:54-59) on the record's own Fourier ordinates
 # k = 1 .. floor((N - 1) / 2) (no zero padding, Nyquist dropped for even N, as GeneCycle's
-# fisher.g.test), and the opt-in AR(1) red-noise background (Torrence and Compo 1998, Eq. 16
-# and 17). Every choice is documented in fftSignificance.js.
+# fisher.g.test), and the AR(1) red-noise background (Torrence and Compo 1998, Eq. 16 and 17).
+# Every choice is documented in fftSignificance.js. A series or node that stored no background
+# is read as 'white' (saved before v84.2, computed so); the app stores 'red' on NEW ones.
 
 FFT_SIGNIF_DEFAULT_ALPHA = 0.05
 _FISHER_LAMBDA_APPROX = 18  # fftSignificance.js LAMBDA_APPROX
@@ -5325,10 +5344,11 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
         p_cnt[h] += 1
     profile = [(p_sum[h] / p_cnt[h]) if p_cnt[h] > 0 else float('nan') for h in range(p)]
 
-    # IS over the profile bins that hold data (npcra.js, EMPTY EPOCHS).
-    prof_ss = sum((profile[h] - xbar) ** 2 for h in range(p) if not math.isnan(profile[h]))
+    # IS: between-bin sum of squares, each bin weighted by its epochs, over the total
+    # (npcra.js, EMPTY EPOCHS); the published n/p weighting when every bin is full.
+    prof_ss = sum(p_cnt[h] * (profile[h] - xbar) ** 2 for h in range(p) if not math.isnan(profile[h]))
     p_valid = sum(1 for h in range(p) if not math.isnan(profile[h]))
-    IS = (nn * prof_ss) / (p_valid * overall_ss) if overall_ss > 0 else float('nan')
+    IS = prof_ss / overall_ss if overall_ss > 0 else float('nan')
 
     # IV: mean squared successive difference over the valid successive pairs, over the
     # variance (Witting et al. 1990); with no gaps n_pairs = nn - 1, the textbook formula.
@@ -7844,7 +7864,8 @@ def rhythmicity_alpha_warning(args):
     """RhythmicityAnalysis.svelte rhythmicityAlphaWarning: the node warning for a significance
     level outside what the analysis accepts ('' when in range or not set). FFT: (0, 1), outside
     it the tests use 0.05. Lomb-Scargle: (0, LS_ALPHA_MAX], outside it threshold_power (and
-    red_level) is blank."""
+    red_level) is blank. Chi-squared: (0, 1), outside it `threshold` is no significance level
+    and the peak is the largest power."""
     def shown(raw):
         if isinstance(raw, bool):
             return 'true' if raw else 'false'
@@ -7872,6 +7893,16 @@ def rhythmicity_alpha_warning(args):
                  else 'threshold_power is')
         return (f'Alpha {shown(raw)} is outside (0, {_js_number_to_string(LS_ALPHA_MAX)}] '
                 f'for Lomb-Scargle, so {blank} blank.')
+    if analysis == 'periodogram' and args.get('pgMethod') == 'Chi-squared':
+        raw = args.get('pgAlpha')
+        if raw is None:
+            return ''
+        a = _js_number(raw)
+        if a > 0 and a < 1:
+            return ''
+        return (f'Alpha {shown(raw)} is outside (0, 1) for Chi-squared, so threshold is not a '
+                'significance level and peak_period is the period of largest power, not of '
+                'largest power above threshold.')
     return ''
 
 
@@ -7994,6 +8025,7 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                         length, args.get('periodMax'), hours=hours, no_peak=True))
         elif analysis == 'fft':
             pk = fft_peak(fft) if fft['frequencies'] else None
+            extra = []
             if pk:
                 st = {'peak_frequency': pk['frequency'],
                       'peak_period': pk['period'] if pk['frequency'] != 0 else float('nan'),
@@ -8008,6 +8040,16 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                                'fisher_p': sig['fisher']['p']})
                     if sig['red']:
                         st.update({'red_lag1': sig['red']['lag1'], 'red_p': sig['red']['p']})
+                    # The red-noise notes (the interpolation note is already in the notice).
+                    extra = [n for n in sig['notes'] if 'linear interpolation' not in n]
+            # The app's notice under the series (RhythmicityAnalysis.svelte runAnalysis): a
+            # refused gap, or the samples filled by interpolation, then the red-noise notes.
+            # Not for a y with under 3 rows (the app says "No result" instead).
+            if len(idx) >= 3:
+                notice = (f"No FFT: {fft['reason']}" if fft.get('reason')
+                          else ' '.join(fft.get('warnings') or []))
+                node_warning('Rhythmicity Analysis',
+                             ' '.join(x for x in [notice, *extra] if x))
         elif analysis == 'correlogram' and ac['lags']:
             lag, r_ = find_autocorrelation_peak(ac['lags'], ac['correlations'])
             if not math.isnan(lag):
@@ -13825,6 +13867,14 @@ def _overlay_values(overlay, key, columns_index, x_value_for=None):
     """OverlayClass.values: the finite numbers a channel provides, in order. A wired column's
     data (house-rule invalid cells skipped; an x channel goes through the host's
     overlayXValueFor when it has one), else the typed list."""
+    return [v for v in _overlay_rows(overlay, key, columns_index, x_value_for) if v is not None]
+
+
+def _overlay_rows(overlay, key, columns_index, x_value_for=None):
+    """OverlayClass.rows: a channel's values ROW BY ROW, a blank kept as None so paired
+    channels (start/end, lower/upper) and a ribbon's x/lower/upper zip by row and drop a
+    row with a blank on any side. Filtering each channel first shifts later values onto the
+    wrong partner. A typed list has no blanks."""
     ch = overlay['channels'].get(key)
     if not ch:
         return []
@@ -13837,9 +13887,7 @@ def _overlay_values(overlay, key, columns_index, x_value_for=None):
     out = []
     for raw in data:
         v = _overlay_to_finite(raw)
-        if v is None:
-            continue
-        out.append(to_axis(v) if to_axis else v)
+        out.append(None if v is None else (to_axis(v) if to_axis else v))
     return out
 
 
@@ -13865,13 +13913,16 @@ def _overlay_positions(overlay, key, columns_index, x_value_for=None):
 
 
 def _overlay_paired_segments(overlay, k0, k1, n0, n1, columns_index, x_value_for=None):
-    """OverlayClass #pairedSegments: k0[i] with k1[i], ordered, empty pairs skipped, repeats
-    dropped, THEN cut at OVERLAY_POSITION_CAP bands."""
-    a = _overlay_values(overlay, k0, columns_index, x_value_for)
-    b = _overlay_values(overlay, k1, columns_index, x_value_for)
+    """OverlayClass #pairedSegments: k0[i] with k1[i] by row (a row blank on either side
+    dropped), ordered, empty pairs skipped, repeats dropped, THEN cut at OVERLAY_POSITION_CAP
+    bands."""
+    a = _overlay_rows(overlay, k0, columns_index, x_value_for)
+    b = _overlay_rows(overlay, k1, columns_index, x_value_for)
     seen = set()
     out = []
     for i in range(min(len(a), len(b))):
+        if a[i] is None or b[i] is None:
+            continue
         lo, hi = min(a[i], b[i]), max(a[i], b[i])
         if not (hi > lo):
             continue  # an empty pair draws nothing
@@ -13961,12 +14012,16 @@ def _overlay_geometry(overlay, columns_index, ctx=None, x_value_for=None, x_tran
     if form == 'repeating':
         return {'kind': 'band', 'form': 'repeating',
                 'segments': _overlay_repeating_segments(overlay, ctx)}
-    x, lower, upper = pos('x'), pos('lower'), pos('upper')
+    # Zipped by ROW: a row blank in any of the three channels is dropped from all three.
+    x, lower, upper = (_overlay_rows(overlay, k, columns_index, x_value_for)
+                       for k in ('x', 'lower', 'upper'))
     empty = {'kind': 'band', 'form': 'ribbon', 'x': [], 'lower': [], 'upper': []}
     if len(x) != len(lower) or len(x) != len(upper) or not x:
         return empty
     out = dict(empty, x=[], lower=[], upper=[])
     for i, v in enumerate(x):
+        if v is None or lower[i] is None or upper[i] is None:
+            continue
         a = tx(v)
         if a is None:
             continue  # dropped from all three channels, so they stay parallel
@@ -17124,6 +17179,7 @@ def plot_fft(plot, columns_index, ax):
     mags_all = []
     nyquists, min_periods, valid_freqs = [], [], []
     series_out = []
+    prepared = []
     series_list = p.get('data', []) or []
     any_phase = any(s.get('showPhase') for s in series_list)
     ax_phase = ax.twinx() if any_phase else None
@@ -17140,6 +17196,13 @@ def plot_fft(plot, columns_index, ax):
         if not t:
             continue
         fft = compute_fft(t, y, series.get('freqStep'))
+        # FFTDataclass.dataWarnings, as the series' Data tab says them: a refused gap, or the
+        # samples filled by interpolation (counted as data by the spectrum and its tests).
+        who = f'FFT "{plot.get("name", "")}"'
+        if fft.get('reason'):
+            node_warning(who, f"No spectrum: {fft['reason']}")
+        for text in fft.get('warnings') or []:
+            node_warning(who, text)
         nyquists.append(fft.get('nyquistFreq') or 0)
         min_periods.append(fft.get('minPeriod') or 0.1)
         valid_freqs += [f for f in fft['frequencies'] if f > 0]
@@ -17151,6 +17214,30 @@ def plot_fft(plot, columns_index, ax):
         xs = [1.0 / freqs[i] if show_period else freqs[i] for i in keep]
         mags = [fft['magnitudes'][i] for i in keep]
         phases = [fft['phases'][i] for i in keep]
+        prepared.append((index, series, y_col, fft, keep, xs, mags, phases))
+    # FFTclass.xlims: frequency 0 .. Nyquist, or period from the shortest resolvable one
+    # (2 dt) to the longest drawn, the user's ends winning within those bounds. Known before
+    # the series are drawn, as whether their markers fit depends on it.
+    n_series = len(series_list)
+    max_f = max(nyquists) if nyquists else 1
+    min_p = max(min_periods) if min_periods else 0.1
+    xin = list(p.get('xlimsIN') or [None, None]) + [None, None]
+    if n_series == 0:
+        xd = (0.1, 100) if show_period else (0, 1)
+    elif show_period:
+        d0, d1 = ((max(1 / max(valid_freqs), min_p), 1 / min(valid_freqs)) if valid_freqs
+                  else (min_p, 100))
+        xd = (max(xin[0], min_p) if xin[0] is not None else d0,
+              xin[1] if xin[1] is not None else d1)
+    else:
+        xd = (max(xin[0], 0) if xin[0] is not None else 0,
+              min(xin[1], max_f) if xin[1] is not None else max_f)
+    # The series as drawn: markers crowded on the frequency grid are not drawn, listed or
+    # avoided by the legend (FFTDataclass.pointsShown / phasePointsShown, markers_fit).
+    shown_list = list(series_list)
+    for index, series, y_col, fft, keep, xs, mags, phases in prepared:
+        series = fft_series_as_drawn(series, xs, xd, base_w)
+        shown_list[index] = series
         # Period mode draws f > 0 only (the f = 0 term has no period), as the app does.
         drawn += mags
         label = series.get('label') or _display_name(y_col)
@@ -17193,22 +17280,6 @@ def plot_fft(plot, columns_index, ax):
                         x_transform=lambda v: (None if not (v > 0)
                                                else (v if show_period else 1.0 / v)),
                         ylog=log)
-    # FFTclass.xlims: frequency 0 .. Nyquist, or period from the shortest resolvable one
-    # (2 dt) to the longest drawn, the user's ends winning within those bounds.
-    n_series = len(series_list)
-    max_f = max(nyquists) if nyquists else 1
-    min_p = max(min_periods) if min_periods else 0.1
-    xin = list(p.get('xlimsIN') or [None, None]) + [None, None]
-    if n_series == 0:
-        xd = (0.1, 100) if show_period else (0, 1)
-    elif show_period:
-        d0, d1 = ((max(1 / max(valid_freqs), min_p), 1 / min(valid_freqs)) if valid_freqs
-                  else (min_p, 100))
-        xd = (max(xin[0], min_p) if xin[0] is not None else d0,
-              xin[1] if xin[1] is not None else d1)
-    else:
-        xd = (max(xin[0], 0) if xin[0] is not None else 0,
-              min(xin[1], max_f) if xin[1] is not None else max_f)
     y_axis = p.get('yAxisMag') or {}
     lo, hi = _merge_extent(_extent_of(mags_all), ov.get('extent', {}).get('y'))
     yd = (0.0, 1.0) if lo is None else padded_domain(lo, hi, lower_bound=0,
@@ -17231,7 +17302,7 @@ def plot_fft(plot, columns_index, ax):
         specs['right'] = {'kind': 'linear', 'domain': phase_d, 'axis': phase_axis,
                           'label': phase_axis.get('label') or ''}
     legend_json = p.get('legend') or {}
-    entries, labels = fft_legend_entries(series_out, series_list, columns_index)
+    entries, labels = fft_legend_entries(series_out, shown_list, columns_index)
 
     def obstacles(w, h):
         xs_ = _px_scale(xd[0], xd[1], w)
@@ -17270,6 +17341,20 @@ def plot_fft(plot, columns_index, ax):
         _legend_with_overlays(ax, ov['legend'], legend_json=legend_json, look=look,
                               layout=layout, entries=entries, on=ax_phase)
     ax._ancir_legend_layout = layout
+
+
+def fft_series_as_drawn(series, xs, xd, width_px):
+    """FFTDataclass.pointsShown / phasePointsShown: the series with its magnitude (and phase)
+    markers off while they crowd on the drawn x (`xs`, frequencies or periods) over the x
+    domain `xd` at the plot width before a legend (markers_fit); otherwise unchanged."""
+    out = series
+    for key in ('points', 'phasePoints'):
+        if key == 'phasePoints' and not series.get('showPhase'):
+            continue
+        pts = _with_defaults(series.get(key), _POINTS_DEFAULTS)
+        if pts['draw'] and not markers_fit(xs, xd, width_px, pts['radius']):
+            out = {**out, key: {**(series.get(key) or {}), 'draw': False}}
+    return out
 
 
 def _fft_signif_alpha(series):
@@ -17356,10 +17441,11 @@ def periodogram_y_label(methods):
     return 'Power'
 
 
-def periodogram_markers_fit(periods, lims, width_px, radius):
-    """PeriodogramDataclass.markersFit: the markers are drawn only when the trial periods on
-    screen are, on median, at least a marker's width apart (2 radius + 1 px); a dense grid ran
-    them into a beaded line (2026-12-03)."""
+def markers_fit(periods, lims, width_px, radius):
+    """plots/markersFit.js (PeriodogramDataclass.markersFit, FFTDataclass.markersFit): the
+    markers are drawn only when the points on screen are, on median, at least a marker's
+    width apart (2 radius + 1 px); a dense grid ran them into a beaded line (Periodogram
+    2026-12-03, FFT 2026-12-07)."""
     lo, hi = (lims or [None, None])[:2]
     if not (_finite(lo) and _finite(hi) and hi > lo) or not (width_px > 0):
         return True
@@ -17372,6 +17458,9 @@ def periodogram_markers_fit(periods, lims, width_px, radius):
     median = gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2
     radius = _js_number(radius)
     return median >= 2 * (radius if math.isfinite(radius) else 0) + 1
+
+
+periodogram_markers_fit = markers_fit
 
 
 # strokeStyles.js THRESHOLD_LINE_STROKE / THRESHOLD_LINE_WIDTH / BACKGROUND_LINE_STROKE: the
@@ -17542,7 +17631,7 @@ def plot_periodogram(plot, columns_index, ax):
         drawn += list(result['y']) + list(threshold or []) + list(background or [])
         resolved = _resolved_series_colours(plot, index)
         pts = _with_defaults(series.get('points'), _POINTS_DEFAULTS)
-        if pts['draw'] and not periodogram_markers_fit(
+        if pts['draw'] and not markers_fit(
                 result['x'], p.get('periodlimsIN') or [1, 30], base_w, pts['radius']):
             # Crowded markers are not drawn (markersFit), nor listed when the line is hidden.
             series = {**series, 'points': {**(series.get('points') or {}), 'draw': False}}

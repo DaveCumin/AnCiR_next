@@ -2581,10 +2581,12 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   }
   profile <- ifelse(p_cnt > 0, p_sum / p_cnt, NA_real_)
 
-  # IS over the profile bins that hold data (npcra.js, EMPTY EPOCHS).
-  prof_ss <- sum((profile[is.finite(profile)] - xbar)^2)
-  p_valid <- sum(is.finite(profile))
-  IS <- if (overall_ss > 0) (nn * prof_ss) / (p_valid * overall_ss) else NA_real_
+  # IS: between-bin sum of squares, each bin weighted by its epochs, over the total
+  # (npcra.js, EMPTY EPOCHS); the published n/p weighting when every bin is full.
+  ok <- is.finite(profile)
+  prof_ss <- sum(p_cnt[ok] * (profile[ok] - xbar)^2)
+  p_valid <- sum(ok)
+  IS <- if (overall_ss > 0) prof_ss / overall_ss else NA_real_
 
   # IV: mean squared successive difference over the valid successive pairs, over the variance
   # (Witting et al. 1990); with no gaps the pairs are nn - 1, the textbook formula. Dividing by
@@ -5955,6 +5957,9 @@ FFT_MAX_MISSING <- 0.1
 
 .js_round <- function(x) { r <- floor(x); if (x - r >= 0.5) r + 1 else r }
 
+# fft.js fmtH: hours for a message (whole hours from 10 h, else 3 significant figures).
+.fmt_h <- function(h) if (abs(h) >= 10) sprintf("%.0f", h) else .js_num_str(signif(h, 3))
+
 regrid_uniform <- function(times, values) {
   fail <- function(reason, dt = NaN, longestGap = 0, nObserved = 0)
     list(ok = FALSE, reason = reason, t0 = NaN, dt = dt, y = numeric(0), nObserved = nObserved,
@@ -5977,19 +5982,30 @@ regrid_uniform <- function(times, values) {
     pos <- (t[i] - t0) / dt
     sl <- .js_round(pos)
     if (abs(pos - sl) > 0.25 || (i > 1 && sl == slots[i - 1]))
-      return(fail("the samples do not sit on a regular grid", dt = dt))
+      return(fail(paste0("the samples do not sit on a regular grid (typical interval ",
+                         .fmt_h(dt), " h). Bin the data to a fixed interval first, or use the ",
+                         "Lomb-Scargle periodogram."), dt = dt))
     slots[i] <- sl
   }
   n_grid <- slots[length(slots)] + 1
   if (!(n_grid <= .MAX_FFT_N)) return(fail("the record is too long for the transform", dt = dt))
   longest <- if (length(slots) > 1) max(diff(slots) - 1) else 0
   n_missing <- n_grid - length(t)
+  # The app's reasons word for word (fft.js regridUniform), as the node says them.
   if (longest > FFT_MAX_GAP)
-    return(fail(sprintf("the record has a gap of %d missing samples", longest), dt = dt,
+    return(fail(paste0("the record has a gap of ", .fmt_h(longest * dt), " h (", longest,
+                       " missing samples at the ", .fmt_h(dt), " h interval). The FFT needs ",
+                       "evenly spaced samples and fills at most ", FFT_MAX_GAP, " in a row. ",
+                       "Use the Lomb-Scargle periodogram, which handles gaps, or analyse the ",
+                       "segments either side separately."), dt = dt,
                 longestGap = longest, nObserved = length(t)))
   if (n_missing > FFT_MAX_MISSING * n_grid)
-    return(fail(sprintf("%d of %d samples are missing", n_missing, n_grid), dt = dt,
-                longestGap = longest, nObserved = length(t)))
+    return(fail(paste0(n_missing, " of ", n_grid, " samples (",
+                       sprintf("%.0f", 100 * n_missing / n_grid), "%) are missing at the ",
+                       .fmt_h(dt), " h interval, more than the ",
+                       sprintf("%.0f", 100 * FFT_MAX_MISSING), "% the FFT will interpolate. ",
+                       "Use the Lomb-Scargle periodogram, which handles missing samples."),
+                dt = dt, longestGap = longest, nObserved = length(t)))
   out <- numeric(n_grid)
   for (i in seq_along(slots)) {
     out[slots[i] + 1] <- y[i]
@@ -6006,7 +6022,8 @@ regrid_uniform <- function(times, values) {
 .empty_spectrum <- function(reason = "") {
   list(frequencies = numeric(0), magnitudes = numeric(0), phases = numeric(0),
        samplingRate = 0, nyquistFreq = 0, minPeriod = 0, resolution = 0, nSamples = 0,
-       nTransform = 0, nFilled = 0, grid = NULL, flat = FALSE, reason = reason)
+       nTransform = 0, nFilled = 0, grid = NULL, flat = FALSE, warnings = character(0),
+       reason = reason)
 }
 
 # Port of fft.js computeFFT (see the Python port): own grid, mean removed, DFT at the
@@ -6032,12 +6049,17 @@ compute_fft <- function(times, values, freq_step = NULL) {
   spec <- fft(c(yc, rep(0, m - n)))
   k <- seq_len(ceiling(m / 2) - 1)
   z <- spec[k + 1]
+  # The interpolated samples, said as the app says them (computeFFT warnings).
+  warnings <- if (g$nFilled > 0)
+    paste0(g$nFilled, " missing sample", if (g$nFilled > 1) "s were" else " was",
+           " filled by linear interpolation on the ", .fmt_h(dt), " h grid (longest run ",
+           g$longestGap, ").") else character(0)
   list(frequencies = k * rate / m,
        magnitudes = if (flat) rep(0, length(k)) else 2 * Mod(z) / n,
        phases = atan2(Im(z), Re(z)), samplingRate = rate, nyquistFreq = rate / 2,
        minPeriod = 2 * dt, resolution = rate / n, nSamples = n, nTransform = m,
        nFilled = g$nFilled, grid = list(t0 = g$t0, dt = dt, y = yc), flat = flat,
-       reason = "")
+       warnings = warnings, reason = "")
 }
 
 # fft.js magnitudeAt: least-squares sinusoid at f with centred cos/sin regressors.
@@ -6110,8 +6132,9 @@ fft_peak <- function(spec, period_min = NULL, period_max = NULL, indices = NULL)
 }
 
 # --- FFT significance (utils/fftSignificance.js, utils/redNoise.js; the Python port) ---
-# Fisher's g on the record's own Fourier ordinates k = 1 .. floor((N - 1) / 2), and the opt-in
-# AR(1) red-noise background (Torrence and Compo 1998, Eq. 16 and 17).
+# Fisher's g on the record's own Fourier ordinates k = 1 .. floor((N - 1) / 2), and the AR(1)
+# red-noise background (Torrence and Compo 1998, Eq. 16 and 17). A node that stored no
+# background is read as "white" (saved before v84.2, computed so); the app stores "red" on NEW ones.
 FFT_SIGNIF_DEFAULT_ALPHA <- 0.05
 .FISHER_LAMBDA_APPROX <- 18
 RED_NOISE_SHORT_SERIES_N <- 30
@@ -6204,12 +6227,28 @@ fft_significance <- function(spec, alpha = FFT_SIGNIF_DEFAULT_ALPHA, background 
   fisher <- list(g = g, p = fisher_g_pvalue(g, m), gThreshold = g_thr, threshold = threshold,
                  k = k_max, frequency = k_max / (n * dt), period = n * dt / k_max,
                  magnitude = amps[k_max], inRange = in_range(k_max))
+  # fftSignificance.js notes: interpolated samples counted as data, and why the red-noise
+  # background is white or imprecise.
+  notes <- character(0)
+  nf <- spec$nFilled %||% 0
+  if (nf > 0)
+    notes <- c(notes, paste0(nf, " missing sample", if (nf > 1) "s were" else " was",
+                             " filled by linear interpolation before the transform; the tests ",
+                             "count them as data."))
   freqs <- spec$frequencies
   line <- rep(threshold, length(freqs))
   red <- NULL
   if (background == "red") {
     lag1 <- red_noise_lag1(y)
     a1 <- if (is.finite(lag1) && lag1 > 0) lag1 else 0
+    if (!(is.finite(lag1) && lag1 > 0))
+      notes <- c(notes, if (is.finite(lag1))
+        paste0("The lag-1 autocorrelation is ", sprintf("%.2f", lag1), " (not positive), so ",
+               "the red-noise background is white noise.") else
+        "The lag-1 autocorrelation could not be estimated, so the red-noise background is white noise.")
+    if (n < RED_NOISE_SHORT_SERIES_N)
+      notes <- c(notes, paste0("Only ", n, " samples: the lag-1 autocorrelation is imprecise ",
+                               "(standard error about ", sprintf("%.2f", 1 / sqrt(n)), ")."))
     variance <- 0
     for (v in y) variance <- variance + v * v
     variance <- variance / n
@@ -6224,7 +6263,7 @@ fft_significance <- function(spec, alpha = FFT_SIGNIF_DEFAULT_ALPHA, background 
                 magnitude = amps[kr], p = exp(-(amps[kr]^2 / scale) / P), confidence = conf,
                 exceeds = amps[kr] > conf)
   }
-  out$ok <- TRUE; out$fisher <- fisher; out$red <- red; out$line <- line
+  out$ok <- TRUE; out$notes <- notes; out$fisher <- fisher; out$red <- red; out$line <- line
   out
 }
 
@@ -6409,10 +6448,18 @@ ls_ar1_persistence <- function(times, values) {
        n = n, multipleMinima = multiple, note = trimws(several))
 }
 
+# lsRedNoiseMaxFrequency: 1 / nyquist_period (relative allowance 1e-9), Inf without a usable
+# Nyquist period.
+ls_red_noise_max_frequency <- function(nyquist_period) {
+  if (is.numeric(nyquist_period) && length(nyquist_period) == 1 && is.finite(nyquist_period) &&
+      nyquist_period > 0) (1 / nyquist_period) * (1 + 1e-9) else Inf
+}
+
 # lsRedNoiseExpected: the Lomb-Scargle power (the app's normalisation) expected at each
-# frequency from AR(1) noise with persistence ar1$tau at `times`. Vectorised over frequencies;
+# frequency from AR(1) noise with persistence ar1$tau at `times`. NaN above 1 / nyquist_period
+# (periods below the Nyquist period are aliases of longer ones). Vectorised over frequencies;
 # the sums over the samples run in the JS's order.
-ls_red_noise_expected <- function(times, frequencies, ar1) {
+ls_red_noise_expected <- function(times, frequencies, ar1, nyquist_period = 0) {
   freqs <- as.numeric(frequencies)
   ok <- !is.null(ar1) && ar1$status %in% c("ok", "white")
   t <- sort(as.numeric(times)[is.finite(as.numeric(times))])
@@ -6441,7 +6488,7 @@ ls_red_noise_expected <- function(times, frequencies, ar1) {
   }
   exp_var <- (n - quad(matrix(1, n, 1)) / n) / (n - 1)
   out <- rep(NaN, length(freqs))
-  good <- which(freqs > 0)
+  good <- which(freqs > 0 & freqs <= ls_red_noise_max_frequency(nyquist_period))
   if (!(exp_var > 0) || !length(good)) return(out)
   min_spread <- LS_DEGENERATE_BASIS * n
   block <- max(1L, as.integer(2e6 %/% n))
@@ -7150,8 +7197,13 @@ chi_squared_pgram <- function(t, y, periods, dt, alpha = 0.05) {
   }
   m <- sum(!is.na(dfs) & dfs >= 1)
   corrected <- if (m > 0) (1 - alpha)^(1 / m) else NA_real_
+  # An alpha outside [0, 1] puts the level outside [0, 1]: NaN, as in the app, without a
+  # "NaNs produced" warning from qchisq for every period (the node already says it, 2026-12-07).
+  if (!is.finite(corrected) || corrected < 0 || corrected > 1) corrected <- NaN
   thresholds <- vapply(dfs, function(df) {
-    if (!is.na(df) && df >= 1) qchisq(corrected, df) else NA_real_
+    if (!is.na(df) && df >= 1) {
+      if (is.nan(corrected)) NaN else qchisq(corrected, df)
+    } else NA_real_
   }, numeric(1))
   list(powers = powers, dfs = dfs, threshold = thresholds, pvalue = pv)
 }
@@ -7350,8 +7402,9 @@ run_periodogram_calculation <- function(params) {
     # (.ls_familywise_p), as periodogram.js returns them.
     pr <- .pgram_pairs(t, y); tt <- as.numeric(pr$t)
     # periodogram.js lombScargleGrid: refined where the step cannot resolve a peak.
+    ls_nyquist <- 2 * sampling_step(tt)
     grid <- ls_grid(periods, if (length(tt)) max(tt) - min(tt) else NaN,
-                    2 * sampling_step(tt), length(tt))
+                    ls_nyquist, length(tt))
     periods <- grid$periods
     out <- list(x = periods, y = lomb_scargle(t, y, periods), threshold = NULL,
                 nObs = length(tt), timeVar = if (length(tt)) mean((tt - mean(tt))^2) else NaN,
@@ -7359,7 +7412,9 @@ run_periodogram_calculation <- function(params) {
     # Background "red" (periodogram.js): the AR(1) persistence and the expected power.
     if (identical(params$background, "red") && !is_flat_series(y)) {
       out$ar1 <- ls_ar1_persistence(tt, as.numeric(pr$y))
-      out$redNoise <- ls_red_noise_expected(tt, 1 / periods, out$ar1)
+      # Not below the Nyquist period (aliases: lombScargleSignificance.js header).
+      out$redNoise <- ls_red_noise_expected(tt, 1 / periods, out$ar1, ls_nyquist)
+      out$redNoiseFromPeriod <- ls_nyquist
     }
     out
   } else if (identical(method, "Chi-squared")) {
@@ -7592,7 +7647,8 @@ cp_frequencyfilter <- function(x, args, cols, raw_data) {
 # RhythmicityAnalysis.svelte rhythmicityAlphaWarning: the node warning for a significance level
 # outside what the analysis accepts ("" when in range or not set). FFT: (0, 1), outside it the
 # tests use 0.05. Lomb-Scargle: (0, LS_ALPHA_MAX], outside it threshold_power (and red_level)
-# is blank. Same text as the app and the Python port.
+# is blank. Chi-squared: (0, 1), outside it `threshold` is no significance level and the peak
+# is the largest power. Same text as the app and the Python port.
 rhythmicity_alpha_warning <- function(args) {
   shown <- function(raw) {
     if (is.logical(raw)) return(if (isTRUE(raw)) "true" else "false")
@@ -7619,6 +7675,15 @@ rhythmicity_alpha_warning <- function(args) {
       "threshold_power is"
     return(paste0("Alpha ", shown(raw), " is outside (0, ", .js_num_str(LS_ALPHA_MAX),
                   "] for Lomb-Scargle, so ", blank, " blank."))
+  }
+  if (identical(analysis, "periodogram") && identical(args$pgMethod, "Chi-squared")) {
+    raw <- args$pgAlpha
+    if (is.null(raw)) return("")
+    a <- num(raw)
+    if (!is.na(a) && a > 0 && a < 1) return("")
+    return(paste0("Alpha ", shown(raw), " is outside (0, 1) for Chi-squared, so threshold is ",
+                  "not a significance level and peak_period is the period of largest power, ",
+                  "not of largest power above threshold."))
   }
   ""
 }
@@ -7744,6 +7809,7 @@ tp_rhythmicityanalysis <- function(args, env) {
       }
     } else if (identical(analysis, "fft")) {
       pk <- if (length(f$frequencies)) fft_peak(f) else NULL
+      extra <- character(0)
       if (!is.null(pk)) {
         st <- list(peak_frequency = pk$frequency,
                    peak_period = if (pk$frequency != 0) pk$period else NaN,
@@ -7755,7 +7821,21 @@ tp_rhythmicityanalysis <- function(args, env) {
           st$fisher_period <- sig$fisher$period; st$fisher_g <- sig$fisher$g
           st$fisher_m <- sig$m; st$fisher_p <- sig$fisher$p
           if (!is.null(sig$red)) { st$red_lag1 <- sig$red$lag1; st$red_p <- sig$red$p }
+          # The red-noise notes (the interpolation note is already in the notice).
+          extra <- sig$notes[!grepl("linear interpolation", sig$notes, fixed = TRUE)]
         }
+      }
+      # The app's notice under the series (RhythmicityAnalysis.svelte runAnalysis): a refused
+      # gap, or the samples filled by interpolation, then the red-noise notes. Not for a y with
+      # under 3 rows (the app says "No result" instead).
+      nr <- min(length(t), length(y))
+      ok <- vapply(seq_len(nr), function(i) !.js_invalid(t[[i]]) && !.js_invalid(y[[i]]),
+                   logical(1))
+      if (sum(ok) >= 3) {
+        notice <- if (nzchar(f$reason %||% "")) paste0("No FFT: ", f$reason) else
+          paste(f$warnings, collapse = " ")
+        parts <- c(notice, extra)
+        node_warning("Rhythmicity Analysis", paste(parts[nzchar(parts)], collapse = " "))
       }
     } else if (identical(analysis, "correlogram") && length(ac$lags)) {
       pk <- find_autocorrelation_peak(ac$lags, ac$correlations)

@@ -1,5 +1,11 @@
 <script module>
 	import { formatP } from '$lib/utils/formatNumber.js';
+	import {
+		SIGNIFICANCE_BACKGROUNDS,
+		NEW_SIGNIFICANCE_BACKGROUND,
+		newSeriesBackground,
+		savedSeriesBackground
+	} from '$lib/utils/significanceBackgrounds.js';
 	import { chiSquaredShortRecordWarning, recordLength } from '$lib/utils/chiSquaredShortRecord.js';
 	import {
 		emptyInputProblem,
@@ -10,6 +16,7 @@
 		periodRangeTested
 	} from '$lib/utils/inputSanityWarnings.js';
 	import { seriesInputKindProblems } from '$lib/plots/seriesHealth.js';
+	import { markersFit as markersFitOnAxis } from '$lib/plots/markersFit.js';
 	import { firstSentence, wrapWords } from '$lib/plots/plotRefusal.js';
 	// @ts-nocheck
 	import {
@@ -69,6 +76,7 @@
 	import {
 		baluevFalseAlarmLevel,
 		lsRedNoiseLevel,
+		lsRedNoiseNyquistNote,
 		lsRedNoisePValue,
 		LS_ALPHA_MAX
 	} from '$lib/utils/lombScargleSignificance.js';
@@ -157,8 +165,12 @@
 		return String(Number(Number(tau).toPrecision(3)));
 	}
 
-	/** The Lomb-Scargle backgrounds a series can be tested against (`background`). */
-	export const PERIODOGRAM_BACKGROUNDS = Object.freeze(['white', 'red']);
+	/**
+	 * The Lomb-Scargle backgrounds a series can be tested against (`background`). A NEW series
+	 * starts with red noise, a saved one that stored none is read as white noise
+	 * (utils/significanceBackgrounds.js; the Python export reads an absent value the same way).
+	 */
+	export const PERIODOGRAM_BACKGROUNDS = SIGNIFICANCE_BACKGROUNDS;
 	export const PERIODOGRAM_BACKGROUND_LABELS = Object.freeze({
 		white: 'White noise',
 		red: 'Red noise (AR(1))'
@@ -349,12 +361,14 @@
 		chiSquaredAlpha = $state(0.05);
 		// Lomb-Scargle significance (lombScargleSignificance.js). `lsAlpha`: the level of the
 		// white-noise line (Baluev 2008) and of the red-noise curve; it used to be a fixed 0.05,
-		// which is still the default. `background`: 'white' (default, new and saved) or 'red'
-		// (opt-in: REDFIT's AR(1) background, computed with the spectrum). `backgroundline`: the
-		// style of the expected AR(1) spectrum (dotted by default); the significance line itself
-		// is drawn with `thresholdline` (dashed by default), shared with chi-squared's threshold.
+		// which is still the default. `background`: 'red' (REDFIT's AR(1) background, computed
+		// with the spectrum; the default for a NEW series) or 'white' (Baluev's white-noise line;
+		// what a saved series that stored no background is read with, as it was computed then).
+		// `backgroundline`: the style of the expected AR(1) spectrum (dotted by default); the
+		// significance line itself is drawn with `thresholdline` (dashed by default), shared with
+		// chi-squared's threshold.
 		lsAlpha = $state(0.05);
-		background = $state('white');
+		background = $state(NEW_SIGNIFICANCE_BACKGROUND);
 		backgroundline = $state();
 
 		// Calculation state
@@ -444,25 +458,15 @@
 		// periods, closer still at short periods on Lomb-Scargle's even frequency grid), so
 		// markers at the default radius ran together into a beaded line that hid the spectrum's
 		// shape (2026-12-03). They are drawn only when the trial periods on screen are, on
-		// median, at least a marker's width apart (2 radius + 1 px); otherwise the line carries
-		// the spectrum. Judged on the plot's width before a legend takes its share, as the
-		// legend's own width depends on whether the markers are drawn.
-		markersFit = $derived.by(() => {
-			const [lo, hi] = this.parentPlot?.periodlimsIN ?? [];
-			const width = this.parentPlot?.basePlotWidth;
-			if (!(hi > lo) || !(width > 0)) return true;
-			const px = [];
-			for (const v of this.periodData?.x ?? [])
-				if (Number.isFinite(v) && v >= lo && v <= hi) px.push(((v - lo) / (hi - lo)) * width);
-			if (px.length < 2) return true;
-			px.sort((a, b) => a - b);
-			const gaps = [];
-			for (let i = 1; i < px.length; i++) gaps.push(px[i] - px[i - 1]);
-			gaps.sort((a, b) => a - b);
-			const mid = gaps.length >> 1;
-			const median = gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
-			return median >= 2 * (Number(this.points?.radius) || 0) + 1;
-		});
+		// median, at least a marker's width apart (plots/markersFit.js, shared with the FFT).
+		markersFit = $derived(
+			markersFitOnAxis(
+				this.periodData?.x ?? [],
+				this.parentPlot?.periodlimsIN,
+				this.parentPlot?.basePlotWidth,
+				this.points?.radius
+			)
+		);
 
 		/** Whether the markers are on screen: asked for, and not crowded (markersFit). */
 		get pointsShown() {
@@ -556,6 +560,18 @@
 				: ''
 		);
 
+		// The red-noise curves stop at the Nyquist period (aliases below it); said when the
+		// displayed range reaches below it and the curves are drawn.
+		redNoiseNyquistNote = $derived(
+			this.method === 'Lomb-Scargle' && this.background === 'red' && this.significance?.curve
+				? lsRedNoiseNyquistNote(
+						this.periodData?.redNoiseFromPeriod,
+						this.parentPlot?.periodlimsIN?.[0],
+						{ hours: this.x?.type === 'time' }
+					)
+				: ''
+		);
+
 		// Cache for smart recalculation
 		_cache = {
 			calcMin: null,
@@ -617,9 +633,10 @@
 			this.binSizeAuto = dataIN?.binSizeAuto ?? dataIN?.binSize == null;
 			this.chiSquaredAlpha = dataIN?.chiSquaredAlpha ?? 0.05;
 			this.lsAlpha = dataIN?.lsAlpha ?? 0.05;
-			this.background = PERIODOGRAM_BACKGROUNDS.includes(dataIN?.background)
-				? dataIN.background
-				: 'white';
+			// A series built here from column refs only (the add-series button, a new plot's
+			// wiring, the engine's add_plot) is new and tests against red noise; fromJSON passes
+			// a saved series' background explicitly ('white' when it stored none).
+			this.background = newSeriesBackground(dataIN?.background);
 		}
 
 		cleanup() {
@@ -1009,7 +1026,9 @@
 				method: json.method,
 				chiSquaredAlpha: json.chiSquaredAlpha,
 				lsAlpha: json.lsAlpha,
-				background: json.background,
+				// Saved state, never "new": a series saved before the background existed (v84.1
+				// and earlier) was computed against white noise and keeps it; a new series is red.
+				background: savedSeriesBackground(json.background),
 				...(json.backgroundline ? { backgroundline: json.backgroundline } : {})
 			});
 			// A Lomb-Scargle series saved before it had a significance line (a stored threshold
@@ -1723,7 +1742,10 @@
 			data-testid="periodogram-red-p"
 			title="The chance that AR(1) noise with this record's persistence gives power this high at this one period (chi-square, 2 degrees of freedom). Not corrected for the number of periods tested."
 		>
-			<strong>Red-noise p (this period only): {formatP(pk.redPvalue)}</strong>
+			<strong
+				>Red-noise p (this period only): <span class="p-value">{formatP(pk.redPvalue)}</span
+				></strong
+			>
 			<span class="peak-ns">
 				{pk.redPvalue < datum.lsAlpha
 					? '(above the red-noise curve)'
@@ -1917,6 +1939,16 @@
 									</ControlInput>
 								{/if}
 							</div>
+							{#if datum.method === 'Chi-squared' && !(datum.chiSquaredAlpha > 0 && datum.chiSquaredAlpha < 1)}
+								<!-- Outside (0, 1) the Sidak line is Infinity, 0 or NaN, and the peak falls back
+								     to the largest power (periodogramPeakIndex): said, as for Lomb-Scargle. -->
+								<div class="data-warning" data-testid="periodogram-alpha-range">
+									<p>
+										⚠ Alpha must be above 0 and below 1; the threshold line is not a significance
+										level, and the peak is the period of largest power.
+									</p>
+								</div>
+							{/if}
 							{#if datum.binSizeAuto}
 								<p class="control-note">Bin size follows the median sampling interval.</p>
 							{/if}
@@ -1976,19 +2008,27 @@
 									from autocorrelated noise at that one period. It is a per-period test, not corrected
 									for the many periods tested: pure red noise crosses it at about {Number(
 										(100 * datum.lsAlpha).toPrecision(3)
-									)}% of periods. The persistence is estimated with the rhythm in the record, so a
-									strong rhythm raises the curve. The Surrogate Test node gives a resampling test.
+									)}% of periods. The peak p is still family-wise against white noise (Baluev 2008);
+									choose White noise to draw that line. The persistence is estimated with the rhythm
+									in the record, so a strong rhythm raises the curve. The Surrogate Test node gives
+									a resampling test.
 								{:else}
 									The line is the power that uncorrelated (white) noise exceeds anywhere in the
 									period range with probability alpha (Baluev 2008): a peak above it stands out from
-									white noise. Activity records are autocorrelated, so this line is optimistic: try
-									Red noise, or the Surrogate Test node for a resampling test.
+									white noise. Activity records are autocorrelated, so this line is optimistic: the
+									Red noise background (the default for a new series) allows for that, and the
+									Surrogate Test node gives a resampling test.
 								{/if}
 							</p>
 							{#if datum.redNoiseNote}
 								<div class="data-warning" data-testid="periodogram-red-noise-note">
 									<p>⚠ {datum.redNoiseNote}</p>
 								</div>
+							{/if}
+							{#if datum.redNoiseNyquistNote}
+								<p class="control-note" data-testid="periodogram-red-noise-nyquist-note">
+									{datum.redNoiseNyquistNote}
+								</p>
 							{/if}
 						{/if}
 
@@ -2037,7 +2077,11 @@
 							</p>
 							{#if Number.isFinite(datum.visiblePeak.pvalue)}
 								<p title={peakPTitle(datum.method)}>
-									<strong>Peak p (family-wise): {formatP(datum.visiblePeak.pvalue)}</strong>
+									<strong
+										>Peak p (family-wise): <span class="p-value"
+											>{formatP(datum.visiblePeak.pvalue)}</span
+										></strong
+									>
 									{#if !(datum.visiblePeak.pvalue < peakAlpha(datum))}
 										<span class="peak-ns">{peakNotSignificant(datum)}</span>
 									{/if}
@@ -2074,7 +2118,10 @@
 							</p>
 							{#if Number.isFinite(datum.peak.pvalue)}
 								<p title={peakPTitle(datum.method)}>
-									<strong>Peak p (family-wise): {formatP(datum.peak.pvalue)}</strong>
+									<strong
+										>Peak p (family-wise): <span class="p-value">{formatP(datum.peak.pvalue)}</span
+										></strong
+									>
 									{#if !(datum.peak.pvalue < peakAlpha(datum))}
 										<span class="peak-ns">{peakNotSignificant(datum)}</span>
 									{/if}
@@ -2349,6 +2396,10 @@
 		color: var(--color-text-muted);
 		line-height: 1.4;
 		margin: 0 0 var(--space-3) 0;
+	}
+	/* A p in scientific notation must not break at its exponent's hyphen (9.28e- / 119). */
+	.p-value {
+		white-space: nowrap;
 	}
 	.peak-ns {
 		display: block;

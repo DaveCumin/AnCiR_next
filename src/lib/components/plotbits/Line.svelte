@@ -1,7 +1,7 @@
 <script module>
 	import { line } from 'd3-shape';
 	import ColourPicker from '$lib/components/inputs/ColourPicker.svelte';
-	import { resolveColour } from '$lib/plots/appearanceIdentity.js';
+	import { seriesColour } from '$lib/plots/appearanceIdentity.js';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
@@ -32,12 +32,8 @@
 		#explicitColour = $state(null);
 
 		get colour() {
-			const parent = this.parentData;
-			const ref = parent?.y?.refId ?? parent?.column?.refId ?? null;
-			const colId = typeof ref === 'number' && ref >= 0 ? ref : null;
-			const siblings = parent?.parentPlot?.data;
-			const index = Array.isArray(siblings) ? Math.max(0, siblings.indexOf(parent)) : 0;
-			return resolveColour(this.#explicitColour, colId, index);
+			// The pick, else the column's colour made unique within the plot (seriesColour).
+			return seriesColour(this.parentData, this.#explicitColour);
 		}
 		set colour(v) {
 			this.#explicitColour = v;

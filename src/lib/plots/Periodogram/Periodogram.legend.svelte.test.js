@@ -129,8 +129,11 @@ describe('Periodogram threshold legend entry', () => {
 		const datum = withSpectrum(plot.plot.data[0]);
 		datum.thresholdline.colour = '#123456';
 
-		// Lomb-Scargle (the default) draws the white-noise line (Baluev 2008) on a new series.
+		// Lomb-Scargle (the default method) with the white-noise background draws Baluev's
+		// (2008) line; a new series starts with red noise (below), so switch it.
 		expect(datum.method).toBe('Lomb-Scargle');
+		expect(datum.background).toBe('red');
+		datum.background = 'white';
 		expect(datum.getThresholdLegendItem().label).toBe('a white-noise threshold');
 		expect(labels(plot)).toEqual(['a', 'a white-noise threshold', 'b']);
 

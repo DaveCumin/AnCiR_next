@@ -9,7 +9,8 @@ src/lib/_parity/emitPlotExtras.svelte.test.js; lombScargleSignificance.js):
   - periodogramWhiteLine: the white-noise line (Baluev 2008) at alpha 0.01, flat at the power
     whose false-alarm probability over the shown band is 0.01;
   - periodogramRedNoise: the red-noise (REDFIT) 95% curve in a chosen colour and the AR(1)
-    background, with a new series' default styles (dashed curve, dotted background).
+    background, with a new series' default styles (dashed curve, dotted background), both
+    a gap below the Nyquist period (2 h on the hourly demo), where a period is an alias.
 
 Pinned here: each curve's x and y to 1e-6 of the app's (y relative), the line it is drawn with
 (colour, width, dash, shown or not), the legend's entries in the app's order, and the power
@@ -101,6 +102,23 @@ def test_the_white_line_is_flat_and_the_red_curve_is_not():
     red = [v for v in exp["periodogramRedNoise"]["curve"] if v is not None]
     assert red and max(red) > min(red)
     assert exp["periodogramRedNoise"]["kind"] == "red"
+
+
+def test_the_red_curves_are_a_gap_below_the_nyquist_period():
+    # The demo is hourly, so the Nyquist period is 2 h. The plot computes from 0.01 h; below
+    # 2 h every period is an alias of a longer one (1.01 h sampled hourly is 101 h), and the
+    # red curve there was the alias's power: 57.9 at 1.01 h, a spike at the left edge. The
+    # app records null there and the export draws nothing (lombScargleSignificance.js).
+    fig, ax, case = render("periodogramRedNoise")
+    s = case["expected"]["periodogram"]["series"][0]
+    below = [i for i, p in enumerate(s["x"]) if p < 2]
+    assert below, "the case must reach below the Nyquist period"
+    assert all(s["curve"][i] is None and s["background"][i] is None for i in below)
+    assert all(s["curve"][i] is not None for i, p in enumerate(s["x"]) if p >= 2)
+    for gid in ("series-0-threshold-line", "series-0-background-line"):
+        ln = _line(ax, gid)
+        drawn = [x for x, y in zip(ln.get_xdata(), ln.get_ydata()) if y == y]
+        assert min(drawn) >= 2
 
 
 @pytest.mark.parametrize("name", CASES)

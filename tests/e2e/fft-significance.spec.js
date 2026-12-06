@@ -1,13 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expectNoOverflow } from './helpers.js';
 
 // The Fourier plot's significance line (utils/fftSignificance.js), as a user meets it on the
-// shipped FFT example: the Data tab says what the test is and reports g, m and p; the example
-// was saved before the line existed, so it is hidden until the Threshold eye is clicked; the
-// Background select switches to the AR(1) red-noise curve (one undo step) and the tab then
-// explains that test. The panel fits at its default width (250 px) and its narrowest (200 px).
+// shipped FFT example, loaded as a session saved before the line existed (no thresholdline,
+// signifAlpha or background): it reads as white noise, the Data tab says what the test is and
+// reports g, m and p; the line is hidden until the Threshold eye is clicked; the Background
+// select switches to the AR(1) red-noise curve (one undo step) and the tab then explains that
+// test. A series added in the Data tab is NEW and starts with red noise. The panel fits at its
+// default width (250 px) and its narrowest (200 px).
 // Runs against a dev server (E2E_BASE_URL): it reads state through `window.__core`.
 // Screenshots go to E2E_SHOTS (default test-results/fft-significance).
 
@@ -16,9 +18,28 @@ test.use({ viewport: { width: 1500, height: 1000 } });
 const SHOTS = process.env.E2E_SHOTS || 'test-results/fft-significance';
 mkdirSync(SHOTS, { recursive: true });
 
-async function openFftExample(page, width) {
+const DEMO = 'demo-fft-rhythm.json';
+const LEGACY_URL = '/sessions/e2e/legacy-fft-rhythm.json';
+
+/** The example as a session saved before v84.2 stored it: no line, alpha or background. */
+function legacyExample() {
+	const json = JSON.parse(readFileSync(path.join('static/sessions/demos', DEMO), 'utf8'));
+	for (const plot of json.plots)
+		for (const d of plot.plot?.data ?? []) {
+			delete d.thresholdline;
+			delete d.signifAlpha;
+			delete d.background;
+		}
+	return JSON.stringify(json);
+}
+
+async function openFftExample(page, width, { legacy = true } = {}) {
 	await page.routeWebSocket(/.*/, () => {}); // no live reload mid-test
-	await page.goto(`/?loadFromURL=${encodeURIComponent('/sessions/demos/demo-fft-rhythm.json')}`);
+	await page.route(`**${LEGACY_URL}`, (route) =>
+		route.fulfill({ contentType: 'application/json', body: legacyExample() })
+	);
+	const url = legacy ? LEGACY_URL : `/sessions/demos/${DEMO}`;
+	await page.goto(`/?loadFromURL=${encodeURIComponent(url)}`);
 	await page.waitForFunction(
 		() => window.__core?.plots?.length && !window.__appState.loadingState.isLoading,
 		null,
@@ -46,6 +67,8 @@ for (const width of [250, 200]) {
 	}) => {
 		const { panel, svg } = await openFftExample(page, width);
 
+		// Saved with no background: white noise, as it was computed.
+		expect((await series(page)).background).toBe('white');
 		// White noise: what the test asks, and its numbers.
 		const box = panel.getByTestId('fft-significance');
 		await expect(box.getByTestId('fft-fisher')).toHaveText(
@@ -93,7 +116,39 @@ for (const width of [250, 200]) {
 	});
 }
 
-// Rhythmicity Analysis in FFT mode carries the same choice and reports the same tests.
+// A NEW series starts with red noise; the saved one beside it keeps white.
+for (const width of [250, 200]) {
+	test(`FFT example: a new series tests against red noise (${width} px panel)`, async ({
+		page
+	}) => {
+		const { panel, svg } = await openFftExample(page, width, { legacy: false });
+		expect((await series(page)).background).toBe('white');
+		await panel.getByRole('button', { name: 'Add a series' }).click();
+		await expect.poll(() => page.evaluate(() => window.__core.plots[0].plot.data.length)).toBe(2);
+		// Wire the new series to the same columns, as picking them in its selectors does.
+		await page.evaluate(() => {
+			const [a, b] = window.__core.plots[0].plot.data;
+			b.y.refId = a.y.refId;
+		});
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const d = window.__core.plots[0].plot.data[1];
+					return { background: d.background, red: !!d.significance?.red };
+				})
+			)
+			.toEqual({ background: 'red', red: true });
+		await expect(panel.getByTestId('fft-red')).toHaveCount(1);
+		await page.evaluate(() => (window.__core.plots[0].plot.legend.show = true));
+		await expect(svg.getByText(/threshold \(white noise, 5%\)/)).toBeVisible();
+		await expect(svg.getByText(/threshold \(red noise, 5%\)/)).toBeVisible();
+		await expectNoOverflow(panel);
+		await svg.screenshot({ path: path.join(SHOTS, `plot-new-series-${width}.png`) });
+	});
+}
+
+// Rhythmicity Analysis in FFT mode carries the same choice and reports the same tests. The
+// example's node was saved before the setting existed, so it reads as white noise.
 for (const width of [250, 200]) {
 	test(`Rhythmicity Analysis FFT mode: background and alpha fit a ${width} px panel`, async ({
 		page

@@ -109,6 +109,10 @@ const CASES = [
 		demo: 'demo-fft-rhythm',
 		plot: 'Signal FFT',
 		edit: (p) => {
+			// The record's own grid over 12 to 30 h, where the phase markers fit (markersFit); on
+			// the demo's 0.0001 step they crowd and are not drawn (fftPhasePeriod pins that).
+			p.plot.data[0].freqStep = null;
+			p.plot.xlimsIN = [12, 30];
 			p.plot.data[0].showPhase = true;
 			p.plot.data[0].phaseLine = { ...p.plot.data[0].phaseLine, draw: false };
 			p.plot.data[0].phasePoints = { ...p.plot.data[0].phasePoints, shape: 'square', radius: 2 };
@@ -119,10 +123,10 @@ const CASES = [
 	},
 
 	// ---- FFT significance line (fftSignificance.js) ---------------------------------------
-	// The demo's series was saved before the line existed, so it loads with it hidden; these
-	// cases switch it on as the Data tab's Threshold "Draw" does. Auto frequency step (no
-	// zero padding) keeps the fixture small; padding is pinned by the util-fft-signif-* parity
-	// fixtures.
+	// These cases set the line as the Data tab's Threshold "Draw" does, and the background
+	// explicitly: a NEW series is red, so a regenerated demo may store either. Auto frequency
+	// step (no zero padding) keeps the fixture small; padding is pinned by the
+	// util-fft-signif-* parity fixtures.
 	{
 		name: 'fftSignifWhite',
 		kind: 'fftSignif',
@@ -130,6 +134,7 @@ const CASES = [
 		plot: 'Signal FFT',
 		edit: (p) => {
 			p.plot.data[0].freqStep = null;
+			p.plot.data[0].background = 'white';
 			p.plot.data[0].thresholdline = { colour: null, strokeWidth: 3, stroke: 'solid', draw: true };
 			legendOn(p, 'topright');
 		}
@@ -143,6 +148,7 @@ const CASES = [
 		plot: 'Signal FFT',
 		edit: (p) => {
 			p.plot.data[0].freqStep = null;
+			p.plot.data[0].background = 'white';
 			p.plot.data[0].thresholdline = { draw: true };
 			legendOn(p, 'topright');
 		}
@@ -265,29 +271,37 @@ const CASES = [
 		edit: (p) => legendOn(p, 'outsideright', { orientation: 'vertical' })
 	},
 	// ---- Periodogram significance (lombScargleSignificance.js) --------------------------
-	// The demo's Lomb-Scargle series as saved (no lsAlpha): its white-noise line starts hidden.
+	// A Lomb-Scargle series as saved before the significance settings existed (a stored
+	// threshold style, no lsAlpha or background): white noise, its line hidden. The demo was
+	// regenerated after v84.2 and stores both, so they are removed here.
 	{
 		name: 'periodogramSavedNoLine',
 		kind: 'periodogram',
 		demo: 'demo-periodogram-rhythm',
 		plot: 'Activity periodogram',
-		edit: (p) => legendOn(p, 'topright')
+		edit: (p) => {
+			delete p.plot.data[0].lsAlpha;
+			delete p.plot.data[0].background;
+			delete p.plot.data[0].backgroundline;
+			legendOn(p, 'topright');
+		}
 	},
-	// The white-noise line (Baluev 2008) at alpha 0.01, as a series that has the setting.
+	// The white-noise line (Baluev 2008) at alpha 0.01, as a series that has the setting. The
+	// background is set explicitly: a NEW series is red, so a regenerated demo may store either.
 	{
 		name: 'periodogramWhiteLine',
 		kind: 'periodogram',
 		demo: 'demo-periodogram-rhythm',
 		plot: 'Activity periodogram',
 		edit: (p) => {
+			p.plot.data[0].background = 'white';
 			p.plot.data[0].lsAlpha = 0.01;
 			legendOn(p, 'topright');
 		}
 	},
 	// Red noise (REDFIT): the 95% curve in a chosen colour and the AR(1) background, both
 	// with the DEFAULT styles a new series gets (strokeStyles.js: the curve dashed '5, 5', the
-	// background dotted '2, 2', both 1.5 px). The white-noise case above keeps the demo's
-	// saved solid line, so the two cases pin "default" and "as saved".
+	// background dotted '2, 2', both 1.5 px).
 	{
 		name: 'periodogramRedNoise',
 		kind: 'periodogram',
@@ -802,7 +816,8 @@ function drawnFft(inner) {
 					colour: d.phasePoints.colour,
 					radius: d.phasePoints.radius,
 					shape: d.phasePoints.shape,
-					draw: d.phasePoints.draw
+					// As drawn: crowded markers are not (FFTDataclass.phasePointsShown, markersFit).
+					draw: !!d.phasePointsShown
 				}
 			};
 		})

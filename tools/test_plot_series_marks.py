@@ -411,6 +411,11 @@ def test_spectra_draw_line_and_points_at_the_saved_sizes(sid, name, fn):
     plot = plot_by_name(session, name)
     s0 = plot["plot"]["data"][0]
     assert s0["line"]["draw"] and s0["points"]["draw"]
+    if fn is rt.plot_fft:
+        # The record's own grid (Auto) over 16 to 30 h, where the markers fit; at the demo's
+        # 0.0001 step they crowd and are not drawn (test_fft_markers_crowded_...).
+        s0["freqStep"] = None
+        plot["plot"]["xlimsIN"] = [16, 30]
     fig, ax = render(session, plot, fn)
     try:
         a = series_artists(ax, 0)
@@ -450,6 +455,40 @@ def test_periodogram_markers_crowded_on_its_dense_grid_are_not_drawn():
     assert rt.periodogram_markers_fit([1, 2, 3], [1, 3], 520, 4)
     assert not rt.periodogram_markers_fit([1 + 0.1 * i for i in range(291)], [1, 30], 460, 4)
     assert rt.periodogram_markers_fit([22 + 0.1 * i for i in range(41)], [22, 26], 460, 4)
+
+
+def test_fft_markers_crowded_on_a_fine_step_are_not_drawn():
+    # FFTDataclass.markersFit (2026-12-07, plots/markersFit.js as on the Periodogram): at the
+    # default 0.0001 cycles/h step the demo has thousands of frequencies, and radius-4 markers
+    # on every one ran into a thick beaded chain. The line alone carries the spectrum, the
+    # legend lists the line only, and the phase markers follow the same rule.
+    session = demo("demo-fft-rhythm")
+    plot = plot_by_name(session, "Signal FFT")
+    s0 = plot["plot"]["data"][0]
+    assert s0["freqStep"] == 0.0001 and s0["points"]["draw"]
+    plot["plot"]["legend"] = {"show": True}
+    s0["showPhase"] = True
+    s0["phasePoints"] = {"draw": True, "radius": 4}
+    fig, ax = render(session, plot, rt.plot_fft)
+    try:
+        a = series_artists(ax, 0)
+        (line,) = a["line"]
+        assert a["points"] == []
+        assert not [c for c in fig.findobj(matplotlib.collections.PathCollection)
+                    if (c.get_gid() or "").startswith("series-0")]
+    finally:
+        plt.close(fig)
+    # Zoomed into a narrow band of periods the same grid spreads out and they are drawn.
+    plot["plot"]["xlimsIN"] = [23.5, 24.5]
+    fig, ax = render(session, plot, rt.plot_fft)
+    try:
+        assert len(series_artists(ax, 0)["points"]) == 1
+    finally:
+        plt.close(fig)
+    xs = [1 / (k * 1e-4) for k in range(1, 5000)]
+    assert not rt.markers_fit(xs, [4, 30], 460, 4)
+    assert rt.markers_fit(xs, [23.5, 24.5], 460, 4)
+    assert rt.periodogram_markers_fit is rt.markers_fit
 
 
 # ---- overlays share the unit rule -----------------------------------------------------

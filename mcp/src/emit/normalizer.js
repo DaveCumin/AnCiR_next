@@ -45,6 +45,11 @@ import { autoPhaseReference } from '../../../src/lib/utils/phaseReferenceDefault
 import { columnRefParamsOf } from '../../../src/lib/core/columnRefParams.js';
 // A time column's text format and zone, read and refused as the app does (timeColumns.js).
 import { timeTextFormat, columnZoneOf } from './timeColumns.js';
+// The noise a NEW spectrum series or Rhythmicity Analysis node is tested against (pure).
+import {
+	NEW_RHYTHMICITY_BACKGROUNDS,
+	newSpectrumSeriesFields
+} from '../../../src/lib/utils/significanceBackgrounds.js';
 
 // The free-period fits. A new one with no period range named starts where a node added from the
 // palette or by the in-app AI edit does (autoPeriodRange, the app's own function): 1 to 30 h on
@@ -377,6 +382,13 @@ export function normalizeSession(
 			args.phaseReference = autoPhaseReference(data.find((c) => c.id === args.xIN));
 		}
 
+		// A drafted Rhythmicity Analysis is a NEW node: red-noise backgrounds unless named, as
+		// its definition's newNodeArgs give one added from the palette or by the engine. The
+		// schema's params are the saved-session defaults (white), filled below.
+		if (name === 'RhythmicityAnalysis') {
+			for (const [k, v] of Object.entries(NEW_RHYTHMICITY_BACKGROUNDS)) args[k] ??= v;
+		}
+
 		// fill omitted params from defaults (without clobbering supplied values).
 		for (const [k, v] of Object.entries(nodeSchema.params ?? {})) {
 			if (args[k] == null) args[k] = structuredClone(v);
@@ -580,6 +592,9 @@ export function normalizeSession(
 				if (spec?.label != null) series.label = String(spec.label);
 				series.yAxis = 'left';
 				Object.assign(series, seriesStyle(spec?.kind, spec?.colour));
+				// A drafted spectrum series is NEW: red-noise background (and a periodogram's
+				// alpha, so its line is drawn), stored so the ports reproduce it.
+				Object.assign(series, newSpectrumSeriesFields(p.type));
 				// Colour by / Size by: the app's own series fields, or an error naming why not
 				// (only that encoding is dropped; see encodings.js).
 				if (spec && typeof spec === 'object' && !Array.isArray(spec)) {

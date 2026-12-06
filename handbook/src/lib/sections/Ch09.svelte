@@ -170,12 +170,16 @@
 	<Formula tex={_texIV} />
 	<p>
 		In AnCiR an epoch with no data is missing and takes no part in either sum; a step across a
-		missing epoch is left out of IV. The <strong>Nonparametric RA</strong> node never fills a gap:
-		an empty epoch is not read as zero and is not interpolated, and the node warns when more than
-		10% of the epochs are empty. Some actigraphy pipelines impute missing data by default, so check
-		what the software upstream of AnCiR did (Tonon et al. 2026<sup class="cite"
-			><a href="#ref-68">[68]</a></sup
-		>, p. 9).
+		missing epoch is left out of IV. Missing epochs also leave the hours of the day holding
+		different numbers of epochs, so IS weights each hour by the epochs it holds, n<sub>h</sub>, in
+		place of n/p: IS = Σ<sub>h</sub> n<sub>h</sub>(x̄<sub>h</sub> − x̄)² / Σ<sub>i</sub>(x<sub>i</sub>
+		− x̄)². On a complete record of whole days every n<sub>h</sub> is n/p and this is the formula
+		above. With gaps it keeps IS between 0 and 1; the n/p weighting can exceed 1 when the gaps fall
+		at the same hours on several days (two off-wrist nights removed by Mark Non-wear read IS 1.02).
+		The <strong>Nonparametric RA</strong> node never fills a gap: an empty epoch is not read as zero
+		and is not interpolated, and the node warns when more than 10% of the epochs are empty. Some
+		actigraphy pipelines impute missing data by default, so check what the software upstream of
+		AnCiR did (Tonon et al. 2026<sup class="cite"><a href="#ref-68">[68]</a></sup>, p. 9).
 	</p>
 
 	<p>

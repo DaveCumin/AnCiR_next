@@ -302,6 +302,29 @@ def test_x_value_for_maps_wired_x_columns_only():
     assert GEOM(horiz, cols, x_value_for=f)["positions"] == [0, 1, 2]  # y channels never
 
 
+PAIRING = json.loads((HERE / "parity" / "overlay_pairing_app.json").read_text())
+
+
+@pytest.mark.parametrize("case", PAIRING["cases"], ids=lambda c: c["name"])
+def test_paired_channels_zip_by_row_like_the_app(case):
+    """TODO C6: start/end, lower/upper and a ribbon's x/lower/upper pair by ROW and a row
+    with a blank on any side is dropped whole; filtering each column first shifted every
+    later value onto the wrong partner. Geometry pinned from the app
+    (src/lib/_parity/emitOverlayPairing.svelte.test.js)."""
+    _raw, cols = build_columns(case["session"])
+    (o,) = built(case["overlay"])
+    assert GEOM(o, cols) == case["expected"]["geometry"]
+
+
+def test_a_blank_in_one_paired_column_does_not_shift_the_rest():
+    _raw, cols = build_columns({
+        "rawData": {"1": [0, None, 20], "2": [5, 15, 25]},
+        "data": [{"id": 1, "name": "s", "type": "number", "data": 1},
+                 {"id": 2, "name": "e", "type": "number", "data": 2}]})
+    (o,) = built(ov(1, "band", "vertical", wire={"start": 1, "end": 2}))
+    assert GEOM(o, cols)["segments"] == [{"x0": 0, "x1": 5}, {"x0": 20, "x1": 25}]
+
+
 def test_fft_transform_draws_periods_at_one_over_p():
     tx = lambda v: None if not (v > 0) else 1.0 / v  # noqa: E731  frequency mode
     (line,) = built(ov(1, "line", "vertical", at=[24, 0, -3, 12]), host="fft")

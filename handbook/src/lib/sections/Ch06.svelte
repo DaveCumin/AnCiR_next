@@ -292,11 +292,16 @@
 	<p>
 		A significance line answers one question: how high could this peak be if there were no rhythm?
 		The answer depends on what &ldquo;no rhythm&rdquo; is taken to mean, and AnCiR offers two
-		meanings for Lomb-Scargle, chosen under <strong>Background</strong>.
+		meanings for Lomb-Scargle, chosen under <strong>Background</strong>. A new Periodogram series
+		and a new Rhythmicity Analysis node start with <strong>Red noise</strong>, because most records
+		analysed here are autocorrelated; a plot or node from a session saved before the Background
+		setting existed keeps <strong>White noise</strong>, the test it was computed with. Whichever is
+		chosen, the peak&rsquo;s p is Baluev&rsquo;s family-wise false-alarm probability against white
+		noise; the red-noise curve adds a per-period test beside it.
 	</p>
 	<p>
-		<strong>White noise</strong> (the default) means independent samples. The line is drawn at the
-		power whose Baluev false-alarm probability<sup class="cite"><a href="#ref-42">[42]</a></sup>
+		<strong>White noise</strong> means independent samples. The line is drawn at the power whose
+		Baluev false-alarm probability<sup class="cite"><a href="#ref-42">[42]</a></sup>
 		over the period range equals <strong>Alpha</strong> (0.05 unless you change it): the chance that
 		white noise alone puts a peak this high <em>anywhere</em> in the range. It is the inverse of the peak&rsquo;s
 		family-wise p, found by bisection on the same formula, so a peak is above the line exactly when its
@@ -313,13 +318,12 @@
 		is optimistic, and it will call peaks significant that are not.
 	</p>
 	<p>
-		<strong>Red noise (AR(1))</strong> means first-order autoregressive noise, in which each value
-		remembers the last with a persistence time &tau;. AnCiR follows REDFIT<sup class="cite"
-			><a href="#ref-73">[73]</a></sup
-		>, which was built for unevenly spaced series. &tau; is estimated from the record itself by
-		Mudelsee&rsquo;s least-squares method for uneven spacing<sup class="cite"
-			><a href="#ref-74">[74]</a></sup
-		>, after removing a straight-line trend, with REDFIT&rsquo;s bias correction, following the dplR
+		<strong>Red noise (AR(1))</strong>, the default for a new series or node, means first-order
+		autoregressive noise, in which each value remembers the last with a persistence time &tau;.
+		AnCiR follows REDFIT<sup class="cite"><a href="#ref-73">[73]</a></sup>, which was built for
+		unevenly spaced series. &tau; is estimated from the record itself by Mudelsee&rsquo;s
+		least-squares method for uneven spacing<sup class="cite"><a href="#ref-74">[74]</a></sup>, after
+		removing a straight-line trend, with REDFIT&rsquo;s bias correction, following the dplR
 		translation of REDFIT step by step<sup class="cite"><a href="#ref-75">[75]</a></sup>. For evenly
 		spaced data the expected AR(1) spectrum is the textbook G(f) below (lag-one correlation &rho; at
 		the mean spacing; the same shape as Torrence and Compo&rsquo;s<sup class="cite"
@@ -335,14 +339,19 @@
 	<p>
 		REDFIT can also average overlapping segments to narrow the curve; AnCiR does not, because the
 		curve must be read against the spectrum on the screen, which is computed from the whole record.
-		A peak above the solid curve stands out from autocorrelated noise <strong
+		A peak above the dashed curve stands out from autocorrelated noise <strong
 			>at that one period</strong
 		>. This is a per-period test, not corrected for the many periods tested: pure red noise crosses
 		the curve at about alpha of its periods, so a single tall peak among many is weaker evidence
 		than its p suggests. The persistence is estimated from the record with its rhythm in it, so a
 		strong rhythm raises &tau; and the curve with it (a conservative bias). When the record shows no
 		positive persistence the background falls back to white noise, and with fewer than 10 points
-		there is no red-noise curve; the panel says which.
+		there is no red-noise curve; the panel says which. Both curves start at the Nyquist period,
+		twice the sampling interval. Below it every period is an alias of a longer one (sampled hourly,
+		a 1.01 h wave and a 101 h wave take the same value at every sample), so the noise expected there
+		is the longer period&rsquo;s, and red noise has most of its power at long periods; REDFIT also
+		stops at the Nyquist frequency<sup class="cite"><a href="#ref-75">[75]</a></sup>. The Data tab
+		says so when the plot reaches below it.
 	</p>
 	<p>
 		For a test that keeps the record&rsquo;s own autocorrelation without assuming AR(1), use the

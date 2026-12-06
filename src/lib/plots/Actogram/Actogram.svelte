@@ -113,7 +113,7 @@
 		// the column's appearance-map colour applies, and saved as null.
 		#explicitColour = $state(null);
 		get colour() {
-			return autoSeriesColour(this, this.#explicitColour, this.y);
+			return autoSeriesColour(this, this.#explicitColour);
 		}
 		set colour(v) {
 			this.#explicitColour = pickedColour(v);

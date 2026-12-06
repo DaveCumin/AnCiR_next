@@ -30,6 +30,7 @@ import { resolvePlotRef, ownerPlotOf } from '$lib/core/plotRefs.js';
 import { applyOp } from '$lib/core/operations.js';
 import { buildTableProcessDefaults, FOLLOWING_FLAG_OF } from '$lib/core/tpDefaults.js';
 import { columnRefParamsOf } from '$lib/core/columnRefParams.js';
+import { newSpectrumSeriesFields } from '$lib/utils/significanceBackgrounds.js';
 import { getSharedSchema, getSharedDataSchema } from '$lib/plots/sharedControls.js';
 import { getByPath } from '$lib/utils/objectPath.js';
 import { applyInnerEdits, facetOverrideOps } from '$lib/plots/pairedEdits.js';
@@ -866,7 +867,9 @@ function resolvedEncodings(fields, resolve, where, errors) {
 /** Plot JSON for `addPlot`, with every ref already a real column id. */
 function plotData(plan, resolve, errors) {
 	const data = plan.series.map((s, k) => {
-		const entry = { ...seriesStyle(s.kind) };
+		// A new spectrum series: red-noise background and a periodogram's alpha, as one added in
+		// the panel (fromJSON would otherwise read it as saved: white, line hidden).
+		const entry = { ...seriesStyle(s.kind), ...newSpectrumSeriesFields(plan.type) };
 		for (const [field, ref] of Object.entries(s.refs)) entry[field] = { refId: resolve(ref) };
 		if (s.label) entry.label = s.label;
 		if (s.encodings) {

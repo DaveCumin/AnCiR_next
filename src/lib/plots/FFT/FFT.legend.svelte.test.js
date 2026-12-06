@@ -51,6 +51,10 @@ function mkFFT(labels = ['a']) {
 		f.addData({ x: { refId: xId }, y: { refId: mkCol(label, sine(64, 8 + k * 4)) } });
 	});
 	wrapper.plot = f;
+	// The record's own grid (Auto: 31 frequencies), on which the markers are drawn and listed.
+	// The 0.0001 default puts thousands of frequencies under them, where they are hidden
+	// (markersFit, tested below).
+	for (const d of f.data) d.freqStep = null;
 	return { wrapper, f };
 }
 
@@ -88,13 +92,14 @@ describe('FFT legend items', () => {
 		const { f } = mkFFT(['activity']);
 		f.data[0].line.strokeWidth = 5;
 		f.data[0].line.stroke = 'dashed';
-		f.data[0].points.radius = 7;
+		// Radius 5 still fits the record's own 31 frequencies over this width (markersFit).
+		f.data[0].points.radius = 5;
 		f.data[0].points.shape = 'square';
 
 		const [line, points] = f.getLegendItems[0].elements;
 		expect(line.strokeWidth).toBe(5);
 		expect(line.stroke).toBe('dashed');
-		expect(points.size).toBe(7);
+		expect(points.size).toBe(5);
 		expect(points.shape).toBe('square');
 	});
 
@@ -140,9 +145,69 @@ describe('FFT legend items', () => {
 	});
 });
 
+describe('FFT markers on a dense frequency grid', () => {
+	// markersFit (2026-12-07, plots/markersFit.js as on the Periodogram): at the default
+	// 0.0001 cycles/h step a new series has thousands of frequencies, and radius-4 markers on
+	// every one ran into a thick beaded chain. They are drawn (and listed) only when the points
+	// on screen are, on median, at least a marker's width apart.
+	it('drops crowded markers from the legend and the obstacles, and keeps them when they fit', () => {
+		const { f } = mkFFT(['activity']);
+		const d = f.data[0];
+		expect(d.markersFit).toBe(true);
+		expect(d.pointsShown).toBe(true);
+
+		d.freqStep = 0.0001;
+		expect(d.fftData.frequencies.length).toBeGreaterThan(4000);
+		expect(d.markersFit).toBe(false);
+		expect(d.pointsShown).toBe(false);
+		expect(seriesItems(f)[0].elements.map((e) => e.type)).toEqual(['line']);
+
+		// Phase markers follow the same rule with their own radius.
+		d.showPhase = true;
+		expect(d.phasePointsShown).toBe(false);
+		expect(seriesItems(f)[1].elements.map((e) => e.type)).toEqual(['line']);
+
+		// Period mode judges the periods as drawn: on a dense grid they crowd too.
+		f.showPeriod = true;
+		expect(d.markersFit).toBe(false);
+
+		// Zoomed into a narrow band the same grid spreads out and the markers return.
+		f.showPeriod = false;
+		f.xlimsIN = [0.1, 0.101];
+		expect(d.markersFit).toBe(true);
+		expect(seriesItems(f)[0].elements.map((e) => e.type)).toEqual(['line', 'points']);
+
+		// Points switched off stay off however sparse the grid.
+		d.points.draw = false;
+		expect(d.pointsShown).toBe(false);
+	});
+
+	it('the markers are not drawn on the figure while they crowd', () => {
+		const { wrapper, f } = mkFFT(['activity']);
+		f.data[0].points.colour = '#abcdef';
+		// Points draws its markers as one stroke-less path per colour.
+		const markers = () =>
+			render(FFT, { props: { theData: wrapper, which: 'plot' } }).container.querySelectorAll(
+				'path[stroke="none"][fill="#abcdef"]'
+			).length;
+		expect(markers()).toBe(1);
+		cleanup();
+		f.data[0].freqStep = 0.0001;
+		expect(markers()).toBe(0);
+	});
+});
+
 describe('FFT significance-line legend entry', () => {
 	it('follows each series, says which noise and level, and goes when the line is hidden', () => {
 		const { f } = mkFFT(['activity', 'temperature']);
+		// New series test against red noise.
+		expect(f.getLegendItems.map((i) => i.label)).toEqual([
+			'activity',
+			'activity threshold (red noise, 5%)',
+			'temperature',
+			'temperature threshold (red noise, 5%)'
+		]);
+		for (const d of f.data) d.background = 'white';
 		expect(f.getLegendItems.map((i) => i.label)).toEqual([
 			'activity',
 			'activity threshold (white noise, 5%)',

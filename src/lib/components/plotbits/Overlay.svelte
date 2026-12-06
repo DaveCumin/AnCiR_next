@@ -259,6 +259,17 @@
 		 * hours-from-origin column lands on the time axis exactly as series x does).
 		 */
 		values(key) {
+			return this.rows(key).filter((v) => v != null);
+		}
+
+		/**
+		 * A channel's values ROW BY ROW, a blank (null/blank/NaN) kept as null so the
+		 * row positions survive: what paired channels (start/end, lower/upper) and a
+		 * ribbon's x/lower/upper are zipped from, dropping a row when any side of it
+		 * is blank. Filtering each channel first would shift every later value onto
+		 * the wrong partner. A typed list has no blanks and is returned as is.
+		 */
+		rows(key) {
 			const ch = this.channels[key];
 			if (!ch) return [];
 			const col = ch.columns[0];
@@ -273,8 +284,7 @@
 			const out = [];
 			for (const raw of data) {
 				const v = toFinite(raw);
-				if (v == null) continue;
-				out.push(toAxis ? toAxis(v) : v);
+				out.push(v == null ? null : toAxis ? toAxis(v) : v);
 			}
 			return out;
 		}
@@ -342,19 +352,22 @@
 
 		/**
 		 * The distinct non-empty bands of a paired channel, in row order, UNCAPPED:
-		 * k0[i] with k1[i], ordered lo <= hi, empty pairs skipped, repeats dropped.
+		 * k0[i] with k1[i] by row (a row blank on either side dropped), ordered lo <= hi,
+		 * empty pairs skipped, repeats dropped.
 		 * Deduped before the cap, so a start/end column repeated on every row (a
 		 * lights-off time per sample) shows all of its bands, not those in its
 		 * first 50 rows.
 		 */
 		#distinctPairs(k0, k1) {
-			const a = this.values(k0);
-			const b = this.values(k1);
+			// Paired by ROW, then a row with a blank on either side is dropped (rows()).
+			const a = this.rows(k0);
+			const b = this.rows(k1);
 			const n = Math.min(a.length, b.length);
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch, not state
 			const seen = new Set();
 			const out = [];
 			for (let i = 0; i < n; i++) {
+				if (a[i] == null || b[i] == null) continue;
 				const lo = Math.min(a[i], b[i]);
 				const hi = Math.max(a[i], b[i]);
 				if (!(hi > lo)) continue; // an empty pair draws nothing (NightBand skipped these too)
@@ -418,18 +431,19 @@
 		}
 
 		#ribbon() {
-			const x = this.positions('x');
-			const lower = this.positions('lower');
-			const upper = this.positions('upper');
+			// Zipped by ROW: a row blank in any of the three channels is dropped from all
+			// three, so they stay parallel (rows()).
+			const x = this.rows('x');
+			const lower = this.rows('lower');
+			const upper = this.rows('upper');
 			if (x.length !== lower.length || x.length !== upper.length || x.length === 0) {
 				return { x: [], lower: [], upper: [] };
 			}
-			const toAxis = this.#xTransform();
-			if (!toAxis) return { x, lower, upper };
-			// A point whose x the host cannot place is dropped from all three channels, so
-			// they stay parallel.
+			const toAxis = this.#xTransform() ?? ((v) => v);
+			// A point whose x the host cannot place is dropped from all three channels too.
 			const out = { x: [], lower: [], upper: [] };
 			x.forEach((v, i) => {
+				if (v == null || lower[i] == null || upper[i] == null) return;
 				const ax = toAxis(v);
 				if (ax == null) return;
 				out.x.push(ax);
@@ -541,9 +555,10 @@
 			}
 
 			if (this.form === 'ribbon') {
-				const nx = this.values('x').length;
-				const nl = this.values('lower').length;
-				const nu = this.values('upper').length;
+				// Rows, not finite values: a blank is dropped with its row, not a mismatch.
+				const nx = this.rows('x').length;
+				const nl = this.rows('lower').length;
+				const nu = this.rows('upper').length;
 				if (nx !== nl || nx !== nu) {
 					return (
 						`${this.name} cannot be drawn: x, lower and upper must provide the same number of values, ` +
@@ -567,8 +582,8 @@
 
 			const pair = PAIRED_FORMS[this.form];
 			if (pair) {
-				const n0 = this.values(pair[0]).length;
-				const n1 = this.values(pair[1]).length;
+				const n0 = this.rows(pair[0]).length;
+				const n1 = this.rows(pair[1]).length;
 				if (n0 !== n1) {
 					return `${this.name}: ${pair[0]} has ${n0} values and ${pair[1]} has ${n1}; extra values are ignored`;
 				}

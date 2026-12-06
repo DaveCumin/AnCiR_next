@@ -89,6 +89,22 @@
  * would narrow the interval but change the spectrum drawn (coarser frequency resolution); the
  * curve must be read against the spectrum that is on the screen, so segments are not used.
  *
+ * NO CURVE BELOW THE NYQUIST PERIOD. The background and the curve are NaN (a gap on the plot)
+ * at periods shorter than the (pseudo-)Nyquist period, twice the sampling interval
+ * (lsRedNoiseExpected's `nyquistPeriod`; runPeriodogramCalculation passes
+ * 2 * samplingStep(times), the floor lombScargleGrid already uses). Below it a period is an
+ * alias of a longer one: on hourly samples cos(2 pi t / 1.01) equals cos(2 pi t / 101) at every
+ * sample, so the expected power there IS the AR(1) power at 101 h, which is large because red
+ * noise concentrates its power at long periods. The computation is right, but drawn at 1.01 h it
+ * is a tall spike that says nothing about a 1.01 h rhythm, and the same test is already made at
+ * 101 h. REDFIT never evaluates there: its frequency grid runs from 0 to hifac times the average
+ * Nyquist frequency 1 / (2 avgdt), hifac = 1 by default (dplR R/redfit.R: "Default max.
+ * frequency = avg. Nyquist freq. (hifac = 1.0)", redfitSetdim's fnyq, read 2026-12-07).
+ * Here the Nyquist period comes from the typical (median-based) sampling step, not REDFIT's
+ * average spacing (t_N - t_1) / (N - 1): gaps lengthen the average spacing, and on a regular
+ * grid with gaps the exact aliases still start at twice the regular step, so the average would
+ * blank periods that are not aliases. The white-noise line is not affected (it is flat).
+ *
  * LIMITATIONS (stated on screen and in the Handbook):
  *   - The red-noise test is PER PERIOD: at a level of 0.05, about 5% of the periods of pure AR(1)
  *     noise cross the curve. It is not corrected for the number of periods tested, and the peak
@@ -431,13 +447,21 @@ export function lsAr1TheoreticalSpectrum(periods, ar1) {
  * LS_DEGENERATE_BASIS) as the periodogram, so the background matches the spectrum drawn
  * term for term.
  *
+ * Frequencies above 1 / nyquistPeriod (periods below the Nyquist period, aliases of longer
+ * periods: see the header) are NaN. nyquistPeriod 0 or not finite: no limit.
+ *
  * @param {ArrayLike<number>} times  the sample times the spectrum used (any order)
  * @param {ArrayLike<number>} frequencies  cycles per unit of t
  * @param {Ar1Persistence | null | undefined} ar1
- * @param {{degenerateBasis: number}} opts
+ * @param {{degenerateBasis: number, nyquistPeriod?: number}} opts
  * @returns {number[]}
  */
-export function lsRedNoiseExpected(times, frequencies, ar1, { degenerateBasis }) {
+export function lsRedNoiseExpected(
+	times,
+	frequencies,
+	ar1,
+	{ degenerateBasis, nyquistPeriod = 0 }
+) {
 	const freqs = Array.from(frequencies ?? []);
 	const ok = ar1?.status === 'ok' || ar1?.status === 'white';
 	const t = Array.from(times ?? [])
@@ -468,10 +492,11 @@ export function lsRedNoiseExpected(times, frequencies, ar1, { degenerateBasis })
 	const ones = new Array(n).fill(1);
 	const expVar = (n - quad(ones) / n) / (n - 1);
 	const minSpread = degenerateBasis * n;
+	const fMax = lsRedNoiseMaxFrequency(nyquistPeriod);
 	const c = new Array(n);
 	const s = new Array(n);
 	return freqs.map((f) => {
-		if (!(f > 0) || !(expVar > 0)) return NaN;
+		if (!(f > 0) || !(f <= fMax) || !(expVar > 0)) return NaN;
 		const omega = 2 * Math.PI * f;
 		let sc = 0;
 		let ss = 0;
@@ -500,6 +525,33 @@ export function lsRedNoiseExpected(times, frequencies, ar1, { degenerateBasis })
 		const termS = sVaries && sDen > 0 ? quad(s.map((v) => v - sBar)) / sDen : 0;
 		return (termC + termS) / (2 * expVar);
 	});
+}
+
+/**
+ * The highest frequency the red-noise background is drawn at: 1 / nyquistPeriod, with a
+ * relative allowance of 1e-9 so a period that is the Nyquist period up to rounding (2 h on
+ * hourly data, a grid value or 1 / (1 / 2)) is kept. Infinity without a usable Nyquist period.
+ * @param {number} nyquistPeriod
+ */
+export function lsRedNoiseMaxFrequency(nyquistPeriod) {
+	return nyquistPeriod > 0 && Number.isFinite(nyquistPeriod)
+		? (1 / nyquistPeriod) * (1 + 1e-9)
+		: Infinity;
+}
+
+/**
+ * The note for a red-noise series whose periods (those shown, or those tested) reach below the
+ * Nyquist period, '' otherwise. `hours` names the unit.
+ * @param {number} nyquistPeriod  twice the sampling interval (periodogram.js redNoiseFromPeriod)
+ * @param {number} shortestPeriod  the shortest period shown or tested
+ * @param {{hours?: boolean}} [opts]
+ */
+export function lsRedNoiseNyquistNote(nyquistPeriod, shortestPeriod, { hours = true } = {}) {
+	if (!(nyquistPeriod > 0) || !Number.isFinite(nyquistPeriod)) return '';
+	if (!(shortestPeriod > 0) || shortestPeriod * lsRedNoiseMaxFrequency(nyquistPeriod) >= 1)
+		return '';
+	const p = `${Number(nyquistPeriod.toPrecision(4))}${hours ? ' h' : ''}`;
+	return `The red-noise curves start at ${p}, twice the sampling interval (the Nyquist period). A shorter period is an alias of a longer one at these sample times, so there is no separate red-noise test for it.`;
 }
 
 /**

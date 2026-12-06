@@ -454,6 +454,38 @@ test('a periodogram plot fed RAW time-series is left alone', () => {
 	assert.equal(warnings.filter((w) => /scatterplot/.test(w)).length, 0);
 });
 
+test('a drafted spectrum series and Rhythmicity Analysis are NEW: red-noise background', () => {
+	// As one added in the app (significanceBackgrounds.js): stored, so the ports reproduce it.
+	// A periodogram series also stores its alpha, or its stored threshold style would load as
+	// one saved before the line existed (hidden).
+	const { session, errors } = normalizeSession({
+		columns: [
+			{ name: 't', values: Array.from({ length: 96 }, (_, i) => i) },
+			{ name: 'v', values: Array.from({ length: 96 }, (_, i) => Math.sin((2 * Math.PI * i) / 24)) }
+		],
+		analyses: [
+			{ name: 'RhythmicityAnalysis', args: { xIN: 't', yIN: ['v'] } },
+			{ name: 'RhythmicityAnalysis', args: { xIN: 't', yIN: ['v'], pgBackground: 'white' } }
+		],
+		plots: [
+			{ type: 'periodogram', series: [{ time: 't', values: 'v' }] },
+			{ type: 'fft', series: [{ time: 't', values: 'v' }] },
+			{ type: 'scatterplot', series: [{ x: 't', y: 'v' }] }
+		]
+	});
+	assert.deepEqual(errors, []);
+	const [fresh, named] = session.tableProcesses.filter((t) => t.name === 'RhythmicityAnalysis');
+	assert.equal(fresh.args.pgBackground, 'red');
+	assert.equal(fresh.args.fftBackground, 'red');
+	assert.equal(named.args.pgBackground, 'white', 'a named background is kept');
+	assert.equal(named.args.fftBackground, 'red');
+	const [pg, fft, sc] = session.plots.map((p) => p.plot.data[0]);
+	assert.equal(pg.background, 'red');
+	assert.equal(pg.lsAlpha, 0.05);
+	assert.equal(fft.background, 'red');
+	assert.equal('background' in sc, false, 'only spectrum plots carry a background');
+});
+
 test('the generated catalogue holds no entropy or wall-clock values', async () => {
 	const generated = (await import('./session-schema.generated.json', { with: { type: 'json' } }))
 		.default;

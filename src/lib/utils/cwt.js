@@ -183,7 +183,9 @@ export function cwt(values, dt, opts = {}) {
 	const mu = mean(finite);
 	// Gaps are zero-filled AFTER mean removal, which is the least-bad option: it
 	// biases power DOWN locally (a conservative direction) instead of injecting a
-	// step. Callers should interpolate upstream if gaps are common.
+	// step. Callers should interpolate upstream if gaps are common. No caller in the app
+	// reaches this: cwtFromSeries drops rows without a value, so a gap breaks the uniform
+	// sampling check and the CWT plot is refused with a reason instead (2026-12-07).
 	const padded0 = clean.map((v) => (Number.isFinite(v) ? v - mu : 0));
 
 	const nPad = nextPowerOfTwo(n);

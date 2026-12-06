@@ -1,8 +1,10 @@
 // @ts-nocheck
 /**
  * The FFT plot's significance line (utils/fftSignificance.js) as the app holds and shows it:
- *  - a NEW series draws the line (white noise, alpha 0.05); a series from a session saved
- *    before the line existed loads with it hidden, so a finished figure is unchanged;
+ *  - a NEW series draws the line against red noise (AR(1), alpha 0.05) and stores it; a series
+ *    saved with no background loads as white noise (Fisher's g), as it was computed; a series
+ *    from a session saved before the line existed loads with it hidden, so a finished figure is
+ *    unchanged;
  *  - background, alpha and the line's style survive save and reload;
  *  - the saved "Auto" frequency step (null) survives a reload (it came back as 0.0001);
  *  - switching the background in the Data tab is ONE undo step that undoes exactly, and the
@@ -71,8 +73,34 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('FFT significance line: new and saved series', () => {
-	it('a new series draws a white-noise line at 5%', () => {
+	it('a new series draws a red-noise line at 5%, and stores it', () => {
+		const plot = newFft();
+		const d = plot.plot.data[0];
+		expect(d.thresholdline.draw).toBe(true);
+		expect(d.background).toBe('red');
+		expect(d.significance.ok).toBe(true);
+		expect(d.significance.red).not.toBeNull();
+		// Fisher's g is reported whichever background is chosen.
+		expect(Number.isFinite(d.significance.fisher.p)).toBe(true);
+		const saved = JSON.parse(JSON.stringify(plot));
+		expect(saved.plot.data[0].background).toBe('red');
+		expect(Plot.fromJSON(saved).plot.data[0].background).toBe('red');
+	});
+
+	it('a series saved with no background loads as white noise, as it was computed', () => {
+		const saved = JSON.parse(JSON.stringify(newFft()));
+		delete saved.plot.data[0].background;
+		const back = Plot.fromJSON(saved).plot.data[0];
+		expect(back.background).toBe('white');
+		expect(back.thresholdline.draw).toBe(true);
+		expect(back.significance.red).toBeNull();
+		saved.plot.data[0].background = 'pink';
+		expect(Plot.fromJSON(saved).plot.data[0].background).toBe('white');
+	});
+
+	it('a new series switched to white noise draws a white-noise line at 5%', () => {
 		const d = newFft().plot.data[0];
+		d.background = 'white';
 		expect(d.thresholdline.draw).toBe(true);
 		expect(d.background).toBe('white');
 		expect(d.signifAlpha).toBe(0.05);
@@ -165,8 +193,9 @@ describe('FFT significance line: new and saved series', () => {
 });
 
 describe('FFT significance in the Data tab', () => {
-	async function panel() {
+	async function panel(background) {
 		const plot = newFft();
+		if (background) plot.plot.data[0].background = background;
 		plot.selected = true;
 		appState.view = 'plots';
 		appState.currentControlTab = 'data';
@@ -175,20 +204,33 @@ describe('FFT significance in the Data tab', () => {
 		return { plot, container: r.container };
 	}
 
+	it("a new series shows the red-noise result beside Fisher's g", async () => {
+		const { plot, container } = await panel();
+		expect(plot.plot.data[0].background).toBe('red');
+		const text = container
+			.querySelector('[data-testid="fft-significance"]')
+			.textContent.replace(/\s+/g, ' ');
+		expect(text).toMatch(/Largest peak 24\.00 h: g = [\d.]+, m = 119, p/);
+		expect(text).toMatch(/red-noise line, p = [\d.]+ \(lag-1 0\.7\)/);
+		expect(text).not.toMatch(/the Red noise background allows for that/);
+		expect(text).not.toMatch(/—/);
+	});
+
 	it('says what the white line tests and reports g, m and p', async () => {
-		const { container } = await panel();
+		const { container } = await panel('white');
 		const box = container.querySelector('[data-testid="fft-significance"]');
 		expect(box).not.toBeNull();
 		const text = box.textContent.replace(/\s+/g, ' ');
 		expect(text).toMatch(/Largest peak 24\.00 h: g = [\d.]+, m = 119, p/);
 		expect(text).toMatch(/uncorrelated noise/);
 		expect(text).toMatch(/All 119 Fourier frequencies/);
+		expect(text).toMatch(/the Red noise background allows for that/);
 		expect(text).toMatch(/Surrogate Test node/);
 		expect(text).not.toMatch(/—/);
 	});
 
 	it('switching to red noise is one undo step, and the tab explains the line', async () => {
-		const { plot, container } = await panel();
+		const { plot, container } = await panel('white');
 		const select = [...container.querySelectorAll('[data-testid="fft-significance"] select')][0];
 		const before = JSON.stringify(plot);
 		select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));

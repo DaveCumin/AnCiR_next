@@ -1,15 +1,18 @@
 import { test, expect } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expectNoOverflow } from './helpers.js';
 
 // The Periodogram's Lomb-Scargle significance (utils/lombScargleSignificance.js), as a user
-// meets it on the shipped periodogram example: the Data tab says what the white-noise line
-// tests (Baluev 2008) and points to the Surrogate Test node; the example was saved before the
-// line existed, so it is hidden until its Show eye is clicked; Alpha moves it; the Background
-// select switches to REDFIT's red-noise curve and dashed AR(1) background (one undo step), the
-// tab then explains the per-period test and gives the peak's red-noise p, and the legend names
-// both curves. The panel fits at its default width (250 px) and its narrowest (200 px).
+// meets it on the shipped periodogram example, loaded as a session saved before the
+// significance settings existed (no lsAlpha or background): it reads as white noise, the Data
+// tab says what the white-noise line tests (Baluev 2008) and points to the Surrogate Test node;
+// the line is hidden until its Show eye is clicked; Alpha moves it; the Background select
+// switches to REDFIT's red-noise curve and dotted AR(1) background (one undo step), the tab
+// then explains the per-period test and gives the peak's red-noise p, and the legend names
+// both curves. A series added in the Data tab is NEW and starts with red noise, beside the
+// saved series, which keeps white. The panel fits at its default width (250 px) and its
+// narrowest (200 px).
 // Runs against a dev server (E2E_BASE_URL): it reads state through `window.__core`.
 // Screenshots go to E2E_SHOTS (default test-results/periodogram-significance).
 
@@ -18,11 +21,28 @@ test.use({ viewport: { width: 1500, height: 1000 } });
 const SHOTS = process.env.E2E_SHOTS || 'test-results/periodogram-significance';
 mkdirSync(SHOTS, { recursive: true });
 
-async function openExample(page, width) {
+const DEMO = 'demo-periodogram-rhythm.json';
+const LEGACY_URL = '/sessions/e2e/legacy-periodogram-rhythm.json';
+
+/** The example as a session saved before v84.2 stored it: no lsAlpha, background or style. */
+function legacyExample() {
+	const json = JSON.parse(readFileSync(path.join('static/sessions/demos', DEMO), 'utf8'));
+	for (const plot of json.plots)
+		for (const d of plot.plot?.data ?? []) {
+			delete d.lsAlpha;
+			delete d.background;
+			delete d.backgroundline;
+		}
+	return JSON.stringify(json);
+}
+
+async function openExample(page, width, { legacy = true } = {}) {
 	await page.routeWebSocket(/.*/, () => {}); // no live reload mid-test
-	await page.goto(
-		`/?loadFromURL=${encodeURIComponent('/sessions/demos/demo-periodogram-rhythm.json')}`
+	await page.route(`**${LEGACY_URL}`, (route) =>
+		route.fulfill({ contentType: 'application/json', body: legacyExample() })
 	);
+	const url = legacy ? LEGACY_URL : `/sessions/demos/${DEMO}`;
+	await page.goto(`/?loadFromURL=${encodeURIComponent(url)}`);
 	await page.waitForFunction(
 		() => window.__core?.plots?.length && !window.__appState.loadingState.isLoading,
 		null,
@@ -56,6 +76,9 @@ for (const width of [250, 200]) {
 		const { panel, svg } = await openExample(page, width);
 		const note = panel.getByTestId('periodogram-significance-note');
 
+		// Saved with no background: white noise, as it was computed.
+		expect((await series(page)).background).toBe('white');
+		await expect(panel.getByTestId('periodogram-background')).toHaveValue('white');
 		// White noise: what the line tests, the caveat and the resampling alternative.
 		await expect(note).toContainText('uncorrelated (white) noise');
 		await expect(note).toContainText('Baluev 2008');
@@ -115,7 +138,57 @@ for (const width of [250, 200]) {
 	});
 }
 
-// Rhythmicity Analysis carries the same choice and reports the threshold power.
+// A NEW series starts with red noise; the saved one beside it keeps white.
+for (const width of [250, 200]) {
+	test(`Periodogram example: a new series tests against red noise (${width} px panel)`, async ({
+		page
+	}) => {
+		const { panel, svg } = await openExample(page, width, { legacy: false });
+		// The shipped example stores white noise and draws its white-noise line.
+		expect(await series(page)).toEqual({ background: 'white', lsAlpha: 0.05, lineShown: true });
+		await panel.getByRole('button', { name: 'Add a series' }).click();
+		await expect.poll(() => page.evaluate(() => window.__core.plots[0].plot.data.length)).toBe(2);
+		// Wire the new series to the same columns, as picking them in its selectors does.
+		await page.evaluate(() => {
+			const [a, b] = window.__core.plots[0].plot.data;
+			b.y.refId = a.y.refId;
+		});
+		const added = () =>
+			page.evaluate(() => {
+				const d = window.__core.plots[0].plot.data[1];
+				return { background: d.background, curve: !!d.significanceCurve, bg: !!d.backgroundCurve };
+			});
+		await expect.poll(added).toEqual({ background: 'red', curve: true, bg: true });
+		// The display starts at 1 h, below the 2 h Nyquist period of these hourly samples. There
+		// the red curve was the alias of a long period (57.9 at 1.01 h, the alias of 101 h): it
+		// is now a gap, the curve starts at 2 h with no spike, and the Data tab says why.
+		const curve = await page.evaluate(() => {
+			const d = window.__core.plots[0].plot.data[1];
+			return d.periodData.x.map((p, i) => [p, d.significanceCurve[i]]);
+		});
+		for (const [p, v] of curve) {
+			if (p < 2) expect(v ?? NaN).toBeNaN();
+			else if (p <= 30) expect(v).toBeLessThan(10);
+		}
+		await expect(panel.getByTestId('periodogram-red-noise-nyquist-note')).toContainText(
+			'twice the sampling interval (the Nyquist period)'
+		);
+		const selects = panel.getByTestId('periodogram-background');
+		await expect(selects).toHaveCount(2);
+		await expect(selects.nth(0)).toHaveValue('white');
+		await expect(selects.nth(1)).toHaveValue('red');
+		await expect(panel.getByTestId('periodogram-red-p')).toHaveCount(1);
+		await page.evaluate(() => (window.__core.plots[0].plot.legend.show = true));
+		await expect(svg.getByText(/white-noise threshold/)).toBeVisible();
+		await expect(svg.getByText(/red noise 95% \(per period\)/)).toBeVisible();
+		await expect(svg.getByText(/AR\(1\) background/)).toBeVisible();
+		await expectNoOverflow(panel);
+		await svg.screenshot({ path: path.join(SHOTS, `plot-new-series-${width}.png`) });
+	});
+}
+
+// Rhythmicity Analysis carries the same choice and reports the threshold power. The example's
+// node was saved before the setting existed, so it reads as white noise.
 for (const width of [250, 200]) {
 	test(`Rhythmicity Analysis: Lomb-Scargle background and alpha fit a ${width} px panel`, async ({
 		page

@@ -69,9 +69,21 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  *
  * EMPTY EPOCHS. An epoch with no sample is missing, and a missing epoch takes no part in any
  * count, mean or variance. IS = n·Σ_h(x̄_h − X̄)² / (p·Σ_i(x_i − X̄)²) (Van Someren et al.
- * 1999, p.509) is the variance of the p hourly means over the variance of the n epochs, so
- * its p is the number of profile bins that HAVE a mean (`pValid`); the published formula
- * assumes every bin of the day is observed, where the two are the same number.
+ * 1999, p.509) assumes every bin of the day holds the same number of epochs, n/p. Written
+ * that way it is Σ_h n_h·(x̄_h − X̄)² / Σ_i(x_i − X̄)², with n_h the epochs in bin h: the
+ * between-bin sum of squares over the total. The total splits exactly into that between-bin
+ * part plus the within-bin part (the one-way analysis-of-variance identity), so IS lies in
+ * 0..1. With missing epochs the bins hold different numbers of epochs, and the published
+ * form, weighting every bin by n/p, is no longer that ratio: blanking two nights of the
+ * non-wear demo left the night bins with fewer epochs, gave their (large) deviations from X̄
+ * too much weight and read IS as 1.016. IS here is therefore computed with each bin weighted
+ * by the epochs it holds (n_h), on the same epochs as X̄ and the total sum of squares. On a
+ * complete record of whole days every n_h is n/p and the result is the published formula
+ * exactly. Bins with no epoch drop out (n_h = 0); `pValid` counts the bins that hold data.
+ * nparACT does not define this case: nparACT_base (CRAN 0.9.1) stops with "It must not
+ * contain NAs" on any missing value. With Full days off, a partial last day also leaves the
+ * bins unequal, and IS uses the same weighting (nparACT's fulldays = FALSE averages the
+ * unequal bins and weights them by n/p, so the two can differ slightly there).
  *
  * EPOCH FINER THAN THE SAMPLING. With an epoch shorter than the sampling step (0.25 h epochs
  * on hourly data) only every few epochs can hold a sample. The statistics are then those of
@@ -318,17 +330,20 @@ export function computeNPCRA(t, y, opts = {}) {
 	const profile = new Array(p);
 	for (let h = 0; h < p; h++) profile[h] = pCnt[h] > 0 ? pSum[h] / pCnt[h] : NaN;
 
-	// 5. IS = n·Σ_h(profile−X̄)²  /  (pValid·Σ_i(x−X̄)²), over the profile bins that hold data
-	//    (see EMPTY EPOCHS above). Dividing by all p bins read 0.25 h epochs on hourly data
-	//    as IS 0.25 instead of 0.99: three bins in four were never observed.
+	// 5. IS = Σ_h n_h·(profile_h − X̄)²  /  Σ_i(x_i − X̄)², the between-bin sum of squares over
+	//    the total, with n_h the epochs in bin h (see EMPTY EPOCHS above). With every bin
+	//    holding n/p epochs this is Van Someren's n·Σ_h(profile_h − X̄)² / (p·Σ_i(x_i − X̄)²).
+	//    Weighting every bin by n/p when the counts differ put IS above 1 (1.016 on the
+	//    non-wear demo with two off-wrist nights blanked), and dividing by all p bins read
+	//    0.25 h epochs on hourly data as IS 0.25 instead of 0.99.
 	let profSS = 0;
 	let pValid = 0;
 	for (let h = 0; h < p; h++) {
 		if (!Number.isFinite(profile[h])) continue;
-		profSS += (profile[h] - Xbar) ** 2;
+		profSS += pCnt[h] * (profile[h] - Xbar) ** 2;
 		pValid++;
 	}
-	const IS = overallSS > 0 ? (n * profSS) / (pValid * overallSS) : NaN;
+	const IS = overallSS > 0 ? profSS / overallSS : NaN;
 
 	// 6. IV = [Σ(xᵢ−xᵢ₋₁)² / nPairs]  /  [Σ_i(x−X̄)² / n], over the successive pairs whose two
 	//    epochs are both present. The mean squared successive difference over the variance

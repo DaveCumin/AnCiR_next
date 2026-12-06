@@ -35,12 +35,17 @@ from test_session_parity import build_columns  # noqa: E402
 
 DEMOS = ROOT / "static" / "sessions" / "demos"
 
-# demo file -> (plot type, exact headers the JS getDownloadData produces)
+# demo file -> (plot type, exact headers the JS getDownloadData produces). The periodogram
+# and FFT demos draw their significance line since v84.2, so their exports carry it.
 CASES = {
     "demo-periodogram-rhythm": (
-        "periodogram", ["DataSeries", "Period (hours)", "Normalised power"]),
+        # Red noise is the default for a new series since v84.3, so the regenerated demo
+        # draws the AR(1) background too.
+        "periodogram", ["DataSeries", "Period (hours)", "Normalised power", "Threshold",
+                        "AR(1) background"]),
     "demo-fft-rhythm": (
-        "fft", ["DataSeries", "Frequency (cycles/hr)", "Period (hours)", "Magnitude"]),
+        "fft", ["DataSeries", "Frequency (cycles/hr)", "Period (hours)", "Magnitude",
+                "Threshold"]),
     "demo-correlogram-rhythm": (
         "correlogram", ["DataSeries", "Lag (hours)", "Autocorrelation"]),
     "demo-actogram-rhythm": (
@@ -106,6 +111,7 @@ def test_periodogram_values_header_names_the_statistic_and_mixed_rows_say_which(
     "Statistic (mixed methods)" with a last "Method" column, as Periodogram.getDownloadData."""
     plot, cols = _load("demo-periodogram-rhythm")
     first = plot["plot"]["data"][0]
+    first["background"] = "white"  # the white-noise line only: no AR(1) column
     plot["plot"]["data"].append({**json.loads(json.dumps(first)), "method": "Chi-squared"})
     headers, rows = rt.periodogram_download_data(plot, cols)
     assert headers == ["DataSeries", "Period (hours)", "Statistic (mixed methods)",
@@ -123,6 +129,7 @@ def test_periodogram_lomb_scargle_line_and_red_background_columns():
     series = plot["plot"]["data"][0]
     # A series saved with lsAlpha (current) draws its line: the demo's is from before it.
     series["lsAlpha"] = 0.05
+    series["background"] = "white"  # the demo is red since v84.3; start from the white line
     headers, rows = rt.periodogram_download_data(plot, cols)
     assert headers == ["DataSeries", "Period (hours)", "Normalised power", "Threshold"]
     levels = {r[3] for r in rows}

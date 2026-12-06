@@ -1,0 +1,190 @@
+{
+	"generatedBy": "src/lib/_parity/emitOverlayPairing.svelte.test.js",
+	"cases": [
+		{
+			"name": "verticalBlankStart",
+			"session": {
+				"rawData": { "0": [0, null, 20, 30, 40], "2": [5, 15, 25, 35, 45] },
+				"data": [
+					{ "id": 0, "name": "start", "type": "number", "data": 0 },
+					{ "id": 2, "name": "end", "type": "number", "data": 2 }
+				]
+			},
+			"overlay": {
+				"id": 0,
+				"name": "Band 1",
+				"kind": "band",
+				"form": "vertical",
+				"enabled": true,
+				"label": "",
+				"colour": "#2C2C2C",
+				"strokeWidth": 1.5,
+				"stroke": "5, 5",
+				"fill": "#2C2C2C30",
+				"edge": false,
+				"edgeColour": "#2C2C2C",
+				"edgeWidth": 1,
+				"repeatEveryHours": 24,
+				"nightDurationHours": 12,
+				"startTimeHours": 0,
+				"useDataMin": true,
+				"channels": {
+					"start": { "columns": [{ "refId": 0 }], "typed": [] },
+					"end": { "columns": [{ "refId": 2 }], "typed": [] }
+				}
+			},
+			"expected": {
+				"geometry": {
+					"kind": "band",
+					"form": "vertical",
+					"segments": [
+						{ "x0": 0, "x1": 5 },
+						{ "x0": 20, "x1": 25 },
+						{ "x0": 30, "x1": 35 },
+						{ "x0": 40, "x1": 45 }
+					]
+				},
+				"warning": null
+			}
+		},
+		{
+			"name": "verticalBlankEndOnly",
+			"session": {
+				"rawData": { "4": [0, 10, 20, 30], "6": [5, "", 25, 35] },
+				"data": [
+					{ "id": 4, "name": "start", "type": "number", "data": 4 },
+					{ "id": 6, "name": "end", "type": "number", "data": 6 }
+				]
+			},
+			"overlay": {
+				"id": 1,
+				"name": "Band 1",
+				"kind": "band",
+				"form": "vertical",
+				"enabled": true,
+				"label": "",
+				"colour": "#2C2C2C",
+				"strokeWidth": 1.5,
+				"stroke": "5, 5",
+				"fill": "#2C2C2C30",
+				"edge": false,
+				"edgeColour": "#2C2C2C",
+				"edgeWidth": 1,
+				"repeatEveryHours": 24,
+				"nightDurationHours": 12,
+				"startTimeHours": 0,
+				"useDataMin": true,
+				"channels": {
+					"start": { "columns": [{ "refId": 4 }], "typed": [] },
+					"end": { "columns": [{ "refId": 6 }], "typed": [] }
+				}
+			},
+			"expected": {
+				"geometry": {
+					"kind": "band",
+					"form": "vertical",
+					"segments": [
+						{ "x0": 0, "x1": 5 },
+						{ "x0": 20, "x1": 25 },
+						{ "x0": 30, "x1": 35 }
+					]
+				},
+				"warning": null
+			}
+		},
+		{
+			"name": "horizontalBlankUpper",
+			"session": {
+				"rawData": { "8": [1, 2, 3, 4], "10": ["", 4, 6, 8] },
+				"data": [
+					{ "id": 8, "name": "lower", "type": "number", "data": 8 },
+					{ "id": 10, "name": "upper", "type": "number", "data": 10 }
+				]
+			},
+			"overlay": {
+				"id": 2,
+				"name": "Band 1",
+				"kind": "band",
+				"form": "horizontal",
+				"enabled": true,
+				"label": "",
+				"colour": "#2C2C2C",
+				"strokeWidth": 1.5,
+				"stroke": "5, 5",
+				"fill": "#2C2C2C30",
+				"edge": false,
+				"edgeColour": "#2C2C2C",
+				"edgeWidth": 1,
+				"repeatEveryHours": 24,
+				"nightDurationHours": 12,
+				"startTimeHours": 0,
+				"useDataMin": true,
+				"channels": {
+					"lower": { "columns": [{ "refId": 8 }], "typed": [] },
+					"upper": { "columns": [{ "refId": 10 }], "typed": [] }
+				}
+			},
+			"expected": {
+				"geometry": {
+					"kind": "band",
+					"form": "horizontal",
+					"segments": [
+						{ "y0": 2, "y1": 4 },
+						{ "y0": 3, "y1": 6 },
+						{ "y0": 4, "y1": 8 }
+					]
+				},
+				"warning": null
+			}
+		},
+		{
+			"name": "ribbonBlanksInDifferentRows",
+			"session": {
+				"rawData": {
+					"12": [0, 1, 2, 3, 4],
+					"14": [10, null, 12, 13, 14],
+					"16": [20, 21, "", 23, 24]
+				},
+				"data": [
+					{ "id": 12, "name": "x", "type": "number", "data": 12 },
+					{ "id": 14, "name": "lower", "type": "number", "data": 14 },
+					{ "id": 16, "name": "upper", "type": "number", "data": 16 }
+				]
+			},
+			"overlay": {
+				"id": 3,
+				"name": "Band 1",
+				"kind": "band",
+				"form": "ribbon",
+				"enabled": true,
+				"label": "",
+				"colour": "#2C2C2C",
+				"strokeWidth": 1.5,
+				"stroke": "5, 5",
+				"fill": "#4682B430",
+				"edge": false,
+				"edgeColour": "#2C2C2C",
+				"edgeWidth": 1,
+				"repeatEveryHours": 24,
+				"nightDurationHours": 12,
+				"startTimeHours": 0,
+				"useDataMin": true,
+				"channels": {
+					"x": { "columns": [{ "refId": 12 }], "typed": [] },
+					"lower": { "columns": [{ "refId": 14 }], "typed": [] },
+					"upper": { "columns": [{ "refId": 16 }], "typed": [] }
+				}
+			},
+			"expected": {
+				"geometry": {
+					"kind": "band",
+					"form": "ribbon",
+					"x": [0, 3, 4],
+					"lower": [10, 13, 14],
+					"upper": [20, 23, 24]
+				},
+				"warning": null
+			}
+		}
+	]
+}

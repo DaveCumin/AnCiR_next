@@ -35,13 +35,19 @@ describe('dynamic-output processes auto-seed their out keys', () => {
 		expect(res.valid).toBe(true);
 		const keys = res.outputs.map((o) => o.key).sort();
 		// The per-y spectrum plus the peak statistics the node's standalone mode adds, including
-		// the Lomb-Scargle white-noise threshold power (v84.2).
+		// the Lomb-Scargle white-noise threshold power (v84.2), and, as a NEW node tests against
+		// red noise (significanceBackgrounds.js), the AR(1) background and its outputs.
 		expect(keys).toEqual([
 			'1_period',
 			'1_power',
+			'1_red_background',
+			'1_red_level',
 			'stat_peak_period',
 			'stat_peak_power',
 			'stat_peak_pvalue',
+			'stat_red_lag1',
+			'stat_red_p',
+			'stat_red_tau',
 			'stat_threshold_power'
 		]);
 	});
@@ -223,6 +229,8 @@ describe('a caller out seed for a dynamic-output node', () => {
 			periodMin: 20,
 			periodMax: 28,
 			periodStep: 0.5,
+			// White noise, so the keys are the ones study 11 met (a new node is red).
+			pgBackground: 'white',
 			// Only the stats, as study 11 seeded it.
 			out: { stat_peak_period: -1, stat_peak_power: -1, stat_peak_pvalue: -1 }
 		});

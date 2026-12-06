@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
 import {
 	baluevFalseAlarmLevel,
 	brentFmin,
@@ -6,6 +7,8 @@ import {
 	lsAr1TheoreticalSpectrum,
 	lsRedNoiseExpected,
 	lsRedNoiseLevel,
+	lsRedNoiseMaxFrequency,
+	lsRedNoiseNyquistNote,
 	lsRedNoisePValue,
 	LS_ALPHA_MAX,
 	LS_AR1_MIN_POINTS
@@ -411,5 +414,81 @@ describe('the red-noise background and curve', () => {
 		expect(Math.abs(c.ratio - 1)).toBeLessThan(0.05);
 		expect(c.aboveTrue).toBeGreaterThan(0.035);
 		expect(c.aboveTrue).toBeLessThan(0.065);
+	});
+});
+
+// The shipped Lomb-Scargle example (hourly activity, 168 samples). The Periodogram plot computes
+// from max(0.01, displayMin - buffer), so with the display at 1 to 30 h it evaluated 0.01,
+// 0.26, 0.51, 0.76, 1.01 h ...: below the 2 h Nyquist period. There the expected AR(1) power is
+// the power of the alias (1.01 h sampled hourly is 101 h; 0.51 h is 25.5 h), large because red
+// noise concentrates power at long periods: a red curve of 57.9 at 1.01 h (2026-12-07).
+describe('red-noise background below the Nyquist period', () => {
+	const demo = JSON.parse(
+		fs.readFileSync('static/sessions/demos/demo-periodogram-rhythm.json', 'utf8')
+	);
+	const t = demo.rawData['554'];
+	const y = demo.rawData['555'];
+	const ar1 = lsAr1Persistence(t, y);
+
+	it('the expected power at a sub-Nyquist period IS the alias period (so it spikes)', () => {
+		const b = lsRedNoiseExpected(t, [1 / 1.01, 1 / 101, 1 / 0.51, 1 / 25.5], ar1, {
+			degenerateBasis: LS_DEGENERATE_BASIS
+		});
+		expect(b[0]).toBeCloseTo(b[1], 9);
+		expect(b[2]).toBeCloseTo(b[3], 9);
+		expect(b[0]).toBeGreaterThan(15);
+	});
+
+	it('is a gap below the Nyquist period, and kept from it upward', () => {
+		const r = runPeriodogramCalculation({
+			method: 'Lomb-Scargle',
+			xData: t,
+			yData: y,
+			periodMin: 0.01,
+			periodMax: 44.5,
+			periodSteps: 0.25,
+			binSize: 0.25,
+			background: 'red'
+		});
+		expect(r.redNoiseFromPeriod).toBe(2);
+		const level = lsRedNoiseLevel(r.redNoise, 0.05);
+		const at30 = level[r.x.indexOf(30.01)];
+		expect(at30).toBeGreaterThan(0);
+		r.x.forEach((p, i) => {
+			if (p < 2) {
+				expect(r.redNoise[i]).toBeNaN();
+				expect(level[i]).toBeNaN();
+			} else {
+				expect(r.redNoise[i]).toBeGreaterThan(0);
+				// No spike: below 30 h the curve stays below its value at 30 h (AR(1) noise has
+				// more power at longer periods).
+				if (p < 30) expect(level[i]).toBeLessThan(at30);
+			}
+		});
+		expect(r.redNoise[r.x.indexOf(2.01)]).toBeGreaterThan(0);
+		// The data spectrum is untouched below Nyquist (the 25.5 h alias of the rhythm is there).
+		expect(r.y[r.x.indexOf(0.51)]).toBeGreaterThan(40);
+	});
+
+	it('no limit without a Nyquist period; the period itself is kept up to rounding', () => {
+		expect(lsRedNoiseMaxFrequency(NaN)).toBe(Infinity);
+		expect(lsRedNoiseMaxFrequency(0)).toBe(Infinity);
+		expect(lsRedNoiseMaxFrequency(2) * 2).toBeGreaterThan(1);
+		const [atNyq, below] = lsRedNoiseExpected(t, [1 / 2, 1 / 1.999], ar1, {
+			degenerateBasis: LS_DEGENERATE_BASIS,
+			nyquistPeriod: 2
+		});
+		expect(atNyq).toBeGreaterThan(0);
+		expect(below).toBeNaN();
+	});
+
+	it('notes the cut only when the periods reach below it', () => {
+		expect(lsRedNoiseNyquistNote(2, 1, { hours: true })).toMatch(
+			/start at 2 h, twice the sampling interval/
+		);
+		expect(lsRedNoiseNyquistNote(2, 2)).toBe('');
+		expect(lsRedNoiseNyquistNote(2, 18)).toBe('');
+		expect(lsRedNoiseNyquistNote(NaN, 1)).toBe('');
+		expect(lsRedNoiseNyquistNote(0.5, 0.1, { hours: false })).toMatch(/start at 0\.5,/);
 	});
 });

@@ -1,7 +1,7 @@
 // The Rhythmicity Analysis node's Lomb-Scargle significance (utils/lombScargleSignificance.js),
 // on the REAL periodogram compute: the white-noise threshold power at pgAlpha (Baluev 2008)
-// agrees with the peak's family-wise p, and the opt-in red-noise background (REDFIT) adds its
-// arrays and the peak's per-period p.
+// agrees with the peak's family-wise p, and the red-noise background (REDFIT; a new node's
+// default) adds its arrays and the peak's per-period p.
 import { describe, it, expect, vi } from 'vitest';
 
 const { mockColumns, core } = vi.hoisted(() => ({ mockColumns: {}, core: { rawData: new Map() } }));

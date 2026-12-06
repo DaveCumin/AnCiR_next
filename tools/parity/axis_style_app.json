@@ -1961,7 +1961,7 @@
 							"method": "Lomb-Scargle",
 							"chiSquaredAlpha": 0.05,
 							"lsAlpha": 0.05,
-							"background": "white"
+							"background": "red"
 						}
 					],
 					"overlays": []
@@ -2127,7 +2127,7 @@
 							"method": "Lomb-Scargle",
 							"chiSquaredAlpha": 0.05,
 							"lsAlpha": 0.05,
-							"background": "white"
+							"background": "red"
 						}
 					],
 					"overlays": []
@@ -2303,7 +2303,7 @@
 							"method": "Lomb-Scargle",
 							"chiSquaredAlpha": 0.05,
 							"lsAlpha": 0.05,
-							"background": "white"
+							"background": "red"
 						}
 					],
 					"overlays": []
@@ -2460,7 +2460,7 @@
 								"joinGaps": false
 							},
 							"signifAlpha": 0.05,
-							"background": "white"
+							"background": "red"
 						}
 					],
 					"legend": {
@@ -2640,7 +2640,7 @@
 								"joinGaps": false
 							},
 							"signifAlpha": 0.05,
-							"background": "white"
+							"background": "red"
 						}
 					],
 					"legend": {
