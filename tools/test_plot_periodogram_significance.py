@@ -86,9 +86,10 @@ def test_the_red_case_uses_the_new_series_defaults():
     s = ALL_CASES["periodogramRedNoise"]["expected"]["periodogram"]["series"][0]
     assert (s["thresholdline"]["stroke"], s["thresholdline"]["strokeWidth"]) == ("5, 5", 1.5)
     assert (s["backgroundline"]["stroke"], s["backgroundline"]["strokeWidth"]) == ("2, 2", 1.5)
-    # The white case keeps the demo's saved (solid) style.
+    # The white case draws the demo's saved style, which is the dashed default since the demos
+    # were regenerated in v84.2 (a saved style is kept as stored: see the app-side tests).
     w = ALL_CASES["periodogramWhiteLine"]["expected"]["periodogram"]["series"][0]
-    assert w["thresholdline"]["stroke"] == "solid"
+    assert (w["thresholdline"]["stroke"], w["thresholdline"]["strokeWidth"]) == ("5, 5", 1.5)
 
 
 def test_the_white_line_is_flat_and_the_red_curve_is_not():

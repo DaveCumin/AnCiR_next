@@ -1943,8 +1943,15 @@
 							},
 							"thresholdline": {
 								"colour": null,
-								"strokeWidth": 3,
-								"stroke": "solid",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -1952,7 +1959,9 @@
 							"binSize": 0.25,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"overlays": []
@@ -2100,8 +2109,15 @@
 							},
 							"thresholdline": {
 								"colour": null,
-								"strokeWidth": 3,
-								"stroke": "solid",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -2109,7 +2125,9 @@
 							"binSize": 0.25,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"overlays": []
@@ -2267,8 +2285,15 @@
 							},
 							"thresholdline": {
 								"colour": null,
-								"strokeWidth": 3,
-								"stroke": "solid",
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"backgroundline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "2, 2",
 								"draw": true,
 								"joinGaps": false
 							},
@@ -2276,7 +2301,9 @@
 							"binSize": 0.25,
 							"binSizeAuto": true,
 							"method": "Lomb-Scargle",
-							"chiSquaredAlpha": 0.05
+							"chiSquaredAlpha": 0.05,
+							"lsAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"overlays": []
@@ -2424,7 +2451,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": false,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
@@ -2595,7 +2631,16 @@
 							"phasePoints": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
 							"showPhase": false,
-							"freqStep": 0.0001
+							"freqStep": 0.0001,
+							"thresholdline": {
+								"colour": null,
+								"strokeWidth": 1.5,
+								"stroke": "5, 5",
+								"draw": true,
+								"joinGaps": false
+							},
+							"signifAlpha": 0.05,
+							"background": "white"
 						}
 					],
 					"legend": {
