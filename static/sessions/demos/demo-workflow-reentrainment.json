@@ -1444,8 +1444,15 @@
             },
             "thresholdline": {
               "colour": null,
-              "strokeWidth": 3,
-              "stroke": "solid",
+              "strokeWidth": 1.5,
+              "stroke": "5, 5",
+              "draw": true,
+              "joinGaps": false
+            },
+            "backgroundline": {
+              "colour": null,
+              "strokeWidth": 1.5,
+              "stroke": "2, 2",
               "draw": true,
               "joinGaps": false
             },
@@ -1458,7 +1465,9 @@
             "binSize": 0.25,
             "binSizeAuto": true,
             "method": "Lomb-Scargle",
-            "chiSquaredAlpha": 0.05
+            "chiSquaredAlpha": 0.05,
+            "lsAlpha": 0.05,
+            "background": "white"
           }
         ],
         "overlays": []
@@ -1586,5 +1595,5 @@
       "No"
     ]
   },
-  "version": "β.84.1"
+  "version": "β.84.2"
 }

@@ -1548,7 +1548,7 @@
       "name": "stat_peak_period_28",
       "data": 348,
       "type": "number",
-      "tableProcessGUId": "9ca2d75b-890b-412d-b661-bf9a7a3691ef",
+      "tableProcessGUId": "95f1fea9-f1d7-4565-8454-207d05754341",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1559,7 +1559,7 @@
       "name": "stat_peak_power_28",
       "data": 349,
       "type": "number",
-      "tableProcessGUId": "9ca2d75b-890b-412d-b661-bf9a7a3691ef",
+      "tableProcessGUId": "95f1fea9-f1d7-4565-8454-207d05754341",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1570,7 +1570,7 @@
       "name": "rhythmicityy_338_28",
       "data": 350,
       "type": "number",
-      "tableProcessGUId": "9ca2d75b-890b-412d-b661-bf9a7a3691ef",
+      "tableProcessGUId": "95f1fea9-f1d7-4565-8454-207d05754341",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1581,7 +1581,7 @@
       "name": "rhythmicityy_339_28",
       "data": 351,
       "type": "number",
-      "tableProcessGUId": "9ca2d75b-890b-412d-b661-bf9a7a3691ef",
+      "tableProcessGUId": "95f1fea9-f1d7-4565-8454-207d05754341",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1831,8 +1831,15 @@
             },
             "thresholdline": {
               "colour": null,
-              "strokeWidth": 3,
-              "stroke": "solid",
+              "strokeWidth": 1.5,
+              "stroke": "5, 5",
+              "draw": true,
+              "joinGaps": false
+            },
+            "backgroundline": {
+              "colour": null,
+              "strokeWidth": 1.5,
+              "stroke": "2, 2",
               "draw": true,
               "joinGaps": false
             },
@@ -1845,7 +1852,9 @@
             "binSize": 0.25,
             "binSizeAuto": true,
             "method": "Lomb-Scargle",
-            "chiSquaredAlpha": 0.05
+            "chiSquaredAlpha": 0.05,
+            "lsAlpha": 0.05,
+            "background": "white"
           },
           {
             "x": {
@@ -1879,8 +1888,15 @@
             },
             "thresholdline": {
               "colour": null,
-              "strokeWidth": 3,
-              "stroke": "solid",
+              "strokeWidth": 1.5,
+              "stroke": "5, 5",
+              "draw": true,
+              "joinGaps": false
+            },
+            "backgroundline": {
+              "colour": null,
+              "strokeWidth": 1.5,
+              "stroke": "2, 2",
               "draw": true,
               "joinGaps": false
             },
@@ -1893,7 +1909,9 @@
             "binSize": 0.25,
             "binSizeAuto": true,
             "method": "Lomb-Scargle",
-            "chiSquaredAlpha": 0.05
+            "chiSquaredAlpha": 0.05,
+            "lsAlpha": 0.05,
+            "background": "white"
           }
         ],
         "overlays": []
@@ -2110,5 +2128,5 @@
       "No"
     ]
   },
-  "version": "β.84.1"
+  "version": "β.84.2"
 }

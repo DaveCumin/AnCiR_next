@@ -717,7 +717,7 @@
       "name": "CFI_99",
       "data": 940,
       "type": "number",
-      "tableProcessGUId": "aea7b4d6-1011-43fb-aa76-473ed3a63246",
+      "tableProcessGUId": "e4459876-4e37-48ed-b79b-b7cc5538cca7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -728,7 +728,7 @@
       "name": "IS_99",
       "data": 941,
       "type": "number",
-      "tableProcessGUId": "aea7b4d6-1011-43fb-aa76-473ed3a63246",
+      "tableProcessGUId": "e4459876-4e37-48ed-b79b-b7cc5538cca7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -739,7 +739,7 @@
       "name": "IV_99",
       "data": 942,
       "type": "number",
-      "tableProcessGUId": "aea7b4d6-1011-43fb-aa76-473ed3a63246",
+      "tableProcessGUId": "e4459876-4e37-48ed-b79b-b7cc5538cca7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -750,7 +750,7 @@
       "name": "RA_99",
       "data": 943,
       "type": "number",
-      "tableProcessGUId": "aea7b4d6-1011-43fb-aa76-473ed3a63246",
+      "tableProcessGUId": "e4459876-4e37-48ed-b79b-b7cc5538cca7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -961,5 +961,5 @@
       "No"
     ]
   },
-  "version": "β.84.1"
+  "version": "β.84.2"
 }

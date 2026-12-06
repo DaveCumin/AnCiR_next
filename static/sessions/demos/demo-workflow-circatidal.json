@@ -1818,7 +1818,7 @@
       "name": "stat_peak_period_29",
       "data": 358,
       "type": "number",
-      "tableProcessGUId": "8d79d7e4-870a-4f12-96e0-9929d2b591c2",
+      "tableProcessGUId": "67f2d47e-ca13-4ffc-8c94-4815eb2e6d03",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1829,7 +1829,7 @@
       "name": "stat_peak_power_29",
       "data": 359,
       "type": "number",
-      "tableProcessGUId": "8d79d7e4-870a-4f12-96e0-9929d2b591c2",
+      "tableProcessGUId": "67f2d47e-ca13-4ffc-8c94-4815eb2e6d03",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1840,7 +1840,7 @@
       "name": "rhythmicityy_353_29",
       "data": 360,
       "type": "number",
-      "tableProcessGUId": "8d79d7e4-870a-4f12-96e0-9929d2b591c2",
+      "tableProcessGUId": "67f2d47e-ca13-4ffc-8c94-4815eb2e6d03",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2062,8 +2062,15 @@
             },
             "thresholdline": {
               "colour": null,
-              "strokeWidth": 3,
-              "stroke": "solid",
+              "strokeWidth": 1.5,
+              "stroke": "5, 5",
+              "draw": true,
+              "joinGaps": false
+            },
+            "backgroundline": {
+              "colour": null,
+              "strokeWidth": 1.5,
+              "stroke": "2, 2",
               "draw": true,
               "joinGaps": false
             },
@@ -2076,7 +2083,9 @@
             "binSize": 0.25,
             "binSizeAuto": true,
             "method": "Lomb-Scargle",
-            "chiSquaredAlpha": 0.05
+            "chiSquaredAlpha": 0.05,
+            "lsAlpha": 0.05,
+            "background": "white"
           }
         ],
         "overlays": []
@@ -2287,5 +2296,5 @@
       "No"
     ]
   },
-  "version": "β.84.1"
+  "version": "β.84.2"
 }
