@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { pAdjust, pAdjustWithDecision, PADJUST_METHODS } from './pAdjust.js';
+import {
+	pAdjust,
+	pAdjustWithDecision,
+	PADJUST_METHODS,
+	normalisePAdjustMethod
+} from './pAdjust.js';
 
 // The 25-value example below is checked digit-for-digit against
 // statsmodels.stats.multitest.multipletests (bonferroni / holm / fdr_bh /
@@ -141,6 +146,8 @@ describe('pAdjust — guards', () => {
 
 	it('throws on an unknown method rather than silently defaulting', () => {
 		expect(() => pAdjust([0.1], 'sidak')).toThrow(/unknown method/);
+		// Hochberg is a different correction from Holm, not an alias of it.
+		expect(() => pAdjust([0.1], 'hochberg')).toThrow(/unknown method/);
 	});
 });
 
@@ -162,5 +169,28 @@ describe('pAdjustWithDecision', () => {
 		const loose = pAdjustWithDecision(P25, 'benjamini-hochberg', 0.25);
 		const tight = pAdjustWithDecision(P25, 'benjamini-hochberg', 0.01);
 		expect(tight.nSignificant).toBeLessThanOrEqual(loose.nSignificant);
+	});
+});
+
+describe('normalisePAdjustMethod', () => {
+	it('folds R, statsmodels and legacy names to the listed methods', () => {
+		expect(normalisePAdjustMethod('BH')).toBe('benjamini-hochberg');
+		expect(normalisePAdjustMethod('fdr')).toBe('benjamini-hochberg');
+		expect(normalisePAdjustMethod('fdr_bh')).toBe('benjamini-hochberg');
+		expect(normalisePAdjustMethod('Benjamini Hochberg')).toBe('benjamini-hochberg');
+		expect(normalisePAdjustMethod('BY')).toBe('benjamini-yekutieli');
+		expect(normalisePAdjustMethod('fdr_by')).toBe('benjamini-yekutieli');
+		expect(normalisePAdjustMethod('Holm')).toBe('holm');
+		expect(normalisePAdjustMethod('holm-bonferroni')).toBe('holm');
+		expect(normalisePAdjustMethod('BONFERRONI')).toBe('bonferroni');
+		for (const m of PADJUST_METHODS) expect(normalisePAdjustMethod(m)).toBe(m);
+	});
+	it('leaves unknown names and non-strings alone', () => {
+		expect(normalisePAdjustMethod('hochberg')).toBe('hochberg');
+		expect(normalisePAdjustMethod(undefined)).toBe(undefined);
+	});
+	it('pAdjust reads an alias as its method', () => {
+		const p = [0.001, 0.01, 0.02, 0.03, 0.04];
+		expect(pAdjust(p, 'BY')).toEqual(pAdjust(p, 'benjamini-yekutieli'));
 	});
 });

@@ -1,5 +1,9 @@
 // @ts-nocheck
 import { KahanSum } from './numerics.js';
+// exp and log that give the same bits in every JavaScript engine: the LM stopping rule turns a
+// one-bit difference in a sigmoid into a different reported fit in a flat window, so the
+// engine (Node) and the browser disagreed (study 53, Evans 2015). See portableMath.js.
+import { pexp, plog } from './portableMath.js';
 import { min, max } from './MathsStats.js';
 import {
 	FREE_PERIOD_DEFAULTS,
@@ -50,7 +54,7 @@ import {
  */
 
 function sigmoid(x) {
-	return 1 / (1 + Math.exp(-x));
+	return 1 / (1 + pexp(-x));
 }
 
 // ─── Model evaluation ─────────────────────────────────────────────────────────
@@ -223,7 +227,7 @@ function fitWithLM(
 		// Model vector in, optimiser vector out: u from the (clamped) duration.
 		p[6] = Math.min(tHi, Math.max(tLo, p[6]));
 		const frac = Math.min(0.98, Math.max(0.02, (params[5] - params[3]) / p[6]));
-		p[5] = Math.log(frac / (1 - frac));
+		p[5] = plog(frac / (1 - frac));
 	}
 	const computeNE = periodic
 		? (pp) => computeNormalEqsPU(tArr, x, pp, freeIndices)

@@ -248,7 +248,12 @@
 	// columns). New groups appear pre-expanded; user collapses persist.
 	const expandedGroups = new SvelteSet();
 	const _seenGroupKeys = new SvelteSet();
+	// Only while open: every closed picker on the canvas building the whole column tree on
+	// every change cost O(pickers x columns) per update (exemplar sessions with thousands of
+	// columns, 2026-12-04). Groups first seen at the next opening are new then, so they still
+	// open expanded.
 	$effect(() => {
+		if (!open) return;
 		for (const key of collectGroupKeys(options)) {
 			if (!_seenGroupKeys.has(key)) {
 				_seenGroupKeys.add(key);
@@ -270,6 +275,11 @@
 		const arr = Array.isArray(value) ? value : empty ? [] : [value];
 		if (arr.length === 0) return placeholder;
 		if (arr.length === 1) {
+			// Every session column not excluded is a leaf labelled with its display name, so
+			// the closed trigger needs that one name, not the whole tree. A value that is not
+			// a session column (a plot sibling's own column) looks in the tree.
+			const col = getColumnById(arr[0]);
+			if (col && !excludeColIds.includes(arr[0])) return columnNamer()(col);
 			return allLeaves.find((o) => o.value === arr[0])?.label ?? placeholder;
 		}
 		return `${arr.length} selected`;

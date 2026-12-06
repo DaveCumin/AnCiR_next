@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	placeNode,
 	placeNewNodes,
+	dropToFree,
 	revealPan,
 	showsInView,
 	visibleRect,
@@ -186,5 +187,64 @@ describe('placeNewNodes on random canvases (a quick plot with its source, an AI 
 				}
 			}
 		}
+	});
+});
+
+// dropToFree used to re-filter every box per step down: O(n^2) per drop, and the canvas drops
+// a new node once per column tried, for each node placed. Sessions loaded with hundreds of
+// unsaved node spots spent minutes in it (2026-12-06). The sweep must give the same `y`.
+describe('dropToFree: the same drop as stepping, in O(n log n)', () => {
+	// The rule as first written: drop below every box in the way until none is.
+	function stepped(box, others, gap = STACK_GAP) {
+		let y = box.y;
+		for (let i = 0; i <= others.length; i++) {
+			const hit = others.filter((o) => boxesTouch({ ...box, y }, o, gap));
+			if (hit.length === 0) break;
+			y = Math.max(...hit.map((o) => o.y + o.h)) + gap;
+		}
+		return y;
+	}
+
+	it('matches stepping on random piles, overlapping or not', () => {
+		for (let seed = 1; seed <= 400; seed++) {
+			const r = rng(seed * 104729);
+			const others = Array.from({ length: Math.floor(r() * 60) }, () => ({
+				x: Math.round(r() * 1200),
+				y: Math.round(r() * 3000 - 500),
+				w: 20 + Math.round(r() * 400),
+				h: Math.round(r() * 600)
+			}));
+			const box = { x: Math.round(r() * 1200), y: Math.round(r() * 2000), w: 240, h: 180 };
+			expect(dropToFree(box, others), `seed ${seed}`).toBe(stepped(box, others));
+		}
+	});
+
+	it('reads each box a bounded number of times, however tall the pile', () => {
+		const counted = (n) => {
+			let reads = 0;
+			const others = Array.from({ length: n }, (_, i) => {
+				const y = i * 110;
+				return {
+					x: 0,
+					w: 200,
+					h: 100,
+					get y() {
+						reads++;
+						return y;
+					}
+				};
+			});
+			// Shuffled, so the drop cannot lean on the order the boxes come in.
+			const r = rng(n);
+			for (let i = n - 1; i > 0; i--) {
+				const j = Math.floor(r() * (i + 1));
+				[others[i], others[j]] = [others[j], others[i]];
+			}
+			const y = dropToFree({ x: 50, y: 0, w: 100, h: 100 }, others);
+			expect(y).toBe(n * 110 - 10 + STACK_GAP);
+			return reads;
+		};
+		// Stepping read every box once per step: n^2 (4,000,000 at n = 2000).
+		for (const n of [500, 2000]) expect(counted(n)).toBeLessThan(40 * n);
 	});
 });

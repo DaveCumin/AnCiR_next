@@ -492,7 +492,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 		},
 		outputs: {
 			binnedx:
-				'Start (left edge) of each bin. A time column for a time x, else numbers. Points before the first bin, or past the last custom edge, are dropped.',
+				'Each bin’s centre for a number x (its start with custom edges), or its start as a time for a time x. Points before the first bin, or past the last custom edge, are dropped.',
 			'binnedy_*':
 				'y per bin by the function in the panel: mean (default), median, min, max, SD or count. Blank for an empty bin (SD needs 2 values); count is 0 within the column’s range.'
 		}

@@ -3,7 +3,12 @@
 // default got IS 0.402 instead of 0.320 with nothing said.
 import { describe, it, expect } from 'vitest';
 import { computeNPCRA } from './npcra.js';
-import { daysDroppedNotice, NEW_NODE_DAY_ARGS, npcraRefuseBelowDays } from './npcraDays.js';
+import {
+	allSeriesRefusedNotice,
+	daysDroppedNotice,
+	NEW_NODE_DAY_ARGS,
+	npcraRefuseBelowDays
+} from './npcraDays.js';
 
 /** Hourly 12:12 record from `start` h for `hours` h. */
 function rec(start, hours) {
@@ -42,5 +47,23 @@ describe('daysDroppedNotice', () => {
 		const r = run(short.t, short.y);
 		expect(r.refused).toBe(true);
 		expect(daysDroppedNotice('act', r, opts)).toBeNull();
+	});
+});
+
+describe('allSeriesRefusedNotice', () => {
+	it('is null unless every one of two or more series was refused', () => {
+		expect(allSeriesRefusedNotice([], {})).toBeNull();
+		expect(allSeriesRefusedNotice([{ refused: true }], {})).toBeNull();
+		expect(allSeriesRefusedNotice([{ refused: true }, { refused: false }], {})).toBeNull();
+	});
+	it('names the count and the rule, and the fix that applies', () => {
+		const withHours = allSeriesRefusedNotice([{ refused: true }, { refused: true }, null], {
+			minValidHours: 16
+		});
+		expect(withHours).toMatch(/all 2 have fewer valid days than the at least 2 days with 16 h/);
+		expect(withHours).toMatch(/Lower "Min valid hours per day"/);
+		const noHours = allSeriesRefusedNotice([{ refused: true }, { refused: true }], {});
+		expect(noHours).toMatch(/at least 2 days needed/);
+		expect(noHours).toMatch(/Use longer recordings\.$/);
 	});
 });

@@ -8,6 +8,7 @@ import {
 	plotOutputsAreMetric
 } from '$lib/plots/plotMetricDefs.js';
 import { createColumnNamer } from './outputLabels.js';
+import { liveColumnNamerFor } from './columnNameTable.svelte.js';
 import { tableTakesColumns } from '$lib/plots/Tableplot/tableSource.js';
 import { seriesChannelRefs, plotInnerUsesColumn, isWiredRef } from './seriesChannelRefs.js';
 import { inputPortDisplay } from './inputPortDisplay.js';
@@ -381,15 +382,19 @@ function _safeJson(value) {
 	}
 }
 
-function _colDataHash(core, colId) {
-	const col = core.data.find((d) => d.id === colId);
+function _colDataHash(colById, colId) {
+	const col = colById.get(colId);
 	if (!col) return 'missing';
 	return String(col.getDataHash ?? col.rawDataVersion ?? '0');
 }
 
-function buildNodeExecutionKey(core, node) {
+// `procParent()`: process id -> the first column (core.data order) whose processes hold it, as
+// the linear find it replaces returned; built on first use, once per graph build. The find ran
+// once per process node over every column's processes: O(process nodes x columns), a sixth of
+// the load of a session with hundreds of transforms (exemplar study 54, 2026-12-06).
+function buildNodeExecutionKey(core, node, colById, procParent) {
 	if (node.meta.type === 'data') {
-		const col = core.data.find((d) => d.id === node.refId);
+		const col = colById.get(node.refId);
 		if (!col) return `data:${node.id}:missing`;
 		return [
 			`data:${node.id}`,
@@ -403,7 +408,7 @@ function buildNodeExecutionKey(core, node) {
 	if (node.meta.type === 'process') {
 		const p = node.meta.processObj;
 		if (!p) return `process:${node.id}:missing`;
-		const parentCol = core.data.find((d) => (d.processes ?? []).some((x) => x.id === p.id));
+		const parentCol = procParent().get(p.id);
 		return [
 			`process:${node.id}`,
 			String(parentCol?.getDataHash ?? 'missing'),
@@ -417,7 +422,7 @@ function buildNodeExecutionKey(core, node) {
 		if (!tp) return `tp:${node.id}:missing`;
 		const inHashes = collectTableProcessInputRefs(tp.args, node.meta.nodeSpec)
 			.filter(({ colId }) => typeof colId === 'number' && colId >= 0)
-			.map(({ colId }) => _colDataHash(core, colId));
+			.map(({ colId }) => _colDataHash(colById, colId));
 		return [
 			`tp:${node.id}`,
 			String(tp.name ?? ''),
@@ -432,12 +437,12 @@ function buildNodeExecutionKey(core, node) {
 		if (!plot) return `plot:${node.id}:missing`;
 		const refs = [];
 		if (plot.type === 'tableplot') {
-			for (const colId of plot.plot?.columnRefs ?? []) refs.push(_colDataHash(core, colId));
+			for (const colId of plot.plot?.columnRefs ?? []) refs.push(_colDataHash(colById, colId));
 		} else {
 			// Every column channel of every series (seriesChannelRefs, the one list).
 			for (const d of plot.plot?.data ?? []) {
 				for (const { refId } of seriesChannelRefs(d)) {
-					if (refId != null) refs.push(_colDataHash(core, refId));
+					if (refId != null) refs.push(_colDataHash(colById, refId));
 				}
 			}
 			// Overlay channels read columns too: a reference line wired to an
@@ -445,7 +450,7 @@ function buildNodeExecutionKey(core, node) {
 			for (const ov of plot.plot?.overlays ?? []) {
 				for (const { key } of OverlayClass.channelsFor(ov?.kind, ov?.form)) {
 					for (const refId of overlayWiredRefIds(ov, key)) {
-						if (refId != null) refs.push(_colDataHash(core, refId));
+						if (refId != null) refs.push(_colDataHash(colById, refId));
 					}
 				}
 			}
@@ -476,7 +481,17 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 	// Display names for output columns and ports (UI-4): the node's label ("Cosinor fit: A1",
 	// "R²") where the column still has its auto name, the user's name where they renamed it.
 	// Display only: port names, keys and column ids below are unchanged.
-	const displayName = createColumnNamer(core);
+	// id -> column, built once per graph build: every lookup below was a linear scan of
+	// core.data, O(columns) per output row, input wire and execution key (exemplar sessions
+	// with thousands of columns spent most of their load here, 2026-12-04). First match wins,
+	// as find did.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this pure graph builder
+	const colById = new Map();
+	for (const c of core.data ?? []) if (c != null && !colById.has(c.id)) colById.set(c.id, c);
+	// The live session's names are already worked out once for every reader
+	// (columnNameTable.svelte.js); a graph built for another session names its own.
+	const displayName =
+		liveColumnNamerFor(core) ?? createColumnNamer(core, { byId: (id) => colById.get(id) });
 
 	// ORDER MATTERS in this block: tpOutputColIds/tpOutputColToTP,
 	// absorbedColToGroup, tapColMeta and producerColMeta must ALL be fully
@@ -609,7 +624,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			// last-process output, OR from the source's own data node if
 			// the source has no processes. Recurse so absorbed/tap chains
 			// of taps still resolve.
-			const refCol = (core.data ?? []).find((c) => c.id === tap.refId);
+			const refCol = colById.get(tap.refId);
 			if (refCol && (refCol.processes ?? []).length > 0) {
 				const last = refCol.processes[refCol.processes.length - 1];
 				return { nodeId: `process_${last.id}`, port: 'output' };
@@ -702,7 +717,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			const port = makeNodePort(pc.producerPort || 'output', 'output', 'column', false);
 			const m = /^out_(\d+)$/.exec(pc.producerPort || '');
 			const inId = m ? Number(m[1]) : fallbackIn;
-			const inCol = (core.data ?? []).find((c) => c.id === inId);
+			const inCol = colById.get(inId);
 			port.display = inCol ? displayName(inCol) : port.name;
 			return port;
 		});
@@ -756,7 +771,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			const entry = { key, colId, port: `col_${colId}`, metric: isMetricKey(key) };
 			// Carried only where the label differs from the column's own name.
 			const shown = displayName.byId(colId);
-			const own = (core.data ?? []).find((c) => c.id === colId)?.name;
+			const own = colById.get(colId)?.name;
 			if (shown && shown !== own) entry.display = shown;
 			outputColumns.push(entry);
 		}
@@ -820,7 +835,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			const encoded = encodedSeries({ data: dataPoints }, channel);
 			for (const dp of encoded) {
 				const ref = dp?.y?.refId ?? dp?.column?.refId;
-				const yCol = isWiredRef(ref) ? (core.data ?? []).find((c) => c.id === ref) : null;
+				const yCol = isWiredRef(ref) ? colById.get(ref) : null;
 				// The series as its legend names it (a label, else its column), the shorter handle.
 				const seriesName = dp.label || (yCol ? displayName(yCol) : '');
 				const several = series == null ? encoded.length > 1 : dataPoints.length > 1;
@@ -946,7 +961,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			// metric port on the OWNER; don't double-expose it here.
 			if (plotMetricColRefs[colId]) return;
 			seenOutCols[colId] = true;
-			const col = (core.data ?? []).find((c) => c.id === colId);
+			const col = colById.get(colId);
 			if (!col) return;
 			const port = { ...makeNodePort(`col_${colId}`, 'output', 'column'), passthrough: true };
 			const shown = displayName(col);
@@ -991,9 +1006,9 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 		for (const key of ordered) {
 			const colId = metricOut[key];
 			if (typeof colId !== 'number' || colId < 0) continue;
-			if (!(core.data ?? []).some((c) => c.id === colId)) continue;
+			if (!colById.has(colId)) continue;
 			const port = { ...makeNodePort(`col_${colId}`, 'output', 'column'), metric: isMetric };
-			const col = (core.data ?? []).find((c) => c.id === colId);
+			const col = colById.get(colId);
 			const shown = displayName(col);
 			// A type with no label table keeps the def's text for its auto-named column.
 			port.display =
@@ -1140,7 +1155,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			const { colId, port } = ref;
 			if (colId == null || colId < 0) continue;
 			if (setOwnedByPort.get(port)?.has(colId)) continue; // represented by the bundle wire on THIS port
-			const col = core.data.find((d) => d.id === colId);
+			const col = colById.get(colId);
 			if (!col) continue;
 			let fromId, fromPort;
 			const chained = chainRouteByTarget[`${tpNodeId}|${port}|${colId}`];
@@ -1193,7 +1208,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 			if (colId == null || colId < 0) return;
 			const ch = portChannel(port);
 			if (ch && setOwnedByChannel.get(ch)?.has(colId)) return; // represented by the bundle wire on THIS channel
-			const col = core.data.find((d) => d.id === colId);
+			const col = colById.get(colId);
 			if (!col) return;
 			let fromId, fromPort;
 			const chained = chainRouteByTarget[`${plotNodeId}|${port}|${colId}`];
@@ -1383,8 +1398,18 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- module-private execution-key snapshot compared in plain JS; never read reactively
 	const nextKeys = new Map();
 
+	let parents = null;
+	const procParent = () => {
+		if (parents) return parents;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this pure graph builder
+		parents = new Map();
+		for (const d of core.data ?? []) {
+			for (const x of d?.processes ?? []) if (!parents.has(x.id)) parents.set(x.id, d);
+		}
+		return parents;
+	};
 	const workflowNodes = nodes.map((n) => {
-		const executionKey = buildNodeExecutionKey(core, n);
+		const executionKey = buildNodeExecutionKey(core, n, colById, procParent);
 		nextKeys.set(n.id, executionKey);
 		if (_cachedNodeExecutionKeys.get(n.id) !== executionKey) changedNodeIds.push(n.id);
 		return { ...flatWorkflowNode(n), executionKey };

@@ -19,8 +19,9 @@
 // Tap columns (refUpToProcessId) are re-anchored to the producer column that now
 // represents that step of the source's pipeline.
 
-import { core, createOrphanProcess, replaceColumnRefs } from './core.svelte.js';
+import { core, appConsts, createOrphanProcess, replaceColumnRefs } from './core.svelte.js';
 import { Column } from './Column.svelte';
+import { PER_INPUT_PREFIXES } from './reconcileOutputs.js';
 
 function cloneArgs(args) {
 	return JSON.parse(JSON.stringify(args ?? {}));
@@ -62,7 +63,57 @@ export function migrateColumnProcesses(col, stepMap) {
 	// Existing consumers wanted the PROCESSED value → repoint them to the final
 	// derived column. The chain's own inIN references are untouched (no cycle).
 	replaceColumnRefs(lastDerivedId, col.id);
+	// …and the per-input output keys of those consumers follow their input, keeping their
+	// columns, as the node's own reconcile would otherwise re-key them to NEW columns.
+	rekeyPerInputOutputs(col.id, lastDerivedId);
 	return true;
+}
+
+/**
+ * The output keys of a node that name one of its inputs by id: `<prefix><yId>` for the per-input
+ * families (reconcileOutputs.js PER_INPUT_PREFIXES, the node's `yOutKeyPrefix` and every nodeSpec
+ * output with a `dynamicPrefix`: `cosinory_`, `resid_`, `col_`), and `<yId>_<name>` (Rhythmicity
+ * and Moving Analysis, Split).
+ * Returns the key for `newId`, or null when `key` does not name `oldId`.
+ */
+function rekeyed(key, oldId, newId, prefixes) {
+	for (const pre of prefixes) if (key === `${pre}${oldId}`) return `${pre}${newId}`;
+	if (key.startsWith(`${oldId}_`)) return `${newId}_${key.slice(String(oldId).length + 1)}`;
+	return null;
+}
+
+/**
+ * After a node's input `oldId` was repointed to `newId`, move each of its per-input output keys
+ * to the new id, KEEPING the column. Without this the node's reconcile saw keys for an input it
+ * no longer had and one missing for the new input: a node with reuse-on-replace moved one
+ * family's column across and made new columns for the rest, the others made new columns for
+ * all, so every plot and node wired to the saved outputs lost them ("has a broken reference",
+ * exemplar study 67: Remove Trend saved inline on the Cosinor inputs).
+ */
+export function rekeyPerInputOutputs(oldId, newId) {
+	for (const tp of core.tableProcesses ?? []) {
+		const out = tp.args?.out;
+		if (!out || typeof out !== 'object') continue;
+		const entry = appConsts.tableProcessMap?.get?.(tp.name);
+		const cif = entry?.columnIdFields ?? {};
+		const wired = [...(cif.scalar ?? []), ...(cif.array ?? [])].some((f) => {
+			const v = tp.args[f];
+			return Array.isArray(v) ? v.includes(newId) : v === newId;
+		});
+		if (!wired) continue;
+		// The app's one list of per-input families (reconcileOutputs.js), plus the node's own.
+		const prefixes = [
+			...PER_INPUT_PREFIXES,
+			entry?.yOutKeyPrefix,
+			...(entry?.nodeSpec?.outputs ?? []).map((o) => o?.dynamicPrefix)
+		].filter((pre) => typeof pre === 'string' && pre !== '');
+		for (const key of Object.keys(out)) {
+			const next = rekeyed(key, oldId, newId, prefixes);
+			if (next == null || next in out) continue;
+			out[next] = out[key];
+			delete out[key];
+		}
+	}
 }
 
 /**

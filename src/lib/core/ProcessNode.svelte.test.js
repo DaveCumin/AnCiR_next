@@ -645,3 +645,50 @@ describe('process-chain + token-input wiring', () => {
 		expect(toTP.some((c) => c.fromId === 'tableprocess_5')).toBe(true);
 	});
 });
+
+// A process node's execution key names the column the process sits on. That column was found
+// by scanning every column's processes, once per process node: O(process nodes x columns),
+// a sixth of the load of a published session with hundreds of transforms (2026-12-06).
+describe('graph build scales with the session', () => {
+	function coreWithTransforms(n) {
+		let reads = 0;
+		const data = Array.from({ length: n }, (_, i) => {
+			const processes = [{ id: 1000 + i, name: 'smooth', args: { w: i } }];
+			return {
+				id: i + 1,
+				name: `c${i}`,
+				refId: null,
+				getDataHash: `hash${i}`,
+				get processes() {
+					reads++;
+					return processes;
+				}
+			};
+		});
+		const core = {
+			data,
+			tableProcesses: [],
+			plots: [],
+			notes: [],
+			groups: [],
+			orphanProcesses: []
+		};
+		return { core, reads: () => reads };
+	}
+
+	it('reads each column’s processes a bounded number of times, not once per process node', () => {
+		const per = [200, 800].map((n) => {
+			clearProcessNodeGraphCache();
+			const { core, reads } = coreWithTransforms(n);
+			const graph = getCachedProcessNodeGraph(core, makeAppConsts());
+			const node = graph.nodes.find((x) => x.id === `process_${1000 + n - 1}`);
+			// The key still names the column the process is on.
+			expect(node.executionKey.startsWith(`process:process_${1000 + n - 1}|`)).toBe(true);
+			expect(node.executionKey).toContain(`|hash${n - 1}|`);
+			return reads() / n;
+		});
+		// A fixed number of passes over the columns: the same per column at 200 and 800.
+		expect(per[1]).toBeLessThanOrEqual(per[0]);
+		expect(per[1]).toBeLessThan(50);
+	});
+});

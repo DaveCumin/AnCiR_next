@@ -70,7 +70,8 @@ class Build {
 		this.runs.push({
 			name,
 			tableProcessId: res.tableProcessId,
-			outputs: new Map(res.outputs.map((o) => [o.key, columnFingerprint(o.columnId).data]))
+			outputs: new Map(res.outputs.map((o) => [o.key, columnFingerprint(o.columnId).data])),
+			outIds: new Map(res.outputs.map((o) => [o.key, o.columnId]))
 		});
 		return res;
 	}
@@ -190,7 +191,14 @@ async function assertReloads(b) {
 		await appConsts.tableProcessMap.get(r.name).func(tp.args);
 		for (const [key, data] of r.outputs) {
 			if (NAME_VALUED_OUTPUTS[r.name]?.includes(key)) continue;
-			expect(columnFingerprint(tp.args.out[key])?.data, `reloaded ${r.name}.${key}`).toBe(data);
+			// The same output COLUMN (what plots and downstream nodes wire to). Its key may differ:
+			// a per-input key (`binnedy_<y>`) follows its input to the derived column the load
+			// migrates an inline transform into (dataflowMigration.js rekeyPerInputOutputs).
+			const id = r.outIds.get(key);
+			expect(Object.values(tp.args.out), `reloaded ${r.name}.${key} keeps column ${id}`).toContain(
+				id
+			);
+			expect(columnFingerprint(id)?.data, `reloaded ${r.name}.${key}`).toBe(data);
 		}
 	}
 	expect(plotSeriesData(), 'plots draw the same data after reload').toEqual(plotsBefore);

@@ -13,7 +13,12 @@
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { nodeMemo } from '$lib/core/computeMemo.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
-	import { pAdjust, PADJUST_METHODS, isOutOfRangeP } from '$lib/utils/pAdjust.js';
+	import {
+		pAdjust,
+		PADJUST_METHODS,
+		isOutOfRangeP,
+		normalisePAdjustMethod
+	} from '$lib/utils/pAdjust.js';
 
 	const displayName = 'FDR Correction';
 
@@ -47,7 +52,21 @@
 		const data = col.getData() ?? [];
 		if (data.length === 0) return [empty, false];
 
-		const method = PADJUST_METHODS.includes(argsIN.method) ? argsIN.method : 'benjamini-hochberg';
+		// A legacy or R-style name ("BH", "fdr_by") is the method it names (normaliseArgs does the
+		// same to the saved args on load). An unknown name is refused, never read as BH: a session
+		// asking for Benjamini-Yekutieli used to get Benjamini-Hochberg without a word.
+		const method = normalisePAdjustMethod(argsIN.method ?? 'benjamini-hochberg');
+		if (!PADJUST_METHODS.includes(method)) {
+			return [
+				{
+					...empty,
+					warnings: [
+						`Unknown correction method "${argsIN.method}". Choose one of the methods listed.`
+					]
+				},
+				false
+			];
+		}
 		const alpha = Number.isFinite(Number(argsIN.alpha)) ? Number(argsIN.alpha) : 0.05;
 
 		const padj = pAdjust(data, method);
@@ -91,6 +110,12 @@
 		displayName,
 		defaults,
 		func: fdrcorrection,
+		// Saved args in their current form: `method` as PADJUST_METHODS names it, from the legacy
+		// and R-style aliases ("BH", "BY", "fdr_bh", "Holm"). Run by the TableProcess constructor
+		// (every load and every new node) and by the engine before it checks select values.
+		normaliseArgs(args) {
+			if (args && 'method' in args) args.method = normalisePAdjustMethod(args.method);
+		},
 		columnIdFields: { scalar: ['xIN'] },
 		nodeSpec: {
 			id: 'tableprocess.fdrcorrection',

@@ -1448,7 +1448,7 @@
 	{/if}
 	<div class="control-input-horizontal">
 		<ControlInput label="Alpha">
-			<NumberWithUnits min="0.001" max="0.5" step="0.001" bind:value={p.args.alpha} />
+			<NumberWithUnits min="0.001" max="1" step="0.001" bind:value={p.args.alpha} />
 		</ControlInput>
 		{#if p.args.design !== 'paired'}
 			<label

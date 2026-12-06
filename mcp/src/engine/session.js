@@ -952,6 +952,9 @@ export class AncirSession {
 			}
 		}
 
+		// Legacy and alias option names (FDR Correction's "BH") in the node's current form, as
+		// the app's TableProcess constructor does on load, before they are checked.
+		entry.definition?.normaliseArgs?.(a);
 		// A select param must hold a value the node offers: one it does not (`"Periodogram"`
 		// for "periodogram") matched none of the node's branches and ran to no outputs.
 		assertSelectOptions('tableProcess', name, a, entry.defaults);
@@ -992,7 +995,25 @@ export class AncirSession {
 
 		let synthesizedKeys = null; // the authoritative standalone out-key set, when we seed it
 		if (!a.out || typeof a.out !== 'object') a.out = {};
-		if (Object.keys(a.out).length === 0) {
+		// A caller's own `out` seed for a node whose outputs follow its inputs and params
+		// (Rhythmicity Analysis, Moving Analysis): the app's reconcile keeps exactly the node's
+		// standalone key set when the session is loaded and drops every other key, so a partial
+		// or foreign seed saved columns the app then lost (exemplar studies 06, 10, 11, 19, 28:
+		// the TableProcess constructor adds the collected-mode `rhythmicityy_<y>` key to a
+		// caller's seed, and only a synthesised seed had it removed). Complete the seed to the
+		// node's set and make that set authoritative, as for a synthesised one.
+		const callerDyn = Object.keys(a.out).length > 0 ? synthesizeDynamicOut(name, a) : null;
+		if (callerDyn) {
+			const tmpl = entry.defaults?.get?.('out');
+			synthesizedKeys = new Set([
+				...Object.keys(tmpl ?? {}),
+				...Object.keys(callerDyn),
+				...(entry.definition?.paramOutKeys?.(a) ?? []),
+				...perYFamilyKeys(entry, a)
+			]);
+			for (const k of synthesizedKeys) if (!(k in a.out)) a.out[k] = -1;
+			for (const k of Object.keys(a.out)) if (!synthesizedKeys.has(k)) delete a.out[k];
+		} else if (Object.keys(a.out).length === 0) {
 			// Fixed-output keys from the definition…
 			const tmpl = entry.defaults?.get?.('out');
 			if (tmpl) for (const k of Object.keys(tmpl)) a.out[k] = -1;

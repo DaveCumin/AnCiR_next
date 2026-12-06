@@ -138,8 +138,13 @@
 	);
 
 	let getHash = $derived.by(() => {
-		const svHash = Object.keys(core.storedValues)
-			.map((k) => `${k}:${getStoredValue(k)}`)
+		// The stored values the formula reads, and only those: hashing every value in the
+		// session called every value's getter (some fit a waveform) on every change to any of
+		// them, so a session with thousands of values spent most of its load here (exemplar
+		// study 39, 2026-12-04). A renamed value rewrites the tokens, which are hashed below.
+		const svHash = (p.args.tokens ?? [])
+			.filter((t) => t?.type === 'stored')
+			.map((t) => `${t.key}:${getStoredValue(t.key)}`)
 			.join(',');
 		return (
 			allColIds.map((id) => getColumnById(id)?.getDataHash ?? '').join('|') +

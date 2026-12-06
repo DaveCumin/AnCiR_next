@@ -52,16 +52,15 @@
 	// 		sec: 1 / (60 * 60)
 	// 		}
 
-	// Clamp initial value to min/max.
-	//
-	// Only a real number is clamped. A null/undefined value means "not set" for the
-	// fields that support inheriting (a legend or sig-bar size that follows the
-	// figure), and clamp(null, min, max) returns `min` — so clamping unconditionally
-	// wrote `min` back through $bindable and silently converted "follow the figure"
-	// into a hard override just because the control had been rendered. Merely opening
-	// the control panel changed the figure.
+	// The stored value is never changed by drawing the box. min and max limit what is TYPED
+	// (updateValue) and the spinner; a value that arrives from a saved session, the engine, an
+	// undo or another control is shown as it is, inside the bounds or not. Clamping it here on
+	// mount rewrote it through $bindable just because the control had been rendered: a loaded
+	// Smooth Data window of 60 became the box's max of 51 when its panel opened, and the app's
+	// smoothed values then differed from the engine's (exemplar study 45). It also turned a null
+	// ("follow the figure") into `min`. mcp/test/guard.input-bounds.test.js keeps the bounds
+	// no tighter than the nodes themselves.
 	onMount(() => {
-		if (typeof value === 'number' && Number.isFinite(value)) value = clamp(value, min, max);
 		if (selectedUnitStart != 'default') {
 			selectedUnit = selectedUnitStart;
 		}

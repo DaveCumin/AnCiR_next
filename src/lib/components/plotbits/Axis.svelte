@@ -72,7 +72,7 @@
 	} from '$lib/components/plotbits/manualTicks.js';
 	import { untrack } from 'svelte';
 	import { commitAxisEdit } from '$lib/plots/axisEdits.js';
-	import { select, selectAll } from 'd3-selection';
+	import { select } from 'd3-selection';
 	import { axisBottom, axisLeft, axisTop, axisRight } from 'd3-axis';
 
 	// Side-effect import: d3-transition augments d3-selection's prototype with
@@ -357,7 +357,10 @@
 					.attr('x1', 0) // Start at axis
 					.attr('x2', -width); // End at left edge of plot area
 			}
-			selectAll('.gridline')
+			// This axis's own gridlines: a document-wide selectAll restyled every gridline of
+			// every plot on every axis update, O(axes x gridlines) (2026-12-04).
+			select(axisGroup)
+				.selectAll('.gridline')
 				.style('stroke', 'grey')
 				.style('stroke-width', '1px')
 				.style('stroke-dasharray', '4')

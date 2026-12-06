@@ -80,6 +80,7 @@
 		// were always there, find nothing, and silently plot the raw input instead.
 		xOutKey: 'rhythmicityx',
 		yOutKeyPrefix: 'rhythmicityy_',
+		normaliseArgs: foldCollectedOutputs,
 		// The output X is a period / lag axis, not the input's time axis, so raw data must never
 		// share a plot with it. Exposed here (rather than re-derived by consumers) so the
 		// mode → axis-pair mapping has exactly one home; Quick-Plot reads it off the registry.
@@ -119,6 +120,37 @@
 	 * input, like Cosinor. These keys pick which output array becomes that
 	 * X/Y pair for each analysis.
 	 */
+	/**
+	 * Saved args of a standalone node that carry the collected-mode `rhythmicityy_<y>` output
+	 * (engines before v84.1 added it to a caller's `out` seed: exemplar studies 06, 10, 11, 19,
+	 * 28). It holds the same array as the standalone `<y>_<primary>` (the power of a periodogram,
+	 * the correlation of a correlogram):
+	 *   · with no `<y>_<primary>` saved (a seed of the stats only, studies 11 and 19), the key is
+	 *     renamed to it, so the column and every wire to it stay;
+	 *   · with one saved, it is a duplicate: the key leaves `out` and the pair is returned as a
+	 *     twin, so the load hands its wires to the kept column once the plots exist
+	 *     (core/outputTwins.js), instead of the node's reconcile deleting it under them.
+	 * Run by the TableProcess constructor. A chained (collected) node keeps its keys.
+	 * @returns {{dropId:number, keepKey:string}[]}
+	 */
+	function foldCollectedOutputs(args, { chained = false } = {}) {
+		const out = args?.out;
+		const primary = getPrimaryKeys(args ?? {}).y;
+		if (chained || !out || typeof out !== 'object' || !primary) return [];
+		const twins = [];
+		for (const key of Object.keys(out)) {
+			const m = /^rhythmicityy_(\d+)$/.exec(key);
+			const id = out[key];
+			if (!m || typeof id !== 'number' || id < 0) continue;
+			const keepKey = `${m[1]}_${primary}`;
+			delete out[key];
+			if (typeof out[keepKey] === 'number' && out[keepKey] >= 0)
+				twins.push({ dropId: id, keepKey });
+			else out[keepKey] = id;
+		}
+		return twins;
+	}
+
 	export function getPrimaryKeys(args) {
 		if (args.analysis === 'periodogram') return { x: 'period', y: 'power' };
 		if (args.analysis === 'fft') return { x: 'period', y: 'magnitude' };
@@ -676,11 +708,17 @@
 		// column from a removed Y to a newly-added Y of the SAME group, keeping the
 		// column id stable across an in-place Y swap (e.g. a node spliced upstream)
 		// so downstream consumers stay connected instead of orphaned.
+		// The collected-mode `rhythmicityy_<y>` holds the same array as the standalone
+		// `<y>_<primary>` (the power of a periodogram, the correlation of a correlogram), so the
+		// two are one group: a session saved in the other mode keeps that column (and every wire
+		// to it) instead of losing it. Sessions built by engines before v84.1 carried a
+		// `rhythmicityy_<y>` beside standalone outputs (exemplar studies 06, 10, 11, 19, 28).
+		const primaryY = getPrimaryKeys(p.args).y;
 		const keyGroup = (key) => {
 			const ry = key.match(/^rhythmicityy_(\d+)$/);
-			if (ry) return { group: 'rhythmicityy', yId: Number(ry[1]) };
+			if (ry) return { group: primaryY ?? 'rhythmicityy', yId: Number(ry[1]) };
 			const m = key.match(/^(\d+)_(.+)$/);
-			if (m) return { group: m[2], yId: Number(m[1]) };
+			if (m) return { group: m[2] === primaryY ? primaryY : m[2], yId: Number(m[1]) };
 			return null;
 		};
 
@@ -705,7 +743,10 @@
 			if (!g) continue;
 			const pool = staleByGroup.get(g.group);
 			if (pool && pool.length) {
-				const oldKey = pool.shift();
+				// The same input's column first (a saved `rhythmicityy_<y>` becomes `<y>_power`),
+				// else any (an input swapped in place keeps the outgoing input's column).
+				const same = pool.findIndex((k) => keyGroup(k)?.yId === g.yId);
+				const oldKey = pool.splice(same >= 0 ? same : 0, 1)[0];
 				const colId = p.args.out[oldKey];
 				delete p.args.out[oldKey];
 				reusedStale.add(oldKey);
@@ -713,8 +754,9 @@
 				const srcName = getColumnById(g.yId)?.name ?? String(g.yId); // stored name, not display: seeds the output column name
 				const col = getColumnById(colId);
 				if (col) {
-					col.name =
-						g.group === 'rhythmicityy' ? `rhythmicityy_${srcName}` : `${srcName}_${g.group}`;
+					col.name = key.startsWith('rhythmicityy_')
+						? `rhythmicityy_${srcName}`
+						: `${srcName}_${key.slice(String(g.yId).length + 1)}`;
 				}
 				changed = true;
 			}

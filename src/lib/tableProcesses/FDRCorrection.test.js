@@ -81,11 +81,39 @@ describe('fdrcorrection', () => {
 		expect(res.padj).toEqual([0.01, 0.6]);
 	});
 
-	it('falls back to BH for an unrecognised method rather than throwing', () => {
+	it('refuses an unrecognised method with a notice, never reading it as BH', () => {
 		mkColumn(1, [0.01, 0.6]);
 		const [res, valid] = fdrcorrection({ xIN: 1, method: 'sidak', alpha: 0.05, out: OUT });
-		expect(valid).toBe(true);
-		expect(res.padj[0]).toBeCloseTo(0.02, 9);
+		expect(valid).toBe(false);
+		expect(res.padj).toEqual([]);
+		expect(res.warnings.join(' ')).toMatch(/Unknown correction method "sidak"/);
+	});
+
+	// Sessions saved by older versions store R's names ("BH"); scripts use statsmodels' too.
+	it.each([
+		['BH', 'benjamini-hochberg'],
+		['fdr', 'benjamini-hochberg'],
+		['fdr_bh', 'benjamini-hochberg'],
+		['BY', 'benjamini-yekutieli'],
+		['fdr_by', 'benjamini-yekutieli'],
+		['Holm', 'holm'],
+		['Bonferroni', 'bonferroni']
+	])('reads the alias %s as %s', (alias, canonical) => {
+		mkColumn(1, [0.001, 0.01, 0.02, 0.03, 0.04]);
+		const [a, va] = fdrcorrection({ xIN: 1, method: alias, alpha: 0.05, out: OUT });
+		const [c] = fdrcorrection({ xIN: 1, method: canonical, alpha: 0.05, out: OUT });
+		expect(va).toBe(true);
+		expect(a.padj).toEqual(c.padj);
+	});
+
+	it('normaliseArgs rewrites a saved alias to the name the method list shows', async () => {
+		const { definition } = await import('./FDRCorrection.svelte');
+		const args = { xIN: 1, method: 'BY', alpha: 0.05 };
+		definition.normaliseArgs(args);
+		expect(args.method).toBe('benjamini-yekutieli');
+		const unknown = { method: 'sidak' };
+		definition.normaliseArgs(unknown);
+		expect(unknown.method).toBe('sidak');
 	});
 
 	it('defaults alpha to 0.05 when it is missing or unusable', () => {

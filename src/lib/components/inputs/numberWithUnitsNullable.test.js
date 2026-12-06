@@ -46,10 +46,12 @@ describe('why the guard is needed', () => {
 });
 
 describe('NumberWithUnits guards the mount clamp', () => {
-	it('only clamps a finite number', () => {
-		expect(SRC).toMatch(
-			/if \(typeof value === 'number' && Number\.isFinite\(value\)\) value = clamp\(value, min, max\)/
-		);
+	it('never clamps on mount (a stored value is not rewritten by drawing the box)', () => {
+		// Since v84.1 nothing is clamped on mount, null or number: a loaded Smooth Data window of
+		// 60 became the box's max of 51 (exemplar study 45). NumberWithUnits.svelte.test.js
+		// mounts the component to check the behaviour; this pins the source.
+		const mount = /onMount\(\(\) => \{([\s\S]*?)\n\t\}\);/.exec(SRC)?.[1] ?? '';
+		expect(mount).not.toMatch(/clamp/);
 	});
 
 	it('does not clamp unconditionally on mount', () => {

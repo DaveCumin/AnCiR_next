@@ -99,17 +99,30 @@ function overlapArea(a, b) {
 
 /**
  * The first `y` at or below `box.y` where `box` is `gap` px clear of every box in `others`
- * (same x). Each step drops below everything in the way, so it ends within others.length steps.
+ * (same x). Each step drops below everything in the way.
+ *
+ * One sweep down the boxes in the new box's column, by top: the boxes whose top is above
+ * the bottom of the box at `y` are a prefix of that order, and one of them is in the way
+ * exactly when the lowest bottom among them reaches `y` (a box wholly above that bottom
+ * line is passed). So the drop is O(n log n), not the O(n^2) of re-filtering every box per
+ * step: placing the many unsaved nodes of a big published session at load took minutes
+ * (2026-12-06).
  */
 export function dropToFree(box, others, gap = STACK_GAP) {
+	const col = others
+		.filter((o) => box.x < o.x + o.w + gap && box.x + box.w + gap > o.x)
+		.sort((a, b) => a.y - b.y);
 	let y = box.y;
-	for (let i = 0; i <= others.length; i++) {
-		const at = { ...box, y };
-		const hit = others.filter((o) => boxesTouch(at, o, gap));
-		if (hit.length === 0) break;
-		y = Math.max(...hit.map((o) => o.y + o.h)) + gap;
+	let lowest = -Infinity;
+	let i = 0;
+	for (;;) {
+		while (i < col.length && col[i].y < y + box.h + gap) {
+			lowest = Math.max(lowest, col[i].y + col[i].h);
+			i++;
+		}
+		if (!(lowest + gap > y)) return y;
+		y = lowest + gap;
 	}
-	return y;
 }
 
 /**

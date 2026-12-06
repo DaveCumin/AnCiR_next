@@ -265,6 +265,26 @@ export function validDaysRefusal(name, res, opts = {}) {
 }
 
 /**
+ * The headline when EVERY series was refused by the valid-day rule, so every IS, IV, RA, M10
+ * and L5 output is blank; or null. Each series' own notice (validDaysRefusal) says why for that
+ * series; with many series those lines are easy to miss, and the blank columns then reach the
+ * nodes downstream (a group comparison with no numbers to compare) with nothing said there.
+ * Non-blocking: the node still runs, as each refusal does.
+ * @param {object[]} results computeNPCRA's result for each series that had data
+ * @param {{minValidHours?: number}} opts the node's settings
+ */
+export function allSeriesRefusedNotice(results, opts = {}) {
+	const list = (results ?? []).filter(Boolean);
+	if (list.length < 2 || !list.every((r) => r.refused)) return null;
+	const h = opts.minValidHours > 0 ? opts.minValidHours : 0;
+	const rule =
+		h > 0
+			? `at least ${NPCRA_MIN_DAYS} days with ${hoursText(h)} of data or more`
+			: `at least ${NPCRA_MIN_DAYS} days`;
+	return `No series has a result: all ${list.length} have fewer valid days than the ${rule} needed, so every IS, IV, RA, M10 and L5 value is blank and nodes that use them get no numbers. ${h > 0 ? 'Lower "Min valid hours per day", or use longer recordings.' : 'Use longer recordings.'}`;
+}
+
+/**
  * The warning when fewer days are kept than the node's "Warn below this many valid days"
  * setting, naming the series, the count, the recommendation and its source; or null. The
  * results are still computed (only fewer than NPCRA_MIN_DAYS are refused).

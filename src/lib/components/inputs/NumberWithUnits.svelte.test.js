@@ -1,3 +1,4 @@
+/* global $state */
 // NumberWithUnits shows the stored value, not the value rounded to its own step.
 //
 // THE BUG: display precision followed the `step` attribute. A step of 1e-7 stringifies as
@@ -362,5 +363,37 @@ describe('a new set of units', () => {
 		await rerender({ value: 12, units: PLAIN });
 		await tick();
 		expect(container.querySelector('input').value).toBe('12');
+	});
+});
+
+// A value that arrives from a saved session or the engine is shown and kept as it is, even past
+// the box's bounds: drawing the box must not rewrite it (exemplar study 45, a Smooth Data window
+// of 60 against the old max of 51). Only a typed value is limited.
+describe('bounds limit typing, never the stored value', () => {
+	it('keeps a loaded value past max when the box is drawn', async () => {
+		const seen = [];
+		const props = $state({ value: 60, min: 3, max: 51, onInput: (v) => seen.push(v) });
+		const { container } = render(NumberWithUnits, { props });
+		await tick();
+		expect(props.value).toBe(60);
+		expect(Number(container.querySelector('input').value)).toBe(60);
+		expect(seen).toEqual([]);
+	});
+
+	it('keeps a loaded value below min when the box is drawn', async () => {
+		const props = $state({ value: 0.05, min: 0.1, max: 50 });
+		render(NumberWithUnits, { props });
+		await tick();
+		expect(props.value).toBe(0.05);
+	});
+
+	it('still limits a typed value to the bounds', async () => {
+		const props = $state({ value: 10, min: 3, max: 51 });
+		const { container } = render(NumberWithUnits, { props });
+		await tick();
+		const input = container.querySelector('input');
+		await fireEvent.input(input, { target: { value: '70' } });
+		await tick();
+		expect(props.value).toBe(51);
 	});
 });

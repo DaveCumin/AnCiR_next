@@ -5647,10 +5647,12 @@ def tp_fdrcorrection(args, cols, raw_data, _sv):
     if not data:
         return False
 
-    method = args.get('method', 'benjamini-hochberg')
+    # Legacy / R-style names ("BH", "fdr_by") are the method they name; an unknown name gives
+    # no result (mirrors normalisePAdjustMethod in src/lib/utils/pAdjust.js).
+    method = normalise_p_adjust_method(args.get('method', 'benjamini-hochberg'))
     if method not in ('none', 'bonferroni', 'holm',
                       'benjamini-hochberg', 'benjamini-yekutieli'):
-        method = 'benjamini-hochberg'
+        return False
     try:
         alpha = float(args.get('alpha', 0.05))
     except (TypeError, ValueError):
@@ -20797,6 +20799,24 @@ def logistic_regression(y, predictor_cols, names=None):
 # ---------------------------------------------------------------------------
 # Multiple-comparison correction — mirrors src/lib/utils/pAdjust.js
 # ---------------------------------------------------------------------------
+_P_ADJUST_ALIASES = {
+    "none": "none", "bonferroni": "bonferroni", "holm": "holm", "holmbonferroni": "holm",
+    "benjaminihochberg": "benjamini-hochberg", "bh": "benjamini-hochberg",
+    "fdr": "benjamini-hochberg", "fdrbh": "benjamini-hochberg",
+    "benjaminiyekutieli": "benjamini-yekutieli", "by": "benjamini-yekutieli",
+    "fdrby": "benjamini-yekutieli",
+}
+
+
+def normalise_p_adjust_method(method):
+    """A correction method's canonical name from a legacy / R / statsmodels alias, or the
+    value unchanged when unknown. Mirrors normalisePAdjustMethod in src/lib/utils/pAdjust.js."""
+    if not isinstance(method, str):
+        return method
+    key = re.sub(r"[\s_-]+", "", method.lower())
+    return _P_ADJUST_ALIASES.get(key, method)
+
+
 def p_adjust(pvalues, method="benjamini-hochberg"):
     """Adjust p-values for multiple comparisons.
 
@@ -20810,6 +20830,7 @@ def p_adjust(pvalues, method="benjamini-hochberg"):
     """
     from statsmodels.stats.multitest import multipletests
 
+    method = normalise_p_adjust_method(method)
     name_map = {
         "bonferroni": "bonferroni",
         "holm": "holm",

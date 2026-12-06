@@ -402,3 +402,55 @@ describe('every component that renders a StoreValueButton names its owner', () =
 		expect(missing).toEqual([]);
 	});
 });
+
+// Exemplar study 56 (2026-12-04) mounts thousands of per-series value buttons at load, and
+// each new key searched every entry (once more per legacy name): O(values^2), over four
+// minutes of its load. Work is counted, not timed: entries enumerated off the registry.
+describe('claiming many values is linear in their number', () => {
+	it('2000 new keys, each with two legacy names, enumerate O(n) entries', () => {
+		const realEntries = Object.entries;
+		let enumerated = 0;
+		const spy = vi.spyOn(Object, 'entries').mockImplementation((o) => {
+			const out = realEntries(o);
+			if (o === core.storedValues) enumerated += out.length;
+			return out;
+		});
+		const n = 2000;
+		try {
+			for (let i = 0; i < n; i++) {
+				const base = `cosinor_amplitude_s${i}`;
+				const name = claimStoredValue({
+					key: `tp:3|${base}`,
+					base,
+					legacyBases: [`cosinor_amplitude_cosinory_${i}_3`, `old_${i}`],
+					getter: () => i,
+					token: {}
+				});
+				expect(name).toBe(base);
+			}
+		} finally {
+			spy.mockRestore();
+		}
+		// A search of every entry per claim enumerated about 3 n^2 / 2 = 6,000,000.
+		expect(enumerated).toBeLessThanOrEqual(n);
+		expect(Object.keys(core.storedValues)).toHaveLength(n);
+	});
+
+	it('a renamed value is still claimed by its key (the index re-checks its hits)', async () => {
+		for (let i = 0; i < 5; i++) {
+			claimStoredValue({ key: `tp:3|v${i}`, base: `v${i}`, getter: () => i, token: {} });
+		}
+		const keep = {};
+		claimStoredValue({ key: 'tp:3|v2', base: 'v2', getter: () => 2, token: keep });
+		renameStoredValue('v2', 'my_value');
+		// Same task: the index still says v2.
+		expect(claimStoredValue({ key: 'tp:3|v2', base: 'v2', getter: () => 2, token: {} })).toBe(
+			'my_value'
+		);
+		await Promise.resolve();
+		expect(claimStoredValue({ key: 'tp:3|v2', base: 'v2', getter: () => 2, token: {} })).toBe(
+			'my_value'
+		);
+		expect(Object.keys(core.storedValues)).toHaveLength(5);
+	});
+});

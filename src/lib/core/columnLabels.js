@@ -3,23 +3,25 @@
 // the resolution rules live in core/outputLabels.js; this file only supplies `core`, so the
 // Data panel, column pickers, mini tables and table plots share one answer.
 //
-// For a list, build one namer per render (`const namer = $derived(columnNamer())`) and call
-// `namer(col)`; for a single column, columnDisplayName(col). Both read core reactively.
+// For a list, take the namer once (`const namer = $derived(columnNamer())`) and call
+// `namer(col)`; for a single column, columnDisplayName(col). Both read core reactively. Every
+// caller shares one namer (core/columnNameTable.svelte.js), so taking it is O(1) and each
+// label a lookup.
 import { core } from './core.svelte.js';
 import { getColumnById } from './Column.svelte';
-import { createColumnNamer } from './outputLabels.js';
+import { liveColumnNamer } from './columnNameTable.svelte.js';
 import { applyOp } from './operations.js';
 import { uniqueNames } from './uniqueNames.js';
 
-/** A `(col) => displayName` resolver over the current session. */
+/** A `(col) => displayName` resolver over the current session (shared; O(1) to take). */
 export function columnNamer() {
-	return createColumnNamer(core);
+	return liveColumnNamer();
 }
 
 /** The name to SHOW for one column (user name, else node output label, else its own name). */
 export function columnDisplayName(col, namer) {
 	if (!col) return '';
-	return (namer ?? createColumnNamer(core))(col);
+	return (namer ?? liveColumnNamer())(col);
 }
 
 /**
@@ -68,9 +70,8 @@ export function displayNameById(id, fallback = '', namer) {
  * @returns {string[]} one label per id
  */
 export function bakeInputLabels(args, ids) {
-	// One namer for every id: a namer indexes every column owner in the session, so one per
-	// id made a node with n inputs cost O(n^2).
-	const namer = createColumnNamer(core);
+	// One namer for every id (a fresh namer per id made a node with n inputs cost O(n^2)).
+	const namer = liveColumnNamer();
 	// Two inputs that share a name stay told apart ("activity", "activity (2)"): a node whose
 	// output VALUES are these labels (Describe Data's variable, Wide to Long's category) would
 	// otherwise merge them.
@@ -89,7 +90,7 @@ export function bakeInputLabels(args, ids) {
  * @returns {Record<number, string>}
  */
 export function exportColumnLabels() {
-	const namer = createColumnNamer(core);
+	const namer = liveColumnNamer();
 	const labels = {};
 	for (const col of core.data ?? []) {
 		const label = displayNameOf(col, namer);
@@ -105,7 +106,7 @@ export function exportColumnLabels() {
  * store `next` its usual way.
  */
 export function restoreAutoNameIfLabel(col, next, namer) {
-	const auto = (namer ?? createColumnNamer(core)).autoNameFor(col, next);
+	const auto = (namer ?? liveColumnNamer()).autoNameFor(col, next);
 	if (auto == null) return false;
 	col.customName = auto;
 	return true;
@@ -118,7 +119,7 @@ export function restoreAutoNameIfLabel(col, next, namer) {
  * name, changes nothing (undefined); anything else is the user's name, trimmed.
  */
 export function renameTarget(col, next, namer) {
-	const auto = (namer ?? createColumnNamer(core)).autoNameFor(col, next ?? '');
+	const auto = (namer ?? liveColumnNamer()).autoNameFor(col, next ?? '');
 	if (auto != null) return auto;
 	const trimmed = (next ?? '').trim();
 	if (trimmed !== '') return trimmed;

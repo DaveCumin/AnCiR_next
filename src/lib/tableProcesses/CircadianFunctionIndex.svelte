@@ -19,6 +19,7 @@
 		validDaysRefusal,
 		fewValidDaysWarning,
 		daysDroppedNotice,
+		allSeriesRefusedNotice,
 		npcraRefuseBelowDays
 	} from '$lib/utils/npcraDays.js';
 	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
@@ -159,6 +160,9 @@
 		// interval is the time column's, so it is the same for every series.
 		const finer = epochFinerWarning(opts.epochHours, Object.values(perY)[0]?.samplingInterval);
 		if (finer) warnings.unshift(finer);
+		// Every series refused: one headline first, before each series' own reason.
+		const allRefused = allSeriesRefusedNotice(Object.values(perY), opts);
+		if (allRefused) warnings.unshift(allRefused);
 		// Full days only on a record shorter than one period: there is no whole day to keep
 		// (same text as NonparametricRA).
 		if (opts.fullDays && Object.values(perY).some((r) => r.fullDaysKept === 0)) {

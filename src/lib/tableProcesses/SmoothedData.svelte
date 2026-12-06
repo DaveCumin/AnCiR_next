@@ -429,7 +429,6 @@
 				<NumberWithUnits
 					step="10"
 					min={1}
-					max={10000}
 					bind:value={p.args.whittakerLambda}
 					onInput={() => getSmoothedData()}
 				/>
@@ -438,7 +437,6 @@
 				<NumberWithUnits
 					step="1"
 					min={1}
-					max={4}
 					bind:value={p.args.whittakerOrder}
 					onInput={() => getSmoothedData()}
 				/>
@@ -450,7 +448,6 @@
 				<NumberWithUnits
 					step="2"
 					min={3}
-					max={21}
 					bind:value={p.args.savitzkyWindowSize}
 					onInput={() => getSmoothedData()}
 				/>
@@ -459,7 +456,6 @@
 				<NumberWithUnits
 					step="1"
 					min={1}
-					max={6}
 					bind:value={p.args.savitzkyPolyOrder}
 					onInput={() => getSmoothedData()}
 				/>
@@ -483,7 +479,6 @@
 				<NumberWithUnits
 					step="1"
 					min={3}
-					max={51}
 					bind:value={p.args.movingAvgWindowSize}
 					onInput={() => getSmoothedData()}
 				/>

@@ -195,12 +195,15 @@ function baseStatLabel(stat, args = {}) {
 //             name as auto-generated.
 //   perInputStat true: keys `${inputColId}_${stat}` (Rhythmicity, Moving window), labelled
 //             "<stat label>: <input name>".
+//   perInputStatAutoPrefixes  [prefix] further name prefixes that mark a perInputStat column's
+//             name as auto-generated (a legacy key's seeded name kept under a renamed key).
 //   statPrefix  'stat_': keys `stat_<stat>` labelled with statLabel(stat).
 //   special   [{ re, label(m, ctx), auto?(name, m, ctx) }] anything else with a key shape.
 //
-// ctx: { args, ownerId, colName(id), colType(id) } where colName resolves an input column id to
-// the name a person reads (itself display-resolved), or null, and colType to the column's type
-// ('time', 'number', ...), or null.
+// ctx: { args, ownerId, colName(id), colType(id), once?(key, fn) } where colName resolves an
+// input column id to the name a person reads (itself display-resolved), or null, colType to the
+// column's type ('time', 'number', ...), or null, and once (a namer's ctx only) works out a
+// per-node value once for the namer's lifetime.
 // ---------------------------------------------------------------------------------------------
 
 const fit = (family) => () => `${family}: x`;
@@ -477,10 +480,16 @@ export const NODE_OUTPUT_LABELS = {
 				re: /^joined_(\d+)$/,
 				label: (m, ctx) => {
 					const nameOf = (id) => ctx?.colName?.(id) ?? String(id);
-					const hit = joinPlan(ctx?.args ?? {}, nameOf, { useBaked: true }).outputs.find(
-						(o) => o.key === m[0]
-					);
-					return hit?.label ?? nameOf(Number(m[1]));
+					// One plan per node, not per output: a namer's ctx memoizes it (`once`).
+					const plan = () =>
+						new Map(
+							joinPlan(ctx?.args ?? {}, nameOf, { useBaked: true }).outputs.map((o) => [
+								o.key,
+								o.label
+							])
+						);
+					const labels = ctx?.once ? ctx.once('joinLabels', plan) : plan();
+					return labels.get(m[0]) ?? nameOf(Number(m[1]));
 				}
 			}
 		]
@@ -572,6 +581,10 @@ export const NODE_OUTPUT_LABELS = {
 			}
 		],
 		perInputStat: true,
+		// A session saved before v84.1 may hold the collected-mode `rhythmicityy_<y>` column under
+		// a standalone `<y>_<primary>` key (RhythmicityAnalysis foldCollectedOutputs renames the
+		// key, not the column): its seeded name is still auto-generated, so it shows the label.
+		perInputStatAutoPrefixes: ['rhythmicityy_'],
 		statPrefix: 'stat_',
 		xUnits: true
 	},
@@ -712,7 +725,10 @@ function matchOutput(nodeType, key, ctx) {
 			if (label) {
 				return {
 					label: `${label}: ${inputName(ctx, Number(m[1]))}`,
-					auto: (name) => seeded(name) || name.endsWith(`_${m[2]}`)
+					auto: (name) =>
+						seeded(name) ||
+						name.endsWith(`_${m[2]}`) ||
+						(spec.perInputStatAutoPrefixes ?? []).some((p) => name.startsWith(p))
 				};
 			}
 		}
@@ -824,63 +840,154 @@ function plotMetricDisplay(plot, key, name) {
 }
 
 /**
- * A resolver `(col) => displayName` over one snapshot of the session's node outputs. Build one
- * per render of a list (it indexes every output once); reading `state` inside a $derived keeps
- * the result reactive.
+ * A resolver `(col) => displayName` over one snapshot of the session's node outputs.
+ *
+ * A namer is a SNAPSHOT: it indexes every output once and memoizes every answer, so labelling
+ * all n columns of a session costs O(n), not O(n^2) (exemplar sessions with a few thousand
+ * columns took minutes to load: every label scanned `data` for its column and re-resolved
+ * every other input of its node to keep input names distinct). The memo is only right while
+ * nothing it read changes, so build one per evaluation (a `$derived`, one compute, one export)
+ * and drop it; never keep one across edits. The live app shares one through
+ * core/columnNameTable.svelte.js, which rebuilds it whenever anything it read changes.
+ *
  * @param {{data?:any[], tableProcesses?:any[], plots?:any[]}} state
+ * @param {{byId?:(id:number)=>any}} [options]
+ *   byId: an O(1) column lookup to use instead of the namer's own index of `state.data` (the
+ *   live core passes Column.svelte's getColumnById).
  */
-export function createColumnNamer(state) {
+export function createColumnNamer(state, { byId: lookup } = {}) {
 	const index = buildColumnOwnerIndex(state);
-	const byId = (id) => (state?.data ?? []).find((c) => c.id === id) ?? null;
+	// id -> column, built on the first lookup (one pass over the list; a namer that only names
+	// columns it is handed never reads the list).
+	let idIndex = null;
+	const byId =
+		typeof lookup === 'function'
+			? (id) => lookup(id) ?? null
+			: (id) => {
+					if (idIndex === null) {
+						idIndex = new Map();
+						for (const c of state?.data ?? []) {
+							if (c != null && !idIndex.has(c.id)) idIndex.set(c.id, c);
+						}
+					}
+					return idIndex.get(id) ?? null;
+				};
+
+	// Memos, all keyed by the owning object (column or node) and the name depth. `frozen`: the
+	// memos are read-only (see namer.freeze).
+	let frozen = false;
+	const names = new Map(); // col.id -> [{ col, value }] by depth
+	const contexts = new Map(); // tp -> [ctx] by depth
+	const lists = new Map(); // tp -> Map(`${field}|${depth}` -> { at: Map(id -> index), names })
+	const matches = new Map(); // tp -> Map(`${depth}|${key}` -> matchOutput result)
 
 	/**
 	 * The name an input shows in its node's per-input labels: its display name, made distinct
 	 * from the other columns of the same input list ("Residuals: activity" and "Residuals:
 	 * activity (2)" when two inputs share a name), by core/uniqueNames.js, the rule the nodes
-	 * that write input names as data follow (bakeInputLabels).
+	 * that write input names as data follow (bakeInputLabels). The distinct names of a list are
+	 * worked out once per namer, not once per label.
 	 */
 	const inputName = (tp, id, depth) => {
 		const c = byId(id);
 		if (!c) return null;
-		const own = resolve(c, depth + 1);
-		for (const [field, list] of Object.entries(tp?.args ?? {})) {
-			if (!INPUT_LIST_FIELD.test(field) || !Array.isArray(list) || list.length < 2) continue;
-			const at = list.indexOf(id);
-			if (at < 0) continue;
-			const names = list.map((other, i) => {
-				if (i === at) return own;
-				const oc = typeof other === 'number' ? byId(other) : null;
-				return oc ? resolve(oc, depth + 1) : `\u0000${i}`;
-			});
-			return uniqueNames(names)[at];
+		const args = tp?.args ?? {};
+		// Only the input-list fields are read, so a node's other args are not dependencies.
+		for (const field of Object.keys(args)) {
+			if (!INPUT_LIST_FIELD.test(field)) continue;
+			const entry = distinctList(tp, field, args[field], depth);
+			const at = entry?.at.get(id);
+			if (at !== undefined) return entry.names[at];
 		}
-		return own;
+		return resolve(c, depth + 1);
 	};
 
-	const outputCtx = (tp, depth) => ({
-		args: tp?.args ?? {},
-		ownerId: tp?.id,
-		colName: (id) => inputName(tp, id, depth),
-		colType: (id) => byId(id)?.type ?? null
-	});
+	// { at: id -> first index, names: the list's distinct display names }, or null when the
+	// field is not a list of two or more.
+	function distinctList(tp, field, list, depth) {
+		if (!Array.isArray(list) || list.length < 2) return null;
+		const memoKey = `${field}|${depth}`;
+		const hit = lists.get(tp)?.get(memoKey);
+		if (hit && hit.list === list) return hit;
+		const at = new Map();
+		const shown = list.map((other, i) => {
+			if (typeof other === 'number' && !at.has(other)) at.set(other, i);
+			const oc = typeof other === 'number' ? byId(other) : null;
+			return oc ? resolve(oc, depth + 1) : `\u0000${i}`;
+		});
+		const entry = { list, at, names: uniqueNames(shown) };
+		if (!frozen) {
+			if (!lists.has(tp)) lists.set(tp, new Map());
+			lists.get(tp).set(memoKey, entry);
+		}
+		return entry;
+	}
 
-	function resolve(col, depth = 0) {
-		const name = col?.name ?? '';
-		if (!col || depth > MAX_NAME_DEPTH) return name;
+	const outputCtx = (tp, depth) => {
+		const hit = contexts.get(tp)?.[depth];
+		if (hit) return hit;
+		const memo = new Map();
+		const ctx = {
+			args: tp?.args ?? {},
+			ownerId: tp?.id,
+			colName: (id) => inputName(tp, id, depth),
+			colType: (id) => byId(id)?.type ?? null,
+			// A per-node value a label function works out once per namer (Join Data's plan).
+			once: (key, fn) => {
+				if (memo.has(key)) return memo.get(key);
+				const v = fn();
+				if (!frozen) memo.set(key, v);
+				return v;
+			}
+		};
+		if (!frozen) {
+			if (!contexts.has(tp)) contexts.set(tp, []);
+			contexts.get(tp)[depth] = ctx;
+		}
+		return ctx;
+	};
+
+	// matchOutput for a node's output key, once per namer.
+	const match = (tp, key, depth) => {
+		const memoKey = `${depth}|${key}`;
+		const per = matches.get(tp);
+		if (per?.has(memoKey)) return per.get(memoKey);
+		const m = matchOutput(tp?.name, key, outputCtx(tp, depth));
+		if (!frozen) {
+			if (!per) matches.set(tp, new Map([[memoKey, m]]));
+			else per.set(memoKey, m);
+		}
+		return m;
+	};
+
+	function compute(col, depth) {
+		const name = col.name ?? '';
 		const hit = index.get(col.id);
 		if (!hit) return name;
 		if (hit.kind === 'plot') {
 			const r = plotMetricDisplay(hit.owner, hit.key, name);
 			return r ? preferLabel(name, r.label, r.auto) : name;
 		}
-		const ctx = outputCtx(hit.owner, depth);
-		const m = matchOutput(hit.owner?.name, hit.key, ctx);
+		const m = match(hit.owner, hit.key, depth);
 		return m ? preferLabel(name, m.label, m.auto(name)) : name;
+	}
+
+	function resolve(col, depth = 0) {
+		if (!col || depth > MAX_NAME_DEPTH) return col?.name ?? '';
+		const slot = names.get(col.id)?.[depth];
+		// The memo answers for this very column object (a stand-in with the same id is not it).
+		if (slot && slot.col === col) return slot.value;
+		const value = compute(col, depth);
+		if (!frozen) {
+			if (!names.has(col.id)) names.set(col.id, []);
+			names.get(col.id)[depth] = { col, value };
+		}
+		return value;
 	}
 
 	const namer = (col) => resolve(col, 0);
 	/** The label for a table-process output key, regardless of any column's current name. */
-	namer.outputLabel = (tp, key) => outputLabel(tp?.name, key, outputCtx(tp, 0));
+	namer.outputLabel = (tp, key) => match(tp, key, 0)?.label ?? null;
 	/**
 	 * When `text` is this column's display label (independent of its current name), the seeded
 	 * auto name to store instead, else null. Rename handlers use it so that typing the label back
@@ -895,12 +1002,23 @@ export function createColumnNamer(state) {
 			const r = plotMetricDisplay(hit.owner, hit.key, '');
 			return r && r.label === t ? plotMetricColumnName(hit.owner, hit.key) : null;
 		}
-		const label = outputLabel(hit.owner?.name, hit.key, outputCtx(hit.owner, 0));
+		const label = namer.outputLabel(hit.owner, hit.key);
 		return label && label === t ? `${hit.key}_${hit.owner?.id}` : null;
 	};
 	namer.byId = (id) => {
 		const c = byId(id);
 		return c ? resolve(c, 0) : '';
+	};
+	/**
+	 * Stop memoizing: what is in the memos stays and is answered, anything else is worked out
+	 * afresh on every call. For a namer shared by many readers (core/columnNameTable.svelte.js):
+	 * it fills its memos inside one tracked evaluation, so every memoized answer's inputs are
+	 * that evaluation's dependencies; an answer memoized later, inside one reader, would hide
+	 * its inputs from the others.
+	 */
+	namer.freeze = () => {
+		frozen = true;
+		return namer;
 	};
 	return namer;
 }

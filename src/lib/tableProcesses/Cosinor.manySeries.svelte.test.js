@@ -68,6 +68,8 @@ describe('Cosinor over many y columns', () => {
 		const table = cosinorStatsTable(res, args);
 		expect(table.rows).toHaveLength(196);
 		expect(table.rows[0][0]).toBe('y1');
-		expect(namerBuilds.n).toBe(1);
+		// At most one: the session's namer is shared (core/columnNameTable.svelte.js), so with
+		// nothing changed since the run the table reuses it and builds none.
+		expect(namerBuilds.n).toBeLessThanOrEqual(1);
 	});
 });

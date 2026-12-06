@@ -7,6 +7,7 @@
 	import { memoForget } from '$lib/core/computeMemo.js';
 	import { recordGraphMutation } from '$lib/core/operations.js';
 	import { loadKeepingUnknown } from '$lib/core/unknownFields.js';
+	import { parkOutputTwins } from '$lib/core/outputTwins.js';
 	let _tableprocessidCounter = 0;
 
 	// Only for a store that has just been emptied (the headless engine's fresh session,
@@ -245,6 +246,14 @@
 			// relies on that throw to roll back (importJson.safeLoad.test.js). The mutation API
 			// already defaults `args` to {}.
 			const argsIN = dataIN.args;
+			// Saved args brought to the node's current form (legacy option names), before the
+			// node reads them: the node's own hook (definition.normaliseArgs), when it has one.
+			// A node may hand back saved outputs that duplicate ones it keeps, to be folded into
+			// them once the whole session (plots included) has loaded (core/outputTwins.js).
+			const twins = tableProcessInfo?.definition?.normaliseArgs?.(argsIN, {
+				chained: this.refTPId != null
+			});
+			if (Array.isArray(twins) && twins.length) parkOutputTwins(this, twins);
 			if (!argsIN.out || typeof argsIN.out !== 'object') {
 				argsIN.out = declaredOutKeys(tableProcessInfo);
 			}

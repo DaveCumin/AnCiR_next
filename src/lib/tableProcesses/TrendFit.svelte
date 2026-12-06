@@ -1006,7 +1006,6 @@
 					<NumberWithUnits
 						bind:value={p.args.nPermutations}
 						min="99"
-						max="9999"
 						step="100"
 						disabled={permutationInProgress}
 					/>

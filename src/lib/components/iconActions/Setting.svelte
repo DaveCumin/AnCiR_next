@@ -668,6 +668,13 @@
 		} catch (e) {
 			console.warn('Inline-process migration failed', e);
 		}
+		// Saved outputs that duplicate one their node keeps: their wires move to the kept one,
+		// now that the plots exist (core/outputTwins.js).
+		try {
+			foldParkedOutputTwins();
+		} catch (e) {
+			console.warn('Folding duplicate saved outputs failed', e);
+		}
 
 		if (jsonData.appState) {
 			if (onProgress) onProgress('Restoring settings…');
@@ -713,6 +720,7 @@
 	import { Plot, reservePlotIds } from '$lib/core/Plot.svelte';
 	import { Process } from '$lib/core/Process.svelte';
 	import { migrateAllInlineProcesses } from '$lib/core/dataflowMigration.js';
+	import { foldParkedOutputTwins } from '$lib/core/outputTwins.js';
 	import { memoClear } from '$lib/core/computeMemo.js';
 	import { tick } from 'svelte';
 

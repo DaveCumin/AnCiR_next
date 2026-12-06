@@ -28,9 +28,10 @@
 // it, and a renamed value came back under its default name. So when the last holder
 // of a keyed value goes, the entry is RETAINED while its owner node or plot is still
 // in the session: it keeps the last getter (a plot's getter reads the plot model, so
-// it stays live) plus a snapshot of the value as the fallback, exactly the state a
-// saved session restores into. The next button to mount takes it back under the same
-// name. Deleting the owner releases the value: at once when the buttons unmount
+// it stays live; a node's getter reads its destroyed panel, so it is read once and the
+// number kept, see lastGetter) plus a snapshot of the value as the fallback, exactly
+// the state a saved session restores into. The next button to mount takes it back
+// under the same name. Deleting the owner releases the value: at once when the buttons unmount
 // after the deletion, and through `sweepStoredValueOwners` (driven by
 // storedValueOwnerSweep.svelte.js) when no button was mounted at the time.
 //
@@ -125,6 +126,33 @@ export function storedValueSubjectInUse(owner, subject) {
 	return data.some((d) => ids(d?.y).includes(id) || ids(d?.x).includes(id));
 }
 
+/**
+ * What a retained value reads once its last button is gone. A plot's getter reads the plot
+ * model, which outlives the button, so it is kept and stays live. A node's getter reads the
+ * results its panel computed (`{@const yResult = ...}`, a snippet parameter, the panel's own
+ * state): all of it belongs to the block being destroyed (the panel closing, or its results
+ * giving way to a spinner while the node recomputes). Called later, such a getter reads
+ * deriveds of a destroyed effect, which return their last value and make Svelte warn
+ * `derived_inert` once the recompute has changed what they read (exemplar studies 02 and 70,
+ * whose saved results show at once on load and are then recomputed, logged 44 and 3). So a
+ * node's value is read ONCE here, while its button is being torn down (a teardown may still
+ * read the panel), and the entry keeps that number; the node's next panel claims the value
+ * back with a live getter. Call during the button's teardown only.
+ * @param {string} key
+ * @param {Function} getter
+ * @param {unknown} fallback the entry's snapshot, for a getter that throws
+ */
+function lastGetter(key, getter, fallback) {
+	if (typeof getter !== 'function' || !storedValueKeyOwner(key)?.startsWith('tp:')) return getter;
+	let last;
+	try {
+		last = getter();
+	} catch {
+		last = fallback ?? NaN;
+	}
+	return () => last;
+}
+
 /** The getter a retained value reads: missing while its owner no longer uses its subject. */
 function retainedGetter(key, getter, subject) {
 	if (subject == null || typeof getter !== 'function') return getter;
@@ -157,6 +185,56 @@ export function storedValueNameForKey(key) {
 		}
 	}
 	return null;
+}
+
+/**
+ * The name of the entry with this identity key, for claiming (component mount, untracked):
+ * storedValueNameForKey's answer, without its search of every entry per call. A session
+ * with thousands of per-series values mounts thousands of buttons in one go, and each new
+ * key searched all entries, once per legacy name too: O(values^2) (exemplar study 56 spent
+ * over four minutes here, 2026-12-04). The search is now done once and indexed.
+ *
+ * The index lives until the current task's microtasks run (a flush mounts its buttons in one
+ * synchronous stretch) and only while core.storedValues is the same object; every hit is
+ * checked against the entry itself and a failed check searches again; this module's own
+ * writes keep it up to date. Keyed entries are otherwise only added by a session load or an
+ * undo, never inside a mount burst. Not for a $derived: the index hides from it the entries
+ * it would otherwise depend on.
+ */
+function claimNameForKey(key) {
+	if (!key) return null;
+	const cached = nameCache.get(key);
+	if (cached != null && core.storedValues[cached]?.key === key) return cached;
+	let name = keyIndex().get(key);
+	if (name != null && core.storedValues[name]?.key !== key) {
+		scan = null;
+		name = keyIndex().get(key);
+	}
+	if (name == null) return null;
+	nameCache.set(key, name);
+	return name;
+}
+
+/** { sv, map: key -> first name } over core.storedValues, or null (see claimNameForKey). */
+let scan = null;
+function keyIndex() {
+	const sv = core.storedValues;
+	if (scan && scan.sv === sv) return scan.map;
+	const map = new Map();
+	for (const [name, entry] of Object.entries(sv)) {
+		const k = entry?.key;
+		if (k && !map.has(k)) map.set(k, name);
+	}
+	if (scan === null) queueMicrotask(() => (scan = null));
+	scan = { sv, map };
+	return map;
+}
+
+/** After this module wrote `name`'s entry with identity key `key`: keep the index right. */
+function indexWrite(name, key) {
+	if (!scan) return;
+	if (scan.sv !== core.storedValues) scan = null;
+	else if (key && !scan.map.has(key)) scan.map.set(key, name);
 }
 
 const isStaticLeftover = (e) => !!e && typeof e.getter !== 'function' && !e.ref;
@@ -216,7 +294,7 @@ export function claimStoredValue({
 	const persistent = isPersistentStoredValueKey(key);
 	const keyed = (extra = {}) => ({ getter, source, ...(persistent ? { key } : {}), ...extra });
 
-	let existing = storedValueNameForKey(key);
+	let existing = claimNameForKey(key);
 	if (existing == null && persistent) existing = rekeyLegacyEntry(key, base, legacyBases);
 	if (existing != null) {
 		const e = core.storedValues[existing];
@@ -254,9 +332,12 @@ export function claimStoredValue({
 		if (claimedBase !== base && isUnrenamedDefault(name, claimedBase)) {
 			name = adoptPlainName(name, base);
 		}
+		// Names moved and entries went: search afresh next time.
+		scan = null;
 	} else {
 		name = uniqueStoredValueName(base);
 		core.storedValues[name] = keyed();
+		indexWrite(name, persistent ? key : null);
 	}
 	nameCache.set(key, name);
 	return name;
@@ -303,8 +384,9 @@ function rekeyLegacyEntry(key, base, legacyBases) {
 		if (lb == null || lb === '') continue;
 		const oldKey = `${owner}|${lb}`;
 		if (oldKey === key || holders.get(oldKey)?.size) continue;
-		let name = storedValueNameForKey(oldKey);
+		let name = claimNameForKey(oldKey);
 		if (name == null) continue;
+		scan = null;
 		core.storedValues[name] = { ...core.storedValues[name], key };
 		nameCache.delete(oldKey);
 		retained.delete(oldKey);
@@ -362,7 +444,8 @@ export function releaseStoredValue(key, token) {
 		}
 		// The node still exists: it keeps the value (see the header).
 		if (storedValueOwnerAlive(storedValueKeyOwner(key))) {
-			const kept = retainedGetter(key, gone.getter, gone.subject);
+			const last = lastGetter(key, gone.getter, entry.staticValue);
+			const kept = retainedGetter(key, last, gone.subject);
 			core.storedValues[name] = {
 				...entry,
 				getter: kept,
@@ -411,4 +494,5 @@ export function resetStoredValueClaimsForTest() {
 	holders.clear();
 	nameCache.clear();
 	retained.clear();
+	scan = null;
 }

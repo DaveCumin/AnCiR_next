@@ -288,7 +288,21 @@ correlate <- function(x, y, method = "pearson") {
 # Non-finite entries and values outside [0, 1] are EXCLUDED from n and returned as NA, as
 # p.adjust does for NA: a test that failed to run must not tighten the correction applied to
 # the ones that did, and a value that cannot be a p-value is not clamped in.
+# A correction method's canonical name from a legacy / R / statsmodels alias ("BH", "fdr_by"),
+# or the value unchanged when unknown. Mirrors normalisePAdjustMethod in src/lib/utils/pAdjust.js.
+normalise_p_adjust_method <- function(method) {
+  if (!is.character(method) || length(method) != 1) return(method)
+  aliases <- c("none" = "none", "bonferroni" = "bonferroni", "holm" = "holm",
+               "holmbonferroni" = "holm", "benjaminihochberg" = "benjamini-hochberg",
+               "bh" = "benjamini-hochberg", "fdr" = "benjamini-hochberg",
+               "fdrbh" = "benjamini-hochberg", "benjaminiyekutieli" = "benjamini-yekutieli",
+               "by" = "benjamini-yekutieli", "fdrby" = "benjamini-yekutieli")
+  key <- gsub("[[:space:]_-]+", "", tolower(method))
+  if (key %in% names(aliases)) unname(aliases[[key]]) else method
+}
+
 p_adjust <- function(pvalues, method = "benjamini-hochberg") {
+  method <- normalise_p_adjust_method(method)
   name_map <- c("bonferroni" = "bonferroni", "holm" = "holm",
                 "benjamini-hochberg" = "BH", "benjamini-yekutieli" = "BY")
   out <- rep(NA_real_, length(pvalues))
@@ -4628,10 +4642,11 @@ tp_fdrcorrection <- function(args, env) {
   if (x_in == -1 || is.null(env$cols[[k]])) return(FALSE)
   data <- col_data(env$cols[[k]], env$cols, env$raw_data)
   if (!length(data)) return(FALSE)
-  method <- if (is.null(args$method)) "benjamini-hochberg" else args$method
+  # Legacy / R-style names are the method they name; an unknown name gives no result.
+  method <- normalise_p_adjust_method(if (is.null(args$method)) "benjamini-hochberg" else args$method)
   if (!(method %in% c("none", "bonferroni", "holm",
                       "benjamini-hochberg", "benjamini-yekutieli"))) {
-    method <- "benjamini-hochberg"
+    return(FALSE)
   }
   alpha <- suppressWarnings(as.numeric(if (is.null(args$alpha)) 0.05 else args$alpha))
   if (length(alpha) != 1 || !is.finite(alpha)) alpha <- 0.05

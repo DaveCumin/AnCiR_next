@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.84.0",
+  "generatedFromVersion": "β.84.1",
   "count": 64,
   "nodes": [
     {
@@ -1068,7 +1068,7 @@
           "name": "binnedx",
           "kind": "column",
           "cardinality": "one",
-          "description": "Start (left edge) of each bin. A time column for a time x, else numbers. Points before the first bin, or past the last custom edge, are dropped."
+          "description": "Each bin’s centre for a number x (its start with custom edges), or its start as a time for a time x. Points before the first bin, or past the last custom edge, are dropped."
         },
         {
           "name": "binnedy_*",

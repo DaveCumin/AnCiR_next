@@ -25,6 +25,7 @@
 		validDaysRefusal,
 		fewValidDaysWarning,
 		daysDroppedNotice,
+		allSeriesRefusedNotice,
 		npcraRefuseBelowDays
 	} from '$lib/utils/npcraDays.js';
 	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
@@ -267,6 +268,10 @@
 			const dropped = daysDroppedNotice(name, res, opts);
 			if (dropped) warnings.push(dropped);
 		}
+
+		// Every series refused: one headline first, before each series' own reason.
+		const allRefused = allSeriesRefusedNotice(Object.values(perY), opts);
+		if (allRefused) warnings.unshift(allRefused);
 
 		// L5/M10 windows cannot both be estimated if they do not fit in the cycle.
 		if ((opts.mWindow ?? 10) + (opts.lWindow ?? 5) > period) {

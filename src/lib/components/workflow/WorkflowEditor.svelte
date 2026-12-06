@@ -938,7 +938,8 @@
 	function placeFresh(ids) {
 		const mine = new Set(ids);
 		const edges = layoutEdges;
-		const targets = ids.map((id) => allNodes.find((n) => n.id === id)).filter(Boolean);
+		const byId = new Map(allNodes.map((n) => [n.id, n]));
+		const targets = ids.map((id) => byId.get(id)).filter(Boolean);
 		if (targets.length === 0) return;
 		// Upstream first, so a node made with its source in the same step lands beside it.
 		const layers = computeNodeLayers(
@@ -951,16 +952,22 @@
 		const selected = _anchorId != null ? (there.get(_anchorId) ?? null) : null;
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and read inside this call only
 		const order = new Map();
+		// Wires into each new node, by node id (one pass, not a scan of every wire per node).
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and read inside this call only
+		const into = new Map();
+		for (const e of edges) {
+			if (!mine.has(e.toId) || e.fromId === e.toId) continue;
+			if (!into.has(e.toId)) into.set(e.toId, []);
+			into.get(e.toId).push(e);
+		}
+		const els = drawnWrappers();
 		const items = targets.map((node, i) => {
 			const kind = ['group', 'data', 'note'].includes(node.type) ? 'source' : 'flow';
 			let anchor = null;
 			if (kind === 'flow') {
 				// The node it was made from (a quick plot's source) before any other wire.
-				const ups = edges.filter(
-					(e) =>
-						e.toId === node.id &&
-						e.fromId !== node.id &&
-						(order.has(e.fromId) || there.has(e.fromId))
+				const ups = (into.get(node.id) ?? []).filter(
+					(e) => order.has(e.fromId) || there.has(e.fromId)
 				);
 				const up = ups.find((e) => e.type === 'reference') ?? ups[0];
 				anchor = !up
@@ -970,7 +977,7 @@
 						: there.get(up.fromId);
 			}
 			order.set(node.id, i);
-			return { ...nodeSize(node), kind, sink: isSinkId(node.id), anchor };
+			return { ...nodeSize(node, els), kind, sink: isSinkId(node.id), anchor };
 		});
 		const spots = placeNewNodes(items, {
 			viewport: { x: panX, y: panY, z: zoom },
@@ -1503,14 +1510,13 @@
 
 	/** Every placed node (groups and composites aside) at its rendered size, canvas coords. */
 	function renderedNodeBoxes() {
+		const els = drawnWrappers();
 		const boxes = [];
 		for (const node of allNodes) {
 			if (node.type === 'group' || node.type === 'composite') continue;
 			const pos = stablePositions[node.id];
 			if (!pos) continue;
-			const el = document.querySelector(
-				`.workflow-node-wrapper[data-node-id="${CSS.escape(node.id)}"]`
-			);
+			const el = els.get(node.id);
 			boxes.push({
 				id: node.id,
 				x: pos.x,
@@ -1523,10 +1529,13 @@
 	}
 
 	/** A node's drawn size (canvas px, unaffected by zoom), or its estimate before it renders. */
-	function nodeSize(node) {
-		const el = document.querySelector(
-			`.workflow-node-wrapper[data-node-id="${CSS.escape(node.id)}"]`
-		);
+	// `els`: the drawn wrappers by node id (drawnWrappers), when sizing many nodes at once: a
+	// document query per node made sizing every node O(nodes x DOM), minutes on sessions with
+	// thousands of node cards (2026-12-04).
+	function nodeSize(node, els = null) {
+		const el = els
+			? els.get(node.id)
+			: document.querySelector(`.workflow-node-wrapper[data-node-id="${CSS.escape(node.id)}"]`);
 		return {
 			w: el?.offsetWidth || getNodeWidth(node),
 			h:
@@ -1538,13 +1547,30 @@
 	// Every placed node's drawn box, groups included, for placing a new node clear of them
 	// (canvasPlacement.js reads it, with the canvas size, while this is mounted).
 	function drawnNodeBoxes() {
+		const els = drawnWrappers();
 		const boxes = [];
 		for (const node of allNodes) {
 			const pos = stablePositions[node.id];
 			if (!pos) continue;
-			boxes.push({ id: node.id, x: pos.x, y: pos.y, ...nodeSize(node), sink: isSinkId(node.id) });
+			boxes.push({
+				id: node.id,
+				x: pos.x,
+				y: pos.y,
+				...nodeSize(node, els),
+				sink: isSinkId(node.id)
+			});
 		}
 		return boxes;
+	}
+	/** Every drawn node wrapper by node id (the first, as querySelector found it), in one query. */
+	function drawnWrappers() {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and read inside one call
+		const els = new Map();
+		for (const el of document.querySelectorAll('.workflow-node-wrapper[data-node-id]')) {
+			const id = el.getAttribute('data-node-id');
+			if (!els.has(id)) els.set(id, el);
+		}
+		return els;
 	}
 	$effect(() =>
 		registerCanvas({ boxes: drawnNodeBoxes, viewSize: canvasViewSize, reveal: revealBox })

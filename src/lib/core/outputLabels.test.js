@@ -177,6 +177,14 @@ describe('isAutoOutputName: only seeded names are replaced', () => {
 		expect(isAutoOutputName('Sort', 'sortedy_66', 'A1 sorted', ctx())).toBe(true);
 	});
 
+	it('a pre-v84.1 rhythmicityy_<y> column folded to <y>_power keeps its label', () => {
+		// foldCollectedOutputs renames the key, not the column: its seeded name is still auto.
+		const c = ctx({ analysis: 'periodogram' }, 28);
+		expect(isAutoOutputName('RhythmicityAnalysis', '66_power', 'rhythmicityy_66_28', c)).toBe(true);
+		expect(outputLabel('RhythmicityAnalysis', '66_power', c)).toBe('Power: A1');
+		expect(isAutoOutputName('RhythmicityAnalysis', '66_power', 'My power', c)).toBe(false);
+	});
+
 	it('a name a person typed is never auto', () => {
 		expect(isAutoOutputName('Cosinor', 'rsquared', 'Fit quality', ctx())).toBe(false);
 		expect(isAutoOutputName('Cosinor', 'rsquared', 'rsquared_6', ctx())).toBe(false);

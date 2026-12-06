@@ -1522,7 +1522,7 @@
 					<NumberWithUnits
 						bind:value={p.args.alpha}
 						min="0.001"
-						max="0.2"
+						max="1"
 						step="0.005"
 						onInput={() => getFit()}
 					/>
@@ -1755,7 +1755,6 @@
 					<NumberWithUnits
 						bind:value={p.args.nPermutations}
 						min="99"
-						max="9999"
 						step="100"
 						disabled={calculating}
 						onInput={() => getFit()}

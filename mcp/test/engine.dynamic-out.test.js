@@ -205,3 +205,34 @@ describe('GroupComparison surfaces statistics (no output columns)', () => {
 		expect(first.groupCount).toBeGreaterThanOrEqual(2);
 	});
 });
+
+// A caller's own `out` seed (as the exemplar build scripts pass) is completed to the node's key
+// set and nothing else is kept: the TableProcess constructor used to add the collected-mode
+// `rhythmicityy_<y>` key, which the app's reconcile then dropped on load (studies 06, 10, 11,
+// 19, 28 lost 7 to 53 columns each).
+describe('a caller out seed for a dynamic-output node', () => {
+	it('RhythmicityAnalysis keeps exactly the standalone keys', async () => {
+		const s = rhythmSession();
+		const res = await s.runTableProcess('RhythmicityAnalysis', {
+			xIN: 0,
+			yIN: [1],
+			analysis: 'periodogram',
+			pgMethod: 'Lomb-Scargle',
+			periodMin: 20,
+			periodMax: 28,
+			periodStep: 0.5,
+			// Only the stats, as study 11 seeded it.
+			out: { stat_peak_period: -1, stat_peak_power: -1, stat_peak_pvalue: -1 }
+		});
+		expect(res.valid).toBe(true);
+		expect(res.outputs.map((o) => o.key).sort()).toEqual([
+			'1_period',
+			'1_power',
+			'stat_peak_period',
+			'stat_peak_power',
+			'stat_peak_pvalue'
+		]);
+		const tp = s.exportSessionObject().tableProcesses.find((t) => t.id === res.tableProcessId);
+		expect(Object.keys(tp.args.out).some((k) => k.startsWith('rhythmicityy_'))).toBe(false);
+	});
+});

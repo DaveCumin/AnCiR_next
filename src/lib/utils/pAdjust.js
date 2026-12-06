@@ -33,6 +33,41 @@ export const PADJUST_METHODS = [
 ];
 
 /**
+ * The other names a correction method goes by, folded to the names above: R's p.adjust
+ * ("BH", "fdr", "BY"), statsmodels' multipletests ("fdr_bh", "fdr_by"), and spellings in
+ * sessions saved by older versions (which stored "BH"). Matched without regard to case,
+ * spaces, hyphens or underscores. Hochberg, Hommel and the other R methods are NOT aliases:
+ * they are different corrections, so they stay unknown and are refused.
+ */
+const PADJUST_ALIASES = {
+	none: 'none',
+	bonferroni: 'bonferroni',
+	holm: 'holm',
+	holmbonferroni: 'holm',
+	benjaminihochberg: 'benjamini-hochberg',
+	bh: 'benjamini-hochberg',
+	fdr: 'benjamini-hochberg',
+	fdrbh: 'benjamini-hochberg',
+	benjaminiyekutieli: 'benjamini-yekutieli',
+	by: 'benjamini-yekutieli',
+	fdrby: 'benjamini-yekutieli'
+};
+
+/**
+ * A correction method's name in the form PADJUST_METHODS lists, or the value unchanged when it
+ * is not a known name or alias (so a caller can still refuse it). The one place aliases are read:
+ * the FDR Correction node normalises its saved `method` on load and in the engine with it.
+ *
+ * @param {unknown} method
+ * @returns {unknown}
+ */
+export function normalisePAdjustMethod(method) {
+	if (typeof method !== 'string') return method;
+	const key = method.toLowerCase().replace(/[\s_-]+/g, '');
+	return PADJUST_ALIASES[key] ?? method;
+}
+
+/**
  * The numeric value of `raw`, or NaN when it is missing or non-finite.
  * NOT a bare Number(): Number(null), Number('') and Number(false) are all 0,
  * which would silently enter a MISSING p-value as a maximally significant one.
@@ -78,6 +113,7 @@ function partition(pValues) {
  * @returns {number[]} adjusted p-values, same length and order as the input
  */
 export function pAdjust(pValues, method = 'benjamini-hochberg') {
+	method = normalisePAdjustMethod(method);
 	if (!Array.isArray(pValues) || pValues.length === 0) return [];
 	const { entries, out } = partition(pValues);
 	const n = entries.length;
