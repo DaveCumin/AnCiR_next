@@ -216,7 +216,7 @@
       "name": "x",
       "data": 844,
       "type": "number",
-      "tableProcessGUId": "3ae26bb0-1b88-4a24-a437-7f2c5ce2d14a",
+      "tableProcessGUId": "edf393e6-decb-4edc-aaeb-d96b53c7e04b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -238,7 +238,7 @@
       "name": "rectwavex_82",
       "data": 846,
       "type": "number",
-      "tableProcessGUId": "38fd1564-08af-45de-909e-f07ff348f572",
+      "tableProcessGUId": "f19df34e-2063-44e6-87ee-2a474c04898d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -249,7 +249,7 @@
       "name": "perm_pvalue_82",
       "data": 847,
       "type": "number",
-      "tableProcessGUId": "38fd1564-08af-45de-909e-f07ff348f572",
+      "tableProcessGUId": "f19df34e-2063-44e6-87ee-2a474c04898d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -260,7 +260,7 @@
       "name": "r2_82",
       "data": 848,
       "type": "number",
-      "tableProcessGUId": "38fd1564-08af-45de-909e-f07ff348f572",
+      "tableProcessGUId": "f19df34e-2063-44e6-87ee-2a474c04898d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -271,7 +271,7 @@
       "name": "rmse_82",
       "data": 849,
       "type": "number",
-      "tableProcessGUId": "38fd1564-08af-45de-909e-f07ff348f572",
+      "tableProcessGUId": "f19df34e-2063-44e6-87ee-2a474c04898d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -282,7 +282,7 @@
       "name": "rectwavey_845_82",
       "data": 850,
       "type": "number",
-      "tableProcessGUId": "38fd1564-08af-45de-909e-f07ff348f572",
+      "tableProcessGUId": "f19df34e-2063-44e6-87ee-2a474c04898d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -445,7 +445,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -678,5 +678,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

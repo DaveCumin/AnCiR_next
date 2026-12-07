@@ -111,7 +111,7 @@
       "name": "x",
       "data": 589,
       "type": "number",
-      "tableProcessGUId": "4b34f8bc-b26a-4ea5-8556-26237c7a9836",
+      "tableProcessGUId": "e2aef2b5-77f8-406d-aa49-886c94e9f6a5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -296,7 +296,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -513,5 +513,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

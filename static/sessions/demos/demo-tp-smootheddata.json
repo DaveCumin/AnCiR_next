@@ -215,7 +215,7 @@
       "name": "x",
       "data": 880,
       "type": "number",
-      "tableProcessGUId": "c1451fd2-2552-4b01-98fb-0d873f5f93d0",
+      "tableProcessGUId": "21edd181-9dad-418d-9807-77fc06a33ed7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -237,7 +237,7 @@
       "name": "smoothedx_89",
       "data": 882,
       "type": "number",
-      "tableProcessGUId": "280a1f5d-8b5c-4f4e-81af-509d8949d8ed",
+      "tableProcessGUId": "a1f7e8a0-df39-4d92-bc01-c0a967578498",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -248,7 +248,7 @@
       "name": "smoothedy_881_89",
       "data": 883,
       "type": "number",
-      "tableProcessGUId": "280a1f5d-8b5c-4f4e-81af-509d8949d8ed",
+      "tableProcessGUId": "a1f7e8a0-df39-4d92-bc01-c0a967578498",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -411,7 +411,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -642,5 +642,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

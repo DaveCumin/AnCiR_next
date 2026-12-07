@@ -709,7 +709,7 @@
       "name": "cosinorx_2",
       "data": 16,
       "type": "number",
-      "tableProcessGUId": "76a47cff-f5c1-43ff-90ee-53d9485e0504",
+      "tableProcessGUId": "a6b78658-2b8a-4d7a-b45b-69074c5ea385",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -720,7 +720,7 @@
       "name": "cosinory_15_2",
       "data": 17,
       "type": "number",
-      "tableProcessGUId": "76a47cff-f5c1-43ff-90ee-53d9485e0504",
+      "tableProcessGUId": "a6b78658-2b8a-4d7a-b45b-69074c5ea385",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -883,7 +883,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -1022,5 +1022,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

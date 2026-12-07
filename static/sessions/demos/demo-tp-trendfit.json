@@ -227,7 +227,7 @@
       "name": "x",
       "data": 894,
       "type": "number",
-      "tableProcessGUId": "8859bf59-5a3e-4161-a020-07191b55993b",
+      "tableProcessGUId": "ad8b46e6-b698-4c2a-880b-e06e9daf8b4b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -249,7 +249,7 @@
       "name": "trendx_93",
       "data": 896,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -260,7 +260,7 @@
       "name": "r2_93",
       "data": 897,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -271,7 +271,7 @@
       "name": "rmse_93",
       "data": 898,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -282,7 +282,7 @@
       "name": "coef_slope_93",
       "data": 899,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -293,7 +293,7 @@
       "name": "coef_intercept_93",
       "data": 900,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -304,7 +304,7 @@
       "name": "trendy_895_93",
       "data": 901,
       "type": "number",
-      "tableProcessGUId": "40c34eb4-92fa-4e0a-80fc-12c5b4097183",
+      "tableProcessGUId": "976900e2-8a3c-42bf-bc6d-d84232db08c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -467,7 +467,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -697,5 +697,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

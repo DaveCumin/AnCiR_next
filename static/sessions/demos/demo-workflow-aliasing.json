@@ -2660,7 +2660,7 @@
       "name": "stat_peak_period_33",
       "data": 442,
       "type": "number",
-      "tableProcessGUId": "370fbd27-3a81-42ec-8486-9f018d3984b1",
+      "tableProcessGUId": "cf4f259f-3e9b-4b79-9fef-b3b160dd1e6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2671,7 +2671,7 @@
       "name": "stat_peak_power_33",
       "data": 443,
       "type": "number",
-      "tableProcessGUId": "370fbd27-3a81-42ec-8486-9f018d3984b1",
+      "tableProcessGUId": "cf4f259f-3e9b-4b79-9fef-b3b160dd1e6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2682,7 +2682,7 @@
       "name": "rhythmicityy_437_33",
       "data": 444,
       "type": "number",
-      "tableProcessGUId": "370fbd27-3a81-42ec-8486-9f018d3984b1",
+      "tableProcessGUId": "cf4f259f-3e9b-4b79-9fef-b3b160dd1e6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2753,7 +2753,7 @@
         },
         "legend": {
           "show": false,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -2889,7 +2889,7 @@
         },
         "legend": {
           "show": false,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -3175,5 +3175,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

@@ -1211,7 +1211,7 @@
       "data": 986,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1222,7 +1222,7 @@
       "name": "nwclean_985_102",
       "data": 987,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1233,7 +1233,7 @@
       "name": "nwwear_985_102",
       "data": 988,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1244,7 +1244,7 @@
       "name": "nwdata_985_102",
       "data": 989,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1255,7 +1255,7 @@
       "name": "nwworn_985_102",
       "data": 990,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1266,7 +1266,7 @@
       "name": "nwoff_985_102",
       "data": 991,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1277,7 +1277,7 @@
       "name": "nwpct_985_102",
       "data": 992,
       "type": "number",
-      "tableProcessGUId": "0c47bbd0-4998-4b0b-83e5-8c5e42525f7c",
+      "tableProcessGUId": "34f8d3b5-c1c5-4397-9435-7a3d0dd11f69",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1442,7 +1442,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -1664,5 +1664,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }

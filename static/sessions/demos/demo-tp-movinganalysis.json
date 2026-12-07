@@ -713,7 +713,7 @@
       "name": "x",
       "data": 834,
       "type": "number",
-      "tableProcessGUId": "d08c9dc3-5d62-419b-bab9-a5c1c4c9886f",
+      "tableProcessGUId": "47e6a144-36eb-46a5-a476-23b6df31a987",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -735,7 +735,7 @@
       "name": "movex_79",
       "data": 836,
       "type": "number",
-      "tableProcessGUId": "1662cbbe-91c9-4947-8266-cfb14de86f12",
+      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -746,7 +746,7 @@
       "name": "835_peak_period_79",
       "data": 837,
       "type": "number",
-      "tableProcessGUId": "1662cbbe-91c9-4947-8266-cfb14de86f12",
+      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -757,7 +757,7 @@
       "name": "835_peak_power_79",
       "data": 838,
       "type": "number",
-      "tableProcessGUId": "1662cbbe-91c9-4947-8266-cfb14de86f12",
+      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -920,7 +920,7 @@
         ],
         "legend": {
           "show": true,
-          "position": "topright",
+          "position": "best",
           "customX": 0.02,
           "customY": 0.02,
           "orientation": "vertical",
@@ -1161,5 +1161,5 @@
       "No"
     ]
   },
-  "version": "β.84.3"
+  "version": "β.84.4"
 }
