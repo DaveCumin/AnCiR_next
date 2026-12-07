@@ -588,4 +588,20 @@ describe('computeMovingWindows: correlogram normalisation (corrBiased)', () => {
 		const k = pairs.peak_lag[0];
 		expect(biased.peak_correlation[0]).toBeCloseTo((pairs.peak_correlation[0] * (96 - k)) / 96, 12);
 	});
+
+	it('leaves a window with no rhythm blank instead of reporting a fallback lag', () => {
+		// A trend: no lobe, no genuine peak. It used to report lag 1.
+		const t = Array.from({ length: 96 }, (_, i) => i);
+		const keys = getStatKeys({ analysis: 'correlogram' });
+		const out = computeMovingWindows({
+			tAll: t,
+			ys: [t.map((h) => 0.1 * h)],
+			starts: [0],
+			windowSize: 96,
+			statKeys: keys,
+			args: { analysis: 'correlogram' }
+		})[0];
+		expect(out.peak_lag[0]).toBeNaN();
+		expect(out.peak_correlation[0]).toBeNaN();
+	});
 });

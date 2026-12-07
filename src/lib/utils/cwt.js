@@ -24,12 +24,22 @@
  *   inside the COI are edge-contaminated by the zero padding and must not be
  *   interpreted; the plot draws it.
  *
- * The transform requires UNIFORMLY sampled data. Uneven timestamps are a
- * caller-side concern — `cwtFromSeries` detects them and reports, rather than
+ * The transform requires UNIFORMLY sampled data. `cwtFromSeries` puts the series
+ * on its own grid under the FFT's gap rule (fft.js FFT_GAP_RULE: up to 3 missing
+ * samples in a row filled by linear interpolation, with a notice; a longer gap
+ * refused, naming it) and refuses genuinely uneven timestamps, rather than
  * silently returning confident nonsense (the same trap Lomb-Scargle exists to
  * avoid on the periodogram side).
  */
-import { fftInPlace, ifftInPlace, nextPowerOfTwo } from './fft.js';
+import {
+	fftInPlace,
+	ifftInPlace,
+	nextPowerOfTwo,
+	regridUniform,
+	gapFillNotice,
+	formatGapHours,
+	FFT_GAP_RULE
+} from './fft.js';
 import { validPairs } from './validPairs.js';
 import { mean } from '$lib/components/plotbits/helpers/wrangleData.js';
 
@@ -183,9 +193,8 @@ export function cwt(values, dt, opts = {}) {
 	const mu = mean(finite);
 	// Gaps are zero-filled AFTER mean removal, which is the least-bad option: it
 	// biases power DOWN locally (a conservative direction) instead of injecting a
-	// step. Callers should interpolate upstream if gaps are common. No caller in the app
-	// reaches this: cwtFromSeries drops rows without a value, so a gap breaks the uniform
-	// sampling check and the CWT plot is refused with a reason instead (2026-12-07).
+	// step. No caller in the app reaches this: cwtFromSeries hands over its regridded
+	// series, whose short gaps are already filled and whose long ones were refused.
 	const padded0 = clean.map((v) => (Number.isFinite(v) ? v - mu : 0));
 
 	const nPad = nextPowerOfTwo(n);
@@ -332,44 +341,111 @@ export function waveletRidge({ periods, power, coi }) {
 /**
  * Convenience wrapper taking (times, values) as the app stores them.
  *
- * Detects non-uniform sampling rather than computing on it: the CWT has no
- * uneven-sampling variant here, so a series with irregular timestamps must be
- * binned or interpolated upstream. `tolerance` is the permitted relative
- * spread of the sample intervals.
+ * The series is put on its own uniform grid by the FFT's regridUniform, so the
+ * CWT shares the FFT's gap rule exactly (FFT_GAP_RULE): a run of up to 3 missing
+ * samples is filled by linear interpolation (provided at most 10% of the grid is
+ * filled) and reported in `warnings` with the FFT's own notice; a longer run, or
+ * more missing, is refused with a reason that names the gap. Rows with no value
+ * are missing samples, not a change of interval.
+ *
+ * Genuinely uneven sampling is still refused: the CWT has no uneven-sampling
+ * variant here, so every observed interval must be a whole number of steps to
+ * within `tolerance` (the permitted relative spread, 1% of the step). The old
+ * check measured each interval against the MEAN interval, so one missing hour
+ * in an hourly record read as "intervals vary by 199.1%".
+ *
+ * `times` in the result are the grid's (t0 + i dt, filled slots included), one
+ * per column of `power`.
  */
 export function cwtFromSeries(times, values, opts = {}) {
 	const { tolerance = 0.01, ...rest } = opts;
 	if (!times || !values || times.length !== values.length || times.length < 4) {
-		return { ...EMPTY, reason: 'need at least 4 aligned samples' };
+		return { ...EMPTY, warnings: [], reason: 'need at least 4 aligned samples' };
 	}
 	const { indices } = validPairs(times, values);
-	if (indices.length < 4) return { ...EMPTY, reason: 'need at least 4 finite samples' };
-
+	if (indices.length < 4) {
+		return { ...EMPTY, warnings: [], reason: 'need at least 4 finite samples' };
+	}
 	const t = indices.map((i) => Number(times[i]));
-	const y = indices.map((i) => Number(values[i]));
 
-	const diffs = [];
-	for (let i = 1; i < t.length; i++) diffs.push(t[i] - t[i - 1]);
-	const dt = mean(diffs);
-	if (!Number.isFinite(dt) || dt <= 0) {
-		return { ...EMPTY, reason: 'time axis is not increasing' };
-	}
-	// A loop, not Math.max(...diffs): spreading one argument per sample overflows the
-	// call stack ("Maximum call stack size exceeded") for series of ~125k+ samples.
-	let maxAbsDev = 0;
-	for (let i = 0; i < diffs.length; i++) {
-		const dev = Math.abs(diffs[i] - dt);
-		if (dev > maxAbsDev) maxAbsDev = dev;
-	}
-	const maxDev = maxAbsDev / dt;
-	if (maxDev > tolerance) {
-		return {
-			...EMPTY,
-			dt,
-			reason: `sampling is not uniform (intervals vary by ${(maxDev * 100).toFixed(1)}%). Bin or interpolate first.`
-		};
+	const g = regridUniform(times, values);
+	const refuse = (reason, dt = 0) => ({ ...EMPTY, dt, warnings: [], reason });
+	if (!g.ok) {
+		const h = formatGapHours;
+		if (g.kind === 'offgrid') return refuse(unevenReason(offStepSpread(t, g.dt), g.dt), g.dt);
+		if (g.kind === 'gap') {
+			return refuse(
+				`the record has a gap of ${h(g.longestGap * g.dt)} h (${g.longestGap} missing samples ` +
+					`in a row at the ${h(g.dt)} h interval; ${g.nMissing} missing in all). The CWT needs ` +
+					`evenly spaced samples and fills at most ${FFT_GAP_RULE.maxGapSamples} in a row. ` +
+					'Analyse the segments either side separately, or bin the data to a coarser interval.',
+				g.dt
+			);
+		}
+		if (g.kind === 'missing') {
+			const N = g.nMissing + g.nObserved;
+			return refuse(
+				`${g.nMissing} of ${N} samples (${((100 * g.nMissing) / N).toFixed(0)}%) are missing ` +
+					`at the ${h(g.dt)} h interval, more than the ` +
+					`${(100 * FFT_GAP_RULE.maxMissingFraction).toFixed(0)}% the CWT will interpolate. ` +
+					'Bin the data to a coarser interval first.',
+				g.dt
+			);
+		}
+		if (g.kind === 'order') return refuse('time axis is not increasing');
+		return refuse(g.reason, Number.isFinite(g.dt) ? g.dt : 0);
 	}
 
-	const out = cwt(y, dt, rest);
-	return { ...out, times: t };
+	// On the grid to a quarter step is enough for the FFT's slotting; the CWT keeps its
+	// stricter 1%: each interval must be a whole number of steps to within `tolerance`.
+	const spread = intervalSpread(t, g.slots, g.dt);
+	if (spread > tolerance) return refuse(unevenReason(spread, g.dt), g.dt);
+
+	const out = cwt(g.y, g.dt, rest);
+	const warnings = [];
+	const filled = gapFillNotice(g);
+	if (out.valid && filled) warnings.push(filled);
+	const grid = new Array(g.y.length);
+	for (let i = 0; i < grid.length; i++) grid[i] = g.t0 + i * g.dt;
+	return { ...out, times: grid, nFilled: g.nFilled, warnings };
+}
+
+/**
+ * The largest departure of an observed interval from a whole number of steps, as a
+ * fraction of the step: |(t[i] - t[i-1]) - (slot[i] - slot[i-1]) dt| / dt. A loop, not
+ * Math.max(...): spreading one argument per sample overflows the call stack for series of
+ * ~125k+ samples.
+ */
+function intervalSpread(t, slots, dt) {
+	let worst = 0;
+	for (let i = 1; i < t.length; i++) {
+		const dev = Math.abs(t[i] - t[i - 1] - (slots[i] - slots[i - 1]) * dt) / dt;
+		if (dev > worst) worst = dev;
+	}
+	return worst;
+}
+
+/** intervalSpread with each interval's step count taken as its nearest whole number (at least
+ * 1), for a series regridUniform could not slot. */
+function offStepSpread(t, dt) {
+	let worst = 0;
+	if (!(dt > 0)) return NaN;
+	for (let i = 1; i < t.length; i++) {
+		const d = t[i] - t[i - 1];
+		const dev = Math.abs(d - Math.max(1, Math.round(d / dt)) * dt) / dt;
+		if (dev > worst) worst = dev;
+	}
+	return worst;
+}
+
+/**
+ * The refusal for genuinely uneven sampling: how far the intervals stray from whole steps
+ * of the typical interval (a missing sample is not counted as straying).
+ */
+function unevenReason(spread, dt) {
+	if (!Number.isFinite(spread)) return 'sampling is not uniform. Bin or interpolate first.';
+	return (
+		`sampling is not uniform (intervals vary by ${(spread * 100).toFixed(1)}% of the ` +
+		`${formatGapHours(dt)} h step). Bin or interpolate first.`
+	);
 }

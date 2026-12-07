@@ -238,3 +238,18 @@ export async function sniffFile(file) {
 	sniffCache.set(file, result);
 	return result;
 }
+
+/**
+ * True when a File holds an AnCiR session, judged by its CONTENT whatever its name: it sniffs as
+ * JSON (a firm .json/.ancir extension, or JSON content in a .txt or extensionless file) and the
+ * parsed value is session-shaped (looksLikeSession). Never throws; unreadable means false.
+ * @param {File} file
+ */
+export async function fileHoldsSession(file) {
+	if (!file || (await sniffFile(file)).kind !== 'json') return false;
+	try {
+		return looksLikeSession(JSON.parse(await file.text()));
+	} catch {
+		return false;
+	}
+}

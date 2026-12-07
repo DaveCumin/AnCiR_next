@@ -16,7 +16,10 @@ vi.mock('$lib/start/startActions.js', () => ({
 }));
 vi.mock('$lib/core/dataSourceActions.js', () => ({
 	openImportData: vi.fn(),
-	openImportDataFiles: vi.fn()
+	handleCanvasFileDrop: vi.fn(),
+	importDataUrlDirect: vi.fn(),
+	notifyFileDrop: vi.fn(),
+	planFileDrop: vi.fn(() => ({ importFiles: [], session: null, notice: null }))
 }));
 vi.mock('$lib/core/tourRunner.svelte.js', () => ({ openPicker: vi.fn() }));
 

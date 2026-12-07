@@ -57,10 +57,13 @@ vi.mock('$lib/start/startActions.js', () => ({
 	notifyFailure: vi.fn()
 }));
 const openImportData = vi.fn();
-const openImportDataFiles = vi.fn();
+const handleCanvasFileDrop = vi.fn();
 vi.mock('$lib/core/dataSourceActions.js', () => ({
 	openImportData: (...a) => openImportData(...a),
-	openImportDataFiles: (...a) => openImportDataFiles(...a)
+	handleCanvasFileDrop: (...a) => handleCanvasFileDrop(...a),
+	importDataUrlDirect: vi.fn(),
+	notifyFileDrop: vi.fn(),
+	planFileDrop: vi.fn(() => ({ importFiles: [], session: null, notice: null }))
 }));
 vi.mock('$lib/core/tourRunner.svelte.js', () => ({ openPicker: vi.fn() }));
 
@@ -330,5 +333,58 @@ describe('load session', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /load session/i }));
 		await waitFor(() => expect(pickSessionFile).toHaveBeenCalled());
 		expect(openSessionFile).not.toHaveBeenCalled();
+	});
+});
+
+describe('file drop', () => {
+	// jsdom has no DragEvent/DataTransfer: what a browser exposes during a drag is items with
+	// kind + type, and the files only on drop.
+	const fileEvent = (type, mimeTypes, files = []) => {
+		const e = new Event(type, { bubbles: true, cancelable: true });
+		Object.defineProperty(e, 'dataTransfer', {
+			value: {
+				types: ['Files'],
+				items: mimeTypes.map((t) => ({ kind: 'file', type: t })),
+				files,
+				dropEffect: 'none'
+			}
+		});
+		return e;
+	};
+	const card = (container, title) =>
+		[...container.querySelectorAll('.primary-card')].find((c) =>
+			c.querySelector('.primary-title')?.textContent.includes(title)
+		);
+
+	it('a session drag arms Load session only, and says so', async () => {
+		const { container } = render(StartScreen);
+		const start = container.querySelector('.start');
+		await fireEvent(start, fileEvent('dragenter', ['application/json']));
+		expect(card(container, 'Load session').classList.contains('armed')).toBe(true);
+		expect(card(container, 'Load session').textContent).toContain('Drop to load session');
+		expect(card(container, 'Import data').classList.contains('armed')).toBe(false);
+	});
+
+	it('a data drag arms Import data only', async () => {
+		const { container } = render(StartScreen);
+		await fireEvent(container.querySelector('.start'), fileEvent('dragenter', ['text/csv']));
+		expect(card(container, 'Import data').classList.contains('armed')).toBe(true);
+		expect(card(container, 'Import data').textContent).toContain('Drop to import');
+		expect(card(container, 'Load session').classList.contains('armed')).toBe(false);
+	});
+
+	it('a drag the browser cannot type (a .ancir has no MIME type) arms both', async () => {
+		const { container } = render(StartScreen);
+		await fireEvent(container.querySelector('.start'), fileEvent('dragenter', ['']));
+		expect(card(container, 'Import data').classList.contains('armed')).toBe(true);
+		expect(card(container, 'Load session').classList.contains('armed')).toBe(true);
+	});
+
+	it('a drop goes through the same routing as a drop on the canvas', async () => {
+		const { container } = render(StartScreen);
+		const files = [new File(['{}'], 'Cohort.ancir')];
+		await fireEvent(container.querySelector('.start'), fileEvent('drop', [''], files));
+		expect(handleCanvasFileDrop).toHaveBeenCalledWith(files);
+		expect(container.querySelector('.primary-card.armed')).toBeNull();
 	});
 });

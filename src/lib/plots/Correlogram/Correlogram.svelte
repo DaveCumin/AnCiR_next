@@ -33,6 +33,7 @@
 	import {
 		computeAutocorrelation,
 		findAutocorrelationPeak,
+		noAutocorrelationPeakNotice,
 		correlogramBand,
 		correlogramBandMethodOf,
 		CORRELOGRAM_BAND_METHODS,
@@ -130,27 +131,38 @@
 		// away from lag 0. NOT a plain argmax; see findAutocorrelationPeak in
 		// utils/correlogram.js for why lag 0, the antiphase trough and the long-lag
 		// repeats all have to be ruled out first.
+		// Only a genuine peak counts: a local maximum after the first trough that clears the
+		// white-noise 95% band (computeAutocorrelation's peakLag; ACF_PEAK_BAND), whatever band the
+		// plot draws, so the plot, Rhythmicity Analysis and Moving Analysis agree. None: no rhythm.
 		peak = $derived.by(() => {
-			const { lags, correlations } = this.acfData;
+			const { lags, correlations, peakLag, peakCorrelation } = this.acfData;
 			if (!lags || !correlations || lags.length < 2) return null;
-			const p = findAutocorrelationPeak(lags, correlations);
-			return p ? { lag: p.lag, correlation: p.correlation } : null;
+			return Number.isFinite(peakLag) ? { lag: peakLag, correlation: peakCorrelation } : null;
+		});
+
+		// Said in the Data tab when the correlogram has no genuine peak.
+		noPeakNotice = $derived.by(() => {
+			const { lags } = this.acfData;
+			if (!lags || lags.length < 2 || this.peak) return '';
+			return noAutocorrelationPeakNotice(lags);
 		});
 
 		// The same reading, restricted to the visible x-axis range.
 		visiblePeak = $derived.by(() => {
-			const { lags, correlations } = this.acfData;
+			const { lags, correlations, peakBound } = this.acfData;
 			if (!lags || !correlations || lags.length < 2) return null;
 			const [xMin, xMax] = this.parentPlot?.laglims ?? [0, Infinity];
 			const visLags = [];
 			const visCorrs = [];
+			const visBound = [];
 			for (let i = 0; i < lags.length; i++) {
 				if (lags[i] >= xMin && lags[i] <= xMax) {
 					visLags.push(lags[i]);
 					visCorrs.push(correlations[i]);
+					visBound.push(peakBound?.[i] ?? NaN);
 				}
 			}
-			const p = findAutocorrelationPeak(visLags, visCorrs);
+			const p = findAutocorrelationPeak(visLags, visCorrs, visBound);
 			return p ? { lag: p.lag, correlation: p.correlation } : null;
 		});
 
@@ -1054,6 +1066,10 @@
 									source="Correlogram"
 								/>
 							</p>
+						{:else if datum.noPeakNotice}
+							<div class="data-warning" data-testid="correlogram-no-peak">
+								<p>⚠ {datum.noPeakNotice}</p>
+							</div>
 						{/if}
 
 						<ControlInput label="Standard ACF (÷N, as R acf / MATLAB autocorr)">

@@ -13,6 +13,11 @@
  *     `p<plotId>-ov<overlayId>-` prefix (a facet panel's id made url-safe, `p500_y2_0-`), so
  *     two overlays, or two same-size plots, no longer write one id twice into a document.
  *     Only the ids moved; every coordinate, colour and element is as it was.
+ *   - v84.4 (U24, legend auto-placement): the fixtures carry no saved legend, so each plot
+ *     gets a NEW legend, whose position is now 'best' (inside, least overlap) instead of
+ *     'topright'. Only the model's `legend.position` moved; the layers, limits, legend items,
+ *     download data and ports are as they were. (No shipped or test session saves a
+ *     scatterplot without a legend, so no saved figure takes this path.)
  *
  * Each fixture in __fixtures__/ is a scatterplot inner JSON plus the raw data of the columns
  * it reads. For each one this pins:

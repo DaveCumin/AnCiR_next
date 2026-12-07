@@ -4,7 +4,12 @@ import {
 	buildOccupancy,
 	coveredFraction,
 	chooseLegendPlacement,
-	measureLabelWidths
+	insideCandidates,
+	measureLabelWidths,
+	avoidsData,
+	mayMoveOutside,
+	DATA_AVOIDING_POSITIONS,
+	LEGACY_LEGEND_POSITION
 } from './legendLayout.js';
 
 const W = 400;
@@ -118,4 +123,94 @@ describe('chooseLegendPlacement', () => {
 		expect(p.outside).toBe(false);
 		expect(p.name).toBe('bottomleft');
 	});
+});
+
+describe("'best' and 'auto'", () => {
+	it('both search the marks; only auto may move outside', () => {
+		expect(DATA_AVOIDING_POSITIONS).toEqual(['best', 'auto']);
+		expect(avoidsData('best')).toBe(true);
+		expect(avoidsData('auto')).toBe(true);
+		for (const p of [
+			'topright',
+			'topleft',
+			'bottomright',
+			'bottomleft',
+			'custom',
+			'outsideright'
+		]) {
+			expect(avoidsData(p)).toBe(false);
+		}
+		expect(mayMoveOutside('auto')).toBe(true);
+		expect(mayMoveOutside('best')).toBe(false);
+		expect(LEGACY_LEGEND_POSITION).toBe('topright');
+	});
+});
+
+// Exemplar study 18 (Archer et al. 2014, pooled z-scores against clock time): a 500 x 250
+// scatterplot whose ~140 points reach every corner. Its legend sat top right over the data
+// (new legends defaulted to 'topright'), and 'auto' moved it outside, halving the plot. The
+// exemplar data stay out of the repo, so this is a synthetic equivalent: seeded points around
+// a 24 h cosine over 18 to 46 h, z-scored, in the same plot area and legend box.
+describe('study 18 regression (a full scatterplot)', () => {
+	// mulberry32: a small seeded generator, so the points are the same on every run.
+	function rng(seed) {
+		let a = seed >>> 0;
+		return () => {
+			a = (a + 0x6d2b79f5) >>> 0;
+			let t = a;
+			t = Math.imul(t ^ (t >>> 15), t | 1);
+			t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+		};
+	}
+	const PW = 410; // the 500 px figure less its left and right padding
+	const PH = 170; // the 250 px figure less its top and bottom padding
+	const LEGEND = { boxW: 171, boxH: 32, margin: 10 }; // one 'pooled_out_z_ARNTL' entry
+
+	function study18Occupancy(seed) {
+		const r = rng(seed);
+		const t = [];
+		const y = [];
+		for (let i = 0; i < 140; i++) {
+			const ti = 18 + 28 * r();
+			// Box-Muller noise on a cosine peaking at 26 h
+			const n = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+			t.push(ti);
+			y.push(0.9 * Math.cos((2 * Math.PI * (ti - 26)) / 24) + 0.8 * n);
+		}
+		const [lo, hi] = [Math.min(...y), Math.max(...y)];
+		const px = t.map((v) => ((v - 17.5) / (46.5 - 17.5)) * PW);
+		const py = y.map((v) => PH - ((v - lo) / (hi - lo)) * PH);
+		return buildOccupancy({ width: PW, height: PH, series: [{ px, py, radius: 4 }] });
+	}
+
+	for (const seed of [18, 1804, 2014]) {
+		it(`'best' stays inside, on the least-covered spot (seed ${seed})`, () => {
+			const occupancy = study18Occupancy(seed);
+			const covers = insideCandidates(PW, PH, LEGEND.boxW, LEGEND.boxH, LEGEND.margin).map((c) => ({
+				...c,
+				covered: coveredFraction(occupancy, c.x, c.y, LEGEND.boxW, LEGEND.boxH)
+			}));
+			const least = Math.min(...covers.map((c) => c.covered));
+			// The plot is full: no spot is clear, so 'auto' would leave the plot area.
+			expect(least).toBeGreaterThan(0.01);
+			const auto = chooseLegendPlacement({
+				occupancy,
+				plotW: PW,
+				plotH: PH,
+				...LEGEND,
+				allowOutside: true
+			});
+			expect(auto.outside).toBe(true);
+			// 'best' (allowOutside false) takes the least-covered spot, ties to the earlier.
+			const best = chooseLegendPlacement({ occupancy, plotW: PW, plotH: PH, ...LEGEND });
+			expect(best.outside).toBe(false);
+			expect(best.covered).toBe(least);
+			expect(best.name).toBe(covers.find((c) => c.covered === least).name);
+			// and never covers more than the old fixed top right did
+			expect(best.covered).toBeLessThanOrEqual(covers[0].covered);
+			// Seed 18 is the figure's shape: top right covers 8% of its box, bottom left 2%.
+			if (seed === 18) expect(best.name).toBe('bottomleft');
+		});
+	}
 });

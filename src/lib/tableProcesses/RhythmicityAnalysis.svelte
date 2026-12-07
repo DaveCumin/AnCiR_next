@@ -20,7 +20,11 @@
 		lsRedNoisePValue,
 		LS_ALPHA_MAX
 	} from '$lib/utils/lombScargleSignificance.js';
-	import { computeAutocorrelation, findAutocorrelationPeak } from '$lib/utils/correlogram.js';
+	import {
+		computeAutocorrelation,
+		findAutocorrelationPeak,
+		noAutocorrelationPeakNotice
+	} from '$lib/utils/correlogram.js';
 	import { chiSquaredShortRecordWarning, recordLength } from '$lib/utils/chiSquaredShortRecord.js';
 	import {
 		inputKindProblems,
@@ -474,9 +478,11 @@
 			outputs.lag = r.lags ?? [];
 			outputs.correlation = r.correlations ?? [];
 			if (!r.lags?.length) return { outputs, stats };
-			// Dominant period, not lag 0 and not the largest |r|. See findAutocorrelationPeak.
-			const peak = findAutocorrelationPeak(r.lags, r.correlations);
-			if (!peak) return { outputs, stats };
+			// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above
+			// the white-noise 95% band (computeAutocorrelation's peakBound). No peak leaves
+			// peak_lag / peak_correlation blank and says so.
+			const peak = findAutocorrelationPeak(r.lags, r.correlations, r.peakBound);
+			if (!peak) return { outputs, stats, notice: noAutocorrelationPeakNotice(r.lags) };
 			stats.peak_lag = peak.lag;
 			stats.peak_correlation = peak.correlation;
 			return { outputs, stats };

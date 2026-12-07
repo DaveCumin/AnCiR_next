@@ -3,8 +3,9 @@
 The exported legend's place checked against the APP (tools/parity/plot_extras_app.json, the
 'legend' cases of src/lib/_parity/emitPlotExtras.svelte.test.js): scatterplots (with and
 without Colour by keys), periodograms, the FFT with its phase axis, the correlogram, box plots
-and actograms, each with an 'auto' legend (inside, or pushed outside by its marks) or one set
-'outsideright'.
+and actograms, each with an 'auto' legend (inside, or pushed outside by its marks), a 'best'
+legend (a new legend's default since v84.4: inside always, on the least-covered spot when
+nothing is clear) or one set 'outsideright'.
 
 Pinned here, with the label widths the app's tests measure (0.55 em a character):
   - the legend box (legendBoxSize), its label list and font size, exactly;
@@ -145,6 +146,43 @@ def test_the_keys_stack_after_the_legend(name):
     want = keys["legendPlaced"]
     assert placed["outside"] == want["outside"]
     assert (placed["x"], placed["y"]) == pytest.approx((want["x"], want["y"]), abs=1e-6)
+
+
+def test_best_stays_inside_where_auto_leaves_the_plot():
+    """'best' (a new legend's default since v84.4) on the crowded plot 'auto' moves outside
+    (exemplar study 18's shape): inside, on the least-covered candidate, reserving nothing,
+    as the app decided it."""
+    _f, _a, _c, best, exp = layout_of("legendBestScatterCrowded")
+    close_all()
+    _f, _a, _c, auto, _e = layout_of("legendAutoScatterCrowded")
+    assert auto["auto"]["outside"] and auto["reserveW"] > 0
+    assert best["auto"]["outside"] is False and best["reserveW"] == 0 and best["outside"] is None
+    assert exp["auto"]["outside"] is False
+    # Nothing was clear, and the pick is the least covered of the candidates.
+    box, occ = best["box"], best["occupancy"]
+    aw, ah = best["area"]
+    covers = [(rt.covered_fraction(occ, x, y, box["width"], box["height"]), name)
+              for name, x, y in rt.legend_inside_candidates(aw, ah, box["width"], box["height"])]
+    least = min(c for c, _n in covers)
+    assert least > rt.LEGEND_CLEAR_FRACTION
+    assert best["auto"]["covered"] == least
+    assert best["auto"]["name"] == next(n for c, n in covers if c == least)
+
+
+def test_best_never_moves_outside_even_where_the_plot_could_make_room():
+    """legend_layout with 'best' and allow_outside: a full plot keeps the legend inside."""
+    look = rt.resolve_figure_style(None)
+    pts = [(x * 4.0, y * 4.0) for x in range(101) for y in range(51)]
+    obstacles = lambda w, h: [{"px": [p[0] for p in pts], "py": [p[1] for p in pts],  # noqa: E731
+                               "radius": 2}]
+    for position, outside in (("best", False), ("auto", True)):
+        lay = rt.legend_layout({"show": True, "position": position}, ["series"], look, 400, 200,
+                               obstacles=obstacles, allow_outside=True)
+        assert lay["auto"]["outside"] is outside, position
+        assert (lay["outside"] is not None) is outside, position
+    lay = rt.legend_layout({"show": True, "position": "best"}, ["series"], look, 400, 200,
+                           obstacles=obstacles, allow_outside=True)
+    assert lay["auto"]["name"] == "topright"  # all equally full: ties go to the first
 
 
 def test_measured_label_widths_place_the_same_legends():

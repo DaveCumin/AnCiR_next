@@ -333,8 +333,8 @@ summary.section-details-summary:hover::after {
 	background-color: var(--color-hover);
 }
 
-/* Canvas file-drop overlay (workflow + worksheet). Shown while an OS file is
-   dragged over the canvas; see canvasFileDrop.js. */
+/* File-drop overlay (components/reusables/FileDropOverlay.svelte). Shown while an OS file is
+   dragged over the page (fileDropGuard.svelte.js) or over a dialog that takes files. */
 .canvas-file-drop-overlay {
 	position: absolute;
 	inset: 0;
@@ -343,7 +343,9 @@ summary.section-details-summary:hover::after {
 	align-items: center;
 	justify-content: center;
 	pointer-events: none;
-	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	/* Opaque: what is under it (the add-data prompt, a dialog's controls) must not show
+	   through around the label and read as part of it. */
+	background: color-mix(in srgb, var(--color-accent) 8%, white);
 	border: 3px dashed var(--color-accent);
 	border-radius: 8px;
 }

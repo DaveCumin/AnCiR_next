@@ -255,17 +255,51 @@ export function computeAutocorrelation(
 		}
 	}
 
-	const peak = findAutocorrelationPeak(lags, correlations);
+	const acf = { lags, correlations, counts, n, dt, normalization: biased ? 'biased' : 'pairs' };
+	// The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
+	const peakBound = correlogramBand(acf, ACF_PEAK_BAND).upper;
+	const peak = findAutocorrelationPeak(lags, correlations, peakBound);
 	return {
-		lags,
-		correlations,
-		counts,
-		n,
-		dt,
-		normalization: biased ? 'biased' : 'pairs',
+		...acf,
+		peakBound,
 		peakLag: peak?.lag ?? NaN,
 		peakCorrelation: peak?.correlation ?? NaN
 	};
+}
+
+/**
+ * The band an autocorrelation peak must clear to count as a rhythm: the white-noise 95% band,
+ * +/- 1.96 / sqrt(N) with N the valid samples (the 'white' band; Levine et al.'s RS divides by
+ * the same 2 / sqrt(N) line, see findAutocorrelationPeak). Its null is "no correlation at
+ * all", which is the question "is there a rhythm". Bartlett's band (a new plot's default) is
+ * the wrong test here: its null at lag k is "correlated up to lag k - 1 only", so a strong
+ * rhythm's own correlation over its first period widens the band at its period (a clean
+ * 24 h cosine over 4 days, standard ACF: r = 0.72 at 23 h, Bartlett 0.79, white 0.20; in
+ * 200 simulated 4-day records of a 24 h cosine of amplitude 2 in unit white noise, standard
+ * ACF, Bartlett kept 3 peaks and the white band all 200).
+ * Fixed, not the plot's chosen band, so a series has one peak wherever it is read (the plot,
+ * Rhythmicity Analysis, Moving Analysis, the Python and R ports).
+ */
+export const ACF_PEAK_BAND = Object.freeze({ method: 'white', level: 0.95 });
+
+const fmtLag = (h) => (Math.abs(h) >= 10 ? h.toFixed(0) : Number(h.toPrecision(3)).toString());
+
+/**
+ * What the Correlogram plot and Rhythmicity Analysis say when findAutocorrelationPeak finds no
+ * genuine peak: "No autocorrelation peak found: no rhythm detected in the searched lag range
+ * (1 to 120 h)." The range is the correlogram's own non-zero lags.
+ * @param {number[]} lags
+ */
+export function noAutocorrelationPeakNotice(lags) {
+	let lo = Infinity;
+	let hi = -Infinity;
+	for (const l of lags ?? []) {
+		if (!(l > 0) || !Number.isFinite(l)) continue;
+		if (l < lo) lo = l;
+		if (l > hi) hi = l;
+	}
+	const range = Number.isFinite(lo) ? ` (${fmtLag(lo)} to ${fmtLag(hi)} h)` : '';
+	return `No autocorrelation peak found: no rhythm detected in the searched lag range${range}.`;
 }
 
 // Two lags whose correlation differs by less than this are a TIE, not a ranking:
@@ -308,21 +342,35 @@ const TIE = 1e-12;
  *   1. drop lag 0 and any non-finite correlation;
  *   2. find where the correlogram first goes NEGATIVE (the trough at half a
  *      period) and then returns to non-negative: that contiguous positive run is
- *      the first lobe;
- *   3. the peak is the largest correlation inside that lobe, ties within 1e-12
+ *      the first lobe. If it never comes back up (a trend: the correlogram falls
+ *      through zero and stays down) there is no lobe and NO PEAK;
+ *   3. if it never dips negative (a window narrowed by a min lag that starts on
+ *      the rising flank, or a rhythm riding a trend), the lobe is everything
+ *      after the LOWEST correlation in the window: the first minimum the window
+ *      shows. A correlogram that only decays (a trend, red noise) has its lowest
+ *      value at the end and so NO PEAK;
+ *   4. the peak is the largest correlation inside that lobe, ties within 1e-12
  *      going to the smaller lag (the fundamental, never its echo);
- *   4. if the correlogram never dips negative, or never comes back up after
- *      dipping, there is no lobe to read: fall back to the largest correlation
- *      over the non-zero lags, same tie rule. That covers a user-narrowed lag
- *      window that starts on the rising flank, and a monotonically decaying
- *      (non-rhythmic) correlogram, where the honest answer is simply the
- *      strongest repeat on offer.
+ *   5. it must be a genuine local maximum: some later lag in the window falls
+ *      below it. A lobe still rising at the window's end has not peaked (the
+ *      period, if any, lies beyond the searched range): NO PEAK;
+ *   6. with `bound` (computeAutocorrelation passes the white-noise 95% band,
+ *      1.96 / sqrt(N), ACF_PEAK_BAND), the peak must lie above it at its lag. White noise dips
+ *      and recovers at random, so its "first lobe" peaks somewhere at r ~ 0.1,
+ *      inside the band: NO PEAK.
+ *
+ * Until 2026-12-07 steps 2, 3 and 5 fell back to the largest correlation over the
+ * non-zero lags and there was no step 6, so a series with no rhythm still
+ * reported a period (lag 1 for a trend, a few hours for white noise).
  *
  * @param {number[]} lags
  * @param {number[]} correlations
- * @returns {{lag:number, correlation:number, index:number}|null} null when there is nothing to read
+ * @param {number[]|number|null} [bound] the upper band at each lag (aligned with `lags`), or
+ *   one value for every lag; null = no significance test (steps 1 to 5 only)
+ * @returns {{lag:number, correlation:number, index:number}|null} null when there is no genuine
+ *   peak (no rhythm detected in the lag range)
  */
-export function findAutocorrelationPeak(lags, correlations) {
+export function findAutocorrelationPeak(lags, correlations, bound = null) {
 	if (!lags?.length || !correlations?.length) return null;
 	const candidates = [];
 	const n = Math.min(lags.length, correlations.length);
@@ -331,7 +379,7 @@ export function findAutocorrelationPeak(lags, correlations) {
 	}
 	if (!candidates.length) return null;
 
-	let window = candidates;
+	let window;
 	let dip = -1;
 	for (let k = 0; k < candidates.length; k++) {
 		if (correlations[candidates[k]] < 0) {
@@ -347,18 +395,41 @@ export function findAutocorrelationPeak(lags, correlations) {
 				break;
 			}
 		}
-		if (start >= 0) {
-			let end = start;
-			while (end + 1 < candidates.length && correlations[candidates[end + 1]] >= 0) end++;
-			window = candidates.slice(start, end + 1);
-		}
+		if (start < 0) return null; // falls through zero and stays down: a trend, no lobe
+		let end = start;
+		while (end + 1 < candidates.length && correlations[candidates[end + 1]] >= 0) end++;
+		window = candidates.slice(start, end + 1);
+	} else {
+		// The first minimum: where the correlogram stops falling.
+		let low = 0;
+		while (
+			low + 1 < candidates.length &&
+			correlations[candidates[low + 1]] <= correlations[candidates[low]] + TIE
+		)
+			low++;
+		window = candidates.slice(low + 1);
+		if (!window.length) return null; // only decays: no minimum before the end, no lobe
 	}
 
 	let best = window[0];
 	for (const i of window) {
 		if (correlations[i] > correlations[best] + TIE) best = i;
 	}
-	return { lag: lags[best], correlation: correlations[best], index: best };
+	// A genuine local maximum: the correlogram comes down again after it.
+	const r = correlations[best];
+	let falls = false;
+	for (let k = candidates.indexOf(best) + 1; k < candidates.length; k++) {
+		if (correlations[candidates[k]] < r - TIE) {
+			falls = true;
+			break;
+		}
+	}
+	if (!falls) return null;
+	if (bound != null) {
+		const b = typeof bound === 'number' ? bound : bound[best];
+		if (!(r > b)) return null;
+	}
+	return { lag: lags[best], correlation: r, index: best };
 }
 
 /**

@@ -30,14 +30,16 @@ describe('LegendClass.withDefaults', () => {
 		expect(LegendClass.withDefaults(null, { show: false }).show).toBe(false);
 	});
 
-	it('a new legend (nothing saved) gets the new-legend defaults, including top-right placement', () => {
+	it("a new legend (nothing saved) gets the new-legend defaults, including 'best' placement", () => {
 		const legend = LegendClass.withDefaults(undefined, { show: false });
-		expect(legend.position).toBe('topright');
+		expect(legend.position).toBe('best');
 		expect(legend.show).toBe(false);
 	});
 
 	it('a saved position, including a saved auto, outranks the new-legend default', () => {
 		expect(LegendClass.withDefaults({ position: 'auto' }, { show: false }).position).toBe('auto');
+		expect(LegendClass.withDefaults({ position: 'topright' }).position).toBe('topright');
+		expect(LegendClass.withDefaults({ position: 'best' }).position).toBe('best');
 		expect(LegendClass.withDefaults({ position: 'topleft' }).position).toBe('topleft');
 	});
 

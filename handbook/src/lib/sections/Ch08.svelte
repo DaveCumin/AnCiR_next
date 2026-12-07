@@ -331,6 +331,13 @@
 				columns into it.
 			</li>
 			<li>
+				The transform needs evenly spaced samples. Missing samples follow the Fourier plot's rule: a
+				run of up to 3 is filled by linear interpolation (provided no more than 10% of the record is
+				filled), and the <strong>Data</strong> tab says how many were filled. A longer gap is refused,
+				and the plot names it; analyse the segments either side separately, or bin the record to a coarser
+				interval. Timestamps that are not on a regular grid at all are refused too: bin them first.
+			</li>
+			<li>
 				Choose the <strong>Wavelet</strong>: <strong>Morlet</strong> (the default, and the right
 				choice for period estimation), <strong>Paul</strong> (better time localisation, worse period
 				resolution; useful for pinning down when a shift happened), or

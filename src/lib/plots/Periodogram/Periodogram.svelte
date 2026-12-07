@@ -17,7 +17,8 @@
 	} from '$lib/utils/inputSanityWarnings.js';
 	import { seriesInputKindProblems } from '$lib/plots/seriesHealth.js';
 	import { markersFit as markersFitOnAxis } from '$lib/plots/markersFit.js';
-	import { firstSentence, wrapWords } from '$lib/plots/plotRefusal.js';
+	import { firstSentence, balancedWrap, textWidthOf } from '$lib/plots/plotRefusal.js';
+	import { resolveStyle } from '$lib/plots/figureStyle.js';
 	// @ts-nocheck
 	import {
 		LegendAutoLayout,
@@ -1092,8 +1093,11 @@
 		// explains an empty or doubtful spectrum (the Data tab has the full text and the fix):
 		// "No periodogram: ..." for a series with nothing to draw (a text column, no rows with
 		// numbers), "No peak: ..." for a flat series, and the wiring question for a time column
-		// on y. Width per character is about 0.55 em of the note's type (as FFT's refusal).
+		// on y. Each note is balanced across the plot area less the backing box's em each side, its
+		// widths measured in the family it is drawn in (as FFT's refusal, plots/plotRefusal.js).
 		noteFontSize = $derived(12 * this.fontScale);
+		noteFontFamily = $derived(resolveStyle(this.viewStyle).fontFamily);
+		noteWidthOf = $derived(textWidthOf(this.noteFontSize, this.noteFontFamily));
 		plotNotes = $derived.by(() => {
 			const many = this.data.length > 1;
 			const out = [];
@@ -1122,10 +1126,7 @@
 		);
 		plotNoteLines = $derived(
 			this.plotNotes.flatMap((n) =>
-				wrapWords(
-					n.text,
-					(this.viewWidth - this.padding.left - this.padding.right - 8) / (0.55 * this.noteFontSize)
-				)
+				balancedWrap(n.text, this.plotwidth - 2 * this.noteFontSize, this.noteWidthOf)
 			)
 		);
 		// Stored padding belongs to the FIGURE. A view that draws the type smaller needs
@@ -2325,7 +2326,7 @@
 				: theData.plot.padding.top + lh}
 			{@const boxW = Math.min(
 				theData.plot.plotwidth,
-				Math.max(...theData.plot.plotNoteLines.map((l) => l.length)) * 0.55 * fsz + 2 * fsz
+				Math.max(...theData.plot.plotNoteLines.map(theData.plot.noteWidthOf)) + 2 * fsz
 			)}
 			<!-- A card-coloured backing so gridlines and the spectrum do not run through the words. -->
 			<rect
@@ -2344,6 +2345,7 @@
 				text-anchor="middle"
 				dominant-baseline="middle"
 				font-size={fsz}
+				font-family={theData.plot.noteFontFamily}
 				fill="var(--color-text-muted)"
 			>
 				{#each theData.plot.plotNoteLines as line, li (li)}

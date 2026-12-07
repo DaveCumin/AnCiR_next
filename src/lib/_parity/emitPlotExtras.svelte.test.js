@@ -8,7 +8,7 @@
  *
  *   - the FFT's phase: the phase curves (their data, colours and marks), the right-hand phase
  *     axis (its ticks, title and domain) and the legend's phase entries;
- *   - the 'auto' legend: the box the app sizes, the occupancy grid of the marks it avoids
+ *   - the 'auto' and 'best' legends: the box the app sizes, the occupancy grid of the marks it avoids
  *     (run-length coded), the candidate it picks or its move outside on the right, the room an
  *     outside legend takes from the plot area and where the legend is drawn; a Colour by key
  *     placed after a legend (inside or outside);
@@ -686,6 +686,46 @@ const CASES = [
 		demo: 'demo-workflow-rest-activity',
 		plot: 'Representative actograms',
 		edit: (p) => legendOn(p, 'outsideright')
+	},
+	// ---- Legend: 'best' (v84.4, U24). Last, so the cases above keep their column ids. ----
+	{
+		// 'best' (a new legend's default since v84.4) on the same crowded plot: no inside spot
+		// is clear, and instead of leaving the plot area it takes the least-covered one. The
+		// shape of exemplar study 18 (a full scatterplot), from a shipped demo.
+		name: 'legendBestScatterCrowded',
+		kind: 'legend',
+		demo: 'demo-workflow-colour-by-hysteresis',
+		plot: 'Air and hive over time',
+		edit: (p) => {
+			legendOn(p, 'best', { fontSize: 16, padding: 12 });
+			p.plot.data.forEach((d) => {
+				d.points = { ...(d.points ?? {}), draw: true, radius: 6 };
+			});
+		}
+	},
+	{
+		name: 'legendBestScatterTwo',
+		kind: 'legend',
+		demo: 'demo-tp-cosinor',
+		plot: 'Cosinor: data + fit',
+		edit: (p) => legendOn(p, 'best')
+	},
+	{
+		name: 'legendColourKeyBest',
+		kind: 'legend',
+		demo: 'demo-workflow-colour-by-hysteresis',
+		plot: 'Hive against air, by hour and humidity',
+		edit: (p) => legendOn(p, 'best')
+	},
+	{
+		name: 'legendBestBoxplot',
+		kind: 'legend',
+		demo: 'demo-workflow-stats-two-group',
+		plot: 'Response by group',
+		edit: (p) => {
+			p.plot.data.push({ ...structuredClone(p.plot.data[0]), label: 'again' });
+			legendOn(p, 'best');
+		}
 	}
 ];
 

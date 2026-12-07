@@ -3,8 +3,14 @@
 	import Papa from 'papaparse';
 	import { addNotification } from '$lib/core/notifications.svelte.js';
 	import { isBlankEntry } from '$lib/utils/cellEntry.js';
-	import { sniffFile, looksLikeSession } from '$lib/utils/fileTypeSniff.js';
-	import { loadSessionFile as loadSessionFileViaRegistry } from '$lib/core/dataSourceActions.js';
+	import { sniffFile, looksLikeSession, fileHoldsSession } from '$lib/utils/fileTypeSniff.js';
+	import { isSessionFileName } from '$lib/core/sessionFiles.js';
+	import {
+		loadSessionFile as loadSessionFileViaRegistry,
+		handleCanvasFileDrop,
+		notifyFileDrop,
+		planFileDrop
+	} from '$lib/core/dataSourceActions.js';
 	import { newGroupPosition } from '$lib/core/canvasPlacement.js';
 	import { isTrustedSessionUrl } from '$lib/utils/nlSession.js';
 	import * as XLSX from '$lib/utils/xlsxLite';
@@ -1944,16 +1950,49 @@
 	// Open the import modal pre-seeded with already-chosen File objects (e.g.
 	// dropped onto the canvas), going straight to the preview without the OS file
 	// picker.
+	//
+	// A file whose NAME did not say it is a session (session.txt, a file with no extension)
+	// can still hold one. Its content is checked before the dialog opens, so a session goes
+	// to the session loader (whose confirm and loading message say "session") and never
+	// flashes up an "Import data" dialog first. Sessions found among data files follow the
+	// same rules as a drop (planFileDrop): the data is imported, the sessions are named in a
+	// toast and not opened.
 	export async function openImportModalWithFiles(fileList) {
+		let files = [...(fileList ?? [])].filter(Boolean);
+		const holdsSession = await Promise.all(files.map((f) => fileHoldsSession(f)));
+		if (holdsSession.some(Boolean)) {
+			const plan = planFileDrop({
+				sessions: files.filter((_, i) => holdsSession[i]),
+				data: files.filter((_, i) => !holdsSession[i])
+			});
+			if (plan.notice) notifyFileDrop(plan.notice);
+			if (plan.session) {
+				resetValues();
+				showImportModal = false;
+				loadSessionFileViaRegistry(plan.session);
+				return;
+			}
+			files = plan.importFiles;
+		}
 		resetValues();
 		showImportModal = true;
 		await tick();
-		const files = [...(fileList ?? [])];
 		targetFiles = files;
 		targetFile = files[0] ?? null;
 		if (targetFile) {
 			await doPreview();
 		}
+	}
+
+	/** Files dropped on the open dialog: routed like any drop; a session-only drop closes it. */
+	function handleDialogDrop(fileList) {
+		if (awaitingLoad) return;
+		const files = [...(fileList ?? [])].filter(Boolean);
+		if (files.length > 0 && files.every((f) => isSessionFileName(f.name))) {
+			resetValues();
+			showImportModal = false;
+		}
+		handleCanvasFileDrop(files);
 	}
 
 	/**
@@ -3918,10 +3957,14 @@
      the guided tours need a REACTIVE signal to advance on. A tour predicate that only queries the
      DOM never re-runs, because the overlay evaluates predicates inside a Svelte `$effect` and
      `document.querySelector` is not a reactive dependency. -->
+<!-- Files dropped on the open dialog replace the ones it is previewing (or, for a session,
+     close it and load the session), the same routing as a drop anywhere else. Not while an
+     import is being committed. -->
 <Modal
 	bind:showModal={showImportModal}
 	onopen={() => (appState.importModalOpen = true)}
 	onclose={() => (appState.importModalOpen = false)}
+	onFileDrop={handleDialogDrop}
 >
 	{#snippet header()}
 		{#if awaitingPreview}

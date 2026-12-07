@@ -286,6 +286,32 @@ describe('rhythmicityanalysis', () => {
 		expect(r.stats.peak_correlation).toBe(0.8);
 	});
 
+	it('reports no correlogram peak, and says so, when there is no genuine one', async () => {
+		// A trend: the correlogram falls through zero and stays down, so there is no lobe.
+		// It used to fall back to lag 1 (its largest non-zero-lag correlation).
+		const { computeAutocorrelation } = await import('$lib/utils/correlogram.js');
+		computeAutocorrelation.mockReturnValueOnce({
+			lags: [0, 1, 2, 3],
+			correlations: [1, 0.5, -0.2, -0.6],
+			dt: 1
+		});
+		const t = Array.from({ length: 48 }, (_, i) => i);
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => t.map((ti) => 0.1 * ti) };
+		const [result] = await rhythmicityanalysis({
+			...baseArgs,
+			xIN: 1,
+			yIN: [2],
+			analysis: 'correlogram'
+		});
+		const r = result.y_results[2];
+		expect(r.stats.peak_lag ?? NaN).toBeNaN();
+		expect(r.stats.peak_correlation ?? NaN).toBeNaN();
+		expect(r.notice).toBe(
+			'No autocorrelation peak found: no rhythm detected in the searched lag range (1 to 3 h).'
+		);
+	});
+
 	it('handles multiple Y inputs independently', async () => {
 		const t = Array.from({ length: 48 }, (_, i) => i);
 		const y1 = t.map((ti) => Math.cos((2 * Math.PI * ti) / 24));

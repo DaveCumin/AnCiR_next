@@ -103,6 +103,18 @@
 		This approach is robust to moderate noise. If no clear peak appears within the circadian range,
 		this suggests arrhythmicity or signal-to-noise too low for reliable detection.
 	</p>
+	<p>
+		AnCiR reports a <strong>Peak lag</strong> only for a genuine peak: the highest point of the
+		first rise after the first trough (where the ACF first dips below zero, or, if it never does,
+		where it stops falling), which the ACF must fall from again inside the lag range and which must
+		clear the white-noise 95% band, ±1.96/√N. Otherwise Peak lag and Peak correlation are left blank
+		and AnCiR says
+		<em>No autocorrelation peak found: no rhythm detected in the searched lag range</em>. White
+		noise, a trend that has not been removed, and a lag range that ends before the ACF turns down
+		all give this answer. The white-noise band is a check against no correlation at all, not against
+		autocorrelated (red) noise, which can still produce a peak; test a rhythm with a periodogram or
+		the Surrogate Test.
+	</p>
 
 	<CorrelogramAnim />
 

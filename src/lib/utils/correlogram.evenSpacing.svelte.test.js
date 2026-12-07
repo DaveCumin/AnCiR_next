@@ -26,6 +26,11 @@
  * sessions are untouched; a gapped series has fewer rows than its span implies and its window
  * may now be longer, with the lags it shared unchanged.
  *
+ * Since 2026-12-07 a peak must be genuine (findAutocorrelationPeak: a local maximum after the
+ * first trough, above the white-noise 95% band); a series with no rhythm reports none instead of
+ * falling back to its largest non-zero-lag correlation. That is the third permitted
+ * difference: a peak may vanish (NaN), never move. The calls that lost theirs are listed.
+ *
  * The golden file stores each call's exact inputs and the outputs the code gave BEFORE the
  * change (v78.0 plus the items-1/2 fixes). Regenerate it only on purpose:
  *   GEN_ACF_GOLDEN=1 npx vitest run src/lib/utils/correlogram.evenSpacing.svelte.test.js
@@ -224,9 +229,16 @@ describe.skipIf(process.env.GEN_ACF_GOLDEN)('computeAutocorrelation on evenly sp
 	it('every result is byte-identical, except a time-pair lag 0 that was not 1', () => {
 		const changed = [];
 		const longer = [];
+		const lostPeak = [];
 		const gappedLabels = new Set(gappedCases().map((g) => g.label));
 		for (const c of golden) {
 			let now = JSON.parse(serial(computeAutocorrelation(...c.args)));
+			// Permitted difference 3 (2026-12-07): a peak that is not genuine is no longer
+			// reported. It may vanish (null in JSON, NaN in the code), never move.
+			if (now.peakLag === null && c.out.peakLag !== null) {
+				lostPeak.push(c.label);
+				now = { ...now, peakLag: c.out.peakLag, peakCorrelation: c.out.peakCorrelation };
+			}
 			if (JSON.stringify(now) === JSON.stringify(c.out)) continue;
 			// Permitted difference 2 (v81.11): the default lag window is half the recording SPAN,
 			// not n / 2 steps. On evenly spaced, complete data the two agree; a series with
@@ -271,5 +283,9 @@ describe.skipIf(process.env.GEN_ACF_GOLDEN)('computeAutocorrelation on evenly sp
 		// steps and is now floor(119 / 2) = 59; the other two gapped cases set a max lag below
 		// both caps, and no shipped session has missing rows on this path.
 		expect(longer).toEqual([{ label: 'hourly-gap', was: 56, now: 60 }]);
+		// The calls whose old "peak" was the fallback or sat inside the band.
+		console.log('ACF even-spacing: no genuine peak in', JSON.stringify(lostPeak));
+		expect(lostPeak.some((l) => l.startsWith('demo-workflow-arrhythmic'))).toBe(true);
+		expect(lostPeak.some((l) => l.startsWith('demo-correlogram-rhythm'))).toBe(false);
 	});
 });

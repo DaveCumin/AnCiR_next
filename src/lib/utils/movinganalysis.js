@@ -7,7 +7,7 @@ import { runPeriodogramCalculation } from './periodogram.js';
 import { periodogramPeakIndex, peakFamilywiseP } from './periodogramPeak.js';
 import { fitCosineCurves, fitCosinorFixed } from './cosinor.js';
 import { computeFFT, fftPeak, regridUniform, FFT_GAP_RULE } from './fft.js';
-import { computeAutocorrelation, findAutocorrelationPeak } from './correlogram.js';
+import { computeAutocorrelation } from './correlogram.js';
 import { fitRectangularWave } from './rectwave.js';
 import { fitDoubleLogistic } from './doublelogistic.js';
 // fitTrendSync, NOT fitTrend: fitTrend is `async` (it awaits an optional
@@ -376,11 +376,12 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 			normalization: args.corrBiased ? 'biased' : 'pairs'
 		});
 		if (!r.lags?.length) return stats;
-		// Dominant period, not lag 0 and not the largest |r|. See findAutocorrelationPeak.
-		const peak = findAutocorrelationPeak(r.lags, r.correlations);
-		if (!peak) return stats;
-		stats.peak_lag = peak.lag;
-		stats.peak_correlation = peak.correlation;
+		// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above the
+		// white-noise 95% band (findAutocorrelationPeak, run by computeAutocorrelation): a window
+		// with no rhythm leaves the stats blank.
+		if (!Number.isFinite(r.peakLag)) return stats;
+		stats.peak_lag = r.peakLag;
+		stats.peak_correlation = r.peakCorrelation;
 		return stats;
 	}
 

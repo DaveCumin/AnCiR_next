@@ -12,6 +12,7 @@
 // `Column` wrappers (the derived_inert rule, see plotMetricOutputs.svelte.js).
 import { COLUMN_BASED_FACET_TYPES } from '$lib/core/facetTypes.js';
 import { SERIES_OWN_COLOUR } from '$lib/plots/legacyAutoColours.js';
+import { LEGACY_LEGEND_POSITION } from '$lib/components/plotbits/legendLayout.js';
 
 const snapshot = (v) =>
 	JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'function' ? undefined : x)));
@@ -38,6 +39,12 @@ export function defaultChildFor(plotMap, type) {
 		// palette when the series was made, so it saved the slot's string; today it saves null
 		// while automatic (plots/autoSeriesColour.js). The default child is the legacy one, so
 		// it carries the string the copy produced: the colour the series draws in now.
+		// A v76.x child's legend sat top right: the position a new legend has today ('best',
+		// Legend.svelte NEW_LEGEND_POSITION) is not the legacy child's, and reading it as theirs
+		// would report every untouched child's 'topright' as a per-panel edit.
+		if (inner.legend && typeof inner.legend === 'object') {
+			inner.legend.position = LEGACY_LEGEND_POSITION;
+		}
 		const own = SERIES_OWN_COLOUR[type];
 		if (series && own && series[own] == null) {
 			const drawn = inst.data?.[0]?.[own];

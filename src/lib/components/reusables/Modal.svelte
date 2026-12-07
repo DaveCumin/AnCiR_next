@@ -17,9 +17,31 @@ https://svelte.dev/playground/modal?version=5.33.7
 		max_height = '75vh',
 		// The dialog's accessible name. Without it the dialog is named by the first heading in
 		// the header snippet (every modal's <h2>), so a screen reader says "Settings, dialog".
-		label = ''
+		label = '',
+		// A dialog that takes OS files dropped on it (Import data, Load session): called with the
+		// dropped FileList. The dialog then shows the drop overlay while a file is dragged over
+		// it, and the page-wide drop guard (fileDropGuard.svelte.js) leaves the drop to it.
+		onFileDrop = null
 	} = $props();
 	import { fade } from 'svelte/transition';
+	import { canvasFileDrop } from '$lib/core/canvasFileDrop.js';
+	import FileDropOverlay from '$lib/components/reusables/FileDropOverlay.svelte';
+
+	let fileDrag = $state({ active: false, hint: null });
+
+	/** Attachment: the dialog takes dropped files when the caller handles them. */
+	function acceptFiles(node) {
+		const handle = onFileDrop;
+		if (!handle) return;
+		const action = canvasFileDrop(node, {
+			onActive: (active, hint) => (fileDrag = { active, hint }),
+			onDrop: (files) => handle(files)
+		});
+		return () => {
+			action.destroy();
+			fileDrag = { active: false, hint: null };
+		};
+	}
 
 	let dialog = $state();
 
@@ -81,6 +103,7 @@ https://svelte.dev/playground/modal?version=5.33.7
 			}}
 			onpointerdown={(e) => e.stopPropagation()}
 			onwheel={(e) => e.stopPropagation()}
+			{@attach acceptFiles}
 			transition:fade={{ duration: 360 }}
 		>
 			<!-- The close button sits in its own bar above the scrolling body, so a long dialog
@@ -101,6 +124,9 @@ https://svelte.dev/playground/modal?version=5.33.7
 					{@render button?.()}
 				</div>
 			</div>
+			{#if fileDrag.active}
+				<FileDropOverlay hint={fileDrag.hint} />
+			{/if}
 		</dialog>
 	</div>
 {/if}

@@ -24,6 +24,7 @@
 	} from '$lib/plots/viewBox.js';
 	import { cwtFromSeries, waveletRidge, WAVELETS } from '$lib/utils/cwt.js';
 	import { cwtTimeAxis, exportTimeOf } from './cwtTimeAxis.js';
+	import { refusalLines as buildRefusalLines, textWidthOf } from '$lib/plots/plotRefusal.js';
 	import {
 		colormapRGB,
 		normaliseTo01,
@@ -174,6 +175,36 @@
 				rectify: this.rectify,
 				periodRange: [this.periodMin, this.periodMax]
 			});
+		});
+
+		// What the Data tab says about the transform, as the FFT plot's Data tab does: the refusal
+		// in full ("No scalogram: ...", with its advice), or the samples the shared gap rule
+		// filled (cwtFromSeries -> fft.js regridUniform).
+		dataWarnings = $derived.by(() => {
+			const tr = this.transform;
+			if (!tr.valid)
+				return tr.reason && tr.reason !== 'no data' ? [`No scalogram: ${tr.reason}`] : [];
+			return tr.warnings ?? [];
+		});
+
+		// The refusal drawn on the plot itself: its first sentence, balanced across the view
+		// (plots/plotRefusal.js, as the FFT plot draws its own). A refused CWT draws no axes and
+		// no power key, and the text is centred on the whole view, so the room is the view's
+		// width less an em each side, not the plot area (whose right padding holds the key's
+		// room). Widths are measured in the family the text is drawn in.
+		refusalFontSize = $derived(12 * this.fontScale);
+		refusalFontFamily = $derived(resolveStyle(this.viewStyle).fontFamily);
+		refusalLines = $derived.by(() => {
+			const tr = this.transform;
+			if (tr.valid || !tr.reason || tr.reason === 'no data') return [];
+			const fs = this.refusalFontSize;
+			return buildRefusalLines(
+				[{ label: '', reason: tr.reason }],
+				this.viewWidth - 2 * fs,
+				'No scalogram',
+				1,
+				textWidthOf(fs, this.refusalFontFamily)
+			);
 		});
 
 		ridge = $derived.by(() => {
@@ -642,14 +673,24 @@
 		style="background: var(--surface-card); position: absolute;"
 	>
 		{#if !tr.valid}
+			{@const lines =
+				plot.refusalLines.length > 0
+					? plot.refusalLines
+					: [tr.reason === 'no data' ? 'Wire a time column and a value column.' : tr.reason]}
+			{@const lh = plot.refusalFontSize * 1.3}
 			<text
+				class="plot-refusal"
 				x={plot.viewWidth / 2}
-				y={plot.viewHeight / 2}
+				y={plot.viewHeight / 2 - ((lines.length - 1) * lh) / 2}
 				text-anchor="middle"
+				dominant-baseline="middle"
 				fill="var(--color-text-muted)"
-				font-size={12 * fs}
+				font-size={plot.refusalFontSize}
+				font-family={plot.refusalFontFamily}
 			>
-				{tr.reason === 'no data' ? 'Wire a time column and a value column.' : tr.reason}
+				{#each lines as line, li (li)}
+					<tspan x={plot.viewWidth / 2} dy={li === 0 ? 0 : lh}>{line}</tspan>
+				{/each}
 			</text>
 		{:else}
 			{@const uri = renderScalogramURI(
@@ -868,6 +909,14 @@
 					{#if kindWarnings(theData, datum).length > 0}
 						<div class="data-warning" data-testid="series-input-kind-warning">
 							{#each kindWarnings(theData, datum) as warning, wi (wi)}
+								<p>⚠ {warning}</p>
+							{/each}
+						</div>
+					{/if}
+					{#if i === 0 && theData.dataWarnings.length > 0}
+						<!-- The shared gap rule's notice (samples filled) or the refusal in full. -->
+						<div class="data-warning" data-testid="cwt-data-warning">
+							{#each theData.dataWarnings as warning, wi (wi)}
 								<p>⚠ {warning}</p>
 							{/each}
 						</div>

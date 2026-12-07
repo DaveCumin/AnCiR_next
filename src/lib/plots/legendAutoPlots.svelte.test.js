@@ -190,16 +190,16 @@ describe('legend default position', () => {
 		'pairsplot'
 	];
 
-	it('a brand-new plot of every type starts its legend top right', () => {
+	it("a brand-new plot of every type starts its legend 'best'", () => {
 		for (const type of LEGEND_TYPES) {
 			const p = new Plot({ type });
-			expect(p.plot.legend.position, type).toBe('topright');
+			expect(p.plot.legend.position, type).toBe('best');
 		}
 	});
 
-	it('a saved legend keeps its saved position on load, auto included', () => {
+	it('a saved legend keeps its saved position on load, auto and best included', () => {
 		for (const type of LEGEND_TYPES) {
-			for (const position of ['auto', 'topright', 'bottomleft']) {
+			for (const position of ['auto', 'best', 'topright', 'bottomleft']) {
 				const p = Plot.fromJSON({
 					type,
 					plot: { data: [], legend: { show: true, position } }
@@ -231,10 +231,24 @@ describe('legend default position', () => {
 		expect(p.legend.position).toBe('auto');
 	});
 
+	it('a whole session saved with a top-right legend (v81.12 to v84.3) still loads it top right', async () => {
+		// Exemplar study 18's case: its scatterplots were saved 'topright', and a saved figure
+		// must not rearrange itself on load, even though a new legend now starts 'best'.
+		const json = JSON.parse(
+			readFileSync(join(DEMOS, 'demo-circular-phase-two-groups.json'), 'utf8')
+		);
+		const saved = json.plots.find((p) => p.type === 'circularphase');
+		saved.plot.legend.position = 'topright';
+		await importJson(json);
+		const p = core.plots.find((w) => w.type === 'circularphase').plot;
+		expect(p.legend.position).toBe('topright');
+		expect(p.legendLayout.auto).toBeNull();
+	});
+
 	it('toJSON then fromJSON round-trips auto and the new default', () => {
 		const fresh = new Plot({ type: 'scatterplot' });
 		const again = Plot.fromJSON(JSON.parse(JSON.stringify(fresh.toJSON())));
-		expect(again.plot.legend.position).toBe('topright');
+		expect(again.plot.legend.position).toBe('best');
 		fresh.plot.legend.position = 'auto';
 		const auto = Plot.fromJSON(JSON.parse(JSON.stringify(fresh.toJSON())));
 		expect(auto.plot.legend.position).toBe('auto');

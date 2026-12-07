@@ -67,11 +67,50 @@ describe('Correlogram peak', () => {
 	it('does not drop the first lag when minLag pushes the correlogram off zero', () => {
 		// The old peak search skipped index 0 unconditionally on the assumption that
 		// it was lag 0. With minLag set there is no lag 0, so that threw away a real
-		// candidate: here the whole window is the single rising flank 20-24 h.
+		// candidate. Here the window starts on the rising flank at 20 h, its first
+		// minimum, and the peak is the top of that flank.
+		const series = mkPlot().data[0];
+		series.minLag = 20;
+		series.maxLag = 28;
+		expect(series.acfData.lags[0]).toBe(20);
+		expect(series.peak).toMatchObject({ lag: 24 });
+	});
+
+	it('reports no peak when the window shows no rise to one (2026-12-07)', () => {
+		// A window that starts AT the peak only falls: nothing in it shows a trough
+		// and a rise, so it cannot tell a peak from a decay. It used to fall back to
+		// its largest correlation (24 h here, and lag 1 for a plain trend).
 		const series = mkPlot().data[0];
 		series.minLag = 24;
 		series.maxLag = 26;
 		expect(series.acfData.lags[0]).toBe(24);
-		expect(series.peak).toMatchObject({ lag: 24 });
+		expect(series.peak).toBe(null);
+		expect(series.noPeakNotice).toBe(
+			'No autocorrelation peak found: no rhythm detected in the searched lag range (24 to 26 h).'
+		);
+	});
+
+	it('reports no peak for white noise or a trend, and says so', () => {
+		let seed = 7;
+		const rand = () => {
+			seed = (seed * 16807) % 2147483647;
+			return seed / 2147483647;
+		};
+		const noise = HOURS.map(
+			() => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand())
+		);
+		const trend = HOURS.map((h) => 0.5 * h);
+		for (const y of [noise, trend]) {
+			core.data = [];
+			core.rawData = new Map();
+			const wrapper = { id: 1, type: 'correlogram', name: 'c', width: 400, height: 300 };
+			const c = new Correlogramclass(wrapper, null);
+			c.addData({ x: { refId: mkCol('hour', HOURS) }, y: { refId: mkCol('y', y) } });
+			expect(c.data[0].peak).toBe(null);
+			expect(c.data[0].visiblePeak).toBe(null);
+			expect(c.data[0].noPeakNotice).toMatch(
+				/^No autocorrelation peak found: no rhythm detected in the searched lag range \(1 to 83 h\)\.$/
+			);
+		}
 	});
 });

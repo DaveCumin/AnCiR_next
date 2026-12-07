@@ -152,7 +152,7 @@
 					],
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -13369,7 +13369,7 @@
 					},
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -13576,7 +13576,7 @@
 					},
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -14781,7 +14781,7 @@
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -16059,7 +16059,7 @@
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -17072,7 +17072,7 @@
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -17551,7 +17551,7 @@
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
-						"position": "topright",
+						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
 						"orientation": "vertical",
@@ -27265,6 +27265,1067 @@
 						{ "lines": [], "dots": [] }
 					],
 					"annotations": []
+				}
+			}
+		},
+		{
+			"name": "legendBestScatterCrowded",
+			"kind": "legend",
+			"demo": "demo-workflow-colour-by-hysteresis",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 71,
+				"name": "Air and hive over time",
+				"x": 630,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "scatterplot",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [null, null],
+					"xLogScale": false,
+					"xTickFormat": "",
+					"ylimsLeftIN": [null, null],
+					"ylimsRightIN": [null, null],
+					"yLogScaleLeft": false,
+					"yLogScaleRight": false,
+					"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+					"xAxis": { "label": "Time", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisLeft": {
+						"label": "Temperature (°C)",
+						"gridlines": true,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"yAxisRight": { "label": "", "gridlines": false, "nticks": 5, "manualTicks": null },
+					"data": [
+						{
+							"x": {
+								"id": 514,
+								"name": "binnedx_41*",
+								"refId": 506,
+								"type": "time",
+								"timeFormat": "",
+								"originTime_ms": 1705276800000,
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 515,
+								"name": "binnedy_503_41*",
+								"refId": 507,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "Air",
+							"yAxis": "left",
+							"line": {
+								"colour": null,
+								"strokeWidth": 2.5,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 6, "shape": "circle", "draw": true }
+						},
+						{
+							"x": {
+								"id": 516,
+								"name": "binnedx_41*",
+								"refId": 506,
+								"type": "time",
+								"timeFormat": "",
+								"originTime_ms": 1705276800000,
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 517,
+								"name": "binnedy_505_41*",
+								"refId": 508,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "Hive",
+							"yAxis": "left",
+							"line": {
+								"colour": null,
+								"strokeWidth": 2.5,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 6, "shape": "circle", "draw": true }
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "best",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 12,
+						"itemSpacing": 4,
+						"fontSize": 16
+					},
+					"overlays": []
+				},
+				"seriesColours": [
+					{ "line": "#234154", "points": "#234154" },
+					{ "line": "#BE796B", "points": "#BE796B" }
+				]
+			},
+			"columnLabels": {
+				"502": "Time",
+				"503": "air temperature",
+				"504": "relative humidity (%)",
+				"505": "hive temperature",
+				"506": "Binned: x",
+				"507": "Binned: air temperature",
+				"508": "Binned: hive temperature",
+				"509": "Binned: relative humidity (%)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 10, "label": "10", "grid": false },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true }
+						],
+						"label": "Temperature (°C)"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 1705276800000, "label": "15 Jan", "grid": true },
+							{ "value": 1705363200000, "label": "16 Jan", "grid": true },
+							{ "value": 1705449600000, "label": "17 Jan", "grid": true },
+							{ "value": 1705536000000, "label": "18 Jan", "grid": true },
+							{ "value": 1705622400000, "label": "19 Jan", "grid": true }
+						],
+						"label": "Time"
+					}
+				},
+				"plotSize": [460, 255],
+				"basePlotWidth": 460,
+				"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": ["Air", "Hive"],
+					"items": [
+						{
+							"label": "Air",
+							"elements": [
+								{
+									"type": "line",
+									"color": "#234154",
+									"strokeWidth": 2.5,
+									"stroke": "solid",
+									"smoother": null
+								},
+								{ "type": "points", "color": "#234154", "size": 6, "shape": "circle" }
+							]
+						},
+						{
+							"label": "Hive",
+							"elements": [
+								{
+									"type": "line",
+									"color": "#BE796B",
+									"strokeWidth": 2.5,
+									"stroke": "solid",
+									"smoother": null
+								},
+								{ "type": "points", "color": "#BE796B", "size": 6, "shape": "circle" }
+							]
+						}
+					],
+					"fontPx": 16,
+					"margin": 10,
+					"box": { "width": 96.2, "height": 72, "lineH": 24, "padding": 12, "margin": 10 },
+					"area": [460, 255],
+					"occupancy": {
+						"cols": 115,
+						"rows": 64,
+						"cell": 4,
+						"rle": [
+							20, 5, 23, 6, 22, 5, 23, 5, 25, 7, 21, 7, 21, 7, 21, 8, 21, 10, 19, 9, 20, 9, 18, 10,
+							20, 10, 19, 9, 20, 9, 18, 10, 19, 12, 16, 13, 18, 10, 16, 12, 18, 5, 2, 5, 16, 6, 1,
+							6, 23, 5, 16, 5, 2, 5, 18, 4, 4, 4, 16, 4, 5, 4, 24, 5, 14, 5, 4, 4, 17, 5, 4, 6, 13,
+							5, 5, 5, 23, 5, 14, 5, 4, 5, 16, 4, 7, 4, 13, 4, 7, 4, 24, 4, 14, 4, 6, 4, 15, 5, 7,
+							5, 11, 5, 7, 5, 23, 4, 12, 6, 6, 5, 14, 7, 5, 5, 11, 5, 7, 5, 16, 4, 4, 4, 11, 4, 1,
+							4, 3, 5, 14, 9, 4, 4, 11, 8, 5, 4, 16, 4, 4, 4, 11, 9, 4, 8, 9, 10, 4, 5, 9, 9, 5, 5,
+							14, 5, 4, 5, 9, 10, 4, 8, 9, 10, 5, 4, 9, 10, 5, 4, 11, 8, 4, 5, 9, 10, 8, 4, 9, 11,
+							4, 4, 9, 11, 4, 5, 10, 7, 6, 4, 9, 11, 7, 5, 6, 8, 1, 4, 4, 5, 7, 12, 4, 5, 10, 9, 4,
+							5, 7, 12, 8, 4, 6, 8, 1, 4, 5, 4, 7, 12, 5, 4, 10, 9, 5, 4, 7, 12, 8, 5, 4, 9, 1, 4,
+							5, 5, 4, 9, 1, 5, 4, 5, 8, 4, 2, 5, 4, 6, 5, 13, 7, 5, 4, 8, 3, 4, 4, 5, 4, 8, 3, 4,
+							5, 4, 5, 7, 2, 5, 4, 6, 4, 7, 3, 4, 8, 5, 2, 9, 3, 4, 5, 5, 2, 9, 3, 4, 5, 6, 1, 9, 3,
+							4, 6, 5, 3, 7, 3, 4, 8, 16, 3, 4, 5, 12, 1, 1, 5, 4, 5, 16, 3, 4, 6, 5, 2, 6, 5, 4, 9,
+							10, 1, 4, 3, 4, 6, 10, 2, 1, 7, 1, 8, 13, 6, 1, 8, 12, 7, 1, 10, 10, 2, 1, 7, 1, 7,
+							10, 2, 1, 7, 1, 8, 13, 6, 1, 8, 10, 1, 1, 8, 1, 10, 8, 1, 4, 6, 1, 9, 7, 3, 1, 6, 4,
+							7, 7, 1, 4, 6, 1, 9, 12, 6, 4, 10, 5, 2, 4, 6, 1, 10, 6, 1, 4, 5, 4, 8, 6, 1, 4, 5, 4,
+							7, 7, 1, 4, 6, 4, 17, 4, 5, 4, 15, 4, 5, 4, 16, 1, 7, 4, 15, 4, 6, 4, 17, 4, 5, 4, 15,
+							4, 5, 4, 16, 1, 7, 4, 15, 4, 6, 4, 15, 4, 7, 4, 15, 4, 7, 1, 17, 1, 7, 4, 16, 1, 10,
+							1, 16, 4, 7, 4, 14, 4, 7, 4, 15, 1, 9, 2, 16, 1, 10, 1, 16, 4, 8, 4, 13, 4, 7, 4, 13,
+							4, 8, 4, 12, 4, 8, 4, 14, 4, 8, 4, 13, 4, 7, 4, 13, 4, 8, 4, 12, 4, 8, 4, 16, 1, 9, 4,
+							13, 4, 7, 4, 13, 4, 8, 4, 12, 4, 8, 4, 15, 1, 10, 4, 14, 1, 11, 2, 13, 4, 8, 4, 12, 4,
+							8, 4, 15, 1, 11, 4, 13, 1, 11, 4, 12, 1, 11, 4, 12, 1, 12, 1, 14, 4, 10, 4, 12, 1, 12,
+							4, 12, 1, 11, 4, 12, 1, 11, 4, 12, 4, 10, 4, 10, 4, 11, 4, 10, 4, 10, 4, 10, 4, 10, 4,
+							12, 4, 10, 4, 10, 4, 11, 4, 10, 4, 10, 4, 10, 4, 10, 4, 12, 4, 12, 1, 11, 4, 12, 1,
+							12, 4, 12, 1, 11, 4, 10, 4, 13, 1, 14, 1, 11, 4, 12, 2, 11, 4, 12, 1, 11, 4, 12, 1,
+							12, 4, 13, 1, 12, 1, 15, 1, 12, 1, 14, 1, 12, 1, 13, 4, 10, 4, 14, 1, 9, 4, 14, 1, 9,
+							4, 13, 4, 10, 1, 13, 4, 10, 4, 14, 1, 9, 4, 14, 1, 9, 4, 13, 4, 9, 2, 13, 4, 10, 4,
+							13, 4, 7, 4, 13, 4, 7, 4, 13, 4, 8, 4, 12, 4, 11, 1, 15, 4, 7, 4, 13, 4, 7, 4, 13, 4,
+							8, 4, 14, 1, 12, 1, 15, 4, 8, 1, 15, 4, 8, 2, 16, 1, 9, 4, 14, 1, 10, 4, 14, 4, 8, 1,
+							15, 4, 6, 4, 16, 1, 9, 4, 14, 1, 10, 4, 16, 1, 7, 4, 15, 4, 5, 4, 15, 4, 7, 2, 15, 4,
+							8, 4, 15, 4, 5, 4, 15, 4, 5, 4, 15, 4, 5, 4, 15, 4, 8, 4, 15, 4, 5, 4, 15, 4, 5, 4,
+							15, 4, 5, 4, 15, 8, 5, 1, 17, 4, 5, 4, 15, 4, 6, 1, 17, 4, 5, 4, 15, 8, 3, 4, 16, 4,
+							4, 4, 18, 1, 7, 1, 19, 1, 6, 4, 19, 4, 3, 4, 17, 4, 3, 4, 17, 4, 5, 1, 19, 1, 5, 4,
+							20, 4, 3, 4, 17, 4, 3, 4, 17, 4, 3, 4, 17, 4, 3, 4, 22, 1, 4, 4, 17, 4, 3, 4, 17, 4,
+							3, 4, 17, 4, 3, 4, 22, 1, 5, 1, 19, 4, 4, 1, 19, 4, 3, 4, 17, 4, 3, 4, 21, 4, 1, 4,
+							20, 1, 3, 4, 19, 4, 2, 4, 17, 4, 4, 1, 23, 9, 20, 1, 3, 4, 19, 4, 3, 1, 20, 4, 1, 4,
+							22, 9, 19, 9, 19, 9, 19, 4, 1, 4, 22, 9, 19, 9, 19, 9, 19, 9, 23, 6, 21, 8, 21, 8, 19,
+							9, 24, 5, 21, 8, 21, 8, 21, 6, 26, 4, 23, 6, 21, 6, 23, 6, 55, 4, 21, 6, 24, 4, 111,
+							4, 23
+						]
+					},
+					"auto": {
+						"outside": false,
+						"name": "bottomright",
+						"x": 353.8,
+						"y": 173,
+						"covered": 0.18947368421052632
+					},
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 383.8, "y": 188, "width": 96.2, "height": 72 }
+				},
+				"keys": {
+					"reserveW": 0,
+					"legendPlaced": {
+						"x": 353.8,
+						"y": 173,
+						"width": 96.2,
+						"height": 72,
+						"outside": false,
+						"corner": "bottomright"
+					},
+					"colour": null,
+					"size": null
+				}
+			}
+		},
+		{
+			"name": "legendBestScatterTwo",
+			"kind": "legend",
+			"demo": "demo-tp-cosinor",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 118,
+				"name": "Cosinor: data + fit",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "scatterplot",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [null, null],
+					"xLogScale": false,
+					"xTickFormat": "",
+					"ylimsLeftIN": [null, null],
+					"ylimsRightIN": [null, null],
+					"yLogScaleLeft": false,
+					"yLogScaleRight": false,
+					"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+					"xAxis": { "label": "Hour", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisLeft": { "label": "Activity", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"yAxisRight": { "label": "", "gridlines": false, "nticks": 5, "manualTicks": null },
+					"data": [
+						{
+							"x": {
+								"id": 716,
+								"name": "x*",
+								"refId": 696,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 717,
+								"name": "y*",
+								"refId": 697,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "Data",
+							"yAxis": "left",
+							"line": {
+								"colour": "#234154",
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"draw": false,
+								"joinGaps": false
+							},
+							"points": { "colour": "#234154", "radius": 3, "shape": "circle", "draw": true }
+						},
+						{
+							"x": {
+								"id": 718,
+								"name": "cosinorx_64*",
+								"refId": 698,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 719,
+								"name": "cosinory_697_64*",
+								"refId": 715,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "Cosinor",
+							"yAxis": "left",
+							"line": {
+								"colour": "#BE796B",
+								"strokeWidth": 2.5,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": "#BE796B", "radius": 3, "shape": "circle", "draw": false }
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "best",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": []
+				},
+				"seriesColours": [
+					{ "line": "#234154", "points": "#234154" },
+					{ "line": "#BE796B", "points": "#BE796B" }
+				]
+			},
+			"columnLabels": {
+				"698": "Cosinor fit: x",
+				"699": "Period (x units)",
+				"700": "Mesor",
+				"701": "Amplitude",
+				"702": "Acrophase (x units)",
+				"703": "H1 amplitude",
+				"704": "H1 acrophase (x units)",
+				"705": "H1 bathyphase (x units)",
+				"706": "Amplitude CI low",
+				"707": "Amplitude CI high",
+				"708": "Acrophase CI low (x units)",
+				"709": "Acrophase CI high (x units)",
+				"710": "R²",
+				"711": "p-value",
+				"712": "Permutation p-value",
+				"713": "Bathyphase (x units)",
+				"714": "Phase angle (x units)",
+				"715": "Cosinor fit: y"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 40, "label": "40", "grid": true },
+							{ "value": 60, "label": "60", "grid": true },
+							{ "value": 80, "label": "80", "grid": true },
+							{ "value": 100, "label": "100", "grid": true }
+						],
+						"label": "Activity"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 0, "label": "0", "grid": false },
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 30, "label": "30", "grid": true },
+							{ "value": 40, "label": "40", "grid": true }
+						],
+						"label": "Hour"
+					}
+				},
+				"plotSize": [460, 255],
+				"basePlotWidth": 460,
+				"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": ["Data", "Cosinor"],
+					"items": [
+						{
+							"label": "Data",
+							"elements": [{ "type": "points", "color": "#234154", "size": 3, "shape": "circle" }]
+						},
+						{
+							"label": "Cosinor",
+							"elements": [
+								{
+									"type": "line",
+									"color": "#BE796B",
+									"strokeWidth": 2.5,
+									"stroke": "solid",
+									"smoother": null
+								}
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": { "width": 97.2, "height": 56, "lineH": 20, "padding": 8, "margin": 10 },
+					"area": [460, 255],
+					"occupancy": {
+						"cols": 115,
+						"rows": 64,
+						"cell": 4,
+						"rle": [
+							83, 2, 113, 2, 290, 2, 53, 3, 57, 2, 53, 3, 57, 2, 48, 3, 4, 3, 50, 5, 2, 3, 45, 5, 2,
+							3, 50, 6, 1, 3, 45, 3, 2, 5, 48, 7, 1, 4, 43, 3, 5, 2, 50, 2, 7, 1, 43, 5, 6, 2, 48,
+							3, 7, 2, 42, 5, 7, 1, 48, 1, 10, 1, 42, 2, 11, 1, 46, 1, 12, 1, 41, 2, 11, 2, 45, 2,
+							11, 2, 40, 1, 13, 1, 44, 3, 11, 3, 38, 2, 13, 1, 44, 3, 11, 3, 38, 1, 15, 1, 42, 1,
+							16, 1, 38, 1, 15, 1, 41, 3, 15, 1, 37, 1, 17, 1, 40, 3, 16, 1, 36, 1, 15, 3, 40, 3,
+							16, 1, 1, 2, 32, 3, 14, 2, 1, 1, 37, 3, 19, 3, 32, 3, 16, 2, 37, 2, 19, 4, 31, 4, 16,
+							2, 37, 2, 19, 3, 32, 1, 19, 3, 36, 1, 22, 1, 31, 3, 20, 1, 36, 1, 22, 1, 31, 3, 21, 1,
+							34, 2, 23, 1, 30, 1, 23, 1, 34, 1, 24, 1, 29, 2, 23, 2, 33, 1, 24, 2, 28, 1, 25, 1,
+							32, 2, 25, 3, 26, 1, 25, 1, 32, 1, 26, 3, 25, 2, 25, 2, 31, 1, 26, 2, 26, 1, 24, 4,
+							30, 1, 28, 1, 26, 2, 23, 4, 30, 1, 28, 1, 25, 3, 27, 1, 29, 3, 27, 1, 24, 3, 27, 1,
+							28, 1, 1, 2, 27, 1, 23, 2, 28, 3, 27, 1, 30, 1, 23, 2, 28, 3, 26, 3, 30, 2, 21, 2, 30,
+							1, 22, 2, 2, 3, 30, 2, 18, 5, 30, 2, 21, 2, 1, 2, 32, 2, 16, 5, 33, 1, 24, 1, 34, 1,
+							16, 5, 32, 2, 24, 1, 34, 2, 1, 3, 14, 1, 33, 3, 22, 2, 35, 1, 1, 3, 14, 1, 33, 3, 22,
+							2, 35, 1, 1, 3, 13, 1, 36, 2, 20, 3, 35, 2, 16, 1, 37, 1, 20, 1, 37, 2, 15, 2, 37, 2,
+							18, 2, 37, 3, 14, 1, 39, 1, 18, 1, 38, 3, 13, 2, 39, 2, 16, 2, 41, 1, 12, 1, 41, 4, 9,
+							3, 1, 1, 42, 1, 11, 1, 39, 10, 6, 5, 43, 1, 10, 1, 39, 12, 2, 6, 44, 2, 3, 6, 45, 1,
+							3, 3, 2, 2, 2, 1, 46, 2, 2, 6, 45, 2, 2, 3, 2, 7, 45, 2, 4, 4, 45, 2, 4, 5, 1, 3, 46,
+							5, 2, 2, 46, 7, 60, 2, 51, 2, 510, 3, 112, 3, 112, 5, 113, 2, 60
+						]
+					},
+					"auto": { "outside": false, "name": "top", "x": 181.4, "y": 10, "covered": 0 },
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 211.4, "y": 25, "width": 97.2, "height": 56 }
+				},
+				"keys": {
+					"reserveW": 0,
+					"legendPlaced": {
+						"x": 181.4,
+						"y": 10,
+						"width": 97.2,
+						"height": 56,
+						"outside": false,
+						"corner": "top"
+					},
+					"colour": null,
+					"size": null
+				}
+			}
+		},
+		{
+			"name": "legendColourKeyBest",
+			"kind": "legend",
+			"demo": "demo-workflow-colour-by-hysteresis",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 70,
+				"name": "Hive against air, by hour and humidity",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "scatterplot",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [null, null],
+					"xLogScale": false,
+					"xTickFormat": "",
+					"ylimsLeftIN": [null, null],
+					"ylimsRightIN": [null, null],
+					"yLogScaleLeft": false,
+					"yLogScaleRight": false,
+					"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+					"xAxis": {
+						"label": "Air temperature (°C)",
+						"gridlines": true,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"yAxisLeft": {
+						"label": "Hive temperature (°C)",
+						"gridlines": true,
+						"nticks": 5,
+						"manualTicks": null
+					},
+					"yAxisRight": { "label": "", "gridlines": false, "nticks": 5, "manualTicks": null },
+					"data": [
+						{
+							"x": {
+								"id": 510,
+								"name": "binnedy_503_41*",
+								"refId": 507,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 511,
+								"name": "binnedy_505_41*",
+								"refId": 508,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "Hive",
+							"yAxis": "left",
+							"line": {
+								"colour": null,
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"draw": true,
+								"joinGaps": false
+							},
+							"points": { "colour": null, "radius": 3, "shape": "circle", "draw": true },
+							"colourBy": {
+								"id": 512,
+								"name": "binnedx_41*",
+								"refId": 506,
+								"type": "time",
+								"timeFormat": "",
+								"originTime_ms": 1705276800000,
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"colourEncoding": {
+								"id": 1,
+								"mode": "auto",
+								"colormap": "auto",
+								"domainMin": null,
+								"domainMax": null,
+								"colourLine": true
+							},
+							"sizeBy": {
+								"id": 513,
+								"name": "binnedy_504_41*",
+								"refId": 509,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"sizeEncoding": {
+								"id": 1,
+								"mode": "auto",
+								"minRadius": 1.5,
+								"maxRadius": 6,
+								"domainMin": null,
+								"domainMax": null
+							}
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "best",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"overlays": [],
+					"colourScale": {
+						"show": true,
+						"position": "right",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null,
+						"barLength": null,
+						"barThickness": 10
+					},
+					"sizeScale": {
+						"show": true,
+						"position": "right",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					}
+				},
+				"seriesColours": [{ "line": "#234154", "points": "#234154" }]
+			},
+			"columnLabels": {
+				"502": "Time",
+				"503": "air temperature",
+				"504": "relative humidity (%)",
+				"505": "hive temperature",
+				"506": "Binned: x",
+				"507": "Binned: air temperature",
+				"508": "Binned: hive temperature",
+				"509": "Binned: relative humidity (%)"
+			},
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 22, "label": "22", "grid": true },
+							{ "value": 23, "label": "23", "grid": true },
+							{ "value": 24, "label": "24", "grid": true },
+							{ "value": 25, "label": "25", "grid": true },
+							{ "value": 26, "label": "26", "grid": true },
+							{ "value": 27, "label": "27", "grid": true },
+							{ "value": 28, "label": "28", "grid": true }
+						],
+						"label": "Hive temperature (°C)"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 10, "label": "10", "grid": true },
+							{ "value": 15, "label": "15", "grid": true },
+							{ "value": 20, "label": "20", "grid": true },
+							{ "value": 25, "label": "25", "grid": true }
+						],
+						"label": "Air temperature (°C)"
+					}
+				},
+				"plotSize": [363.6, 255],
+				"basePlotWidth": 460,
+				"padding": { "top": 15, "right": 30, "bottom": 30, "left": 30 },
+				"legend": {
+					"labels": ["Hive"],
+					"items": [
+						{
+							"label": "Hive",
+							"elements": [
+								{
+									"type": "line",
+									"color": "rgb(140, 140, 140)",
+									"strokeWidth": 2,
+									"stroke": "solid",
+									"smoother": null
+								},
+								{ "type": "points", "color": "rgb(140, 140, 140)", "size": 3, "shape": "circle" }
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": { "width": 77.4, "height": 36, "lineH": 20, "padding": 8, "margin": 10 },
+					"area": [363.6, 255],
+					"occupancy": {
+						"cols": 91,
+						"rows": 64,
+						"cell": 4,
+						"rle": [
+							71, 10, 80, 11, 70, 5, 3, 13, 1, 4, 63, 29, 62, 10, 2, 5, 1, 11, 62, 8, 13, 8, 56, 14,
+							13, 8, 56, 7, 20, 7, 57, 6, 23, 5, 56, 7, 23, 5, 55, 7, 25, 4, 50, 7, 29, 4, 51, 6,
+							28, 6, 51, 4, 30, 7, 49, 5, 30, 7, 47, 7, 30, 7, 45, 4, 35, 7, 44, 4, 36, 3, 46, 5,
+							37, 2, 42, 9, 35, 5, 42, 8, 36, 5, 42, 8, 36, 5, 41, 9, 36, 5, 40, 2, 1, 7, 36, 2, 42,
+							5, 41, 2, 42, 4, 42, 3, 39, 6, 39, 7, 37, 7, 40, 7, 37, 6, 41, 7, 37, 6, 41, 7, 36, 7,
+							40, 4, 40, 3, 43, 3, 40, 4, 43, 3, 36, 8, 43, 3, 37, 7, 40, 5, 39, 9, 37, 6, 39, 9,
+							37, 6, 39, 9, 37, 6, 38, 10, 36, 5, 39, 6, 40, 2, 43, 4, 40, 3, 41, 6, 39, 4, 40, 6,
+							38, 7, 40, 6, 38, 7, 40, 6, 38, 7, 40, 5, 38, 7, 41, 4, 37, 4, 45, 5, 36, 4, 43, 8,
+							31, 7, 45, 8, 30, 7, 46, 8, 30, 6, 47, 8, 29, 7, 49, 1, 1, 2, 30, 6, 50, 6, 27, 5, 51,
+							8, 23, 7, 53, 8, 21, 8, 54, 8, 21, 8, 54, 9, 15, 13, 56, 7, 12, 12, 60, 10, 3, 5, 1,
+							7, 65, 10, 1, 15, 66, 17, 1, 7, 67, 8, 1, 7, 75, 8, 1, 5, 70
+						]
+					},
+					"auto": { "outside": false, "name": "topleft", "x": 10, "y": 10, "covered": 0 },
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 40, "y": 25, "width": 77.4, "height": 36 }
+				},
+				"keys": {
+					"reserveW": 96.39999999999999,
+					"legendPlaced": {
+						"x": 10,
+						"y": 10,
+						"width": 77.4,
+						"height": 36,
+						"outside": false,
+						"corner": "topleft"
+					},
+					"colour": { "x": 373.6, "y": 0, "length": 150 },
+					"size": { "x": 373.6, "y": 160 }
+				}
+			}
+		},
+		{
+			"name": "legendBestBoxplot",
+			"kind": "legend",
+			"demo": "demo-workflow-stats-two-group",
+			"zone": "utc",
+			"plotJSON": {
+				"id": 12,
+				"name": "Response by group",
+				"x": 60,
+				"y": 255,
+				"width": 520,
+				"height": 300,
+				"type": "boxplot",
+				"selected": false,
+				"facet": false,
+				"facetRows": 0,
+				"setRefs": {},
+				"metricOut": {},
+				"sourceNodeId": null,
+				"style": {
+					"fontFamily": "sans",
+					"fontSize": "custom",
+					"fontSizePt": 12,
+					"widthPreset": "custom",
+					"widthMm": null,
+					"exportDpi": 300,
+					"palette": null,
+					"monochrome": false,
+					"varyMarkers": false,
+					"backgroundColour": "transparent",
+					"legendBox": true,
+					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
+				},
+				"plot": {
+					"xlimsIN": [null, null],
+					"ylimsIN": [null, null],
+					"padding": { "top": 15, "right": 30, "bottom": 30, "left": 50 },
+					"xAxis": { "label": "Group", "gridlines": false, "nticks": 5, "manualTicks": null },
+					"yAxis": { "label": "Response", "gridlines": true, "nticks": 5, "manualTicks": null },
+					"data": [
+						{
+							"x": {
+								"id": 155,
+								"name": "group",
+								"refId": 151,
+								"type": "category",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 156,
+								"name": "response",
+								"refId": 152,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "",
+							"boxPlot": {
+								"colour": null,
+								"fillColour": null,
+								"fillOpacity": 0.3,
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"draw": true,
+								"showOutliers": true,
+								"outlierSize": 3,
+								"outlierMethod": "iqr",
+								"iqrMultiplier": 1.5,
+								"zThreshold": 3,
+								"whiskerWidth": 0.5,
+								"boxWidth": 0.8,
+								"medianWidth": 2,
+								"medianColour": "#000000"
+							}
+						},
+						{
+							"x": {
+								"id": 155,
+								"name": "group",
+								"refId": 151,
+								"type": "category",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"y": {
+								"id": 156,
+								"name": "response",
+								"refId": 152,
+								"type": "number",
+								"tableProcessGUId": "",
+								"producerNodeId": null,
+								"producerPort": null,
+								"producerArtifactKind": null,
+								"processes": []
+							},
+							"label": "again",
+							"boxPlot": {
+								"colour": null,
+								"fillColour": null,
+								"fillOpacity": 0.3,
+								"strokeWidth": 2,
+								"stroke": "solid",
+								"draw": true,
+								"showOutliers": true,
+								"outlierSize": 3,
+								"outlierMethod": "iqr",
+								"iqrMultiplier": 1.5,
+								"zThreshold": 3,
+								"whiskerWidth": 0.5,
+								"boxWidth": 0.8,
+								"medianWidth": 2,
+								"medianColour": "#000000"
+							}
+						}
+					],
+					"legend": {
+						"show": true,
+						"position": "best",
+						"customX": 0.02,
+						"customY": 0.02,
+						"orientation": "vertical",
+						"backgroundColor": "rgba(255, 255, 255, 0.9)",
+						"borderColor": "var(--color-lightness-25)",
+						"borderWidth": 1,
+						"padding": 8,
+						"itemSpacing": 4,
+						"fontSize": null
+					},
+					"showPoints": false,
+					"pointJitter": 0.35,
+					"pointSize": 2.5,
+					"pointOpacity": 0.6,
+					"pointColour": null,
+					"showViolin": false,
+					"showBox": true,
+					"violinBandwidth": null,
+					"violinWidth": 0.8,
+					"violinOpacity": 0.3,
+					"showSigBars": true,
+					"sigMethod": "auto",
+					"sigAlpha": 0.05,
+					"showNs": false,
+					"sigLabelMode": "pvalue",
+					"sigBarThickness": 1,
+					"sigBarColor": "#000000",
+					"sigBarFontSize": null,
+					"sigBarYOffset": 0,
+					"sigBarSpacing": 1,
+					"overlays": []
+				},
+				"seriesColours": [
+					{ "box": { "colour": "#234154", "fill": "#234154" } },
+					{ "box": { "colour": "#BE796B", "fill": "#BE796B" } }
+				]
+			},
+			"columnLabels": { "153": "Test statistic", "154": "p-value" },
+			"expected": {
+				"axes": {
+					"left": {
+						"ticks": [
+							{ "value": 80, "label": "80", "grid": true },
+							{ "value": 100, "label": "100", "grid": true },
+							{ "value": 120, "label": "120", "grid": true },
+							{ "value": 140, "label": "140", "grid": true },
+							{ "value": 160, "label": "160", "grid": true }
+						],
+						"label": "Response"
+					},
+					"bottom": {
+						"ticks": [
+							{ "value": 0, "label": "Control", "grid": false },
+							{ "value": 1, "label": "Treatment", "grid": false }
+						],
+						"label": "Group"
+					}
+				},
+				"plotSize": [440, 255],
+				"basePlotWidth": 440,
+				"padding": { "top": 15, "right": 30, "bottom": 30, "left": 50 },
+				"legend": {
+					"labels": ["response", "again"],
+					"items": [
+						{
+							"label": "response",
+							"elements": [
+								{
+									"type": "boxplot",
+									"color": "#234154",
+									"fillColor": "#234154",
+									"fillOpacity": 0.3
+								}
+							]
+						},
+						{
+							"label": "again",
+							"elements": [
+								{
+									"type": "boxplot",
+									"color": "#BE796B",
+									"fillColor": "#BE796B",
+									"fillOpacity": 0.3
+								}
+							]
+						}
+					],
+					"fontPx": 12,
+					"margin": 10,
+					"box": {
+						"width": 103.80000000000001,
+						"height": 56,
+						"lineH": 20,
+						"padding": 8,
+						"margin": 10
+					},
+					"area": [440, 255],
+					"occupancy": {
+						"cols": 110,
+						"rows": 64,
+						"cell": 4,
+						"rle": [
+							577, 56, 54, 56, 54, 56, 54, 56, 54, 56, 54, 56, 469, 51, 59, 51, 59, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4,
+							51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 4, 51, 59, 51, 59, 51, 59, 51, 59, 51, 59, 51,
+							167
+						]
+					},
+					"auto": {
+						"outside": false,
+						"name": "topright",
+						"x": 326.2,
+						"y": 10,
+						"covered": 0.02962962962962963
+					},
+					"outsidePosition": null,
+					"reserveW": 0,
+					"drawn": { "x": 376.2, "y": 25, "width": 103.8, "height": 56 }
 				}
 			}
 		}

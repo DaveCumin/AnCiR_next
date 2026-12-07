@@ -64,12 +64,16 @@ describe('legend border default', () => {
 // rather than pixels, so the legend keeps its place when the figure is resized — which
 // now happens whenever a width preset is chosen.
 describe('legend custom placement', () => {
-	it('a NEW legend sits top right; a saved one keeps its place', () => {
-		// New legends default to 'topright' (requested 2026-10-08: 'auto' could move a new
-		// legend outside the plot). Existing legends must not move on load: a saved corner
-		// or a saved 'auto' is kept, and a saved legend with no position (older than the
-		// field) was top right.
-		expect(new LegendClass().position).toBe('topright');
+	it("a NEW legend is 'best'; a saved one keeps its place", () => {
+		// New legends default to 'best' (v84.4, U24): inside the plot, on the spot covering the
+		// least data. Not 'auto', which could move a new legend outside the plot (the reason
+		// for the 2026-10-08 'topright' default), and not 'topright', which printed the legend
+		// over a full scatterplot's data (exemplar study 18). Existing legends must not move
+		// on load: a saved corner, 'auto' or 'best' is kept, and a saved legend with no
+		// position (older than the field) was top right.
+		expect(new LegendClass().position).toBe('best');
+		expect(LegendClass.fromJSON(undefined).position).toBe('best');
+		expect(LegendClass.fromJSON({ position: 'best' }).position).toBe('best');
 		expect(LegendClass.fromJSON({ position: 'auto' }).position).toBe('auto');
 		expect(LegendClass.fromJSON({ position: 'topright' }).position).toBe('topright');
 		expect(LegendClass.fromJSON({ show: true }).position).toBe('topright');

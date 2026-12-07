@@ -39,8 +39,6 @@
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import ComputeClaim from '$lib/components/views/ComputeClaim.svelte';
 	import { computeKey } from '$lib/core/computeOwners.svelte.js';
-	import { canvasFileDrop } from '$lib/core/canvasFileDrop.js';
-	import { handleCanvasFileDrop } from '$lib/core/dataSourceActions.js';
 	import SelectionLayoutToolbar from '$lib/components/reusables/SelectionLayoutToolbar.svelte';
 	import { isZoomMode, setZoomMode } from '$lib/plots/plotZoomMode.svelte.js';
 	import { alignBoxes, distributeBoxes, arrangeGrid } from '$lib/core/layoutHelpers.js';
@@ -53,8 +51,6 @@
 	// `addDataPrompt`: +page asks for the empty-session prompt only once the start screen is out of
 	// the way (startVisibility.js), so the two never stack.
 	let { addDataPrompt = false } = $props();
-
-	let fileDragOver = $state(false);
 
 	// --- Multi-plot align / distribute / grid (worksheet) ---
 	// What the workspace draws and selects: top-level plots and facet PANELS (plotRefs.js).
@@ -453,13 +449,8 @@
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}
 	onpointercancel={handlePointerUp}
-	use:canvasFileDrop={{ onActive: (v) => (fileDragOver = v), onDrop: handleCanvasFileDrop }}
 	role="presentation"
 >
-	{#if fileDragOver}
-		<div class="canvas-file-drop-overlay"><span>Drop a data file to import</span></div>
-	{/if}
-
 	{#if selectedPlots.length >= 2}
 		<!-- Pointer and click events stop here: a press on the toolbar (even on its padding,
 		     between buttons) must not start a canvas pan, deselect, or close the control panel. -->

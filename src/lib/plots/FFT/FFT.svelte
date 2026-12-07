@@ -42,7 +42,8 @@
 		newSeriesBackground,
 		savedSeriesBackground
 	} from '$lib/utils/significanceBackgrounds.js';
-	import { refusalLines as buildRefusalLines } from '$lib/plots/plotRefusal.js';
+	import { refusalLines as buildRefusalLines, textWidthOf } from '$lib/plots/plotRefusal.js';
+	import { resolveStyle } from '$lib/plots/figureStyle.js';
 	import { minMax, minMaxAcross, max as arrMax } from '$lib/utils/stats.js';
 	import {
 		findNearestY,
@@ -407,9 +408,12 @@
 		viewStyle = $derived(viewStyleFor(this.parentBox?.style, this.fontScale));
 		data = $state([]);
 		// Series the transform refused (a long gap, too much missing data), and the message the
-		// plot draws over its area for them; the full reason stays in the Data tab. Width per
-		// character is about 0.55 em of the message's type (refusalFontSize).
+		// plot draws over its area for them; the full reason stays in the Data tab. Each
+		// message is balanced across the plot area less the backing box's em each side, its
+		// widths measured in the family the text is drawn in (plots/plotRefusal.js).
 		refusalFontSize = $derived(12 * this.fontScale);
+		refusalFontFamily = $derived(resolveStyle(this.viewStyle).fontFamily);
+		refusalWidthOf = $derived(textWidthOf(this.refusalFontSize, this.refusalFontFamily));
 		refused = $derived(
 			this.data
 				.filter((d) => d.fftData?.reason)
@@ -419,10 +423,10 @@
 		refusalLines = $derived(
 			buildRefusalLines(
 				this.refused,
-				(this.viewWidth - this.padding.left - this.padding.right - 8) /
-					(0.55 * this.refusalFontSize),
+				this.plotwidth - 2 * this.refusalFontSize,
 				'No spectrum',
-				this.data.length
+				this.data.length,
+				this.refusalWidthOf
 			)
 		);
 		legend = $state();
@@ -1789,10 +1793,10 @@
 				: theData.plot.padding.top + lh}
 			{@const boxW = Math.min(
 				theData.plot.plotwidth,
-				Math.max(...theData.plot.refusalLines.map((l) => l.length)) * 0.55 * fsz + 2 * fsz
+				Math.max(...theData.plot.refusalLines.map(theData.plot.refusalWidthOf)) + 2 * fsz
 			)}
 			<!-- A card-coloured backing so gridlines do not run through the words. The width is
-			     the same 0.55 em a character estimate the lines were wrapped with. -->
+			     the lines' own, measured as they were wrapped, and an em each side. -->
 			<rect
 				x={theData.plot.padding.left + (theData.plot.plotwidth - boxW) / 2}
 				y={y0 - lh / 2 - fsz * 0.3}
@@ -1809,6 +1813,7 @@
 				text-anchor="middle"
 				dominant-baseline="middle"
 				font-size={fsz}
+				font-family={theData.plot.refusalFontFamily}
 				fill="var(--color-text-muted)"
 			>
 				{#each theData.plot.refusalLines as line, li (li)}

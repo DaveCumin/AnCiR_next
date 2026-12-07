@@ -189,38 +189,45 @@ const fmtH = (h) => (Math.abs(h) >= 10 ? h.toFixed(0) : Number(h.toPrecision(3))
  * @param {Array<number|null>} times hours, increasing
  * @param {Array<number|null>} values
  * @param {{maxGapSamples?:number, maxMissingFraction?:number}} [opts]
- * @returns {{ok:boolean, reason:string, t0:number, dt:number, y:number[], nObserved:number,
- *            nFilled:number, longestGap:number}} `longestGap` in samples; `y` is the gridded
- *            series (filled slots included) when ok.
+ * @returns {{ok:boolean, reason:string, kind:string, t0:number, dt:number, y:number[],
+ *            slots:number[], nObserved:number, nFilled:number, longestGap:number}}
+ *            `longestGap` in samples; `y` is the gridded series (filled slots included) and
+ *            `slots` each observed sample's grid slot, when ok. `kind` names why it was refused
+ *            ('data', 'order', 'offgrid', 'length', 'gap', 'missing'; '' when ok), so another
+ *            transform that shares this rule (the CWT, utils/cwt.js) can word the refusal for
+ *            itself; a refusal also carries `nMissing` from the gap check on.
  */
 export function regridUniform(times, values, opts = {}) {
 	const maxGapSamples = opts.maxGapSamples ?? FFT_GAP_RULE.maxGapSamples;
 	const maxMissingFraction = opts.maxMissingFraction ?? FFT_GAP_RULE.maxMissingFraction;
-	const fail = (reason, extra = {}) => ({
+	const fail = (kind, reason, extra = {}) => ({
 		ok: false,
 		reason,
+		kind,
 		t0: NaN,
 		dt: NaN,
 		y: [],
+		slots: [],
 		nObserved: 0,
 		nFilled: 0,
 		longestGap: 0,
 		...extra
 	});
-	if (!times || !values) return fail('no data');
+	if (!times || !values) return fail('data', 'no data');
 	const { indices } = validPairs(times, values);
-	if (indices.length < 2) return fail('need at least 2 samples with both a time and a value');
+	if (indices.length < 2)
+		return fail('data', 'need at least 2 samples with both a time and a value');
 	const t = indices.map((i) => Number(times[i]));
 	const y = indices.map((i) => Number(values[i]));
 
 	const diffs = new Array(t.length - 1);
 	for (let i = 1; i < t.length; i++) {
 		const d = t[i] - t[i - 1];
-		if (!(d > 0) || !Number.isFinite(d)) return fail('the time axis is not increasing');
+		if (!(d > 0) || !Number.isFinite(d)) return fail('order', 'the time axis is not increasing');
 		diffs[i - 1] = d;
 	}
 	const dt = samplingStep(t);
-	if (!(dt > 0) || !Number.isFinite(dt)) return fail('the time axis is not increasing');
+	if (!(dt > 0) || !Number.isFinite(dt)) return fail('order', 'the time axis is not increasing');
 
 	const t0 = t[0];
 	const slots = new Array(t.length);
@@ -229,6 +236,7 @@ export function regridUniform(times, values, opts = {}) {
 		const slot = Math.round(pos);
 		if (Math.abs(pos - slot) > ALIGN_TOLERANCE || (i > 0 && slot === slots[i - 1])) {
 			return fail(
+				'offgrid',
 				`the samples do not sit on a regular grid (typical interval ${fmtH(dt)} h). ` +
 					'Bin the data to a fixed interval first, or use the Lomb-Scargle periodogram.',
 				{ dt }
@@ -237,7 +245,7 @@ export function regridUniform(times, values, opts = {}) {
 		slots[i] = slot;
 	}
 	const N = slots[slots.length - 1] + 1;
-	if (!(N <= MAX_FFT_N)) return fail('the record is too long for the transform', { dt });
+	if (!(N <= MAX_FFT_N)) return fail('length', 'the record is too long for the transform', { dt });
 
 	let longestGap = 0;
 	for (let i = 1; i < slots.length; i++)
@@ -245,19 +253,21 @@ export function regridUniform(times, values, opts = {}) {
 	const nMissing = N - t.length;
 	if (longestGap > maxGapSamples) {
 		return fail(
+			'gap',
 			`the record has a gap of ${fmtH(longestGap * dt)} h (${longestGap} missing samples at the ` +
 				`${fmtH(dt)} h interval). The FFT needs evenly spaced samples and fills at most ` +
 				`${maxGapSamples} in a row. Use the Lomb-Scargle periodogram, which handles gaps, or ` +
 				'analyse the segments either side separately.',
-			{ dt, longestGap, nObserved: t.length }
+			{ dt, longestGap, nMissing, nObserved: t.length }
 		);
 	}
 	if (nMissing > maxMissingFraction * N) {
 		return fail(
+			'missing',
 			`${nMissing} of ${N} samples (${((100 * nMissing) / N).toFixed(0)}%) are missing at the ` +
 				`${fmtH(dt)} h interval, more than the ${(100 * maxMissingFraction).toFixed(0)}% the FFT ` +
 				'will interpolate. Use the Lomb-Scargle periodogram, which handles missing samples.',
-			{ dt, longestGap, nObserved: t.length }
+			{ dt, longestGap, nMissing, nObserved: t.length }
 		);
 	}
 
@@ -274,14 +284,34 @@ export function regridUniform(times, values, opts = {}) {
 	return {
 		ok: true,
 		reason: '',
+		kind: '',
 		t0,
 		dt,
 		y: out,
+		slots,
 		nObserved: t.length,
 		nFilled: nMissing,
 		longestGap
 	};
 }
+
+/**
+ * The notice for a series {@link regridUniform} filled, word for word what the FFT plot and the
+ * Rhythmicity Analysis node say and the CWT plot repeats: "2 missing samples were filled by
+ * linear interpolation on the 1 h grid (longest run 2)." Empty when nothing was filled.
+ *
+ * @param {{nFilled:number, dt:number, longestGap:number}} g a successful regridUniform result
+ */
+export function gapFillNotice(g) {
+	if (!(g?.nFilled > 0)) return '';
+	return (
+		`${g.nFilled} missing sample${g.nFilled > 1 ? 's were' : ' was'} filled by linear interpolation ` +
+		`on the ${fmtH(g.dt)} h grid (longest run ${g.longestGap}).`
+	);
+}
+
+/** Hours for a message, as the gap rule's texts write them ("0.25", "1", "12"). */
+export const formatGapHours = fmtH;
 
 // ---------------------------------------------------------------------------
 // Magnitude spectrum
@@ -389,12 +419,8 @@ export function computeFFT(times, values, freqStep = null) {
 	}
 
 	const warnings = [];
-	if (g.nFilled > 0) {
-		warnings.push(
-			`${g.nFilled} missing sample${g.nFilled > 1 ? 's were' : ' was'} filled by linear interpolation ` +
-				`on the ${fmtH(dt)} h grid (longest run ${g.longestGap}).`
-		);
-	}
+	const filled = gapFillNotice(g);
+	if (filled) warnings.push(filled);
 
 	return {
 		frequencies,

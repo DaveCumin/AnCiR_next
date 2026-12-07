@@ -19,7 +19,11 @@
 	// even when the two resolve to the same colour.
 	// LEGEND_MARGIN lives in legendLayout.js (plots reserving room for an outside legend
 	// need it without importing a component) and is re-exported here for existing callers.
-	import { LEGEND_MARGIN as SHARED_LEGEND_MARGIN } from './legendLayout.js';
+	import {
+		LEGEND_MARGIN as SHARED_LEGEND_MARGIN,
+		LEGACY_LEGEND_POSITION,
+		avoidsData as positionAvoidsData
+	} from './legendLayout.js';
 	export const LEGEND_MARGIN = SHARED_LEGEND_MARGIN;
 
 	/**
@@ -69,14 +73,16 @@
 	}
 
 	/**
-	 * Every position a legend can have. A NEW legend starts 'topright' (DEFAULT_POSITION); a
-	 * saved legend keeps whatever it was saved with, 'auto' included, so an existing figure
-	 * does not rearrange itself on load. 'auto' avoids the data (see legendLayout.js) and may
-	 * move the legend outside the plot, which is why it is a choice rather than the default.
-	 * 'outsideright' needs the plot to reserve room, so only plots that do (canPlaceOutside)
-	 * offer it.
+	 * Every position a legend can have. A NEW legend starts 'best' (NEW_LEGEND_POSITION); a
+	 * saved legend keeps whatever it was saved with, so an existing figure does not rearrange
+	 * itself on load. 'best' and 'auto' avoid the data (see legendLayout.js): 'best' stays
+	 * inside the plot area on the least-covered spot (matplotlib's loc='best'), 'auto' may move
+	 * the legend outside the plot, shrinking it, which is why it is a choice rather than the
+	 * default. 'outsideright' needs the plot to reserve room, so only plots that do
+	 * (canPlaceOutside) offer it.
 	 */
 	export const LEGEND_POSITIONS = [
+		'best',
 		'auto',
 		'topright',
 		'topleft',
@@ -87,17 +93,25 @@
 	];
 
 	/**
-	 * Where a NEW legend sits, and where a saved legend with no (or an unknown) position
-	 * loads. 'auto' was the new-legend default from v77.0 to v81.11; legends saved in that
-	 * window carry 'auto' explicitly and keep it. (Legacy facet children, v76.x, never had
-	 * 'auto': facetMigrationDefaults.js reads this default as theirs, which it was.)
+	 * Where a saved legend with no (or an unknown) position loads: such a legend predates the
+	 * field, and was top right. Also the legacy facet child's position (v76.x children never
+	 * had 'auto' or 'best'; facetMigrationDefaults.js pins it).
 	 */
-	export const DEFAULT_POSITION = 'topright';
+	export const DEFAULT_POSITION = LEGACY_LEGEND_POSITION;
+
+	/**
+	 * Where a NEW legend sits: 'best', inside the plot on the spot covering the least data
+	 * (v84.4, U24). History: 'topright' before 'auto' existed, 'auto' from v77.0 to v81.11 (it pushed a
+	 * crowded plot's legend outside and halved the plot), 'topright' again from v81.12, which
+	 * printed the legend over the data of a full scatterplot (exemplar study 18). Legends saved
+	 * in each window carry their position explicitly and keep it.
+	 */
+	export const NEW_LEGEND_POSITION = 'best';
 
 	export class LegendClass {
 		show = $state(true);
-		// One of LEGEND_POSITIONS.
-		position = $state(DEFAULT_POSITION);
+		// One of LEGEND_POSITIONS. A new legend's; a saved one's is set in the constructor.
+		position = $state(NEW_LEGEND_POSITION);
 		// Free placement, used only when position === 'custom'. Stored as a FRACTION of
 		// the plot area (0..1) rather than pixels, so a legend keeps its place when the
 		// figure is resized — which now happens whenever a width preset is chosen.
@@ -163,7 +177,8 @@
 			//
 			// A NEW plot (nothing saved) gets the class's own new-legend defaults. Passing
 			// `{ show }` to the constructor instead would go through the saved-legend path,
-			// which is only the same today because both land on DEFAULT_POSITION.
+			// which would land on DEFAULT_POSITION (a saved legend's fallback), not on
+			// NEW_LEGEND_POSITION.
 			if (saved == null) {
 				const legend = new this();
 				legend.show = show;
@@ -207,9 +222,10 @@
 		plotHeight,
 		padding,
 		which = 'plot',
-		// 'auto' placement as the plot resolved it: { outside, x, y } with x, y relative to the
-		// plot area (legendLayout.chooseLegendPlacement). A plot that passes nothing gets top
-		// right for 'auto', which is what every legend did before 'auto' existed.
+		// 'best' or 'auto' placement as the plot resolved it: { outside, x, y } with x, y
+		// relative to the plot area (legendLayout.chooseLegendPlacement). A plot that passes
+		// nothing gets top right for either, which is what every legend did before 'auto'
+		// existed.
 		autoPlacement = null,
 		// { x, y } of an OUTSIDE legend, relative to the plot area's top-left corner. Set only by
 		// a plot that reserves the room (legendAuto.svelte.js); null means it cannot.
@@ -270,15 +286,15 @@
 	// fractions from where it already is. Tracked rather than read at change time
 	// because bind:value has already written 'custom' by the time onChange fires.
 	let lastCorner = $state('topright');
-	// Where an 'auto' legend sat inside the plot, as custom fractions, so Custom can start
-	// from there too. null when it was outside (Custom is always inside).
+	// Where a 'best' or 'auto' legend sat inside the plot, as custom fractions, so Custom can
+	// start from there too. null when it was outside (Custom is always inside).
 	let lastAutoFraction = $state(null);
 	$effect(() => {
 		const pos = legendData.position;
 		if (pos === 'custom') return;
 		lastCorner = pos;
 		lastAutoFraction = null;
-		if (pos === 'auto' && autoPlacement && !autoPlacement.outside) {
+		if (positionAvoidsData(pos) && autoPlacement && !autoPlacement.outside) {
 			const { width, height } = legendDimensions;
 			const m = chrome.margin;
 			const spanX = plotWidth - width - m * 2;
@@ -292,13 +308,15 @@
 
 	function onPositionChange(next) {
 		if (next !== 'custom') return;
-		const f = lastAutoFraction ?? cornerFraction(lastCorner === 'auto' ? 'topright' : lastCorner);
+		const f =
+			lastAutoFraction ?? cornerFraction(positionAvoidsData(lastCorner) ? 'topright' : lastCorner);
 		legendData.customX = f.x;
 		legendData.customY = f.y;
 	}
 
 	const POSITION_LABELS = {
-		auto: 'Auto (avoid data)',
+		best: 'Best (inside, least overlap)',
+		auto: 'Auto (may move outside)',
 		topright: 'Top right',
 		topleft: 'Top left',
 		bottomright: 'Bottom right',
@@ -361,6 +379,7 @@
 		const margin = chrome.margin;
 
 		switch (legendData.position) {
+			case 'best':
 			case 'auto':
 				if (autoPlacement?.outside && outsidePosition) return outsidePosition;
 				if (autoPlacement && !autoPlacement.outside) {

@@ -7449,18 +7449,24 @@ ACF_PEAK_TIE <- 1e-12
 # at lag 3P). A plain maximum over non-zero lags therefore reports 2P, 3P or the last
 # lag in the window.
 #
-# So: drop lag 0 and non-finite values; find where the correlogram first goes negative
-# and then returns to non-negative, and take the largest correlation in that first
-# positive lobe, ties within 1e-12 going to the smaller lag. With no lobe (no dip, or
-# no recovery after one), fall back to the largest correlation over the non-zero lags.
-# This is the standard reading of a circadian autocorrelogram (Levine et al. 2002,
-# BMC Neuroscience 3:1). Mirrors findAutocorrelationPeak in utils/correlogram.js.
-find_autocorrelation_peak <- function(lags, correlations) {
+# So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values; find where the
+# correlogram first goes negative and then returns to non-negative: that first positive lobe
+# holds the peak. If it dips and never comes back up (a trend) there is no peak. If it never
+# dips, the lobe is everything after the first minimum (where the correlogram stops falling);
+# one that only decays has none and so no peak. The peak is the largest correlation in the
+# lobe, ties within 1e-12 going to the smaller lag, and it must be a genuine local maximum
+# (some later lag falls below it) and, with `bound` (the upper band at each lag, or one
+# number), lie above the band; compute_autocorrelation passes the white-noise 95% band. Before
+# 2026-12-07 a missing lobe fell back to the largest non-zero-lag correlation, so a series
+# with no rhythm still reported a period. This is the standard reading of a circadian
+# autocorrelogram (Levine et al. 2002, BMC Neuroscience 3:1). Mirrors
+# findAutocorrelationPeak in utils/correlogram.js.
+find_autocorrelation_peak <- function(lags, correlations, bound = NULL) {
+  none <- list(lag = NA_real_, correlation = NA_real_)
   m <- min(length(lags), length(correlations))
   cand <- if (m < 1) integer(0)
           else Filter(function(i) lags[i] > 0 && is.finite(correlations[i]), seq_len(m))
-  if (!length(cand)) return(list(lag = NA_real_, correlation = NA_real_))
-  window <- cand
+  if (!length(cand)) return(none)
   dip <- NA_integer_
   for (k in seq_along(cand)) if (correlations[cand[k]] < 0) { dip <- k; break }
   if (!is.na(dip)) {
@@ -7468,15 +7474,50 @@ find_autocorrelation_peak <- function(lags, correlations) {
     if (dip + 1 <= length(cand)) {
       for (k in (dip + 1):length(cand)) if (correlations[cand[k]] >= 0) { start <- k; break }
     }
-    if (!is.na(start)) {
-      end <- start
-      while (end + 1 <= length(cand) && correlations[cand[end + 1]] >= 0) end <- end + 1
-      window <- cand[start:end]
-    }
+    # Falls through zero and stays down: a trend, no lobe.
+    if (is.na(start)) return(none)
+    end <- start
+    while (end + 1 <= length(cand) && correlations[cand[end + 1]] >= 0) end <- end + 1
+    window <- cand[start:end]
+  } else {
+    # The first minimum: where the correlogram stops falling.
+    low <- 1
+    while (low + 1 <= length(cand) &&
+           correlations[cand[low + 1]] <= correlations[cand[low]] + ACF_PEAK_TIE) low <- low + 1
+    if (low >= length(cand)) return(none)
+    window <- cand[(low + 1):length(cand)]
   }
   best <- window[1]
   for (i in window) if (correlations[i] > correlations[best] + ACF_PEAK_TIE) best <- i
-  list(lag = lags[best], correlation = correlations[best])
+  r <- correlations[best]
+  pos <- match(best, cand)
+  later <- if (pos < length(cand)) correlations[cand[(pos + 1):length(cand)]] else numeric(0)
+  # A genuine local maximum: the correlogram comes down again after it.
+  if (!any(later < r - ACF_PEAK_TIE)) return(none)
+  if (!is.null(bound)) {
+    b <- if (length(bound) == 1 && length(lags) != 1) bound else bound[best]
+    if (!isTRUE(r > b)) return(none)
+  }
+  list(lag = lags[best], correlation = r)
+}
+
+# correlogram.js ACF_PEAK_BAND: the band an autocorrelation peak must clear, the white-noise
+# 95% band 1.96 / sqrt(N) with N the valid samples (correlogramBand's 'white' band: 0 below two
+# samples). Not Bartlett's, whose null at lag k lets a strong rhythm's own first period widen
+# the band at its period.
+acf_peak_bound <- function(acf) {
+  n <- if (is.null(acf$n)) 0 else acf$n
+  rep(if (n >= 2) 1.96 / sqrt(n) else 0, length(acf$lags))
+}
+
+# correlogram.js fmtLag and noAutocorrelationPeakNotice: what the app says when a correlogram
+# has no genuine peak.
+.fmt_lag <- function(h) if (abs(h) >= 10) sprintf("%.0f", js_round(h)) else .js_num_str(signif(h, 3))
+no_autocorrelation_peak_notice <- function(lags) {
+  pos <- lags[is.finite(lags) & lags > 0]
+  rng <- if (length(pos)) sprintf(" (%s to %s h)", .fmt_lag(min(pos)), .fmt_lag(max(pos)))
+         else ""
+  paste0("No autocorrelation peak found: no rhythm detected in the searched lag range", rng, ".")
 }
 
 # The app's median spacing (utils/correlogram.js): the diffs sorted ascending and the element
@@ -7498,8 +7539,8 @@ js_upper_median <- function(d) sort(d)[length(d) %/% 2 + 1]
 compute_autocorrelation <- function(times, values, bin_size = NULL,
                                     max_lag = NULL, min_lag = 0, normalization = "pairs") {
   biased <- identical(normalization, "biased")
-  empty <- function(dt) list(lags = numeric(0), correlations = numeric(0), dt = dt,
-                             peakLag = NA_real_, peakCorrelation = NA_real_)
+  empty <- function(dt) list(lags = numeric(0), correlations = numeric(0), counts = numeric(0),
+                             n = 0, dt = dt, peakLag = NA_real_, peakCorrelation = NA_real_)
   t <- suppressWarnings(as.numeric(unlist(times, use.names = FALSE)))
   y <- suppressWarnings(as.numeric(unlist(values, use.names = FALSE)))
   if (length(t) < 2 || length(y) < 2 || length(t) != length(y)) return(empty(1))
@@ -7530,8 +7571,7 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   start_idx <- ceiling(min_lag_t / dt - 0.05)
   ymean <- mean(y)
   yvar <- sum((y - ymean)^2) / n
-  if (yvar == 0) return(list(lags = numeric(0), correlations = numeric(0), dt = dt,
-                             peakLag = NA_real_, peakCorrelation = NA_real_))
+  if (yvar == 0) return(empty(dt))
   med <- js_upper_median(diffs)
   # "Uniform enough" within 10% of the median spacing takes the fast index-shift path; the
   # uneven path is O(n^2) and pairs samples by TIME difference instead, so a gappy record
@@ -7539,7 +7579,7 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   is_uniform <- max(abs(diffs - med)) < med * 0.1
   # A shift of n samples or more has no pairs.
   if (is_uniform) n_lags <- min(n_lags, n - 1)
-  lags <- c(); corrs <- c()
+  lags <- c(); corrs <- c(); counts <- c()
   ydem <- y - ymean
   # The app's `for (lag = start; lag <= nLags; lag++)` runs zero times when start > nLags
   # (a minLag beyond the lag window); seq(start, nLags) would count DOWN instead.
@@ -7548,8 +7588,9 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
     for (lag in lag_idx) {
       if (lag >= n) break
       # Lag 0 is 1 by definition, not sum / (n * var) with its rounding.
-      if (lag == 0) { corrs <- c(corrs, 1); lags <- c(lags, 0); next }
+      if (lag == 0) { corrs <- c(corrs, 1); lags <- c(lags, 0); counts <- c(counts, n); next }
       a <- ydem[seq_len(n - lag)]; b <- ydem[(lag + 1):n]
+      counts <- c(counts, length(a))
       # A lag with no pairs is missing (NaN), not r = 0 (correlogram.js rule 4).
       corrs <- c(corrs, if (length(a) > 0) sum(a * b) / ((if (biased) n else length(a)) * yvar)
                         else NaN)
@@ -7558,7 +7599,9 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   } else {
     for (li in lag_idx) {
       target <- li * dt
-      if (li == 0) { corrs <- c(corrs, 1); lags <- c(lags, target); next }
+      if (li == 0) {
+        corrs <- c(corrs, 1); lags <- c(lags, target); counts <- c(counts, n); next
+      }
       # The half-open slot [(k - 1/2) dt, (k + 1/2) dt).
       lo <- (li - 0.5) * dt
       hi <- (li + 0.5) * dt
@@ -7574,11 +7617,15 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
       # slot's pairs (Rehfeld et al. 2011, NPG 18:389, Eq. 10), undefined with none.
       corrs <- c(corrs, if (count > 0) s / ((if (biased) n else count) * yvar) else NaN)
       lags <- c(lags, target)
+      counts <- c(counts, count)
     }
   }
-  pk <- find_autocorrelation_peak(lags, corrs)
-  list(lags = lags, correlations = corrs, dt = dt,
-       peakLag = pk$lag, peakCorrelation = pk$correlation)
+  acf <- list(lags = lags, correlations = corrs, counts = counts, n = n, dt = dt,
+              normalization = if (biased) "biased" else "pairs")
+  # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
+  bound <- acf_peak_bound(acf)
+  pk <- find_autocorrelation_peak(lags, corrs, bound)
+  c(acf, list(peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation))
 }
 
 # ---------------------------------------------------------------------------
@@ -7838,8 +7885,17 @@ tp_rhythmicityanalysis <- function(args, env) {
         node_warning("Rhythmicity Analysis", paste(parts[nzchar(parts)], collapse = " "))
       }
     } else if (identical(analysis, "correlogram") && length(ac$lags)) {
-      pk <- find_autocorrelation_peak(ac$lags, ac$correlations)
-      if (!is.na(pk$lag)) st <- list(peak_lag = pk$lag, peak_correlation = pk$correlation)
+      # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or none,
+      # which the app says under the series (and leaves the stats blank).
+      if (!is.na(ac$peakLag)) {
+        st <- list(peak_lag = ac$peakLag, peak_correlation = ac$peakCorrelation)
+      } else {
+        nr <- min(length(t), length(y))
+        ok <- vapply(seq_len(nr), function(i) !.js_invalid(t[[i]]) && !.js_invalid(y[[i]]),
+                     logical(1))
+        if (sum(ok) >= 3)
+          node_warning("Rhythmicity Analysis", no_autocorrelation_peak_notice(ac$lags))
+      }
     }
     stats_by_y[[yk]] <- st
     any_valid <- TRUE
@@ -8050,9 +8106,9 @@ moving_stat_keys <- function(args) {
                                  max_lag = if (is.numeric(mx) && isTRUE(mx > 0)) mx else NULL,
                                  min_lag = if (is.numeric(mn) && isTRUE(mn > 0)) mn else 0,
                                  normalization = if (isTRUE(args$corrBiased)) "biased" else "pairs")
-    if (length(r$lags)) {
-      pk <- find_autocorrelation_peak(r$lags, r$correlations)
-      if (!is.na(pk$lag)) { st$peak_lag <- pk$lag; st$peak_correlation <- pk$correlation }
+    # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
+    if (length(r$lags) && !is.na(r$peakLag)) {
+      st$peak_lag <- r$peakLag; st$peak_correlation <- r$peakCorrelation
     }
   } else if (an == "rectfit") {
     fixed <- isTRUE(args$useFixedPeriod); fp <- g("fixedPeriod", 24)

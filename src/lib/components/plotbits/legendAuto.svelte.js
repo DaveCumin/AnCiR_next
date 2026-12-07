@@ -3,8 +3,9 @@
 //
 // legendLayout.js holds the pure geometry (box size, occupancy grid, candidate choice). This
 // class wires it to a plot: it measures the legend box from the plot's own items and figure
-// style, rasterises the plot's marks through a callback the plot supplies, resolves 'auto',
-// and says how much room an OUTSIDE legend takes from the plot area and where it goes.
+// style, rasterises the plot's marks through a callback the plot supplies, resolves 'best' and
+// 'auto' (legendLayout.js header), and says how much room an OUTSIDE legend takes from the
+// plot area and where it goes.
 //
 // THE ONE RULE THAT KEEPS THIS ACYCLIC. The plot's drawing area depends on the reservation,
 // and the reservation depends on the decision, so the decision must be made on the area
@@ -25,7 +26,9 @@ import {
 	legendBoxSize,
 	legendChrome,
 	buildOccupancy,
-	chooseLegendPlacement
+	chooseLegendPlacement,
+	avoidsData,
+	mayMoveOutside
 } from './legendLayout.js';
 
 /**
@@ -133,14 +136,17 @@ export class LegendAutoLayout {
 
 	/** Where the marks are, over the plot area before any reservation. */
 	occupancy = $derived.by(() => {
-		if (this.#host.legend?.position !== 'auto' || !this.box) return null;
+		if (!avoidsData(this.#host.legend?.position) || !this.box) return null;
 		const w = this.areaW;
 		const h = this.areaH;
 		if (!(w > 0) || !(h > 0)) return null;
 		return buildOccupancy({ width: w, height: h, series: this.#obstacles(w, h) ?? [] });
 	});
 
-	/** The resolved 'auto' placement ({ outside, name, x, y, covered }), or null. */
+	/**
+	 * The resolved 'best' or 'auto' placement ({ outside, name, x, y, covered }), or null.
+	 * Only 'auto' may resolve outside; 'best' always stays inside (least covered).
+	 */
 	auto = $derived.by(() => {
 		if (!this.occupancy) return null;
 		return chooseLegendPlacement({
@@ -150,7 +156,7 @@ export class LegendAutoLayout {
 			boxW: this.box.width,
 			boxH: this.box.height,
 			margin: this.margin,
-			allowOutside: !!this.#outside
+			allowOutside: !!this.#outside && mayMoveOutside(this.#host.legend?.position)
 		});
 	});
 
@@ -159,7 +165,7 @@ export class LegendAutoLayout {
 		if (!this.box || !this.#outside) return null;
 		const position = this.#host.legend?.position;
 		if (position === 'outsideright') return this.#outside(this.box, { explicit: true });
-		if (position === 'auto' && this.auto?.outside) {
+		if (mayMoveOutside(position) && this.auto?.outside) {
 			return this.#outside(this.box, { explicit: false });
 		}
 		return null;

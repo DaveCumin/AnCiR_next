@@ -64,6 +64,7 @@ import {
 	SIZE_BUCKETS
 } from './encodings.js';
 import { colouredLineSegments } from './colouredLine.js';
+import { avoidsData } from './legendLayout.js';
 import { categoryCap, categoryPalette } from '$lib/plots/seriesColour.js';
 import {
 	ENCODING_FIELDS,
@@ -1115,11 +1116,15 @@ export class EncodingKeyLayout {
 		const out = host.legendLayout.outsidePosition;
 		if (out) return { x: out.x, y: out.y, width: box.width, height: box.height, outside: true };
 		const m = host.legendLayout.margin;
-		const corner =
-			pos === 'auto' ? (host.legendLayout.auto?.name ?? null) : pos === 'custom' ? null : pos;
+		const searched = avoidsData(pos);
+		const corner = searched
+			? (host.legendLayout.auto?.name ?? null)
+			: pos === 'custom'
+				? null
+				: pos;
 		const bottom = corner === 'bottomright' || corner === 'bottomleft';
 		const left = corner === 'topleft' || corner === 'bottomleft';
-		const auto = pos === 'auto' ? host.legendLayout.auto : null;
+		const auto = searched ? host.legendLayout.auto : null;
 		const y = auto ? auto.y : bottom ? host.plotheight - box.height - m : m;
 		const x = auto ? auto.x : left ? m : host.plotwidth - box.width - m;
 		return { x, y, width: box.width, height: box.height, outside: false, corner };

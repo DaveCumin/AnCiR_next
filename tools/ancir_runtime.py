@@ -1626,63 +1626,67 @@ def regrid_uniform(times, values, max_gap_samples=None, max_missing_fraction=Non
     of the positive intervals between consecutive valid samples (sorted[floor((n-1)/2)]);
     slot = round((t - t0) / dt); refused when a sample is more than a quarter step off its
     slot or two share one, when a run of missing slots is longer than 3, or when more than
-    10% of the slots are missing. Short runs are filled by linear interpolation."""
+    10% of the slots are missing. Short runs are filled by linear interpolation. 'kind' names
+    the refusal ('data', 'order', 'offgrid', 'length', 'gap', 'missing'; '' when ok) so the CWT
+    can word it for itself; 'slots' are the observed samples' grid slots when ok."""
     mg = FFT_GAP_RULE['maxGapSamples'] if max_gap_samples is None else max_gap_samples
     mf = (FFT_GAP_RULE['maxMissingFraction'] if max_missing_fraction is None
           else max_missing_fraction)
     nan = float('nan')
 
-    def fail(reason, **extra):
-        out = {'ok': False, 'reason': reason, 't0': nan, 'dt': nan, 'y': [], 'nObserved': 0,
-               'nFilled': 0, 'longestGap': 0}
+    def fail(kind, reason, **extra):
+        out = {'ok': False, 'reason': reason, 'kind': kind, 't0': nan, 'dt': nan, 'y': [],
+               'slots': [], 'nObserved': 0, 'nFilled': 0, 'longestGap': 0}
         out.update(extra)
         return out
     if times is None or values is None:
-        return fail('no data')
+        return fail('data', 'no data')
     idx = _js_valid_pairs(times, values)
     if len(idx) < 2:
-        return fail('need at least 2 samples with both a time and a value')
+        return fail('data', 'need at least 2 samples with both a time and a value')
     t = [_js_number(times[i]) for i in idx]
     y = [_js_number(values[i]) for i in idx]
     diffs = []
     for i in range(1, len(t)):
         d = t[i] - t[i - 1]
         if not (d > 0) or not math.isfinite(d):
-            return fail('the time axis is not increasing')
+            return fail('order', 'the time axis is not increasing')
         diffs.append(d)
     # fft.js regridUniform: the sampling step (gaps near the median, averaged), not the median
     # gap, which rounded times put off the grid (guard.rounded-times, 2026-12-03).
     dt = sampling_step(t)
     if not (dt > 0) or not math.isfinite(dt):
-        return fail('the time axis is not increasing')
+        return fail('order', 'the time axis is not increasing')
     t0 = t[0]
     slots = []
     for i, ti in enumerate(t):
         pos = (ti - t0) / dt
         slot = int(_formula_round(pos))  # JS Math.round
         if abs(pos - slot) > _FFT_ALIGN_TOLERANCE or (i > 0 and slot == slots[-1]):
-            return fail(f'the samples do not sit on a regular grid (typical interval '
+            return fail('offgrid', f'the samples do not sit on a regular grid (typical interval '
                         f'{_fmt_h(dt)} h). Bin the data to a fixed interval first, or use '
                         'the Lomb-Scargle periodogram.', dt=dt)
         slots.append(slot)
     n_grid = slots[-1] + 1
     if not (n_grid <= _MAX_FFT_N):
-        return fail('the record is too long for the transform', dt=dt)
+        return fail('length', 'the record is too long for the transform', dt=dt)
     longest = 0
     for i in range(1, len(slots)):
         longest = max(longest, slots[i] - slots[i - 1] - 1)
     n_missing = n_grid - len(t)
     if longest > mg:
-        return fail(f'the record has a gap of {_fmt_h(longest * dt)} h ({longest} missing '
+        return fail('gap', f'the record has a gap of {_fmt_h(longest * dt)} h ({longest} missing '
                     f'samples at the {_fmt_h(dt)} h interval). The FFT needs evenly spaced '
                     f'samples and fills at most {mg} in a row. Use the Lomb-Scargle '
                     'periodogram, which handles gaps, or analyse the segments either side '
-                    'separately.', dt=dt, longestGap=longest, nObserved=len(t))
+                    'separately.', dt=dt, longestGap=longest, nMissing=n_missing,
+                    nObserved=len(t))
     if n_missing > mf * n_grid:
-        return fail(f'{n_missing} of {n_grid} samples ({100 * n_missing / n_grid:.0f}%) are '
+        return fail('missing', f'{n_missing} of {n_grid} samples ({100 * n_missing / n_grid:.0f}%) are '
                     f'missing at the {_fmt_h(dt)} h interval, more than the {100 * mf:.0f}% '
                     'the FFT will interpolate. Use the Lomb-Scargle periodogram, which '
-                    'handles missing samples.', dt=dt, longestGap=longest, nObserved=len(t))
+                    'handles missing samples.', dt=dt, longestGap=longest, nMissing=n_missing,
+                    nObserved=len(t))
     out = [0.0] * n_grid
     for i, sl in enumerate(slots):
         out[sl] = y[i]
@@ -1690,8 +1694,18 @@ def regrid_uniform(times, values, max_gap_samples=None, max_missing_fraction=Non
             gap = sl - slots[i - 1]
             for g in range(1, gap):
                 out[slots[i - 1] + g] = y[i - 1] + ((y[i] - y[i - 1]) * g) / gap
-    return {'ok': True, 'reason': '', 't0': t0, 'dt': dt, 'y': out, 'nObserved': len(t),
-            'nFilled': n_missing, 'longestGap': longest}
+    return {'ok': True, 'reason': '', 'kind': '', 't0': t0, 'dt': dt, 'y': out, 'slots': slots,
+            'nObserved': len(t), 'nFilled': n_missing, 'longestGap': longest}
+
+
+def gap_fill_notice(g):
+    """fft.js gapFillNotice: what the FFT and CWT plots and the Rhythmicity Analysis node say
+    about samples regrid_uniform filled ('' when none)."""
+    nf = g.get('nFilled') or 0
+    if not nf > 0:
+        return ''
+    return (f"{nf} missing sample{' was' if nf == 1 else 's were'} filled by linear "
+            f"interpolation on the {_fmt_h(g['dt'])} h grid (longest run {g['longestGap']}).")
 
 
 def _empty_spectrum(reason=''):
@@ -1743,11 +1757,9 @@ def compute_fft(times, values, freq_step=None):
         phases.append(math.atan2(spec[k].imag, spec[k].real))
         k += 1
     warnings = []
-    if g['nFilled'] > 0:
-        nf = g['nFilled']
-        warnings.append(f"{nf} missing sample{' was' if nf == 1 else 's were'} filled by "
-                        f"linear interpolation on the {_fmt_h(dt)} h grid (longest run "
-                        f"{g['longestGap']}).")
+    filled = gap_fill_notice(g)
+    if filled:
+        warnings.append(filled)
     return {'frequencies': freqs, 'magnitudes': mags, 'phases': phases, 'samplingRate': rate,
             'nyquistFreq': rate / 2, 'minPeriod': 2 * dt, 'resolution': rate / n,
             'nSamples': n, 'nTransform': m, 'nFilled': g['nFilled'],
@@ -2071,7 +2083,7 @@ def regrid_uniform_summary(times, values):
 _ACF_PEAK_TIE = 1e-12
 
 
-def find_autocorrelation_peak(lags, correlations):
+def find_autocorrelation_peak(lags, correlations, bound=None):
     """The peak of an autocorrelogram: the DOMINANT PERIOD of the series.
 
     Deliberately NOT the cross-correlogram's convention (largest |r|, see
@@ -2084,35 +2096,79 @@ def find_autocorrelation_peak(lags, correlations):
     (values over 1 are routine at lag 3P). A plain maximum over non-zero lags
     therefore reports 2P, 3P or the last lag in the window.
 
-    So: drop lag 0 and non-finite values; find where the correlogram first goes
-    negative and then returns to non-negative, and take the largest correlation in
-    that first positive lobe, ties within 1e-12 going to the smaller lag. If there is
-    no lobe (no dip, or no recovery after one), fall back to the largest correlation
-    over the non-zero lags. This is the standard reading of a circadian
-    autocorrelogram (Levine et al. 2002, BMC Neuroscience 3:1).
+    So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values; find where the
+    correlogram first goes negative and then returns to non-negative: that first positive
+    lobe holds the peak. If it dips and never comes back up (a trend) there is no peak. If it
+    never dips, the lobe is everything after the first minimum (where the correlogram stops
+    falling); one that only decays has none and so no peak. The peak is the largest
+    correlation in the lobe, ties within 1e-12 going to the smaller lag, and it must be a
+    genuine local maximum (some later lag falls below it) and, with `bound` (the upper band
+    at each lag, or one number), lie above the band. compute_autocorrelation passes the
+    white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND). Before 2026-12-07 a missing lobe fell back to the
+    largest non-zero-lag correlation, so a series with no rhythm still reported a period.
+    This is the standard reading of a circadian autocorrelogram (Levine et al. 2002, BMC
+    Neuroscience 3:1).
 
     Mirrors findAutocorrelationPeak in src/lib/utils/correlogram.js.
-    Returns (lag, correlation), or (nan, nan) when there is nothing to read.
+    Returns (lag, correlation), or (nan, nan) when there is no genuine peak.
     """
+    nan = float('nan')
     cand = [i for i in range(min(len(lags), len(correlations)))
             if lags[i] > 0 and math.isfinite(correlations[i])]
     if not cand:
-        return float('nan'), float('nan')
-    window = cand
+        return nan, nan
     dip = next((k for k in range(len(cand)) if correlations[cand[k]] < 0), None)
     if dip is not None:
         start = next((k for k in range(dip + 1, len(cand))
                       if correlations[cand[k]] >= 0), None)
-        if start is not None:
-            end = start
-            while end + 1 < len(cand) and correlations[cand[end + 1]] >= 0:
-                end += 1
-            window = cand[start:end + 1]
+        if start is None:
+            return nan, nan
+        end = start
+        while end + 1 < len(cand) and correlations[cand[end + 1]] >= 0:
+            end += 1
+        window = cand[start:end + 1]
+    else:
+        low = 0
+        while (low + 1 < len(cand) and
+               correlations[cand[low + 1]] <= correlations[cand[low]] + _ACF_PEAK_TIE):
+            low += 1
+        window = cand[low + 1:]
+        if not window:
+            return nan, nan
     best = window[0]
     for i in window:
         if correlations[i] > correlations[best] + _ACF_PEAK_TIE:
             best = i
-    return lags[best], correlations[best]
+    r = correlations[best]
+    pos = cand.index(best)
+    if not any(correlations[cand[k]] < r - _ACF_PEAK_TIE for k in range(pos + 1, len(cand))):
+        return nan, nan
+    if bound is not None:
+        b = bound if isinstance(bound, (int, float)) else bound[best]
+        if not (r > b):
+            return nan, nan
+    return lags[best], r
+
+
+# correlogram.js ACF_PEAK_BAND: the band an autocorrelation peak must clear, the white-noise
+# 95% band 1.96 / sqrt(N) (not Bartlett's, whose null at lag k lets a strong rhythm's own
+# first period widen the band at its period), fixed so a series has one peak wherever it is
+# read.
+ACF_PEAK_BAND = {'method': 'white', 'level': 0.95}
+
+
+def _fmt_lag(h):
+    """correlogram.js fmtLag."""
+    if abs(h) >= 10:
+        return _js_fixed(h, 0)
+    return _js_string(float(f'{h:.3g}'))
+
+
+def no_autocorrelation_peak_notice(lags):
+    """correlogram.js noAutocorrelationPeakNotice."""
+    pos = [l for l in (lags or []) if math.isfinite(l) and l > 0]
+    rng = f' ({_fmt_lag(min(pos))} to {_fmt_lag(max(pos))} h)' if pos else ''
+    return f'No autocorrelation peak found: no rhythm detected in the searched lag range{rng}.'
 
 
 def _js_upper_median(diffs):
@@ -2237,10 +2293,12 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
             corrs.append(sum_ / ((n if biased else count) * yvar) if count > 0 else float('nan'))
             lags.append(target)
             counts.append(count)
-    peak_lag, peak_r = find_autocorrelation_peak(lags, corrs)
-    return {'lags': lags, 'correlations': corrs, 'counts': counts, 'n': int(n), 'dt': dt,
-            'normalization': 'biased' if biased else 'pairs',
-            'peakLag': peak_lag, 'peakCorrelation': peak_r}
+    acf = {'lags': lags, 'correlations': corrs, 'counts': counts, 'n': int(n), 'dt': dt,
+           'normalization': 'biased' if biased else 'pairs'}
+    # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
+    bound = correlogram_band(acf, ACF_PEAK_BAND['method'], ACF_PEAK_BAND['level'])
+    peak_lag, peak_r = find_autocorrelation_peak(lags, corrs, bound)
+    return {**acf, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r}
 
 
 # The Correlogram plot's significance bands (utils/correlogram.js CORRELOGRAM_BAND_METHODS):
@@ -8051,9 +8109,13 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 node_warning('Rhythmicity Analysis',
                              ' '.join(x for x in [notice, *extra] if x))
         elif analysis == 'correlogram' and ac['lags']:
-            lag, r_ = find_autocorrelation_peak(ac['lags'], ac['correlations'])
+            # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or
+            # none, which the app says under the series (and leaves the stats blank).
+            lag, r_ = ac['peakLag'], ac['peakCorrelation']
             if not math.isnan(lag):
                 st = {'peak_lag': lag, 'peak_correlation': r_}
+            elif len(_js_valid_pairs(t, y)) >= 3:
+                node_warning('Rhythmicity Analysis', no_autocorrelation_peak_notice(ac['lags']))
         stats_by_y[y_id] = st
         any_valid = True
     # The node's preProcesses (RhythmicityAnalysis.svelte, after every y is analysed): each
@@ -16161,7 +16223,8 @@ def draw_export_title(fig, plot, look):
 
 
 _LEGEND_LOC = {'topright': 'upper right', 'topleft': 'upper left',
-               'bottomright': 'lower right', 'bottomleft': 'lower left', 'auto': 'best'}
+               'bottomright': 'lower right', 'bottomleft': 'lower left', 'auto': 'best',
+               'best': 'best'}
 
 
 def legend_kwargs(legend_json, look, n_items=0):
@@ -16357,6 +16420,10 @@ LEGEND_ICON_W = 25
 LEGEND_ICON_GAP = 4
 LEGEND_H_SPACING = 10
 LEGEND_CLEAR_FRACTION = 0.01
+# legendLayout.js DATA_AVOIDING_POSITIONS: the positions that search the drawn marks for a
+# clear spot. 'best' (a new legend's default since v84.4) stays inside on the least-covered
+# spot, as matplotlib's loc='best'; only 'auto' may move the legend outside (mayMoveOutside).
+LEGEND_DATA_AVOIDING = ('best', 'auto')
 _LEGEND_EST_CHAR_EM = 0.55
 # How the label widths that size the legend box are found: 'measure' (matplotlib's own text
 # extents in the figure's family, as the browser measures them on a canvas) or 'estimate'
@@ -16529,11 +16596,12 @@ def legend_layout(legend_json, labels, look, base_w, base_h, *, obstacles=None, 
     aw, ah = area if area is not None else (base_w, base_h)
     aw, ah = round(float(aw), 6), round(float(ah), 6)
     out['area'] = (aw, ah)
-    if out['position'] == 'auto' and aw > 0 and ah > 0:
+    if out['position'] in LEGEND_DATA_AVOIDING and aw > 0 and ah > 0:
         occ = build_occupancy(aw, ah, obstacles(aw, ah) if obstacles else [])
         out['occupancy'] = occ
         out['auto'] = choose_legend_placement(occ, aw, ah, box['width'], box['height'],
-                                              LEGEND_MARGIN, allow_outside)
+                                              LEGEND_MARGIN,
+                                              allow_outside and out['position'] == 'auto')
     outside = allow_outside and (out['position'] == 'outsideright' or (
         out['position'] == 'auto' and out['auto'] is not None and out['auto']['outside']))
     if outside:
@@ -16556,7 +16624,7 @@ def legend_draw_position(legend_json, layout, plot_w, plot_h):
     w, h, m = box['width'], box['height'], LEGEND_MARGIN
     pos = layout['position']
     auto = layout.get('auto')
-    if pos == 'auto':
+    if pos in LEGEND_DATA_AVOIDING:
         if auto and auto['outside'] and layout.get('outside'):
             return layout['outside']['x'], layout['outside']['y']
         if auto and not auto['outside']:
@@ -16587,8 +16655,9 @@ def legend_placed_box(legend_json, layout, plot_w, plot_h):
                 'outside': True, 'corner': None}
     pos = layout['position']
     m = LEGEND_MARGIN
-    auto = layout.get('auto') if pos == 'auto' else None
-    corner = (auto['name'] if auto else None) if pos == 'auto' else \
+    searched = pos in LEGEND_DATA_AVOIDING
+    auto = layout.get('auto') if searched else None
+    corner = (auto['name'] if auto else None) if searched else \
         (None if pos == 'custom' else pos)
     bottom = corner in ('bottomright', 'bottomleft')
     left = corner in ('topleft', 'bottomleft')
@@ -16649,9 +16718,9 @@ def legend_anchor_kwargs(legend_json, layout, ax):
         x, y = layout['outside']['x'], layout['outside']['y']
         return {'loc': 'upper left', 'bbox_to_anchor': (x / w_px, 1 - y / h_px),
                 'borderaxespad': 0}
-    if pos == 'auto' and auto and not auto['outside']:
+    if pos in LEGEND_DATA_AVOIDING and auto and not auto['outside']:
         return {'loc': _LEGEND_ANCHOR.get(auto['name'], 'upper right')}
-    if pos in ('auto', 'outsideright'):
+    if pos in LEGEND_DATA_AVOIDING + ('outsideright',):
         return {'loc': 'upper right'}
     return {}
 
@@ -19571,8 +19640,9 @@ def _js_to_precision_signed(v, p):
 
 # ---- Wavelet scalogram (utils/cwt.js, plots/CWT/CWT.svelte) ----------------------------
 #
-# Torrence & Compo (1998) in the Fourier domain, exactly as cwt.js computes it: the mean
-# removed, gaps zero-filled, zero-padded to a power of two, one forward FFT and one inverse
+# Torrence & Compo (1998) in the Fourier domain, exactly as cwt.js computes it: the series
+# put on its own grid under the FFT's gap rule (regrid_uniform: up to 3 missing samples in a
+# row filled linearly, a longer gap refused), the mean removed, zero-padded to a power of two, one forward FFT and one inverse
 # per scale; scales log2-spaced from 2 dt, each converted to its Fourier period; power
 # |W|^2 (divided by the scale when rectified); the cone of influence the e-folding time.
 
@@ -19698,27 +19768,149 @@ def cwt_transform(values, dt, wavelet='morlet', param=None, dj=0.125, s0=None, j
 
 def cwt_from_series(times, values, wavelet='morlet', param=None, dj=0.125, period_range=None,
                     rectify=True, tolerance=0.01):
-    """cwt.js cwtFromSeries: the transform of (times, values) as the app stores them (rows
-    with both present), refused when the sampling is not uniform; adds 'times'."""
+    """cwt.js cwtFromSeries: the transform of (times, values) as the app stores them. The
+    series is put on its own grid by regrid_uniform, the FFT's gap rule: up to 3 missing
+    samples in a row filled linearly (at most 10% of the grid), reported in 'warnings' with
+    the FFT's notice; a longer run, or more missing, refused naming the gap. Genuinely uneven
+    sampling (an interval more than `tolerance` of the step from a whole number of steps) is
+    refused. Adds 'times' (the grid's, filled slots included), 'nFilled' and 'warnings'."""
+    def refuse(reason, dt=0):
+        out = _cwt_empty(reason, dt)
+        out['warnings'] = []
+        return out
     if times is None or values is None or len(times) != len(values) or len(times) < 4:
-        return _cwt_empty('need at least 4 aligned samples')
+        return refuse('need at least 4 aligned samples')
     idx = [i for i in range(len(times)) if not _js_invalid(times[i]) and
            not _js_invalid(values[i])]
     if len(idx) < 4:
-        return _cwt_empty('need at least 4 finite samples')
+        return refuse('need at least 4 finite samples')
     t = [_js_number(times[i]) for i in idx]
-    y = [_js_number(values[i]) for i in idx]
-    diffs = [t[i] - t[i - 1] for i in range(1, len(t))]
-    dt = kahan_mean(diffs)
-    if not math.isfinite(dt) or dt <= 0:
-        return _cwt_empty('time axis is not increasing')
-    max_dev = max(abs(d - dt) for d in diffs) / dt
-    if max_dev > tolerance:
-        return _cwt_empty(f'sampling is not uniform (intervals vary by {max_dev * 100:.1f}%). '
-                          'Bin or interpolate first.', dt)
-    out = cwt_transform(y, dt, wavelet, param, dj, period_range=period_range, rectify=rectify)
-    out['times'] = t
+    g = regrid_uniform(times, values)
+    if not g['ok']:
+        kind, dt = g['kind'], g['dt']
+        if kind == 'offgrid':
+            return refuse(_cwt_uneven_reason(_cwt_off_step_spread(t, dt), dt), dt)
+        if kind == 'gap':
+            return refuse(f"the record has a gap of {_fmt_h(g['longestGap'] * dt)} h "
+                          f"({g['longestGap']} missing samples in a row at the {_fmt_h(dt)} h "
+                          f"interval; {g['nMissing']} missing in all). The CWT needs evenly "
+                          'spaced samples and fills at most '
+                          f"{FFT_GAP_RULE['maxGapSamples']} in a row. Analyse the segments "
+                          'either side separately, or bin the data to a coarser interval.', dt)
+        if kind == 'missing':
+            n_all = g['nMissing'] + g['nObserved']
+            pct = _js_fixed(100 * g['nMissing'] / n_all, 0)
+            return refuse(f"{g['nMissing']} of {n_all} samples ({pct}%) are missing at the "
+                          f"{_fmt_h(dt)} h interval, more than the "
+                          f"{_js_fixed(100 * FFT_GAP_RULE['maxMissingFraction'], 0)}% the CWT "
+                          'will interpolate. Bin the data to a coarser interval first.', dt)
+        if kind == 'order':
+            return refuse('time axis is not increasing')
+        return refuse(g['reason'], dt if _finite(dt) else 0)
+    dt = g['dt']
+    slots = g['slots']
+    spread = 0.0
+    for i in range(1, len(t)):
+        spread = max(spread, abs(t[i] - t[i - 1] - (slots[i] - slots[i - 1]) * dt) / dt)
+    if spread > tolerance:
+        return refuse(_cwt_uneven_reason(spread, dt), dt)
+    out = cwt_transform(g['y'], dt, wavelet, param, dj, period_range=period_range,
+                        rectify=rectify)
+    filled = gap_fill_notice(g)
+    out['warnings'] = [filled] if out['valid'] and filled else []
+    out['nFilled'] = g['nFilled']
+    out['times'] = [g['t0'] + i * dt for i in range(len(g['y']))]
     return out
+
+
+def plot_first_sentence(reason):
+    """plotRefusal.js firstSentence: up to the first full stop followed by white space, a
+    number kept with the unit after it (a no-break space)."""
+    text = str(reason or '').strip()
+    m = re.match(r'^(.*?\.)\s', text, re.S)
+    out = m.group(1) if m else text
+    return re.sub(r'(\d) (h|%|samples?)\b', '\\1\u00a0\\2', out)
+
+
+def _plot_words(text):
+    """plotRefusal.js splitWords: ordinary spaces only (a no-break space keeps '50 h')."""
+    return [w for w in re.split(r'[ \t\n]+', str(text or '')) if w]
+
+
+def _plot_pack(words, limit):
+    """plotRefusal.js pack (in characters): greedy lines of at most limit."""
+    lines, line = [], ''
+    for w in words:
+        nxt = f'{line} {w}' if line else w
+        if line and len(nxt) > limit:
+            lines.append(line)
+            line = w
+        else:
+            line = nxt
+    if line:
+        lines.append(line)
+    return lines
+
+
+def plot_wrap_words(text, max_chars):
+    """plotRefusal.js wrapWords: words packed into lines of at most max_chars (at least 8)."""
+    return _plot_pack(_plot_words(text), max(max_chars, 8))
+
+
+def plot_balanced_wrap(text, max_chars):
+    """plotRefusal.js balancedWrap (in characters): the fewest lines that fit max_chars, then
+    re-packed at the narrowest width that needs no more lines, so the lines come out about
+    equally long and no short word is left alone on the last one. The same 40-step bisection,
+    so the lines equal the app's."""
+    words = _plot_words(text)
+    limit = max(max_chars, 8)
+    greedy = _plot_pack(words, limit)
+    if len(greedy) < 2:
+        return greedy
+    lo, hi = max(len(w) for w in words), limit
+    if len(_plot_pack(words, lo)) <= len(greedy):
+        return _plot_pack(words, lo)
+    for _ in range(40):
+        if hi - lo <= 1e-6:
+            break
+        mid = (lo + hi) / 2
+        if len(_plot_pack(words, mid)) <= len(greedy):
+            hi = mid
+        else:
+            lo = mid
+    return _plot_pack(words, hi)
+
+
+def plot_refusal_lines(refused, max_chars, what='No result', series_count=1):
+    """plotRefusal.js refusalLines: the lines a plot draws for its refused series
+    ((label, reason) pairs), each message balanced across max_chars."""
+    lines = []
+    for label, reason in refused or []:
+        if not reason:
+            continue
+        head = f'{label}: {what.lower()}' if series_count > 1 and label else what
+        lines += plot_balanced_wrap(f'{head}: {plot_first_sentence(reason)}', max_chars)
+    return lines
+
+
+def _cwt_off_step_spread(t, dt):
+    """cwt.js offStepSpread: each interval's departure from its nearest whole number of steps
+    (at least 1), the largest, as a fraction of the step."""
+    if not (dt > 0):
+        return float('nan')
+    worst = 0.0
+    for i in range(1, len(t)):
+        d = t[i] - t[i - 1]
+        worst = max(worst, abs(d - max(1, int(_formula_round(d / dt))) * dt) / dt)
+    return worst
+
+
+def _cwt_uneven_reason(spread, dt):
+    """cwt.js unevenReason."""
+    if not math.isfinite(spread):
+        return 'sampling is not uniform. Bin or interpolate first.'
+    return (f'sampling is not uniform (intervals vary by {_js_fixed(spread * 100, 1)}% of the '
+            f'{_fmt_h(dt)} h step). Bin or interpolate first.')
 
 
 def cwt_ridge(tr):
@@ -19924,7 +20116,10 @@ def plot_cwt(plot, columns_index, ax):
     curve, everything outside it washed with the card colour at 45%), the ridge (red), the
     frame, the period ticks and the time ticks (fixed 10 / 11 px type, scaled with the
     figure only through its view), the reference lines, and the colour scale ("Power", 0 ..
-    largest power) beside the plot. A transform that cannot run draws its reason."""
+    largest power) beside the plot. A transform that cannot run draws its reason (as
+    plotRefusal.js words and wraps it: "No scalogram: " and its first sentence). The Data tab's
+    notes (CWTClass.dataWarnings: the refusal in full, or the samples the gap rule filled) are
+    printed as `WARNING: CWT "<name>": ...`."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Rectangle, Polygon
     p = plot.get('plot', {}) or {}
@@ -19936,11 +20131,22 @@ def plot_cwt(plot, columns_index, ax):
     ax.set_axis_off()
     tr = cwt_transform_of_plot(plot, columns_index)
     ax._ancir_cwt = {'transform': tr}
+    who = f'CWT "{plot.get("name", "")}"'
     if not tr['valid']:
-        ax.text(0.5, 0.5, 'Wire a time column and a value column.' if tr['reason'] == 'no data'
-                else tr['reason'], transform=ax.transAxes, ha='center', va='center',
+        if tr['reason'] == 'no data':
+            text = 'Wire a time column and a value column.'
+        else:
+            node_warning(who, f"No scalogram: {tr['reason']}")
+            # CWT.svelte refusalLines: the room less an em each side, at 0.55 em a character
+            # (plotRefusal.js REFUSAL_CHAR_EM, its estimate when there is nothing to measure with).
+            max_chars = (W - 2 * 12) / (0.55 * 12)
+            text = '\n'.join(plot_refusal_lines([('', tr['reason'])], max_chars, 'No scalogram'))
+        ax.text(0.5, 0.5, text, transform=ax.transAxes, ha='center', va='center',
+                multialignment='center', linespacing=1.3,
                 fontsize=12 * _PX_TO_PT, color='#666666', gid='cwt-reason')
         return
+    for note in tr.get('warnings') or []:
+        node_warning(who, note)
     cmap = p.get('colormap') or 'viridis'
     log_scale = _nn(p.get('logScale'), True)
     periods = tr['periods']
@@ -21760,6 +21966,24 @@ def p_adjust(pvalues, method="benjamini-hochberg"):
 # ---------------------------------------------------------------------------
 # Continuous wavelet transform — mirrors src/lib/utils/cwt.js
 # ---------------------------------------------------------------------------
+def cwt_from_series_summary(t, y, opts=None):
+    """Parity surface for cwt_from_series (emitParity's cwtFromSeries adapter): valid (1/0),
+    dt, nFilled, nTimes, the notice(s) joined with ' | ', the reason, the periods, the grid
+    times and the global wavelet spectrum (each scale's mean finite power)."""
+    o = opts or {}
+    r = cwt_from_series(t, y, wavelet=o.get('wavelet', 'morlet'), param=o.get('param'),
+                        dj=o.get('dj', 0.125), period_range=o.get('periodRange'),
+                        rectify=o.get('rectify', True))
+    gws = []
+    for row in r['power']:
+        vals = [float(v) for v in row if math.isfinite(v)]
+        gws.append(sum(vals) / len(vals) if vals else float('nan'))
+    return {'valid': 1 if r['valid'] else 0, 'dt': r['dt'], 'nFilled': r.get('nFilled', 0),
+            'nTimes': len(r.get('times') or []), 'notice': ' | '.join(r.get('warnings') or []),
+            'reason': r['reason'], 'periods': list(r['periods']),
+            'times': list(r.get('times') or []), 'globalSpectrum': gws}
+
+
 def cwt_peak_scale_index(values, opts):
     """Index of the maximum-power SCALE at each interior time point.
 
@@ -21942,7 +22166,8 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
                                     normalization='biased' if args.get('corrBiased') else 'pairs')
         if not r['lags']:
             return st
-        lag, cr = find_autocorrelation_peak(r['lags'], r['correlations'])
+        # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
+        lag, cr = r['peakLag'], r['peakCorrelation']
         if not math.isnan(lag):
             st['peak_lag'], st['peak_correlation'] = lag, cr
         return st

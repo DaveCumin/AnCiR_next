@@ -856,7 +856,7 @@ exports[`scatterplot overlay goldens (v81.13) > disabled overlays > model 1`] = 
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -1463,7 +1463,7 @@ exports[`scatterplot overlay goldens (v81.13) > faceted scatter: every panel car
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -2010,7 +2010,7 @@ exports[`scatterplot overlay goldens (v81.13) > faceted scatter: every panel car
         "itemSpacing": 4,
         "orientation": "vertical",
         "padding": 8,
-        "position": "topright",
+        "position": "best",
         "show": true,
       },
       "overlays": [
@@ -2432,7 +2432,7 @@ exports[`scatterplot overlay goldens (v81.13) > faceted scatter: every panel car
         "itemSpacing": 4,
         "orientation": "vertical",
         "padding": 8,
-        "position": "topright",
+        "position": "best",
         "show": true,
       },
       "overlays": [
@@ -3475,7 +3475,7 @@ exports[`scatterplot overlay goldens (v81.13) > legacy multi-column \`at\` split
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -4623,7 +4623,7 @@ exports[`scatterplot overlay goldens (v81.13) > legacy nightBands (repeating, cu
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -5102,7 +5102,7 @@ exports[`scatterplot overlay goldens (v81.13) > ribbon wired to three columns > 
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -5580,7 +5580,7 @@ exports[`scatterplot overlay goldens (v81.13) > right-axis-only scatter > model 
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -6038,7 +6038,7 @@ exports[`scatterplot overlay goldens (v81.13) > typed horizontal band > model 1`
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [
@@ -6741,7 +6741,7 @@ exports[`scatterplot overlay goldens (v81.13) > wired vertical band on a time x 
       "itemSpacing": 4,
       "orientation": "vertical",
       "padding": 8,
-      "position": "topright",
+      "position": "best",
       "show": true,
     },
     "overlays": [

@@ -74,6 +74,8 @@
 	import { pinAllSeriesAppearance } from '$lib/plots/appearanceIdentity.js';
 	import { pinAllCategoryColours } from '$lib/plots/seriesColour.js';
 	import StartScreen from '$lib/components/views/StartScreen.svelte';
+	import FileDropOverlay from '$lib/components/reusables/FileDropOverlay.svelte';
+	import { fileDrag, installFileDropGuard } from '$lib/core/fileDropGuard.svelte.js';
 	import { startOverlayState } from '$lib/start/startVisibility.js';
 	import { queueHelpHint } from '$lib/core/helpHint.svelte.js';
 	import { wasNewAtSessionStart } from '$lib/utils/firstRun.js';
@@ -306,7 +308,7 @@
 				openImportModalWithFiles([file]);
 				return;
 			}
-			if (!(await confirmReplaceSession(`"${file.name}"`))) return;
+			if (!(await confirmReplaceSession(`the session "${file.name}"`))) return;
 			appState.loadingState.isLoading = true;
 			appState.loadingState.loadingMsg = `Loading session from ${file.name}…`;
 			try {
@@ -504,6 +506,13 @@
 		// is not a file, so the prompt stays.
 		const removeUnloadGuard = installUnloadGuard(window);
 
+		// A file dropped anywhere on the page opens it (fileDropGuard.svelte.js), and the browser
+		// never opens it in place of the app. Not while a session is loading or a confirm dialog
+		// is waiting for its answer: a second load must not start under the first.
+		const removeFileDropGuard = installFileDropGuard(window, {
+			canDrop: () => !appState.loadingState.isLoading && !appState.showAYSModal
+		});
+
 		startApp();
 
 		//remove the listeners on close
@@ -514,6 +523,7 @@
 			// aborted the rest of this cleanup.
 			document.removeEventListener('keydown', onKeyDown);
 			removeUnloadGuard();
+			removeFileDropGuard();
 		};
 	});
 
@@ -946,6 +956,10 @@
 	{/if}
 
 	<ControlPanel />
+
+	{#if fileDrag.active}
+		<FileDropOverlay hint={fileDrag.hint} fixed />
+	{/if}
 {/if}
 
 <AreYouSure

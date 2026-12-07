@@ -12,14 +12,17 @@
 	//      quiet section label; the first two only when there is something in them.
 	//   4. The tour band is the only high-contrast element.
 	//
-	// The whole overlay is a drop target for import — dropping anywhere starts an import — using the
-	// existing canvasFileDrop action, which already does the drag-depth counting AND ignores
-	// internal app drags (dragging a data column must not light up the import card).
+	// The whole overlay is a drop target: dropping a file anywhere on it opens it the same way a
+	// drop on the canvas does (handleCanvasFileDrop: data files to Import, a session to the
+	// session loader). It uses the canvasFileDrop action, which does the drag-depth counting AND
+	// ignores internal app drags (dragging a data column must not light up a card). While a file
+	// is dragged, the card for what it holds is armed: Load session for a session, Import data
+	// for data, both when the browser cannot tell before the drop (a .ancir has no MIME type).
 	import Icon from '$lib/icons/Icon.svelte';
 	import LoadSessionModal from '$lib/components/workflow/LoadSessionModal.svelte';
 	import AiPrompt from '$lib/components/views/modals/AiPrompt.svelte';
 	import { canvasFileDrop } from '$lib/core/canvasFileDrop.js';
-	import { openImportData, openImportDataFiles } from '$lib/core/dataSourceActions.js';
+	import { openImportData, handleCanvasFileDrop } from '$lib/core/dataSourceActions.js';
 	import { openPicker as openTourPicker } from '$lib/core/tourRunner.svelte.js';
 	import { thumbnailForWorkflow } from '$lib/start/thumbnails.js';
 	import {
@@ -61,6 +64,10 @@
 	let { onDismiss = null, summoned = false } = $props();
 
 	let dragActive = $state(false);
+	/** What the dragged file holds (canvasFileDrop's fileDragHint): 'session' | 'data' | 'unknown'. */
+	let dragHint = $state(null);
+	const armImport = $derived(dragActive && dragHint !== 'session');
+	const armLoad = $derived(dragActive && dragHint !== 'data');
 	let showLoadSession = $state(false);
 	let showAi = $state(false);
 	let exampleGroups = $state([]);
@@ -150,7 +157,8 @@
 
 	function handleDrop(files) {
 		dragActive = false;
-		if (files?.length) openImportDataFiles(files);
+		dragHint = null;
+		if (files?.length) handleCanvasFileDrop(files);
 	}
 
 	async function launchExample(session) {
@@ -334,7 +342,13 @@
 	aria-labelledby="start-heading"
 	tabindex="-1"
 	{@attach focusTrap({ focusContainer: true })}
-	use:canvasFileDrop={{ onActive: (v) => (dragActive = v), onDrop: handleDrop }}
+	use:canvasFileDrop={{
+		onActive: (v, hint) => {
+			dragActive = v;
+			dragHint = hint;
+		},
+		onDrop: handleDrop
+	}}
 >
 	<div class="start-inner">
 		<header class="start-head">
@@ -401,22 +415,24 @@
 			<button
 				type="button"
 				class="primary-card"
-				class:armed={dragActive}
+				class:armed={armImport}
 				onclick={() => openImportData()}
 			>
 				<span class="primary-icon"><Icon name="add-file" width={26} height={26} /></span>
 				<span class="primary-title">Import data</span>
 				<span class="primary-sub">
-					{dragActive ? 'Drop to import' : 'CSV, Actiwatch, ActTrust, or a folder of records'}
+					{armImport ? 'Drop to import' : 'CSV, Actiwatch, ActTrust, or a folder of records'}
 				</span>
 				<span class="primary-hint">or drop a file anywhere on this page</span>
 			</button>
 
-			<button type="button" class="primary-card" onclick={loadSession}>
+			<button type="button" class="primary-card" class:armed={armLoad} onclick={loadSession}>
 				<span class="primary-icon"><Icon name="sessionload" width={26} height={26} /></span>
 				<span class="primary-title">Load session</span>
 				<span class="primary-sub"
-					>Reopen a saved session with its data, pipeline and figures intact</span
+					>{armLoad
+						? 'Drop to load session'
+						: 'Reopen a saved session with its data, pipeline and figures intact'}</span
 				>
 			</button>
 
@@ -961,10 +977,12 @@
 		box-shadow: var(--shadow-2);
 	}
 	/* Drop-armed state: the import card is the page's drop target. */
+	/* A light tint, so the card's text keeps its contrast (--color-hover is a mid blue that
+	   left the dark title and grey subtitle barely readable). */
 	.primary-card.armed {
 		border-color: var(--color-accent);
 		border-style: dashed;
-		background: var(--color-hover, var(--color-lightness-96));
+		background: var(--color-info-bg, var(--color-lightness-96));
 	}
 	.primary-icon {
 		color: var(--color-lightness-35);

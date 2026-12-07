@@ -4,8 +4,10 @@
 // The paper's cosinor figure had data in every corner, and the fixed top-right legend
 // covered a week of points. 'auto' keeps the corner when it is clear, and otherwise, when no
 // inside position is clear, moves the legend outside and narrows the plot area to make room.
-// 'auto' is a choice in the dropdown, not the default: a new legend starts top right
-// (requested 2026-10-08), so the 'auto' cases below ask for it as a saved legend would.
+// 'auto' is a choice in the dropdown, not the default: a new legend starts 'best' (v84.4),
+// which searches the same way but never leaves the plot area: with no clear spot it takes
+// the least-covered one (matplotlib's loc='best'). The 'auto' cases below ask for it as a
+// saved legend would.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { core, appConsts } from '$lib/core/core.svelte.js';
 import { loadPlots } from '$lib/plots/plotMap.js';
@@ -59,10 +61,37 @@ beforeEach(async () => {
 });
 
 describe('scatterplot legend placement', () => {
-	it('a new plot starts its legend top right, with no auto decision', () => {
+	it("a new plot starts its legend 'best', placed by the search", () => {
 		const p = scatter([0, 1], [0, 1]);
-		expect(p.legend.position).toBe('topright');
-		expect(p.legendLayout.auto).toBeNull();
+		expect(p.legend.position).toBe('best');
+		expect(p.legendLayout.auto).toMatchObject({ outside: false });
+	});
+
+	it("'best' keeps a clear top right, and moves to a clear corner when it holds data", () => {
+		const clear = scatter([0, 0], [0, 10]);
+		expect(clear.legendLayout.auto).toMatchObject({ outside: false, name: 'topright' });
+		// A point bottom left and a block of points top right: top left is the first clear
+		// candidate.
+		const xs = [0];
+		const ys = [0];
+		for (let i = 6; i <= 10; i += 0.25) {
+			for (let j = 7; j <= 10; j += 0.25) {
+				xs.push(i);
+				ys.push(j);
+			}
+		}
+		const moved = scatter(xs, ys);
+		expect(moved.legendLayout.auto).toMatchObject({ outside: false, name: 'topleft' });
+		expect(moved.legendLayout.auto.covered).toBe(0);
+	});
+
+	it("'best' stays inside a full plot and reserves nothing (exemplar study 18)", () => {
+		const [xs, ys] = fullGrid();
+		const p = scatter(xs, ys);
+		expect(p.legend.position).toBe('best');
+		expect(p.legendLayout.auto.outside).toBe(false);
+		expect(p.legendLayout.outsidePlacement).toBeNull();
+		expect(p.plotwidth).toBe(p.basePlotWidth);
 	});
 
 	it('keeps the top-right corner when the data leave it clear', () => {

@@ -17,8 +17,13 @@
 		sessionShapeProblem,
 		NotASessionError
 	} from '$lib/core/sessionLoad.svelte.js';
-	import { SESSION_FILE_ACCEPT } from '$lib/core/sessionFiles.js';
-	import { importDataUrlDirect } from '$lib/core/dataSourceActions.js';
+	import { SESSION_FILE_ACCEPT, isSessionFileName } from '$lib/core/sessionFiles.js';
+	import {
+		importDataUrlDirect,
+		handleCanvasFileDrop,
+		notifyFileDrop,
+		planFileDrop
+	} from '$lib/core/dataSourceActions.js';
 	import { fetchAppAsset, describeAssetError } from '$lib/start/offline.js';
 
 	let { showModal = $bindable(false), initialSourceMode = 'file' } = $props();
@@ -153,7 +158,7 @@
 			return;
 		}
 		// Ask before replacing open work (ROB-1). Cancelling keeps this modal open where it was.
-		if (!(await confirmReplaceSession(label ? `"${label}"` : undefined))) {
+		if (!(await confirmReplaceSession(label ? `the session "${label}"` : undefined))) {
 			loading = false;
 			activeExampleUrl = null;
 			return;
@@ -199,8 +204,30 @@
 
 	function handleFileChange(event) {
 		const file = event.target.files[0];
-		if (!file) return;
+		if (file) readSessionFile(file);
+	}
 
+	/**
+	 * Files dropped on this dialog. A session (or several: the first, with a toast naming the
+	 * rest) loads here, exactly as if it had been picked with the file button, so a problem shows
+	 * in this dialog. Anything else is not this dialog's job: it closes and the drop goes where a
+	 * drop on the canvas goes (data files to Import, with the same toast for a mixed drop).
+	 */
+	function handleDroppedFiles(fileList) {
+		if (loading) return;
+		const files = [...(fileList ?? [])].filter(Boolean);
+		if (files.length === 0) return;
+		if (files.every((f) => isSessionFileName(f.name))) {
+			const plan = planFileDrop({ sessions: files, data: [] });
+			if (plan.notice) notifyFileDrop(plan.notice);
+			readSessionFile(plan.session);
+			return;
+		}
+		showModal = false;
+		handleCanvasFileDrop(files);
+	}
+
+	function readSessionFile(file) {
 		const reader = new FileReader();
 		reader.onload = (e) => {
 			let parsed;
@@ -266,7 +293,7 @@
 	}
 </script>
 
-<Modal bind:showModal width="34rem">
+<Modal bind:showModal width="34rem" onFileDrop={handleDroppedFiles}>
 	{#snippet header()}
 		<div class="heading">
 			<h2>Load session</h2>

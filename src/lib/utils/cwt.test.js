@@ -328,10 +328,22 @@ describe('cwtFromSeries', () => {
 	it('REFUSES unevenly sampled data instead of computing nonsense', () => {
 		// The trap this guard exists for: the CWT assumes uniform dt, and
 		// irregular timestamps violate it silently rather than erroring.
-		const times = [0, 0.25, 0.5, 2.0, 2.25, 5.0, 5.25, 5.5, 9, 9.25];
+		// Off any regular grid (not just missing samples): intervals of 0.25, 0.4 and 0.6 h.
+		const times = [0, 0.25, 0.5, 0.9, 1.15, 1.75, 2.0, 2.25, 2.85, 3.1];
 		const r = cwtFromSeries(times, sine(10, DT, 24));
 		expect(r.valid).toBe(false);
 		expect(r.reason).toMatch(/not uniform/);
+		expect(r.warnings).toEqual([]);
+	});
+
+	it('refuses a 5% jitter with the jitter, not the gap, as the percentage', () => {
+		const n = 200;
+		const times = Array.from({ length: n }, (_, i) => i + (i % 2 ? 0.05 : 0));
+		const r = cwtFromSeries(times, sine(n, 1, 24));
+		expect(r.valid).toBe(false);
+		expect(r.reason).toMatch(
+			/^sampling is not uniform \(intervals vary by 5\.0% of the 1 h step\)/
+		);
 	});
 
 	it('accepts small jitter within the tolerance', () => {
@@ -369,9 +381,99 @@ describe('cwtFromSeries', () => {
 	it('still refuses a long record with one irregular interval', () => {
 		const n = 300_000;
 		const dt = 1 / 60;
-		const times = Array.from({ length: n }, (_, i) => i * dt + (i >= n / 2 ? 0.5 : 0));
+		// Half a step off from the middle on: off the grid, not a gap.
+		const times = Array.from({ length: n }, (_, i) => i * dt + (i >= n / 2 ? 0.5 * dt : 0));
 		const r = cwtFromSeries(times, sine(n, dt, 24), { periodRange: [20, 28] });
 		expect(r.valid).toBe(false);
 		expect(r.reason).toMatch(/not uniform/);
+	});
+
+	it('names a long gap in a long record instead of calling it uneven', () => {
+		const n = 300_000;
+		const dt = 1 / 60;
+		// Half an hour missing from the middle on: a run of 30 missing samples.
+		const times = Array.from({ length: n }, (_, i) => i * dt + (i >= n / 2 ? 0.5 : 0));
+		const r = cwtFromSeries(times, sine(n, dt, 24), { periodRange: [20, 28] });
+		expect(r.valid).toBe(false);
+		expect(r.reason).toMatch(/^the record has a gap of 0\.5 h \(30 missing samples in a row/);
+	});
+});
+
+// The FFT's gap rule (fft.js FFT_GAP_RULE), shared: up to 3 missing samples in a row are
+// filled by linear interpolation with the FFT's notice; a longer run is refused, named.
+describe('cwtFromSeries gaps', () => {
+	const n = 240; // ten days, hourly
+	const times = Array.from({ length: n }, (_, i) => i);
+	const withBlanks = (idx) => {
+		const v = sine(n, 1, 24);
+		for (const i of idx) v[i] = NaN;
+		return v;
+	};
+
+	it('was refused as "not uniform" before; two blank values are now filled, with a notice', () => {
+		const r = cwtFromSeries(times, withBlanks([100, 101]));
+		expect(r.valid).toBe(true);
+		expect(r.warnings).toEqual([
+			'2 missing samples were filled by linear interpolation on the 1 h grid (longest run 2).'
+		]);
+		expect(r.nFilled).toBe(2);
+		expect(r.dt).toBe(1);
+		// One column per grid slot, filled slots included, at the grid's own times.
+		expect(r.times).toEqual(times);
+		expect(r.power[0]).toHaveLength(n);
+	});
+
+	it('fills rows that are absent altogether the same way as blank values', () => {
+		const keep = times.filter((t) => t !== 100 && t !== 101);
+		const v = sine(n, 1, 24).filter((_, i) => i !== 100 && i !== 101);
+		const a = cwtFromSeries(keep, v);
+		const b = cwtFromSeries(times, withBlanks([100, 101]));
+		expect(a.warnings).toEqual(b.warnings);
+		expect(a.power).toEqual(b.power);
+	});
+
+	it('fills exactly as the FFT does: the filled values lie on the line between neighbours', () => {
+		// A straight line is reproduced exactly by linear filling, so the scalogram of the
+		// gappy line equals the scalogram of the complete line.
+		const line = times.map((t) => 0.01 * t);
+		const gappy = line.map((v, i) => (i === 50 || i === 51 || i === 52 ? NaN : v));
+		const a = cwtFromSeries(times, gappy);
+		const b = cwtFromSeries(times, line);
+		expect(a.warnings).toEqual([
+			'3 missing samples were filled by linear interpolation on the 1 h grid (longest run 3).'
+		]);
+		for (let j = 0; j < a.power.length; j++)
+			for (let i = 0; i < n; i++) expect(a.power[j][i]).toBeCloseTo(b.power[j][i], 9);
+	});
+
+	it('says one sample in the singular', () => {
+		expect(cwtFromSeries(times, withBlanks([7])).warnings).toEqual([
+			'1 missing sample was filled by linear interpolation on the 1 h grid (longest run 1).'
+		]);
+	});
+
+	it('refuses a run of 4, naming the gap and the limit', () => {
+		const r = cwtFromSeries(times, withBlanks([10, 120, 121, 122, 123]));
+		expect(r.valid).toBe(false);
+		expect(r.warnings).toEqual([]);
+		expect(r.reason).toBe(
+			'the record has a gap of 4 h (4 missing samples in a row at the 1 h interval; 5 missing ' +
+				'in all). The CWT needs evenly spaced samples and fills at most 3 in a row. Analyse ' +
+				'the segments either side separately, or bin the data to a coarser interval.'
+		);
+	});
+
+	it('refuses more than 10% missing even in short runs', () => {
+		const blanks = [];
+		for (let i = 5; i < n - 5; i += 8) blanks.push(i, i + 1); // 2 in every 8: 25%
+		const r = cwtFromSeries(times, withBlanks(blanks));
+		expect(r.valid).toBe(false);
+		expect(r.reason).toMatch(
+			/^\d+ of 240 samples \(\d+%\) are missing at the 1 h interval, more than the 10% the CWT will interpolate\./
+		);
+	});
+
+	it('a complete record has no notice', () => {
+		expect(cwtFromSeries(times, sine(n, 1, 24)).warnings).toEqual([]);
 	});
 });

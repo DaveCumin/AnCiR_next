@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { computeAutocorrelation, findAutocorrelationPeak } from './correlogram.js';
+import {
+	computeAutocorrelation,
+	findAutocorrelationPeak,
+	noAutocorrelationPeakNotice
+} from './correlogram.js';
 
 // Uniformly-sampled cosine.
 function cosine(periodH, durationH, stepH) {
@@ -212,9 +216,10 @@ describe('findAutocorrelationPeak', () => {
 		expect(findAutocorrelationPeak(lags, corrs).lag).toBe(2);
 	});
 
-	it('takes the largest non-zero-lag correlation when there is no lobe to read', () => {
+	it('reports NO peak for a trend: the correlogram falls through zero and stays down', () => {
 		// A ramp: the correlogram decays monotonically and never comes back up, so
-		// there is no first lobe. The honest answer is the strongest repeat present.
+		// there is no first lobe. It used to fall back to its largest non-zero-lag
+		// correlation (lag 1, r = 0.85), a "period" for a series with no rhythm.
 		const t = [];
 		const y = [];
 		for (let i = 0; i < 20; i++) {
@@ -222,8 +227,54 @@ describe('findAutocorrelationPeak', () => {
 			y.push(i);
 		}
 		const r = computeAutocorrelation(t, y);
-		expect(r.peakLag).toBe(1);
-		expect(r.peakCorrelation).toBeCloseTo(r.correlations[1], 12);
+		expect(r.peakLag).toBeNaN();
+		expect(r.peakCorrelation).toBeNaN();
+	});
+
+	it('reports NO peak when the correlogram only decays without dipping', () => {
+		expect(findAutocorrelationPeak([0, 1, 2, 3, 4], [1, 0.8, 0.6, 0.5, 0.45])).toBe(null);
+	});
+
+	it('takes the first minimum as the lobe start when the window never dips', () => {
+		// A window narrowed past the trough: it falls to 0.3 at lag 21, rises to 24, falls.
+		expect(
+			findAutocorrelationPeak([20, 21, 22, 23, 24, 25, 26], [0.4, 0.3, 0.5, 0.7, 0.9, 0.7, 0.5])
+		).toMatchObject({ lag: 24, correlation: 0.9 });
+	});
+
+	it('reports NO peak when the lobe is still rising at the end of the window', () => {
+		// The period, if any, lies beyond the searched range.
+		expect(findAutocorrelationPeak([0, 1, 2, 3, 4], [1, 0.2, -0.3, 0.1, 0.4])).toBe(null);
+	});
+
+	it('reports NO peak below the band (white noise recovers at random)', () => {
+		const lags = [0, 1, 2, 3, 4, 5];
+		const r = [1, -0.05, 0.02, 0.09, 0.01, -0.04];
+		expect(findAutocorrelationPeak(lags, r)).toMatchObject({ lag: 3 });
+		expect(findAutocorrelationPeak(lags, r, 0.13)).toBe(null);
+		expect(findAutocorrelationPeak(lags, r, [NaN, 0.1, 0.1, 0.08, 0.1, 0.1])).toMatchObject({
+			lag: 3
+		});
+	});
+
+	it('white noise and a trend: no peak, and the notice names the lag range', () => {
+		let seed = 3;
+		const rand = () => {
+			seed = (seed * 16807) % 2147483647;
+			return seed / 2147483647;
+		};
+		const t = Array.from({ length: 240 }, (_, i) => i);
+		const noise = t.map(() => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand()));
+		for (const y of [noise, t.map((h) => 0.1 * h)]) {
+			const r = computeAutocorrelation(t, y);
+			expect(r.peakLag).toBeNaN();
+			expect(noAutocorrelationPeakNotice(r.lags)).toBe(
+				'No autocorrelation peak found: no rhythm detected in the searched lag range (1 to 119 h).'
+			);
+		}
+		// The bound is the white-noise 95% band, 1.96 / sqrt(N), at every lag.
+		const r = computeAutocorrelation(t, noise);
+		expect(r.peakBound.every((b) => b === 1.96 / Math.sqrt(240))).toBe(true);
 	});
 
 	it('returns null when there is no non-zero lag to read', () => {
@@ -232,7 +283,9 @@ describe('findAutocorrelationPeak', () => {
 	});
 
 	it('skips non-finite correlations', () => {
-		expect(findAutocorrelationPeak([0, 1, 2, 3], [1, NaN, -0.5, 0.4])).toMatchObject({ lag: 3 });
+		expect(findAutocorrelationPeak([0, 1, 2, 3, 4], [1, NaN, -0.5, 0.4, 0.1])).toMatchObject({
+			lag: 3
+		});
 	});
 });
 

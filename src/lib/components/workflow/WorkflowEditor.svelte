@@ -83,8 +83,6 @@
 	import AddDataPrompt from '$lib/components/views/AddDataPrompt.svelte';
 	import { tooltip } from '$lib/utils/tooltip.js';
 	import { scrollFade } from '$lib/utils/scrollFade.js';
-	import { canvasFileDrop } from '$lib/core/canvasFileDrop.js';
-	import { handleCanvasFileDrop } from '$lib/core/dataSourceActions.js';
 	import SelectionLayoutToolbar from '$lib/components/reusables/SelectionLayoutToolbar.svelte';
 	import { alignBoxes, distributeBoxes, rectsIntersect } from '$lib/core/layoutHelpers.js';
 	import { startEdgePan, noteEdgePanMouse, stopEdgePan } from '$lib/core/edgePan.svelte.js';
@@ -1412,9 +1410,6 @@
 	function actionsReservePx(count) {
 		return count > 0 ? nodeActionsWidth(count) + ACTIONS_HOST_RIGHT + ACTIONS_TITLE_GAP : 0;
 	}
-
-	// True while an OS file is dragged over the canvas (drop-to-import).
-	let fileDragOver = $state(false);
 
 	// --- Multi-node align / distribute + auto-tidy ---
 	function getNodeRenderHeight(node) {
@@ -4836,7 +4831,6 @@
 	onpointercancel={handlePointerUp}
 	onclick={handleBackgroundClick}
 	onfocusin={handleCanvasFocusIn}
-	use:canvasFileDrop={{ onActive: (v) => (fileDragOver = v), onDrop: handleCanvasFileDrop }}
 	role="presentation"
 	tabindex="-1"
 >
@@ -5151,10 +5145,6 @@
 			<!-- On the canvas, "Simulate data" spawns the node directly (expanded,
 			     no modal) like every other workflow add. -->
 			<AddDataPrompt onSimulate={() => spawnTableProcessFromPalette('SimulatedData')} />
-		{/if}
-
-		{#if fileDragOver}
-			<div class="canvas-file-drop-overlay"><span>Drop a data file to import</span></div>
 		{/if}
 	</div>
 

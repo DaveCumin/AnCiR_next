@@ -8,13 +8,44 @@
 //    here and Legend.svelte and the plot class both call it. Two copies of the formula would
 //    drift, and the reserved gap would stop matching the drawn box.
 //
-// 2. PLACEMENT ('auto'). A fixed corner is the classic way a legend ends up printed over the
-//    data: the paper's cosinor scatterplot had points in every corner and the top-right
-//    legend covered a week of them. 'auto' rasterises the drawn marks onto a coarse grid and
-//    picks the first candidate position (corners, then edge midpoints, in matplotlib's
-//    order) that covers no data. When every inside position covers data, a plot that can
-//    make room puts the legend OUTSIDE the plot area, on the right; one that cannot takes
-//    the least-covered position.
+// 2. PLACEMENT ('best' and 'auto'). A fixed corner is the classic way a legend ends up printed
+//    over the data: the paper's cosinor scatterplot had points in every corner and the
+//    top-right legend covered a week of them. Both rasterise the drawn marks onto a coarse
+//    grid and pick the first candidate position (corners, then edge midpoints) that covers no
+//    data. When every inside position covers data they differ:
+//      'best' (a NEW legend's default) stays inside and takes the least-covered position, as
+//        matplotlib's loc='best' does (legend.py _find_best_position: the first candidate with
+//        zero badness, else the lowest badness, ties to the earlier candidate). Where
+//        matplotlib counts data vertices and segment crossings inside the box, this counts
+//        the grid cells the drawn marks cover, so a marker's size counts too (matplotlib's own
+//        TODO there);
+//      'auto' moves the legend OUTSIDE the plot area, on the right, when the plot can make
+//        room (and takes the least-covered position when it cannot). That shrinks the plot
+//        area, which is why it is a choice and not the default (exemplar study 18: a full
+//        scatterplot lost half its width).
+
+/**
+ * The positions that search the drawn marks for a clear spot ('best' and 'auto'; see the
+ * header). Only 'auto' may move the legend outside the plot area.
+ */
+export const DATA_AVOIDING_POSITIONS = Object.freeze(['best', 'auto']);
+
+/**
+ * The position of a legend saved before positions existed (and of a legacy v76.x facet
+ * child): top right. Legend.svelte's DEFAULT_POSITION; here so modules that only read JSON
+ * (facetMigrationDefaults.js) need not import a component.
+ */
+export const LEGACY_LEGEND_POSITION = 'topright';
+
+/** Whether a legend position searches the drawn marks for a clear spot. */
+export function avoidsData(position) {
+	return DATA_AVOIDING_POSITIONS.includes(position);
+}
+
+/** Whether a data-avoiding position may move the legend outside the plot area. */
+export function mayMoveOutside(position) {
+	return position === 'auto';
+}
 
 /**
  * Inset the corner presets sit at, and the span the custom fractions map onto.

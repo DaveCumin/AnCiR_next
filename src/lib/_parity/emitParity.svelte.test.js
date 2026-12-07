@@ -60,7 +60,7 @@ import { outputXSequence, defaultOutputXStep } from '$lib/utils/outputXSequence.
 import { sequenceLimitWarning } from '$lib/tableProcesses/SequenceColumn.svelte';
 import { joinTooLargeWarning, joinZoneNotes } from '$lib/utils/joinData.js';
 import { fisherExact, conditionalOddsRatio, oddsRatioCI } from '$lib/utils/fisherExact.js';
-import { cwt } from '$lib/utils/cwt.js';
+import { cwt, cwtFromSeries, globalWaveletSpectrum } from '$lib/utils/cwt.js';
 import {
 	getStatKeys,
 	computeMovingWindows,
@@ -335,6 +335,22 @@ const PURE_UTIL_FNS = {
 	logisticRegression: logisticRegressionAdapter,
 	pAdjust: pAdjustAdapter,
 	cwtPeakScaleIndex: cwtPeakScaleIndexAdapter,
+	// The CWT on (times, values) as the plot runs it: the FFT's gap rule (a short run filled
+	// with its notice, a long one refused naming the gap) and the uneven-sampling refusal.
+	cwtFromSeries: (t, y, opts = {}) => {
+		const r = cwtFromSeries(t, y, opts);
+		return {
+			valid: r.valid ? 1 : 0,
+			dt: r.dt,
+			nFilled: r.nFilled ?? 0,
+			nTimes: r.times?.length ?? 0,
+			notice: (r.warnings ?? []).join(' | '),
+			reason: r.reason,
+			periods: r.periods,
+			times: r.times ?? [],
+			globalSpectrum: globalWaveletSpectrum(r.power)
+		};
+	},
 	movingWindows: movingWindowsAdapter,
 	fisherExact,
 	// Chi-squared (Sokolove-Bushell) periodogram. The fixtures compare `period`,
