@@ -246,11 +246,21 @@ describe('the node manifest says what the engine and the GUI do', () => {
 				)
 			)
 				problems.push('input names');
+			// Defaults: a new transform (registry defaults + newNodeArgs, as the Process
+			// constructor gives one) and a loaded one (the registry defaults alone).
+			const extra = entry.definition?.newNodeArgs;
+			const fresh = (typeof extra === 'function' ? extra({}) : extra) ?? {};
 			for (const p of doc.params ?? []) {
 				const reg = entry.defaults?.get?.(p.name)?.val;
-				if ('default' in p && !same(reg, p.default))
+				const made = p.name in fresh ? fresh[p.name] : reg;
+				if ('default' in p && !same(made, p.default))
 					problems.push(
-						`${p.name}: default ${JSON.stringify(p.default)} documented, ${JSON.stringify(reg)} applied`
+						`${p.name}: default ${JSON.stringify(p.default)} documented, a new node gets ${JSON.stringify(made)}`
+					);
+				const docSaved = 'savedDefault' in p ? p.savedDefault : p.default;
+				if ('default' in p && !same(reg, docSaved))
+					problems.push(
+						`${p.name}: savedDefault ${JSON.stringify(docSaved)} documented, a loaded node reads ${JSON.stringify(reg)}`
 					);
 			}
 			const regKeys = [...(entry.defaults?.keys?.() ?? [])];

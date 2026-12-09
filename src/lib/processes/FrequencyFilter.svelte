@@ -19,7 +19,6 @@
 
 	export const frequencyFilterTypeOptions = ['low', 'high', 'band'];
 	export const frequencyFilterTypeDisplay = ['Low-pass', 'High-pass', 'Band-pass'];
-	export const frequencyFilterLengthOptions = FILTER_LENGTHS;
 	export const frequencyFilterLengthDisplay = [
 		'Record + mirror image',
 		"Record's own length",
@@ -112,7 +111,7 @@
 	<ControlInput label="Transform">
 		<AttributeSelect
 			bind:value={p.args.length}
-			options={frequencyFilterLengthOptions}
+			options={FILTER_LENGTHS}
 			optionsDisplay={frequencyFilterLengthDisplay}
 		/>
 	</ControlInput>
