@@ -89,16 +89,17 @@ function scatterAdapter(plot, p) {
 	};
 }
 
-// Period on X (default [1,30]), power on Y (single; linear or log, the scale it is drawn with).
+// Period on X (default automatic: utils/periodRange.js), power on Y (single; linear or log, the
+// scale it is drawn with).
 function periodogramAdapter(p, X, Y, apply) {
-	const x = X('periodlimsIN', () => linX(p, p.periodlimsIN));
+	const x = X('periodlimsIN', () => linX(p, p.periodlims ?? p.periodlimsIN));
 	const y = Y('ylimsIN', () => p.yScale ?? linY(p, p.ylims));
 	return {
 		axes: [x, y],
-		isZoomed: () => !pairEq(p.periodlimsIN, [1, 30]) || eitherSet(p.ylimsIN),
+		isZoomed: () => eitherSet(p.periodlimsIN) || eitherSet(p.ylimsIN),
 		reset: () =>
 			resetAll(apply, [
-				[x, [1, 30]],
+				[x, [null, null]],
 				[y, [null, null]]
 			])
 	};

@@ -26,6 +26,8 @@
 		lineSeriesObstacle
 	} from '$lib/components/plotbits/legendAuto.svelte.js';
 	import { Column as ColumnClass } from '$lib/core/Column.svelte';
+	import { core } from '$lib/core/core.svelte';
+	import { autoPeriodRange, analysisPeriodRange, nyquistPeriod } from '$lib/utils/periodRange.js';
 	import {
 		viewFontScale,
 		viewStyleFor,
@@ -406,7 +408,7 @@
 				if (!this.periodData?.x?.length) return '';
 				return shortRecordWarning({
 					length,
-					period: this.parentPlot?.periodlimsIN?.[1],
+					period: this.parentPlot?.periodlims?.[1],
 					hours,
 					noPeak: true
 				});
@@ -435,7 +437,7 @@
 			if (!x?.length) return '';
 			const hours = this.x?.type === 'time';
 			if (this.visiblePeak) {
-				const [lo, hi] = this.parentPlot?.periodlimsIN ?? [0, Infinity];
+				const [lo, hi] = this.parentPlot?.periodlims ?? [0, Infinity];
 				const shown = [];
 				for (let i = 0; i < x.length; i++) if (x[i] >= lo && x[i] <= hi) shown.push(i);
 				return peakAtRangeEdgeWarning({
@@ -463,7 +465,7 @@
 		markersFit = $derived(
 			markersFitOnAxis(
 				this.periodData?.x ?? [],
-				this.parentPlot?.periodlimsIN,
+				this.parentPlot?.periodlims,
 				this.parentPlot?.basePlotWidth,
 				this.points?.radius
 			)
@@ -498,7 +500,7 @@
 		visiblePeak = $derived.by(() => {
 			const { x, y } = this.periodData;
 			if (!x || !y || x.length === 0 || y.length === 0) return null;
-			const [xMin, xMax] = this.parentPlot?.periodlimsIN ?? [0, Infinity];
+			const [xMin, xMax] = this.parentPlot?.periodlims ?? [0, Infinity];
 			const visibleIndices = [];
 			for (let i = 0; i < x.length; i++) {
 				if (x[i] >= xMin && x[i] <= xMax) visibleIndices.push(i);
@@ -531,7 +533,7 @@
 		significanceBand = $derived.by(() => {
 			if (!this.visiblePeak) return undefined;
 			const x = this.periodData?.x ?? [];
-			const [lo, hi] = this.parentPlot?.periodlimsIN ?? [0, Infinity];
+			const [lo, hi] = this.parentPlot?.periodlims ?? [0, Infinity];
 			const shown = [];
 			for (let i = 0; i < x.length; i++) if (x[i] >= lo && x[i] <= hi) shown.push(i);
 			return shown;
@@ -567,7 +569,7 @@
 			this.method === 'Lomb-Scargle' && this.background === 'red' && this.significance?.curve
 				? lsRedNoiseNyquistNote(
 						this.periodData?.redNoiseFromPeriod,
-						this.parentPlot?.periodlimsIN?.[0],
+						this.parentPlot?.periodlims?.[0],
 						{ hours: this.x?.type === 'time' }
 					)
 				: ''
@@ -1167,7 +1169,7 @@
 		// What a legend must not cover, in px over a w x h plot area: each series' line
 		// and points, and the chi-squared threshold line where it is drawn.
 		legendObstacles(w, h) {
-			const xs = scaleLinear().domain([this.periodlimsIN[0], this.periodlimsIN[1]]).range([0, w]);
+			const xs = scaleLinear().domain([this.periodlims[0], this.periodlims[1]]).range([0, w]);
 			const ys = this.yScaleFor(h);
 			const out = [];
 			for (const d of this.data) {
@@ -1186,7 +1188,33 @@
 			return out;
 		}
 
-		periodlimsIN = $state([1, 30]);
+		// The period range the user set, per end; null is automatic (utils/periodRange.js: the
+		// range of a Rhythmicity Analysis periodogram on the same columns, else 1 to 30 h,
+		// never below the Nyquist period). A NEW plot starts automatic; a saved one keeps the
+		// numbers it was saved with unless it was saved automatic (periodlimsAuto).
+		periodlimsIN = $state([null, null]);
+		autoPeriodlims = $derived.by(() =>
+			autoPeriodRange(
+				this.data.map((d) => {
+					const xId = d.x?.refId;
+					const yId = d.y?.refId;
+					return {
+						nyquist: nyquistPeriod(d.x?.hoursSinceStart ?? []),
+						range: analysisPeriodRange(core.tableProcesses, xId, yId)
+					};
+				})
+			)
+		);
+		// The range drawn and computed: the user's ends, else the automatic ones.
+		periodlims = $derived.by(() => {
+			const [a, b] = this.periodlimsIN ?? [null, null];
+			const [autoLo, autoHi] = this.autoPeriodlims;
+			const lo = a != null && Number.isFinite(Number(a)) ? Number(a) : autoLo;
+			let hi = b != null && Number.isFinite(Number(b)) ? Number(b) : autoHi;
+			// An automatic top below a typed bottom: keep the axis the right way up.
+			if (b == null && !(hi > lo)) hi = lo * 3;
+			return [lo, hi];
+		});
 		periodSteps = $state(0.25);
 		ylimsIN = $state([null, null]);
 		ylims = $derived.by(() => {
@@ -1274,7 +1302,7 @@
 		// The plot's own axes: period on x, power on y (the scales the series are drawn with, so
 		// a horizontal line sits on its value under the log axis too).
 		overlayXScale = $derived(
-			scaleLinear().domain([this.periodlimsIN[0], this.periodlimsIN[1]]).range([0, this.plotwidth])
+			scaleLinear().domain([this.periodlims[0], this.periodlims[1]]).range([0, this.plotwidth])
 		);
 		overlayYScale = $derived(this.yScale);
 
@@ -1293,9 +1321,9 @@
 		/** The draw context every overlay's geometry() takes (the visible period range). */
 		overlayContext() {
 			return {
-				xDomainMin: this.periodlimsIN[0],
-				xDomainMax: this.periodlimsIN[1],
-				xAnchorMin: this.periodlimsIN[0],
+				xDomainMin: this.periodlims[0],
+				xDomainMax: this.periodlims[1],
+				xAnchorMin: this.periodlims[0],
 				xIsTime: false
 			};
 		}
@@ -1500,7 +1528,11 @@
 
 		toJSON() {
 			return {
-				periodlimsIN: this.periodlimsIN,
+				// The numbers drawn, so a reader of the file (the Python and R exports, an older
+				// AnCiR) sees the range; periodlimsAuto marks the ends that were automatic, which
+				// load as automatic again.
+				periodlimsIN: [...this.periodlims],
+				periodlimsAuto: (this.periodlimsIN ?? [null, null]).map((v) => v == null),
 				periodSteps: this.periodSteps,
 				ylimsIN: this.ylimsIN,
 				logScale: this.logScale,
@@ -1524,9 +1556,14 @@
 			// Same rule as padding above, for the same reason: an inner that omits these (a
 			// Quick-Plot or AI-built plot carries only `{data}`) must keep the class defaults.
 			// Without the guard, `periodlimsIN` became undefined and the renderer read
-			// `theData.plot.periodlimsIN[0]` → "Cannot read properties of undefined (reading
+			// `theData.plot.periodlims[0]` → "Cannot read properties of undefined (reading
 			// '0')", killing the whole plot node.
-			periodogram.periodlimsIN = json.periodlimsIN ?? periodogram.periodlimsIN;
+			// A saved range is the user's (sessions before December 2026 always saved one, so
+			// they keep the 1 to 30 h they showed). The ends saved as automatic are settled
+			// below, once the series are wired.
+			if (Array.isArray(json.periodlimsIN)) {
+				periodogram.periodlimsIN = [json.periodlimsIN[0] ?? null, json.periodlimsIN[1] ?? null];
+			}
 			periodogram.periodSteps = json.periodSteps ?? periodogram.periodSteps;
 			// The Min/Max boxes used to store `[value]` (a one-element array) instead of the
 			// value, and sessions saved then still carry it; unwrap on load.
@@ -1570,6 +1607,16 @@
 			// After the series: a ribbon's default fill reads the first series' colour. A session
 			// saved before the periodogram had overlays carries none.
 			overlaysFromJSON(periodogram, json);
+			// An end saved as automatic loads automatic again, unless its number is no longer the
+			// automatic one (someone edited the file, or the data changed): then the saved number,
+			// which is what the figure showed, is kept as the user's.
+			if (Array.isArray(json.periodlimsIN) && Array.isArray(json.periodlimsAuto)) {
+				const auto = periodogram.autoPeriodlims;
+				periodogram.periodlimsIN = [0, 1].map((i) => {
+					const v = json.periodlimsIN[i] ?? null;
+					return json.periodlimsAuto[i] === true && (v == null || v === auto[i]) ? null : v;
+				});
+			}
 			return periodogram;
 		}
 	}
@@ -1702,8 +1749,8 @@
 				const chiSquaredAlpha = datum.chiSquaredAlpha;
 				const background = datum.background;
 				const periodSteps = datum.parentPlot.periodSteps;
-				const displayMin = datum.parentPlot.periodlimsIN[0];
-				const displayMax = datum.parentPlot.periodlimsIN[1];
+				const displayMin = datum.parentPlot.periodlims[0];
+				const displayMax = datum.parentPlot.periodlims[1];
 
 				datum.triggerCalculation(
 					xData,
@@ -1833,14 +1880,28 @@
 		</Axis>
 
 		<Axis axisData={theData.xAxis} which="controls" title="X-axis">
+			{#snippet tools()}
+				<button
+					class="icon"
+					type="button"
+					aria-label="Reset the period axis to auto range"
+					onclick={() => (theData.periodlimsIN = [null, null])}
+					{@attach attachTooltip(
+						'Reset the period axis to auto range: the analysis range, never below the Nyquist period'
+					)}
+				>
+					<Icon name="reset" width={14} height={14} className="control-component-title-icon" />
+				</button>
+			{/snippet}
 			<div class="control-input-horizontal">
 				<ControlInput label="Min">
 					<NumberWithUnits
 						min="0.1"
 						step="0.1"
-						value={theData.periodlimsIN[0]}
+						nullable
+						value={theData.periodlimsIN[0] ?? theData.periodlims[0]}
 						onInput={(val) => {
-							theData.periodlimsIN[0] = parseFloat(val);
+							theData.periodlimsIN[0] = numberOrNull(val);
 						}}
 					/>
 				</ControlInput>
@@ -1848,9 +1909,10 @@
 				<ControlInput label="Max">
 					<NumberWithUnits
 						step="0.1"
-						value={theData.periodlimsIN[1]}
+						nullable
+						value={theData.periodlimsIN[1] ?? theData.periodlims[1]}
 						onInput={(val) => {
-							theData.periodlimsIN[1] = parseFloat(val);
+							theData.periodlimsIN[1] = numberOrNull(val);
 						}}
 					/>
 				</ControlInput>
@@ -2232,7 +2294,7 @@
 			height={theData.plot.plotheight}
 			width={theData.plot.plotwidth}
 			scale={scaleLinear()
-				.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+				.domain([theData.plot.periodlims[0], theData.plot.periodlims[1]])
 				.range([0, theData.plot.plotwidth])}
 			position="bottom"
 			plotPadding={theData.plot.padding}
@@ -2249,7 +2311,7 @@
 				x={datum.periodData.x}
 				y={theData.plot.drawableY(datum.periodData.y)}
 				xscale={scaleLinear()
-					.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+					.domain([theData.plot.periodlims[0], theData.plot.periodlims[1]])
 					.range([0, theData.plot.plotwidth])}
 				yscale={theData.plot.yScale}
 				yoffset={theData.plot.padding.top}
@@ -2268,7 +2330,7 @@
 					x={datum.periodData.x}
 					y={theData.plot.drawableY(datum.periodData.y)}
 					xscale={scaleLinear()
-						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+						.domain([theData.plot.periodlims[0], theData.plot.periodlims[1]])
 						.range([0, theData.plot.plotwidth])}
 					yscale={theData.plot.yScale}
 					yoffset={theData.plot.padding.top}
@@ -2288,7 +2350,7 @@
 					x={datum.periodData.x}
 					y={theData.plot.drawableY(datum.backgroundCurve)}
 					xscale={scaleLinear()
-						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+						.domain([theData.plot.periodlims[0], theData.plot.periodlims[1]])
 						.range([0, theData.plot.plotwidth])}
 					yscale={theData.plot.yScale}
 					yoffset={theData.plot.padding.top}
@@ -2302,7 +2364,7 @@
 					x={datum.periodData.x}
 					y={theData.plot.drawableY(datum.significanceCurve)}
 					xscale={scaleLinear()
-						.domain([theData.plot.periodlimsIN[0], theData.plot.periodlimsIN[1]])
+						.domain([theData.plot.periodlims[0], theData.plot.periodlims[1]])
 						.range([0, theData.plot.plotwidth])}
 					yscale={theData.plot.yScale}
 					yoffset={theData.plot.padding.top}

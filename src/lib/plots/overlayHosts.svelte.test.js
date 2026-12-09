@@ -101,7 +101,8 @@ const HOSTS = {
 		series: timeValues,
 		seriesSel: 'g[clip-path] > path[fill="none"]',
 		xKey: 'periodlimsIN',
-		xRange: (inner) => inner.periodlimsIN,
+		// The range drawn: automatic for a new plot (utils/periodRange.js).
+		xRange: (inner) => inner.periodlims,
 		seed: seedSpectrum,
 		// a value inside the visible x range, a band inside it, and one far outside
 		at: 24,
@@ -707,7 +708,7 @@ describe('periodogram range hint', () => {
 		const inner = makePlot('periodogram').plot;
 		const o = typedLine(inner, 'vertical', [40]);
 		expect(overlayRangeNote(inner, o)).toBe(
-			'Outside the visible x range (1 to 30), so it is not drawn. Overlays never widen the period range, because it is the range the periodogram is computed over; change it in Properties.'
+			'Outside the visible x range (2 to 30), so it is not drawn. Overlays never widen the period range, because it is the range the periodogram is computed over; change it in Properties.'
 		);
 	});
 });
