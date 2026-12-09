@@ -288,9 +288,10 @@
 		"crosslinks": ["ch4", "ch8"]
 	},
 	"SmoothedData": {
-		"description": "Smooth Data replaces a noisy series with a smoother estimate of its underlying trend. Four smoothers are offered. The moving average replaces each point with the mean of a surrounding window. Savitzky-Golay fits a low-order polynomial by least squares in a sliding window, which preserves peak height and width better than a plain average. LOESS performs locally weighted regression with a tricube kernel over a bandwidth-controlled span. Whittaker-Eilers finds the smooth curve that balances fidelity to the data against a roughness penalty scaled by λ.\n\nSmoothing trades noise for bias: too little leaves the signal noisy, too much attenuates genuine amplitude and can shift phase. Pick the mildest setting that reveals the structure you need, and remember that a smoothed curve is an estimate, not raw data.",
+		"description": "Smooth Data replaces a noisy series with a smoother estimate of its underlying trend. Four smoothers are offered. The moving average replaces each point with the mean of a window of samples: centred on the point, trailing (the point and the samples before it, which lags the signal by half the window), or forward-reverse (the trailing mean run forward and then in reverse, which cancels the lag; with simple weights the two passes together weight the samples as a triangle twice the window wide, the conditioning used for luciferase records by Yu & Hardin 2007). The weighted option gives a sample the window size minus its distance, so a centred window of 5 weights 3, 4, 5, 4, 3 (not a triangle); the exponential option weights exp(-3d/w). Savitzky-Golay fits a low-order polynomial by least squares in a sliding window, which preserves peak height and width better than a plain average. LOESS performs locally weighted regression with a tricube kernel over a bandwidth-controlled span. Whittaker-Eilers finds the smooth curve that balances fidelity to the data against a roughness penalty scaled by λ.\n\nSmoothing trades noise for bias: too little leaves the signal noisy, too much attenuates genuine amplitude and can shift phase. Pick the mildest setting that reveals the structure you need, and remember that a smoothed curve is an estimate, not raw data.",
 		"maths": [
 			"\\text{moving average: } \\hat{y}_i = \\frac{1}{2m+1}\\sum_{j=-m}^{m} y_{i+j}",
+			"\\text{trailing: } \\hat{y}_i = \\frac{1}{w}\\sum_{j=0}^{w-1} y_{i-j}, \\quad \\text{forward-reverse: } \\hat{y}_i = \\sum_{|d|<w} \\frac{w-|d|}{w^2}\\, y_{i+d}",
 			"\\text{Whittaker: } \\min_{z} \\ \\sum_i (y_i - z_i)^2 + \\lambda \\sum_i (\\Delta^d z_i)^2"
 		],
 		"references": [
@@ -305,6 +306,10 @@
 			{
 				"cite": "Eilers, P.H.C. (2003). A Perfect Smoother. Analytical Chemistry 75(14):3631-3636.",
 				"doi": "10.1021/ac034173t"
+			},
+			{
+				"cite": "Yu, W. & Hardin, P.E. (2007). Use of firefly luciferase activity assays to monitor circadian molecular rhythms in vivo and in vitro. In Rosato, E. (ed.) Circadian Rhythms: Methods and Protocols. Methods in Molecular Biology 362:465-480.",
+				"doi": "10.1007/978-1-59745-257-1_38"
 			}
 		],
 		"crosslinks": ["ch4"]

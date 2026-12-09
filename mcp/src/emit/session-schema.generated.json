@@ -1109,7 +1109,8 @@
 				"savitzkyPolyOrder": 2,
 				"loessBandwidth": 0.3,
 				"movingAvgWindowSize": 5,
-				"movingAvgType": "simple"
+				"movingAvgType": "simple",
+				"movingAvgAlign": "centred"
 			},
 			"fixedOut": [
 				"smoothedx"
@@ -1120,7 +1121,7 @@
 				"x": "smoothedx",
 				"yPrefix": "smoothedy_"
 			},
-			"paramNote": "`smootherType` is \"whittaker\" (`whittakerLambda`/`whittakerOrder`), \"moving\" (`movingAvgWindowSize`, `movingAvgType` = \"simple\"/\"weighted\"/\"exponential\"), \"savitzky\" (`savitzkyWindowSize`/`savitzkyPolyOrder`; the window is centred, so an even window uses one point more and the node warns) or \"loess\" (`loessBandwidth`). Only the chosen smoother's params are used."
+			"paramNote": "`smootherType` is \"whittaker\" (`whittakerLambda`/`whittakerOrder`), \"moving\" (`movingAvgWindowSize`, `movingAvgType` = \"simple\"/\"weighted\" (weight window - distance, so window 5 centred is 3,4,5,4,3: not a triangle)/\"exponential\", `movingAvgAlign` = \"centred\" (default)/\"trailing\" (the sample and the window - 1 before it)/\"forward-reverse\" (trailing forward then reversed: zero phase; simple = a triangle of 2w - 1 samples)), \"savitzky\" (`savitzkyWindowSize`/`savitzkyPolyOrder`; the window is centred, so an even window uses one point more and the node warns) or \"loess\" (`loessBandwidth`). Only the chosen smoother's params are used."
 		},
 		"Sort": {
 			"displayName": "Sort",

@@ -297,39 +297,74 @@ export function smoothArrays(xVals, yVals, smootherType, options = {}) {
 			smoothedY = movingAverage(
 				yVals,
 				options.movingAvgWindowSize ?? 5,
-				options.movingAvgType ?? 'simple'
+				options.movingAvgType ?? 'simple',
+				options.movingAvgAlign ?? 'centred'
 			);
 			break;
 	}
 	return { x_out: xVals, y_out: smoothedY };
 }
 
+/** Where the moving average's window sits (movingAverage, ALIGN). */
+export const MOVING_ALIGNS = ['centred', 'trailing', 'forward-reverse'];
+
 /**
- * Moving average smoother: a centred window of exactly `windowSize` samples.
+ * Moving average smoother over a window of exactly `windowSize` samples.
  *
- * WINDOW. An odd window w has (w - 1) / 2 samples each side. An even window cannot be
- * centred on a sample, so it has w / 2 - 1 samples before and w / 2 after, as R's
- * stats::filter(sides = 2) and zoo::rollapply(align = "center") place it ("more of the filter
- * is forward in time than backward"; pandas rolling(center = True) puts the extra one before).
- * Window 60 averages 60 samples. It used to take floor(w / 2) each side, so an even window
- * averaged w + 1 (60 averaged 61: study 45, 2026-12-03).
+ * ALIGN.
+ *   - 'centred' (the default, and the rule of a node saved without one): an odd window w has
+ *     (w - 1) / 2 samples each side. An even window cannot be centred on a sample, so it has
+ *     w / 2 - 1 samples before and w / 2 after, as R's stats::filter(sides = 2) and
+ *     zoo::rollapply(align = "center") place it ("more of the filter is forward in time than
+ *     backward"; pandas rolling(center = True) puts the extra one before). Window 60 averages
+ *     60 samples. It used to take floor(w / 2) each side, so an even window averaged w + 1
+ *     (60 averaged 61: study 45, 2026-12-03).
+ *   - 'trailing': the sample and the w - 1 before it (R's stats::filter(sides = 1), pandas
+ *     rolling(w)). Uses only the past, so it lags the signal by (w - 1) / 2 samples.
+ *   - 'forward-reverse': the trailing average run forward, then run again over the result in
+ *     reverse (the same filter on the reversed series), so the second pass takes the sample and
+ *     the w - 1 after it. The lags cancel (zero phase). For 'simple' the two passes together
+ *     are the triangular (Bartlett) window of 2w - 1 samples, weights w - |d|: w = 3 gives
+ *     (1, 2, 3, 2, 1) / 9. This is the "Butterworth" conditioning of luciferase records in
+ *     Yu & Hardin (2007, Methods Mol Biol 362:465-480, doi:10.1007/978-1-59745-257-1_38,
+ *     p. 473-476), which runs a 3-h and a 72-h
+ *     trailing mean forward and in reverse.
  *
  * ENDS. Near the start and end of the record the window is cut to the samples that exist and
  * the average is over those (R's filter gives NA there instead), so the first and last
- * values average fewer samples than the window.
+ * values average fewer samples than the window. A trailing window at the start averages the
+ * samples so far. On Yu & Hardin's record (digitised from their Fig. 2, so approximate) only
+ * this rule reproduces the published 72-h trend: r = 0.9996, against 0.74 for keeping the raw
+ * value until the window is full.
+ *
+ * TYPE. 'simple' weights every sample alike. 'weighted' weights a sample max(0, w - distance),
+ * distance in samples from the output sample: for a centred window 5 that is (3, 4, 5, 4, 3) / 19,
+ * NOT a triangle (whose ends would be small); a trailing window w gets w, w - 1, ..., 1 (the
+ * usual linearly weighted moving average). For a triangle use 'simple' with 'forward-reverse'.
+ * 'exponential' weights exp(-distance / (w / 3)).
  *
  * MISSING. Missing values (the house rule) are skipped: the average is over the window's
- * present samples. A window with none keeps the input value.
+ * present samples. A window with none keeps the input value. In 'forward-reverse' a missing
+ * sample is skipped by both passes.
  *
  * @param {number[]} y          - Input signal
  * @param {number}   windowSize - Number of samples averaged
- * @param {string}   type       - 'simple' | 'weighted' (weight max(0, w - distance)) |
- *   'exponential' (weight exp(-distance / (w / 3)))
+ * @param {string}   type       - 'simple' | 'weighted' | 'exponential' (TYPE)
+ * @param {string}   [align]    - 'centred' | 'trailing' | 'forward-reverse' (ALIGN)
  * @returns {number[]}
  */
-export function movingAverage(y, windowSize = 5, type = 'simple') {
+export function movingAverage(y, windowSize = 5, type = 'simple', align = 'centred') {
+	if (align === 'forward-reverse') {
+		// A missing sample stays missing for the reverse pass (the forward pass gives it a value
+		// from the samples before it, which the reverse pass must not read as data).
+		const forward = movingAverage(y, windowSize, type, 'trailing').map((v, i) =>
+			isInvalidValue(y[i]) ? null : v
+		);
+		return movingAverage(forward.reverse(), windowSize, type, 'trailing').reverse();
+	}
 	const result = [...y];
-	const { before, after } = movingWindowSides(windowSize);
+	const { before, after } =
+		align === 'trailing' ? trailingWindowSides(windowSize) : movingWindowSides(windowSize);
 
 	for (let i = 0; i < y.length; i++) {
 		let sum = 0;
@@ -367,6 +402,12 @@ export function movingAverage(y, windowSize = 5, type = 'simple') {
 		}
 	}
 	return result;
+}
+
+/** A trailing window of `windowSize`: the sample and the w - 1 before it (movingAverage, ALIGN). */
+function trailingWindowSides(windowSize) {
+	const w = Math.floor(Number(windowSize));
+	return { before: w >= 1 ? w - 1 : 0, after: 0 };
 }
 
 /**

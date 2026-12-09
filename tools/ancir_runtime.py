@@ -3112,19 +3112,29 @@ def loess(x, y, bandwidth=0.3):
     return out
 
 
-def moving_average(y, window_size=5, kind='simple'):
+def moving_average(y, window_size=5, kind='simple', align='centred'):
     """smoothing.js movingAverage, exactly: a centred window of windowSize samples, (w - 1) / 2
     each side for an odd w, w / 2 - 1 before and w / 2 after for an even w (R's
     stats::filter(sides = 2)), clipped at the ends. Missing values (house rule) are skipped. 'weighted' weights a
     neighbour max(0, windowSize - distance); 'exponential' weights it
     exp(-distance / (windowSize / 3)). A window with nothing usable keeps the input value.
-    (The port used to run a one-sided EMA and 1..k ramp weights, which are different filters.)"""
+    (The port used to run a one-sided EMA and 1..k ramp weights, which are different filters.)
+    `align` (smoothing.js ALIGN): 'centred'; 'trailing' = the sample and the w - 1 before it;
+    'forward-reverse' = trailing forward, then trailing over the reversed result, a missing
+    sample skipped by both passes."""
+    if align == 'forward-reverse':
+        fwd = moving_average(y, window_size, kind, 'trailing')
+        fwd = [None if _js_invalid(y[i]) else v for i, v in enumerate(fwd)]
+        return moving_average(fwd[::-1], window_size, kind, 'trailing')[::-1]
     y = list(y)
     n = len(y)
     out = list(y)
     w_int = int(math.floor(window_size)) if window_size >= 1 else 0
-    before = (w_int - 1) // 2 if w_int >= 1 else 0
-    after = w_int // 2
+    if align == 'trailing':
+        before, after = (w_int - 1 if w_int >= 1 else 0), 0
+    else:
+        before = (w_int - 1) // 2 if w_int >= 1 else 0
+        after = w_int // 2
     for i in range(n):
         total = 0.0
         count = 0
@@ -8278,7 +8288,7 @@ def tp_smootheddata(args, cols, raw_data, _sv):
     origin_ms = time_origin_ms(x_col) if is_time else None
     options = {k: args.get(k) for k in (
         'whittakerLambda', 'whittakerOrder', 'savitzkyWindowSize', 'savitzkyPolyOrder',
-        'loessBandwidth', 'movingAvgWindowSize', 'movingAvgType')}
+        'loessBandwidth', 'movingAvgWindowSize', 'movingAvgType', 'movingAvgAlign')}
     # The shared grid (SmoothedData.svelte gridRows): row indices where x is valid, stably
     # sorted by x.
     grid_rows = [i for i, v in enumerate(x_data or []) if not _js_invalid(v)]
@@ -8351,7 +8361,8 @@ def _smooth_dispatch(xs, ys, smoother, o):
         return savitzky_golay(ys, opt('savitzkyWindowSize', 5), opt('savitzkyPolyOrder', 2))
     if smoother == 'loess':
         return loess(xs, ys, opt('loessBandwidth', 0.3))
-    return moving_average(ys, opt('movingAvgWindowSize', 5), opt('movingAvgType', 'simple'))
+    return moving_average(ys, opt('movingAvgWindowSize', 5), opt('movingAvgType', 'simple'),
+                          opt('movingAvgAlign', 'centred'))
 
 
 # --- Split ---

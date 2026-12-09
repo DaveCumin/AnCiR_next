@@ -7,7 +7,7 @@
 	import { validPairs } from '$lib/utils/validPairs.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { timeOriginMs } from '$lib/utils/phaseReference.js';
-	import { savitzkyWindowUsed } from '$lib/utils/smoothing.js';
+	import { savitzkyWindowUsed, MOVING_ALIGNS } from '$lib/utils/smoothing.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
@@ -28,6 +28,9 @@
 		['loessBandwidth', { val: 0.3 }],
 		['movingAvgWindowSize', { val: 5 }],
 		['movingAvgType', { val: 'simple' }],
+		// Where the window sits (smoothing.js movingAverage, ALIGN); a saved node without one
+		// was centred.
+		['movingAvgAlign', { val: 'centred' }],
 		['out', { smoothedx: { val: -1 } }],
 		['valid', { val: false }],
 		['forcollected', { val: true }],
@@ -131,7 +134,8 @@
 				savitzkyPolyOrder: argsIN.savitzkyPolyOrder,
 				loessBandwidth: argsIN.loessBandwidth,
 				movingAvgWindowSize: argsIN.movingAvgWindowSize,
-				movingAvgType: argsIN.movingAvgType
+				movingAvgType: argsIN.movingAvgType,
+				movingAvgAlign: argsIN.movingAvgAlign ?? 'centred'
 			};
 
 			let smoothedY;
@@ -215,6 +219,8 @@
 
 	// Backward compat: convert legacy single yIN to array
 	migrateLegacyYIN(p.args);
+	// A session saved before the Window setting was centred (the select would show blank).
+	if (p.args.movingAvgAlign === undefined) p.args.movingAvgAlign = 'centred';
 
 	let smoothedResult = $state();
 	let mounted = $state(false);
@@ -256,6 +262,8 @@
 		out += p.args.loessBandwidth;
 		out += p.args.movingAvgWindowSize;
 		out += p.args.movingAvgType;
+		// Only when not centred, so a saved node keeps its memo key.
+		if ((p.args.movingAvgAlign ?? 'centred') !== 'centred') out += p.args.movingAvgAlign;
 		return out;
 	});
 	// Backed by the session-lifetime compute memo, so a view switch (which destroys
@@ -492,10 +500,31 @@
 				/>
 			</ControlInput>
 		</div>
-		<p class="tp-hint">
-			Averages exactly the window's number of samples, centred. An even window has one more sample
-			after the centre than before (as R's filter with sides = 2). At the start and end of the
-			record the window is cut short and averages the samples there.
+		<!-- Its own row: three selects side by side are unreadable at the narrowest panel. -->
+		<ControlInput label="Window">
+			<AttributeSelect
+				bind:value={p.args.movingAvgAlign}
+				options={MOVING_ALIGNS}
+				optionsDisplay={['Centred', 'Trailing', 'Forward-reverse']}
+				onChange={() => getSmoothedData()}
+			/>
+		</ControlInput>
+		<p class="tp-hint" data-testid="moving-average-hint">
+			{#if (p.args.movingAvgAlign ?? 'centred') === 'trailing'}
+				Averages the sample and the ones before it (window size in all), so it lags the signal by
+				about half the window.
+			{:else if p.args.movingAvgAlign === 'forward-reverse'}
+				The trailing average run forward, then in reverse, so the lags cancel (zero phase). With
+				Simple, a triangle twice the window wide (window 3: 1, 2, 3, 2, 1).
+			{:else}
+				Averages exactly the window's number of samples, centred. An even window has one more sample
+				after the centre than before (as R's filter with sides = 2).
+			{/if}
+			At the ends of the record the window averages the samples there.
+			{#if p.args.movingAvgType === 'weighted'}
+				Weighted gives a sample the window size minus its distance (centred window 5: 3, 4, 5, 4,
+				3): not a triangle.
+			{/if}
 		</p>
 	{/if}
 </div>

@@ -10591,14 +10591,29 @@ evaluate_trend_at_points <- function(parameters, model, x_points) {
 # clipped at the ends; missing values (house rule) skipped. "weighted" weights a neighbour
 # max(0, window - distance), "exponential" exp(-distance / (window / 3)). A window with
 # nothing usable keeps the input value.
-moving_average <- function(y, window = 5, type = "simple") {
+# `align` (smoothing.js ALIGN): "centred"; "trailing" = the sample and the w - 1 before it;
+# "forward-reverse" = trailing forward, then trailing over the reversed result, a missing sample
+# skipped by both passes.
+moving_average <- function(y, window = 5, type = "simple", align = "centred") {
+  if (identical(align, "forward-reverse")) {
+    fwd <- moving_average(y, window, type, "trailing")
+    miss <- vapply(as.list(y), .js_invalid, logical(1))
+    fwd <- as.list(fwd)
+    fwd[miss] <- list(NULL)
+    return(rev(moving_average(rev(fwd), window, type, "trailing")))
+  }
   y <- as.list(y)
   n <- length(y)
   out <- vapply(y, function(v) if (is.null(v) || length(v) != 1) NA_real_
                 else suppressWarnings(as.numeric(v)), numeric(1))
   w_int <- if (isTRUE(window >= 1)) floor(window) else 0
-  before <- if (w_int >= 1) floor((w_int - 1) / 2) else 0
-  after <- floor(w_int / 2)
+  if (identical(align, "trailing")) {
+    before <- if (w_int >= 1) w_int - 1 else 0
+    after <- 0
+  } else {
+    before <- if (w_int >= 1) floor((w_int - 1) / 2) else 0
+    after <- floor(w_int / 2)
+  }
   res <- out
   for (i in seq_len(n)) {
     total <- 0; count <- 0; wsum <- 0
@@ -10683,7 +10698,8 @@ smooth_arrays <- function(x_vals, y_vals, smoother_type, options = list()) {
        else if (identical(st, "savitzky"))
          savitzky_golay(y_vals, g("savitzkyWindowSize", 5), g("savitzkyPolyOrder", 2))
        else if (identical(st, "loess")) loess_smooth(x_vals, y_vals, g("loessBandwidth", 0.3))
-       else moving_average(y_vals, g("movingAvgWindowSize", 5), g("movingAvgType", "simple"))
+       else moving_average(y_vals, g("movingAvgWindowSize", 5), g("movingAvgType", "simple"),
+                           g("movingAvgAlign", "centred"))
   list(x = x_vals, y = y)
 }
 

@@ -4404,6 +4404,10 @@
         {
           "name": "movingAvgType",
           "default": "simple"
+        },
+        {
+          "name": "movingAvgAlign",
+          "default": "centred"
         }
       ],
       "outputs": [

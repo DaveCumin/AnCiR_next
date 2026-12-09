@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { movingAverage, savitzkyGolay, loess, whittakerEilers, smoothArrays } from './smoothing.js';
+import {
+	movingAverage,
+	savitzkyGolay,
+	loess,
+	whittakerEilers,
+	smoothArrays,
+	MOVING_ALIGNS
+} from './smoothing.js';
 
 // Deterministic pseudo-random noise so "smoother lambda → smoother output"
 // style tests are reproducible (the existing test uses Math.random()).
@@ -321,4 +328,82 @@ describe('movingAverage with strings and blanks (ROB-8)', () => {
 			expect(out[3]).toBeCloseTo(10, 12);
 		});
 	}
+});
+
+// ALIGN (smoothing.js movingAverage): trailing and forward-reverse windows, as the luciferase
+// conditioning of Yu & Hardin (Methods Mol Biol 362, Ch 38) needs. The reference is the
+// chapter's filters as the replication ran them (Ch38 crosscheck.py `trailing` with edge
+// 'avail', and `forward_reverse`), written out here independently of movingAverage.
+describe('movingAverage — trailing and forward-reverse windows', () => {
+	const refTrailing = (v, k) =>
+		v.map((_, i) => {
+			const seg = v.slice(Math.max(0, i - k + 1), i + 1);
+			return seg.reduce((a, b) => a + b, 0) / seg.length;
+		});
+	const refForwardReverse = (v, k) => refTrailing(refTrailing(v, k).reverse(), k).reverse();
+	let seed = 11;
+	const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+	// 143 hourly samples, as the chapter's digitised record.
+	const y = Array.from(
+		{ length: 143 },
+		(_, i) => 2e5 + 5e4 * Math.cos((2 * Math.PI * i) / 24.7) - 300 * i + 2e4 * rnd()
+	);
+
+	it('trailing = the mean of the sample and the w - 1 before it (the samples so far at the start)', () => {
+		for (const w of [3, 72]) {
+			const got = movingAverage(y, w, 'simple', 'trailing');
+			refTrailing(y, w).forEach((v, i) => expect(got[i]).toBeCloseTo(v, 6));
+		}
+		expect(movingAverage([1, 2, 3, 4, 5], 3, 'simple', 'trailing')).toEqual([1, 1.5, 2, 3, 4]);
+	});
+
+	it('forward-reverse = the chapter filters (3 h and 72 h)', () => {
+		for (const w of [3, 72]) {
+			const got = movingAverage(y, w, 'simple', 'forward-reverse');
+			refForwardReverse(y, w).forEach((v, i) => expect(got[i]).toBeCloseTo(v, 6));
+		}
+	});
+
+	it('forward-reverse simple is the triangle of 2w - 1 samples in the interior (zero phase)', () => {
+		const got = movingAverage(y, 3, 'simple', 'forward-reverse');
+		for (let i = 2; i < y.length - 2; i++) {
+			const tri = (y[i - 2] + 2 * y[i - 1] + 3 * y[i] + 2 * y[i + 1] + y[i + 2]) / 9;
+			expect(got[i]).toBeCloseTo(tri, 6);
+		}
+		// A symmetric bump stays where it is.
+		const bump = Array.from({ length: 41 }, (_, i) => Math.exp(-((i - 20) ** 2) / 20));
+		const s = movingAverage(bump, 5, 'simple', 'forward-reverse');
+		expect(s.indexOf(Math.max(...s))).toBe(20);
+		expect(
+			movingAverage(bump, 5, 'simple', 'trailing').indexOf(
+				Math.max(...movingAverage(bump, 5, 'simple', 'trailing'))
+			)
+		).toBe(22);
+	});
+
+	it('a trailing weighted window weights w, w - 1, ..., 1 back from the sample', () => {
+		const v = [10, 20, 30, 40, 50];
+		// i = 4, w = 3: (3*50 + 2*40 + 1*30) / 6.
+		expect(movingAverage(v, 3, 'weighted', 'trailing')[4]).toBeCloseTo((150 + 80 + 30) / 6, 12);
+	});
+
+	it('the centred weighted window of 5 weights (3, 4, 5, 4, 3) / 19 (documented: not a triangle)', () => {
+		const v = [0, 0, 1, 0, 0, 0, 0];
+		const out = movingAverage(v, 5, 'weighted');
+		// The impulse response read back: output at i is the weight of distance |i - 2|.
+		expect(out.slice(2, 5).map((x) => x * 19)).toEqual([5, 4, 3].map((x) => expect.closeTo(x, 12)));
+	});
+
+	it('the default (and an unknown align) is centred, so saved nodes keep their values', () => {
+		expect(movingAverage(y, 5, 'simple')).toEqual(movingAverage(y, 5, 'simple', 'centred'));
+		expect(MOVING_ALIGNS).toEqual(['centred', 'trailing', 'forward-reverse']);
+	});
+
+	it('missing values are skipped in both passes', () => {
+		const v = [1, null, 3, 4, '', 6];
+		const out = movingAverage(v, 2, 'simple', 'forward-reverse');
+		// Forward (trailing 2, missing skipped): 1, 1, 3, 3.5, 4, 6; the missing slots stay
+		// missing, so reverse reads 1, -, 3, 3.5, -, 6 and averages each with the next present one.
+		expect(out).toEqual([1, 3, 3.25, 3.5, 6, 6].map((x) => expect.closeTo(x, 12)));
+	});
 });
