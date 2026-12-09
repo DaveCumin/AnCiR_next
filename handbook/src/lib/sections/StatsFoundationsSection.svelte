@@ -310,7 +310,9 @@
 		</p>
 	</WarnBox>
 
-	<ChiSquaredAnim stage="test" />
+	<div class="anim-anchor" id="anim-chi-squared">
+		<ChiSquaredAnim stage="test" />
+	</div>
 	<NoteBox title="The p-value is an area, not a number you look up">
 		<p>
 			The right-hand panel is the &chi;&sup2; distribution: the range of totals you would get if
@@ -456,7 +458,9 @@
 		time. The histogram is the null. The p-value is simply the fraction of that histogram lying at
 		least as far from zero as the red observed line.
 	</p>
-	<PermutationAnim height="520px" />
+	<div class="anim-anchor" id="anim-permutation">
+		<PermutationAnim height="520px" />
+	</div>
 
 	<NoteBox title="Reading it">
 		<p>
@@ -508,7 +512,9 @@
 		BH rejects considerably more, because it controls the <em>proportion</em> of false discoveries rather
 		than the probability of any at all.
 	</p>
-	<FDRAnim height="500px" />
+	<div class="anim-anchor" id="anim-fdr">
+		<FDRAnim height="500px" />
+	</div>
 
 	<AnCiRBox title="FDR Correction">
 		<p>

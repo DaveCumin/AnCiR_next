@@ -82,11 +82,12 @@
 			ctx.lineTo(x, padT + pH);
 			ctx.stroke();
 			ctx.setLineDash([]);
-			if (d > 0 && d < 7) {
+			// label each day in the middle of its own span: Day 1 to Day 7
+			if (d < 7) {
 				ctx.fillStyle = C.muted;
 				ctx.font = '8.5px Inter,sans-serif';
 				ctx.textAlign = 'center';
-				ctx.fillText(`Day ${d}`, x + pW / (7 * 2), padT + pH + 16);
+				ctx.fillText(`Day ${d + 1}`, x + pW / (7 * 2), padT + pH + 16);
 			}
 		}
 		ctx.strokeStyle = C.data1;
@@ -269,7 +270,7 @@
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
 		btnPlay.textContent = '▶ Play';
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
-		fftLabel.textContent = 'Frequency: \u2014';
+		fftLabel.textContent = 'Frequency: -';
 		drawAll(1);
 	}
 

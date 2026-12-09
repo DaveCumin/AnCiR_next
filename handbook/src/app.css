@@ -311,6 +311,14 @@ h4.sub-head[id] {
 	scroll-margin-top: calc(var(--header-h) + 12px);
 }
 
+/* Each embedded animation sits in <div class="anim-anchor" id="anim-<slug>">, the
+   in-page link the book prints (handbook.html#anim-sine); land it below the header
+   too. The wrapper adds no box of its own (the animation's margin collapses through),
+   so it does not change the layout. */
+.anim-anchor {
+	scroll-margin-top: calc(var(--header-h) + 12px);
+}
+
 p {
 	margin-bottom: 0.9rem;
 }

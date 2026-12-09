@@ -67,7 +67,9 @@
 		menstrual cycle ~28 days).
 	</p>
 
-	<SineAnim height="500px" />
+	<div class="anim-anchor" id="anim-sine">
+		<SineAnim height="500px" />
+	</div>
 
 	<h3 class="section-head">The Circadian Clock</h3>
 	<p>
@@ -103,7 +105,9 @@
 		</p>
 	</NoteBox>
 
-	<MolecularAnim />
+	<div class="anim-anchor" id="anim-molecular">
+		<MolecularAnim />
+	</div>
 
 	<h3 class="section-head">Zeitgebers and Entrainment</h3>
 	<p>

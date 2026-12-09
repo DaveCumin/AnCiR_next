@@ -1,0 +1,22 @@
+{
+	"note": "Every animation slug ever published. The book prints https://ancir.pages.dev/animations/<slug>.html and handbook.html#anim-<slug>, so these pages must keep existing: add new slugs here, never remove or rename one. Checked by scripts/build-animations.mjs and src/lib/_demos/handbookAnimationLinks.test.js.",
+	"slugs": [
+		"sine",
+		"molecular",
+		"nyquist",
+		"interpolation",
+		"detrend",
+		"actogram",
+		"folded-periodogram",
+		"folding",
+		"periodogram",
+		"fft",
+		"wavelet",
+		"correlogram",
+		"prc",
+		"chi-squared",
+		"permutation",
+		"fdr",
+		"sound"
+	]
+}

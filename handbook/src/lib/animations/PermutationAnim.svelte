@@ -99,7 +99,7 @@
 		const { W, H } = canvasSize(cTop);
 		if (!W || !H) return;
 		ctx.clearRect(0, 0, W, H);
-		const L = 60,
+		const L = 74, // room for the 'shuffled A' row label
 			R = 16,
 			T = 26,
 			B = 30;

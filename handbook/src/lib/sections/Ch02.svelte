@@ -74,7 +74,9 @@
 		>, pp. 5-6).
 	</p>
 
-	<NyquistAnim height="600px" />
+	<div class="anim-anchor" id="anim-nyquist">
+		<NyquistAnim height="600px" />
+	</div>
 
 	<WarnBox title="Sparse Sampling">
 		<p>

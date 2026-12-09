@@ -20,7 +20,7 @@
 		},
 		{
 			active: ['mol-cb', 'mol-ebox', 'mol-percry', 'mol-tim'],
-			text: '<strong>Step 4: CK1&delta;/&epsilon; times PER (light input).</strong> Casein kinase 1&delta;/&epsilon; phosphorylates PER, controlling its stability and the timing of its nuclear entry, a key part of the ~24 h delay. In mammals, light resets the clock not by acting here but via the retina, which acutely <em>induces Per transcription</em> in the SCN.'
+			text: '<strong>Step 4: CK1&delta;/&epsilon; times PER.</strong> Casein kinase 1&delta;/&epsilon; phosphorylates PER, controlling its stability and the timing of its nuclear entry, a key part of the ~24 h delay. In mammals, light resets the clock not by acting here but via the retina, which acutely <em>induces Per transcription</em> in the SCN.'
 		},
 		{
 			active: ['mol-cb', 'mol-ebox', 'mol-percry', 'mol-tim', 'mol-complex'],
@@ -28,7 +28,7 @@
 		},
 		{
 			active: ['mol-cb', 'mol-ebox', 'mol-percry', 'mol-tim', 'mol-complex', 'mol-inhibit'],
-			text: '<strong>Step 6: Negative feedback (inhibition).</strong> Inside the nucleus, the PER:CRY complex directly inhibits CLOCK:BMAL1 transcriptional activity, switching off its own production. As PER and CRY are gradually degraded (~CK1&epsilon;/&delta; phosphorylation), the inhibition lifts and the cycle begins again.'
+			text: '<strong>Step 6: Negative feedback (inhibition).</strong> Inside the nucleus, the PER:CRY complex directly inhibits CLOCK:BMAL1 transcriptional activity, switching off its own production. As PER and CRY are gradually degraded (after phosphorylation by CK1&delta;/&epsilon;), the inhibition lifts and the cycle begins again.'
 		},
 		{
 			active: [
@@ -147,19 +147,13 @@
 				>
 			</defs>
 
-			<!-- compartment backgrounds -->
-			<rect x="0" y="280" width="720" height="180" rx="0" fill="#eaf2fb" opacity="0.7" />
-			<ellipse
-				cx="360"
-				cy="370"
-				rx="200"
-				ry="60"
-				fill="none"
-				stroke="#4a90d9"
-				stroke-width="1.2"
-				stroke-dasharray="6,4"
-				opacity="0.5"
-			/>
+			<!-- Layout: the loop runs anticlockwise. CLOCK:BMAL1 (nucleus) binds the E-box;
+			     transcription rises on the right to the mRNA; translation gives PER and CRY;
+			     CK1 phosphorylates PER; PER:CRY forms on the left, enters the nucleus and
+			     inhibits CLOCK:BMAL1. The ROR/REV-ERB loop sits bottom left, acting on Bmal1.
+			     No label crosses a line or a box. -->
+			<!-- compartments -->
+			<rect x="0" y="280" width="720" height="180" fill="#eaf2fb" opacity="0.7" />
 			<line
 				x1="0"
 				y1="280"
@@ -171,7 +165,7 @@
 			/>
 			<text
 				x="12"
-				y="275"
+				y="272"
 				font-size="11"
 				font-weight="bold"
 				font-family="Inter,sans-serif"
@@ -180,7 +174,7 @@
 			>
 			<text
 				x="12"
-				y="305"
+				y="300"
 				font-size="11"
 				font-weight="bold"
 				font-family="Inter,sans-serif"
@@ -188,45 +182,61 @@
 				letter-spacing="0.04em">NUCLEUS</text
 			>
 
-			<!-- STEP 1: CLOCK:BMAL1 -->
+			<!-- STEP 1: CLOCK:BMAL1 heterodimer -->
 			<g id="mol-cb" class="mol-group" opacity="0.1">
-				<rect x="260" y="318" width="70" height="32" rx="5" fill="#003b71" />
+				<rect x="300" y="330" width="70" height="32" rx="5" fill="#003b71" />
 				<text
-					x="295"
-					y="339"
+					x="335"
+					y="350.32"
 					text-anchor="middle"
 					fill="white"
 					font-size="12"
 					font-weight="bold"
 					font-family="Inter,sans-serif">CLOCK</text
 				>
-				<rect x="340" y="318" width="70" height="32" rx="5" fill="#4a90d9" />
+				<rect x="380" y="330" width="70" height="32" rx="5" fill="#4a90d9" />
 				<text
-					x="375"
-					y="339"
+					x="415"
+					y="350.32"
 					text-anchor="middle"
 					fill="white"
 					font-size="12"
 					font-weight="bold"
 					font-family="Inter,sans-serif">BMAL1</text
 				>
-				<line x1="295" y1="316" x2="375" y2="316" stroke="#c8962e" stroke-width="2" />
 				<text
-					x="335"
-					y="311"
+					x="415"
+					y="322"
 					text-anchor="middle"
 					font-size="11"
 					font-family="Inter,sans-serif"
-					fill="#c8962e">heterodimerize</text
+					fill="#c8962e">heterodimer</text
 				>
 			</g>
 
-			<!-- STEP 2: E-BOX + TRANSCRIPTION -->
+			<!-- STEP 2: E-box binding and transcription -->
 			<g id="mol-ebox" class="mol-group" opacity="0.1">
-				<rect x="310" y="360" width="52" height="24" rx="4" fill="#c8962e" />
+				<line
+					x1="452"
+					y1="346"
+					x2="486"
+					y2="346"
+					stroke="#c8962e"
+					stroke-width="1.8"
+					marker-end="url(#ar-gold)"
+				/>
 				<text
-					x="336"
-					y="376"
+					x="469"
+					y="340"
+					text-anchor="middle"
+					font-size="10"
+					font-family="Inter,sans-serif"
+					fill="#c8962e">binds</text
+				>
+				<rect x="490" y="334" width="60" height="24" rx="5" fill="#c8962e" />
+				<text
+					x="520"
+					y="349.6"
 					text-anchor="middle"
 					fill="white"
 					font-size="10"
@@ -234,26 +244,25 @@
 					font-family="Inter,sans-serif">E-BOX</text
 				>
 				<line
-					x1="335"
-					y1="350"
-					x2="336"
-					y2="361"
-					stroke="#c8962e"
-					stroke-width="1.8"
-					marker-end="url(#ar-gold)"
-				/>
-				<line
-					x1="336"
-					y1="358"
-					x2="336"
-					y2="256"
+					x1="520"
+					y1="332"
+					x2="520"
+					y2="258"
 					stroke="#16a34a"
 					stroke-width="1.8"
 					stroke-dasharray="5,3"
 					marker-end="url(#ar-green)"
 				/>
+				<text
+					x="528"
+					y="300"
+					text-anchor="start"
+					font-size="11"
+					font-family="Inter,sans-serif"
+					fill="#15803d">transcription</text
+				>
 				<rect
-					x="290"
+					x="472"
 					y="226"
 					width="96"
 					height="28"
@@ -263,41 +272,33 @@
 					stroke-width="1.2"
 				/>
 				<text
-					x="338"
+					x="520"
 					y="244"
 					text-anchor="middle"
 					fill="#15803d"
 					font-size="10"
 					font-weight="bold"
-					font-family="Inter,sans-serif">Per / Cry mRNA</text
+					font-family="Inter,sans-serif"
+					><tspan font-style="italic">Per</tspan> / <tspan font-style="italic">Cry</tspan> mRNA</text
 				>
 			</g>
 
-			<!-- STEP 3: PER + CRY proteins -->
+			<!-- STEP 3: PER and CRY proteins (translation) -->
 			<g id="mol-percry" class="mol-group" opacity="0.1">
-				<rect x="220" y="148" width="60" height="28" rx="5" fill="#16a34a" />
+				<rect x="400" y="110" width="60" height="28" rx="5" fill="#16a34a" />
 				<text
-					x="250"
-					y="166"
+					x="430"
+					y="128.32"
 					text-anchor="middle"
 					fill="white"
 					font-size="12"
 					font-weight="bold"
 					font-family="Inter,sans-serif">PER</text
 				>
-				<line
-					x1="300"
-					y1="240"
-					x2="270"
-					y2="177"
-					stroke="#16a34a"
-					stroke-width="1.5"
-					marker-end="url(#ar-green)"
-				/>
-				<rect x="380" y="148" width="60" height="28" rx="5" fill="#c8962e" />
+				<rect x="400" y="160" width="60" height="28" rx="5" fill="#c8962e" />
 				<text
-					x="410"
-					y="166"
+					x="430"
+					y="178.32"
 					text-anchor="middle"
 					fill="white"
 					font-size="12"
@@ -305,89 +306,71 @@
 					font-family="Inter,sans-serif">CRY</text
 				>
 				<line
-					x1="375"
-					y1="240"
-					x2="400"
-					y2="177"
+					x1="500"
+					y1="225"
+					x2="464"
+					y2="130"
+					stroke="#16a34a"
+					stroke-width="1.5"
+					marker-end="url(#ar-green)"
+				/>
+				<line
+					x1="512"
+					y1="225"
+					x2="464"
+					y2="178"
 					stroke="#16a34a"
 					stroke-width="1.5"
 					marker-end="url(#ar-green)"
 				/>
 				<text
-					x="268"
-					y="197"
-					text-anchor="middle"
-					font-size="11"
-					font-family="Inter,sans-serif"
-					fill="#6b7280">translation</text
-				>
-				<text
-					x="402"
-					y="197"
-					text-anchor="middle"
+					x="500"
+					y="200"
+					text-anchor="start"
 					font-size="11"
 					font-family="Inter,sans-serif"
 					fill="#6b7280">translation</text
 				>
 			</g>
 
-			<!-- STEP 4: TIM + light signal -->
+			<!-- STEP 4: CK1 phosphorylates PER -->
 			<g id="mol-tim" class="mol-group" opacity="0.1">
-				<rect x="470" y="104" width="60" height="28" rx="5" fill="#7c3aed" />
+				<rect x="400" y="40" width="60" height="28" rx="5" fill="#7c3aed" />
 				<text
-					x="500"
-					y="122"
+					x="430"
+					y="57.96"
 					text-anchor="middle"
 					fill="white"
-					font-size="12"
+					font-size="11"
 					font-weight="bold"
-					font-family="Inter,sans-serif">CK1</text
+					font-family="Inter,sans-serif">CK1&#948;/&#949;</text
 				>
 				<line
-					x1="470"
-					y1="118"
-					x2="282"
-					y2="158"
+					x1="430"
+					y1="70"
+					x2="430"
+					y2="106"
 					stroke="#7c3aed"
-					stroke-width="1.4"
+					stroke-width="1.5"
 					stroke-dasharray="4,3"
 					marker-end="url(#ar-purple)"
 				/>
 				<text
-					x="390"
-					y="127"
-					text-anchor="middle"
+					x="440"
+					y="92"
+					text-anchor="start"
 					font-size="11"
 					font-family="Inter,sans-serif"
-					fill="#7c3aed">phosphorylates</text
-				>
-				<circle cx="536" cy="80" r="12" fill="#fef3c7" stroke="#c8962e" stroke-width="1.5" />
-				<text x="536" y="85" text-anchor="middle" font-size="13" font-family="sans-serif"
-					>&#9728;</text
-				>
-				<line
-					x1="536"
-					y1="92"
-					x2="516"
-					y2="108"
-					stroke="#dc2626"
-					stroke-width="1.5"
-					marker-end="url(#ar-red)"
-				/>
-				<text x="552" y="102" font-size="9" font-family="Inter,sans-serif" fill="#dc2626"
-					>light &#8594;</text
-				>
-				<text x="552" y="114" font-size="9" font-family="Inter,sans-serif" fill="#dc2626"
-					>degrades</text
+					fill="#7c3aed">phosphorylates PER</text
 				>
 			</g>
 
-			<!-- STEP 5: PER:CRY complex + nuclear translocation -->
+			<!-- STEP 5: PER:CRY complex and nuclear entry -->
 			<g id="mol-complex" class="mol-group" opacity="0.1">
-				<rect x="286" y="185" width="88" height="30" rx="5" fill="#1a202c" />
+				<rect x="250" y="135" width="88" height="30" rx="5" fill="#1a202c" />
 				<text
-					x="330"
-					y="205"
+					x="294"
+					y="153.96"
 					text-anchor="middle"
 					fill="white"
 					font-size="11"
@@ -395,42 +378,47 @@
 					font-family="Inter,sans-serif">PER : CRY</text
 				>
 				<line
-					x1="255"
-					y1="174"
-					x2="300"
-					y2="187"
+					x1="398"
+					y1="124"
+					x2="342"
+					y2="145"
 					stroke="#1a202c"
 					stroke-width="1.5"
 					marker-end="url(#ar-navy)"
 				/>
 				<line
-					x1="405"
+					x1="398"
 					y1="174"
-					x2="363"
-					y2="187"
+					x2="342"
+					y2="157"
 					stroke="#1a202c"
 					stroke-width="1.5"
 					marker-end="url(#ar-navy)"
 				/>
 				<line
-					x1="330"
-					y1="215"
-					x2="332"
-					y2="270"
+					x1="294"
+					y1="167"
+					x2="294"
+					y2="284"
 					stroke="#1a202c"
 					stroke-width="2"
 					stroke-dasharray="5,3"
 					marker-end="url(#ar-navy)"
 				/>
-				<text x="348" y="248" font-size="11" font-family="Inter,sans-serif" fill="#1a202c"
-					>translocate</text
+				<text
+					x="302"
+					y="225"
+					text-anchor="start"
+					font-size="11"
+					font-family="Inter,sans-serif"
+					fill="#1a202c">enters the nucleus</text
 				>
 			</g>
 
-			<!-- STEP 6: INHIBITION feedback arc -->
+			<!-- STEP 6: negative feedback -->
 			<g id="mol-inhibit" class="mol-group" opacity="0.1">
 				<path
-					d="M 332 280 C 332 295 440 295 440 334"
+					d="M 294 289 C 294 310 335 302 335 325"
 					stroke="#dc2626"
 					stroke-width="2"
 					stroke-dasharray="6,3"
@@ -438,39 +426,40 @@
 					marker-end="url(#ar-inhibit)"
 				/>
 				<text
-					x="405"
-					y="292"
-					font-size="10"
+					x="288"
+					y="318"
+					text-anchor="end"
+					font-size="10.5"
+					font-weight="bold"
 					font-family="Inter,sans-serif"
-					fill="#dc2626"
-					font-weight="bold">&#8869; INHIBIT</text
-				>
-				<text
-					x="400"
-					y="350"
-					text-anchor="middle"
-					font-size="11"
-					font-family="Inter,sans-serif"
-					fill="#dc2626">represses transcription</text
+					fill="#dc2626">inhibits CLOCK:BMAL1</text
 				>
 			</g>
 
-			<!-- STEP 7: ROR&#945; / REV-ERB&#945; secondary loop -->
+			<!-- STEP 7: ROR&#945; / REV-ERB&#945; loop on Bmal1 -->
 			<g id="mol-ror" class="mol-group" opacity="0.1">
-				<rect x="60" y="315" width="70" height="28" rx="5" fill="#0073cf" />
 				<text
 					x="95"
-					y="333"
+					y="374"
+					text-anchor="middle"
+					font-size="11"
+					font-family="Inter,sans-serif"
+					fill="#6b7280">secondary loop</text
+				>
+				<rect x="60" y="382" width="70" height="28" rx="5" fill="#0073cf" />
+				<text
+					x="95"
+					y="400.32"
 					text-anchor="middle"
 					fill="white"
 					font-size="12"
 					font-weight="bold"
 					font-family="Inter,sans-serif">ROR&#945;</text
 				>
-				<rect x="60" y="355" width="80" height="28" rx="5" fill="#7c3aed" />
+				<rect x="60" y="420" width="80" height="28" rx="5" fill="#7c3aed" />
 				<text
 					x="100"
-					y="373"
+					y="437.78"
 					text-anchor="middle"
 					fill="white"
 					font-size="10.5"
@@ -478,46 +467,38 @@
 					font-family="Inter,sans-serif">REV-ERB&#945;</text
 				>
 				<line
-					x1="130"
-					y1="329"
-					x2="258"
-					y2="335"
+					x1="132"
+					y1="396"
+					x2="396"
+					y2="365"
 					stroke="#0073cf"
 					stroke-width="1.5"
 					marker-end="url(#ar-blue)"
 				/>
 				<text
-					x="195"
-					y="327"
+					x="205"
+					y="379"
 					text-anchor="middle"
 					font-size="11"
 					font-family="Inter,sans-serif"
-					fill="#0073cf">activates</text
+					fill="#0073cf">activates <tspan font-style="italic">Bmal1</tspan></text
 				>
 				<line
-					x1="140"
-					y1="369"
-					x2="258"
-					y2="355"
+					x1="142"
+					y1="434"
+					x2="418"
+					y2="366"
 					stroke="#7c3aed"
 					stroke-width="1.5"
 					marker-end="url(#ar-inhibit)"
 				/>
 				<text
-					x="200"
-					y="375"
+					x="255"
+					y="437"
 					text-anchor="middle"
 					font-size="11"
 					font-family="Inter,sans-serif"
-					fill="#7c3aed">represses</text
-				>
-				<text
-					x="95"
-					y="305"
-					text-anchor="middle"
-					font-size="11"
-					font-family="Inter,sans-serif"
-					fill="#6b7280">secondary loop</text
+					fill="#7c3aed">represses <tspan font-style="italic">Bmal1</tspan></text
 				>
 			</g>
 		</svg>

@@ -213,7 +213,11 @@
 		ctx.fillStyle = C.muted;
 		ctx.font = '10px ' + F;
 		ctx.textAlign = 'center';
-		for (let d = 0; d <= 10; d += 2) ctx.fillText('d' + d, X(d * 24), T + ph + 15);
+		for (let d = 0; d <= 10; d += 2) {
+			// the last label ends at the plot's right edge instead of running off the canvas
+			ctx.textAlign = d === 10 ? 'right' : 'center';
+			ctx.fillText('day ' + d, X(d * 24) + (d === 10 ? 2 : 0), T + ph + 15);
+		}
 	}
 
 	// ── bottom panel: the scalogram, filling in as the wavelet sweeps ─────────
@@ -334,7 +338,10 @@
 		ctx.textAlign = 'right';
 		for (const p of [16, 20, 24, 28, 32]) ctx.fillText(p + ' h', L - 6, Yp(p) + 3);
 		ctx.textAlign = 'center';
-		for (let d = 0; d <= 10; d += 2) ctx.fillText('day ' + d, X(d * 24), T + ph + 16);
+		for (let d = 0; d <= 10; d += 2) {
+			ctx.textAlign = d === 10 ? 'right' : 'center';
+			ctx.fillText('day ' + d, X(d * 24) + (d === 10 ? 2 : 0), T + ph + 16);
+		}
 		ctx.save();
 		ctx.translate(13, T + ph / 2);
 		ctx.rotate(-Math.PI / 2);

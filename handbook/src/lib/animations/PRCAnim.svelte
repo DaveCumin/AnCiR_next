@@ -43,11 +43,47 @@
 		return { ct, reps, mean, sem: sd / Math.sqrt(NREP) };
 	});
 
+	// Where the curve advances, delays or does little (the dead zone), read off the
+	// curve itself so the shading always matches it: |shift| under DEAD_H hours is
+	// the dead zone. (Fixed CT0-12 / 12-18 / 18-24 bands used to call the advances
+	// at CT0-2 part of the dead zone.)
+	const DEAD_H = 0.25;
+	const REGIONS = (() => {
+		const STEP = 0.05;
+		const runsOf = (kind) => {
+			const runs = [];
+			for (let ct = 0; ct < 24 - 1e-9; ct += STEP) {
+				const k = kind(ct + STEP / 2);
+				const last = runs[runs.length - 1];
+				if (last && last.kind === k) last.b = ct + STEP;
+				else runs.push({ kind: k, a: ct, b: ct + STEP });
+			}
+			return runs;
+		};
+		const bySize = (ct) => {
+			const v = prc(ct);
+			return v > DEAD_H ? 'advance' : v < -DEAD_H ? 'delay' : 'dead';
+		};
+		// A dead zone is a stretch where light does little, not the instant the
+		// curve crosses zero on its way from delays to advances: a near-zero run
+		// shorter than an hour goes to the side of zero it is on.
+		const blips = runsOf(bySize).filter((r) => r.kind === 'dead' && r.b - r.a < 1);
+		return runsOf((ct) => {
+			if (!blips.some((r) => ct >= r.a && ct < r.b)) return bySize(ct);
+			return prc(ct) >= 0 ? 'advance' : 'delay';
+		});
+	})();
+	// Label each kind once, in the middle of its widest run.
+	const REGION_LABELS = ['dead', 'delay', 'advance'].map((k) => {
+		const widest = REGIONS.filter((r) => r.kind === k).sort((x, y) => y.b - y.a - (x.b - x.a))[0];
+		return { kind: k, ct: (widest.a + widest.b) / 2 };
+	});
+
 	// stage timeline (fractions of the run)
 	const COLLECT = 0.55,
 		SUMM = 0.68,
 		FIT = 0.82;
-	const YMAX = 3;
+	const YMAX = 3.5; // headroom above the +3 tick for the region labels over the advance points
 
 	let frame = 0;
 	const TOTAL = 1000;
@@ -159,12 +195,15 @@
 		}
 
 		// ── bottom plot ──
-		ctx.fillStyle = 'rgba(197,34,31,.08)';
-		ctx.fillRect(ctX(12), plot.y, ctX(18) - ctX(12), plot.h);
-		ctx.fillStyle = C.greenLt;
-		ctx.fillRect(ctX(18), plot.y, ctX(24) - ctX(18), plot.h);
-		ctx.fillStyle = 'rgba(0,0,0,.03)';
-		ctx.fillRect(ctX(0), plot.y, ctX(12) - ctX(0), plot.h);
+		const REGION_FILL = {
+			delay: 'rgba(197,34,31,.08)',
+			advance: C.greenLt,
+			dead: 'rgba(0,0,0,.03)'
+		};
+		for (const r of REGIONS) {
+			ctx.fillStyle = REGION_FILL[r.kind];
+			ctx.fillRect(ctX(r.a), plot.y, ctX(r.b) - ctX(r.a), plot.h);
+		}
 		ctx.strokeStyle = C.border;
 		ctx.lineWidth = 1;
 		ctx.strokeRect(plot.x, plot.y, plot.w, plot.h);
@@ -190,12 +229,15 @@
 		ctx.restore();
 		ctx.font = 'italic 10px ' + F;
 		ctx.textAlign = 'center';
-		ctx.fillStyle = C.muted;
-		ctx.fillText('dead zone', (ctX(0) + ctX(12)) / 2, plot.y + 13);
-		ctx.fillStyle = C.red;
-		ctx.fillText('delays', (ctX(12) + ctX(18)) / 2, plot.y + 13);
-		ctx.fillStyle = C.green;
-		ctx.fillText('advances', (ctX(18) + ctX(24)) / 2, plot.y + 13);
+		const REGION_TEXT = {
+			dead: ['dead zone', C.muted],
+			delay: ['delays', C.red],
+			advance: ['advances', C.green]
+		};
+		for (const { kind, ct } of REGION_LABELS) {
+			ctx.fillStyle = REGION_TEXT[kind][1];
+			ctx.fillText(REGION_TEXT[kind][0], ctX(ct), plot.y + 13);
+		}
 
 		// individual replicate points, revealed CT by CT
 		DATA.forEach((d, i) => {
