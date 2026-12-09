@@ -1084,7 +1084,7 @@
 		DEFAULT_DATE_FORMAT
 	} from '$lib/utils/time/displayTime.js';
 	import { axisMixedZonesNote } from '$lib/utils/time/zoneNotes.js';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { tick } from 'svelte';
@@ -1231,10 +1231,20 @@
 		return out;
 	});
 
-	onMount(() => {
-		// After the first draw has landed, not from the SVG as it was at mount: see
-		// autoPadWhenDrawn (plots/viewBox.js).
-		if (which == 'plot') return autoPadWhenDrawn(theData.plot);
+	// After the first draw has landed, not from the SVG as it was at mount (see
+	// autoPadWhenDrawn, plots/viewBox.js), and again whenever what the axes print changes:
+	// a spectrum that arrives after the first draw, an upstream edit, a new title. Measured
+	// only at mount, a wide tick label that came later ("2,000") pushed the y title out of
+	// the figure whenever the control panel was not open (and in every headless render).
+	$effect(() => {
+		if (which != 'plot') return;
+		theData.plot.yAxisLeft.label;
+		theData.plot.yAxisRight.label;
+		theData.plot.xAxis.label;
+		theData.plot.xlims;
+		theData.plot.ylimsLeft;
+		theData.plot.ylimsRight;
+		return untrack(() => autoPadWhenDrawn(theData.plot));
 	});
 	//check for axes if the labels change
 	$effect(() => {

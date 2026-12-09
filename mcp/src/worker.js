@@ -34,8 +34,15 @@ const methods = {
 		requireSession().addColumnProcess(columnId, name, args ?? {}),
 	add_plot: ({ type, inputs, overlays, colourBy, colorBy, sizeBy }) =>
 		requireSession().addPlot(type, inputs, overlays, { colourBy: colourBy ?? colorBy, sizeBy }),
-	render_plot: ({ type, inputs, overlays, outBase, width, height }) =>
-		requireSession().renderPlotToFiles(type, inputs, { outBase, width, height, overlays }),
+	render_plot: ({ type, inputs, overlays, outBase, width, height, settings, plotId }) =>
+		requireSession().renderPlotToFiles(type ?? null, inputs ?? null, {
+			outBase,
+			width,
+			height,
+			overlays,
+			settings,
+			plotId
+		}),
 	export_session: () => ({ json: requireSession().exportSession() })
 };
 

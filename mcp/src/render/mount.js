@@ -6,10 +6,13 @@
 // mounts the real plot component, and signals readiness via `window.__ancirReady`.
 //
 // Payload shape (see src/engine/renderPlot.js):
-//   { columns:[{id,name,type,values[]}], plot:{type, inputs, overlays?, settings?}, width, height }
+//   { columns:[{id,name,type,values[]}], plot:{type, inputs, overlays?, settings?, json?}, width, height }
+// `json`: a session plot's saved form (render_plot with plotId), rebuilt with Plot.fromJSON
+// instead of wiring `inputs`; its refIds are the payload's column ids.
 // `inputs`: { field: id }, the plot's many input (engine/plotInputs.js) possibly a list of ids.
-// `settings` (payload only; no tool sets it) assigns plain plot fields after the series are
-// wired, e.g. an FFT's `{ showPeriod: false, xlimsIN: [0, 0.1] }`. Only a field the plot
+// `settings` (render_plot's `settings`, and a periodogram's session-derived range) assigns
+// plain plot fields after the series are wired, e.g. an FFT's
+// `{ showPeriod: false, xlimsIN: [0, 0.1] }`. Only a field the plot
 // already has, with a value of the same type (or an array of the same length), is accepted;
 // anything else is refused, never ignored.
 // `overlays` (reference lines / bands, on a plot whose class declares
@@ -52,14 +55,20 @@ async function run() {
 	const entry = appConsts.plotMap.get(data.plot.type);
 	if (!entry) throw new Error(`unknown plot type ${data.plot.type}`);
 
-	const p = new Plot({
-		name: data.plot.type,
-		type: data.plot.type,
-		width: data.width ?? 700,
-		height: data.height ?? 420
-	});
+	// A plot saved in the session (render_plot with plotId): rebuilt from its JSON, every
+	// setting included; its column refIds are the payload's ids.
+	const p = data.plot.json
+		? Plot.fromJSON({ ...data.plot.json, width: data.width ?? 700, height: data.height ?? 420 })
+		: new Plot({
+				name: data.plot.type,
+				type: data.plot.type,
+				width: data.width ?? 700,
+				height: data.height ?? 420
+			});
 
-	if (data.plot.type === 'tableplot') {
+	if (data.plot.json) {
+		// Wired from the JSON already.
+	} else if (data.plot.type === 'tableplot') {
 		const ids = Array.isArray(data.plot.inputs)
 			? data.plot.inputs
 			: Object.values(data.plot.inputs);

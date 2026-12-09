@@ -18,6 +18,8 @@ import { Plot, resetPlotIdCounter } from '$lib/core/Plot.svelte';
 import { resetProcessIdCounters } from '$lib/core/Process.svelte';
 import { resetOverlayIdCounter } from '$lib/components/plotbits/Overlay.svelte';
 import { seriesChannelRefs } from '$lib/core/seriesChannelRefs.js';
+import { displayNameOf } from '$lib/core/columnLabels.js';
+import { plotPeriodRange, analysisPeriodRange, nyquistPeriod } from '$lib/utils/periodRange.js';
 import { evaluateCosinor } from '$lib/tableProcesses/Cosinor.svelte';
 import {
 	getOutputKeys as rhythmicityOutputKeys,
@@ -1310,22 +1312,45 @@ export class AncirSession {
 	}
 
 	/**
-	 * Rasterise a plot of columns in the session to PNG (+ SVG) using a real browser
-	 * (Vite + Playwright/Chromium). Standalone: it does not mutate the session (use
-	 * add_plot to embed a plot). Input column ids may be raw or analysis outputs.
+	 * Rasterise a plot to PNG (+ SVG) using a real browser (Vite + Playwright/Chromium), the
+	 * real AnCiR plot component. Standalone: it does not mutate the session (use add_plot to
+	 * embed a plot). Two forms:
+	 *   - `type` + `inputs`: a new plot of session columns (raw or analysis outputs), drawn with
+	 *     the defaults a new plot has in the app (a periodogram's range follows the session's
+	 *     Rhythmicity Analysis on the same columns, never below the Nyquist period);
+	 *   - `opts.plotId` (type and inputs null, or matching): a plot already in the session, drawn
+	 *     with every setting it holds (a biased correlogram, a periodogram range, axis titles,
+	 *     colours).
+	 * Either way `opts.settings` sets plain plot fields on top (`{ periodlimsIN: [10, 50] }`,
+	 * `{ ylimsIN: [0, 1] }`); a field the plot does not have, or a value of another shape, is
+	 * refused. Columns are labelled with the names the app shows (a Cosinor fit reads "Cosinor
+	 * fit: signal", not its internal `cosinory_2_0`).
 	 *
-	 * @param {string} type   Plot type id (see list_capabilities → plots).
-	 * @param {Object<string,number|string>|Array<number|string>} inputs  Input field → column
-	 *   id or name (or, for tableplot, an array of ids/names).
-	 * @param {{outBase:string, width?:number, height?:number, overlays?:object[]}} opts
-	 *   `overlays` as for addPlot (reference lines / bands, per the plot's capabilities).
+	 * @param {string|null} type   Plot type id (see list_capabilities → plots); null with plotId.
+	 * @param {Object<string,number|string>|Array<number|string>|null} inputs  Input field →
+	 *   column id or name (or, for tableplot, an array of ids/names); null with plotId.
+	 * @param {{outBase:string, width?:number, height?:number, overlays?:object[],
+	 *   settings?:object, plotId?:number}} opts  `overlays` as for addPlot (reference lines /
+	 *   bands, per the plot's capabilities).
 	 * @returns {Promise<{png:string, svg:string, bytes:number, width:number, height:number}>}
 	 */
 	renderPlotToFiles(type, inputs, opts = {}) {
 		return this._inFlight(() => this._renderPlotToFiles(type, inputs, opts));
 	}
 
-	async _renderPlotToFiles(type, inputs, { outBase, width = 700, height = 420, overlays } = {}) {
+	async _renderPlotToFiles(
+		type,
+		inputs,
+		{ outBase, width, height, overlays, settings, plotId } = {}
+	) {
+		if (settings != null && (typeof settings !== 'object' || Array.isArray(settings))) {
+			throw new Error(
+				'render_plot settings must be an object of plot fields, e.g. { periodlimsIN: [10, 50] }.'
+			);
+		}
+		if (plotId != null) {
+			return this._renderSessionPlot(plotId, type, { outBase, width, height, overlays, settings });
+		}
 		const entry = appConsts.plotMap?.get(type);
 		if (!entry) {
 			const known = [...(appConsts.plotMap?.keys() ?? [])].join(', ');
@@ -1355,39 +1380,57 @@ export class AncirSession {
 		];
 		const uniq = [...new Set(idList)];
 		const idMap = new Map(uniq.map((id, i) => [id, i]));
-		const columns = uniq.map((id) => {
-			const col = getColumnById(id);
-			if (!col) throw new Error(`No column with id ${id}. Call list_columns.`);
-			let values = [];
-			try {
-				values = col.getData() ?? [];
-			} catch {
-				values = [];
-			}
-			return {
-				id: idMap.get(id),
-				name: col.name,
-				type: col.type,
-				// The clock a time column was recorded on, so the render labels its times there
-				// rather than in UTC (render/payloadColumn.js).
-				...(col.type === 'time' && col.timeZone ? { timeZone: col.timeZone } : {}),
-				values
-			};
-		});
+		const columns = uniq.map((id) => renderPayloadColumn(id, idMap.get(id)));
 		const newInputs = Array.isArray(inputs)
 			? inputs.map((id) => idMap.get(id))
 			: mapPlotInputIds(inputs, (id) => idMap.get(id));
 
+		// The defaults a new plot takes from the session (the render page has no analyses),
+		// under any settings the caller gave.
+		const plotSettings = { ...sessionPlotDefaults(type, inputs), ...(settings ?? {}) };
 		const payload = {
 			columns,
 			plot: {
 				type,
 				inputs: newInputs,
+				...(Object.keys(plotSettings).length ? { settings: plotSettings } : {}),
 				...(overlayJsons.length ? { overlays: remapOverlayColumnIds(overlayJsons, idMap) } : {})
 			},
-			width,
-			height
+			width: width ?? 700,
+			height: height ?? 420
 		};
+		return this._rasterise(payload, outBase);
+	}
+
+	/** renderPlotToFiles of a plot already in the session (`plotId`), with its own settings. */
+	async _renderSessionPlot(plotId, type, { outBase, width, height, overlays, settings }) {
+		const plot = core.plots.find((p) => p.id === Number(plotId));
+		if (!plot) {
+			const ids = core.plots.map((p) => `${p.id} (${p.type})`).join(', ');
+			throw new Error(`No plot with id ${plotId}. Plots in the session: ${ids || 'none'}.`);
+		}
+		if (type != null && type !== plot.type) {
+			throw new Error(`Plot ${plotId} is a ${plot.type}, not a ${type}.`);
+		}
+		if (overlays?.length) {
+			throw new Error(
+				'render_plot with plotId draws the overlays the plot already has; add overlays with add_plot.'
+			);
+		}
+		const json = JSON.parse(JSON.stringify(plot));
+		// Every column the plot reads (series, overlay wires, a table's columns), under its own
+		// id: the render page rebuilds them with those ids, so the saved plot needs no remapping.
+		const ids = [...new Set(columnIdsIn(json.plot))].filter((id) => getColumnById(id));
+		const payload = {
+			columns: ids.map((id) => renderPayloadColumn(id, id)),
+			plot: { type: plot.type, json, ...(settings ? { settings: { ...settings } } : {}) },
+			width: width ?? plot.width ?? 700,
+			height: height ?? plot.height ?? 420
+		};
+		return this._rasterise(payload, outBase);
+	}
+
+	async _rasterise(payload, outBase) {
 		const { renderPlot } = await import('./renderPlot.js');
 		this._assertActive();
 		const out = await renderPlot(payload, { outBase });
@@ -1404,4 +1447,63 @@ export class AncirSession {
 	exportSessionObject() {
 		return JSON.parse(this.exportSession());
 	}
+}
+
+/**
+ * One column of a render payload, labelled with the name the app shows (core/columnLabels.js:
+ * a node output reads its label, "Cosinor fit: signal", not its internal `cosinory_2_0`; a
+ * name the user gave it wins).
+ */
+function renderPayloadColumn(id, payloadId) {
+	const col = getColumnById(id);
+	if (!col) throw new Error(`No column with id ${id}. Call list_columns.`);
+	let values = [];
+	try {
+		values = col.getData() ?? [];
+	} catch {
+		values = [];
+	}
+	return {
+		id: payloadId,
+		name: displayNameOf(col) || col.name,
+		type: col.type,
+		// The clock a time column was recorded on, so the render labels its times there
+		// rather than in UTC (render/payloadColumn.js).
+		...(col.type === 'time' && col.timeZone ? { timeZone: col.timeZone } : {}),
+		values
+	};
+}
+
+/** Every column id a saved plot inner refers to: each `refId`, and a table's `columnRefs`. */
+function columnIdsIn(node, out = []) {
+	if (Array.isArray(node)) {
+		for (const v of node) columnIdsIn(v, out);
+	} else if (node && typeof node === 'object') {
+		for (const [k, v] of Object.entries(node)) {
+			if (k === 'refId' && typeof v === 'number' && v >= 0) out.push(v);
+			else if (k === 'columnRefs' && Array.isArray(v)) {
+				for (const id of v) if (typeof id === 'number' && id >= 0) out.push(id);
+			} else columnIdsIn(v, out);
+		}
+	}
+	return out;
+}
+
+/**
+ * The settings a NEW plot of `type` on these (resolved, session-id) inputs takes from the
+ * session in the app, which the render page cannot work out (it holds no analyses): a
+ * periodogram's automatic period range (utils/periodRange.js).
+ */
+function sessionPlotDefaults(type, inputs) {
+	if (type !== 'periodogram' || Array.isArray(inputs)) return {};
+	const x = [inputs.time ?? inputs.x].flat()[0];
+	const ys = [inputs.values ?? inputs.y].flat().filter((v) => v != null);
+	const xCol = getColumnById(x);
+	if (!xCol || !ys.length) return {};
+	const nyquist = nyquistPeriod(xCol.hoursSinceStart ?? []);
+	return {
+		periodlimsIN: plotPeriodRange(
+			ys.map((y) => ({ nyquist, range: analysisPeriodRange(core.tableProcesses, x, y) }))
+		)
+	};
 }

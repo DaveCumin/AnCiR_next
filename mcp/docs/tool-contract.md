@@ -20,7 +20,7 @@ JSON in AnCiR (the app does this via `?loadFromURL=`).
 | `run_table_process`  | `{name, args}`                                    | `{name, valid, outputs:[{key,columnId,name,type,length,preview}], fit?, stats?, error?}`                                                      |
 | `add_column_process` | `{columnId, name, args?}`                         | `{columnId, processId, name, length, preview}`                                                                                                |
 | `add_plot`           | `{type, inputs}`                                  | `{plotId, type, name, inputs}`                                                                                                                |
-| `render_plot`        | `{type, inputs, path, width?, height?}`           | `{png, svg, pngBytes, svgBytes}` (needs headless Chromium; not needed to build a session)                                                     |
+| `render_plot`        | `{type, inputs, path, width?, height?, settings?}` or `{plotId, path, settings?}` | `{png, svg, pngBytes, svgBytes}` (needs headless Chromium; not needed to build a session)                                                     |
 | `export_session`     | `{path?}`                                         | JSON string, or `{written, bytes}` when `path` given                                                                                          |
 
 ## Rules — single source: [`../app/prompts/tool-rules.md`](../app/prompts/tool-rules.md)

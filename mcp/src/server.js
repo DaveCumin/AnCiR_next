@@ -180,10 +180,28 @@ function plotToolDefs({ overlayHosts: OVERLAY_HOSTS, overlayForms: OVERLAY_FORMS
 		},
 		render_plot: {
 			description:
-				'Rasterise a plot of session columns to PNG (and SVG) using a real headless browser — the actual AnCiR plot component, with axes/gridlines/legend. Returns the written file paths. Inputs work like add_plot; columns may be raw or analysis outputs. A tableplot draws HTML, so it gives a PNG only (svg null). (Standalone: does not modify the session.)',
+				'Rasterise a plot to PNG (and SVG) using a real headless browser — the actual AnCiR plot component, with axes/gridlines/legend, columns labelled as the app labels them. Either a NEW plot of session columns (type + inputs, as add_plot; columns may be raw or analysis outputs; drawn with the defaults a new plot has in the app) or a plot ALREADY in the session (plotId from add_plot; drawn with every setting it holds). `settings` sets plain plot fields on top, e.g. {"periodlimsIN":[10,50]} or {"ylimsIN":[0,1]}; a field the plot lacks is refused. A tableplot draws HTML, so it gives a PNG only (svg null). (Standalone: does not modify the session.)',
 			params: {
-				type: z.string().describe("Plot type id, e.g. 'scatterplot', 'actogram', 'periodogram'"),
-				inputs: plotInputsSchema,
+				type: z
+					.string()
+					.optional()
+					.describe(
+						"Plot type id, e.g. 'scatterplot', 'actogram', 'periodogram'. Omit with plotId."
+					),
+				inputs: plotInputsSchema.optional(),
+				plotId: z
+					.number()
+					.int()
+					.optional()
+					.describe(
+						'Draw this session plot (from add_plot) with its saved settings, instead of type + inputs'
+					),
+				settings: z
+					.record(z.any())
+					.optional()
+					.describe(
+						'Plot fields to set before drawing, e.g. {"periodlimsIN":[10,50]} (periodogram period range), {"ylimsIN":[0,1]}; same shape as the field holds'
+					),
 				overlays: overlaysSchema,
 				path: z
 					.string()
@@ -317,11 +335,18 @@ function registerTools(server) {
 		'render_plot',
 		plotDefs.render_plot.description,
 		plotDefs.render_plot.params,
-		gate(async ({ type, inputs, overlays, path, width, height }) => {
+		gate(async ({ type, inputs, overlays, path, width, height, settings, plotId }) => {
 			await engine.ensureRegistry();
 			const outBase = resolve(process.cwd(), path).replace(/\.png$/i, '');
 			return ok(
-				await requireSession().renderPlotToFiles(type, inputs, { outBase, width, height, overlays })
+				await requireSession().renderPlotToFiles(type ?? null, inputs ?? null, {
+					outBase,
+					width,
+					height,
+					overlays,
+					settings,
+					plotId
+				})
 			);
 		})
 	);

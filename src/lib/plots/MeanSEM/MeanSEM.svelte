@@ -671,7 +671,7 @@
 	import ColourPicker from '$lib/components/inputs/ColourPicker.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { appState } from '$lib/core/core.svelte';
-	import { onMount, tick } from 'svelte';
+	import { untrack, tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import Legend, { LegendClass } from '$lib/components/plotbits/Legend.svelte';
@@ -688,10 +688,18 @@
 	// Prefix for the ids that tie each series row's label to its column picker.
 	const labelUid = $props.id();
 
-	onMount(() => {
-		// After the first draw has landed, not from the SVG as it was at mount: see
-		// autoPadWhenDrawn (plots/viewBox.js).
-		if (which == 'plot') return autoPadWhenDrawn(theData.plot);
+	// After the first draw has landed, not from the SVG as it was at mount (see
+	// autoPadWhenDrawn, plots/viewBox.js), and again whenever what the axes print changes:
+	// a spectrum that arrives after the first draw, an upstream edit, a new title. Measured
+	// only at mount, a wide tick label that came later ("2,000") pushed the y title out of
+	// the figure whenever the control panel was not open (and in every headless render).
+	$effect(() => {
+		if (which != 'plot') return;
+		theData.plot.yAxis.label;
+		theData.plot.xAxis.label;
+		theData.plot.ylims;
+		theData.plot.xlims;
+		return untrack(() => autoPadWhenDrawn(theData.plot));
 	});
 
 	$effect(() => {
