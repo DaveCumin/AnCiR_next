@@ -536,7 +536,7 @@
 		// Restore preProcess instances
 		preProcessProcs = p.args.preProcesses.map((pp) =>
 			pp.processName
-				? new Process({ name: pp.processName, args: pp.processArgs }, _dummyParentCol)
+				? new Process({ name: pp.processName, args: pp.processArgs, loaded: true }, _dummyParentCol)
 				: null
 		);
 

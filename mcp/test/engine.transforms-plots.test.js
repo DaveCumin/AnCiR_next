@@ -19,6 +19,33 @@ describe('capability catalogue includes transforms and plots', () => {
 	});
 });
 
+describe('a new transform gets the new-node args (definition.newNodeArgs)', () => {
+	// The Frequency Filter's saved-session default is the zero-padded transform; a new node
+	// mirrors the record (utils/filters.js TRANSFORM LENGTH). The catalogue lists what
+	// add_column_process gives, and a filter added headless matches one added in the app.
+	it('Frequency Filter: listed and added with the mirrored transform', async () => {
+		const ff = describeCapabilities().transforms.find((t) => t.id === 'FrequencyFilter');
+		expect(ff.params.length).toBe('mirror');
+		const { fftFilter } = await import('$lib/utils/filters.js');
+		const y = seq(240, (i) => 3 + Math.cos((2 * Math.PI * i) / 24) + ((i * 7) % 5) / 10);
+		const s = new AncirSession('tx-ff');
+		s.importColumns([{ name: 'v', values: y }]);
+		const res = s.addColumnProcess(0, 'FrequencyFilter', { type: 'low', high: 0.2 });
+		const want = fftFilter(y, { type: 'low', high: 0.2, length: 'mirror' });
+		res.preview.forEach((v, i) => expect(v).toBeCloseTo(want[i], 9));
+		const s2 = new AncirSession('tx-ff-pad');
+		s2.importColumns([{ name: 'v', values: y }]);
+		const padded = s2.addColumnProcess(0, 'FrequencyFilter', {
+			type: 'low',
+			high: 0.2,
+			length: 'pad'
+		});
+		const wantPad = fftFilter(y, { type: 'low', high: 0.2, length: 'pad' });
+		padded.preview.forEach((v, i) => expect(v).toBeCloseTo(wantPad[i], 9));
+		expect(padded.preview).not.toEqual(res.preview);
+	});
+});
+
 describe('add_column_process (transforms)', () => {
 	it('applies Add(5) to a column and runs the chain', () => {
 		const s = new AncirSession('tx-add');

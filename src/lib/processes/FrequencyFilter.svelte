@@ -3,16 +3,28 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
-	import { fftFilter } from '$lib/utils/filters.js';
+	import { fftFilter, FILTER_LENGTHS } from '$lib/utils/filters.js';
 
+	// `length` is the transform length (utils/filters.js TRANSFORM LENGTH). The default here,
+	// 'pad', is what a node saved before the option existed means, so saved sessions give the
+	// same values; a NEW node gets 'mirror' (definition.newNodeArgs), which leaves less error
+	// at the ends of the record than padding on every record tried and, unlike 'exact', does
+	// not ring when the record holds a non-whole number of cycles.
 	const frequencyfilter_defaults = new Map([
 		['type', { val: 'low' }],
 		['low', { val: 0.1 }],
-		['high', { val: 0.4 }]
+		['high', { val: 0.4 }],
+		['length', { val: 'pad' }]
 	]);
 
 	export const frequencyFilterTypeOptions = ['low', 'high', 'band'];
 	export const frequencyFilterTypeDisplay = ['Low-pass', 'High-pass', 'Band-pass'];
+	export const frequencyFilterLengthOptions = FILTER_LENGTHS;
+	export const frequencyFilterLengthDisplay = [
+		'Record + mirror image',
+		"Record's own length",
+		'Zero-padded to a power of 2'
+	];
 
 	// Column-process: transform one column's data → filtered array (same length).
 	// Cutoffs are normalized frequency (fraction of Nyquist, 0..1). Assumes the
@@ -21,7 +33,7 @@
 		const type = args.type ?? 'low';
 		const low = Number(args.low ?? 0);
 		const high = Number(args.high ?? 1);
-		return fftFilter(x, { type, low, high });
+		return fftFilter(x, { type, low, high, length: args.length ?? 'pad' });
 	}
 
 	/**
@@ -46,6 +58,8 @@
 		displayName: 'Frequency Filter',
 		func: frequencyfilter,
 		defaults: frequencyfilter_defaults,
+		// A new node mirrors the record (see the defaults above); a saved one keeps its rule.
+		newNodeArgs: { length: 'mirror' },
 		// Free-process warnings channel: derived at render time by the node
 		// components (processWarnings.js), never stored, so it cannot go stale.
 		getWarnings: (p) => frequencyfilterWarnings(p.args ?? {}),
@@ -95,6 +109,28 @@
 		</ControlInput>
 	{/if}
 
+	<ControlInput label="Transform">
+		<AttributeSelect
+			bind:value={p.args.length}
+			options={frequencyFilterLengthOptions}
+			optionsDisplay={frequencyFilterLengthDisplay}
+		/>
+	</ControlInput>
+
+	<div class="info-text" data-testid="frequencyfilter-length-note">
+		{#if p.args.length === 'mirror'}
+			The record is transformed with its mirror image after it, so the filter sees a signal that
+			continues smoothly past both ends. No zeros are added.
+		{:else if p.args.length === 'exact'}
+			The record is transformed at its own length. No zeros are added, but the transform treats the
+			record as repeating, so if its end does not meet its start (a rhythm over a non-whole number
+			of cycles) the output rings at both ends.
+		{:else}
+			The record is zero-padded to the next power of two before the transform (the method of
+			sessions saved before this option). The padding pulls the filtered values near the ends of the
+			record towards its mean; "Record + mirror image" does not.
+		{/if}
+	</div>
 	<div class="info-text">
 		Cutoffs are a fraction of the Nyquist frequency (0 = DC, 1 = fastest resolvable). Assumes evenly
 		sampled data. Blanks before the first and after the last value are ignored; a blank in between

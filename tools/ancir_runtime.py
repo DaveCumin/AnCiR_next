@@ -4585,7 +4585,15 @@ def _dc_in_band(type_, low, high):
     return 0 <= high  # 'low'
 
 
-def fft_filter(y, type_='low', low=0.0, high=1.0):
+FILTER_LENGTHS = ('mirror', 'exact', 'pad')
+
+
+def fft_filter(y, type_='low', low=0.0, high=1.0, length='pad'):
+    # `length` (filters.js TRANSFORM LENGTH): 'mirror' = the record then its mirror image,
+    # 'exact' = the record's own length, 'pad' = zero-padded to a power of two (the rule of a
+    # node saved without one, so it is the default here).
+    if length not in FILTER_LENGTHS:
+        length = 'pad'
     n = len(y)
     if n == 0:
         return []
@@ -4599,10 +4607,12 @@ def fft_filter(y, type_='low', low=0.0, high=1.0):
     first = valid.index(True)
     last = n - 1 - valid[::-1].index(True)
     span = last - first + 1
-    M = _next_pow2(span)
+    M = 2 * span if length == 'mirror' else span if length == 'exact' else _next_pow2(span)
     re = np.zeros(M)
     for i in range(span):
         re[i] = (float(y[first + i]) if valid[first + i] else mean) - mean
+    if length == 'mirror':
+        re[span:] = re[:span][::-1]
     spec = np.fft.fft(re)
     for k in range(M):
         kk = min(k, M - k)
@@ -4629,7 +4639,7 @@ def _proc_frequencyfilter(x, args, _cols):
     type_ = a.get('type', 'low')
     low = float(a.get('low', 0) if a.get('low', 0) is not None else 0)
     high = float(a.get('high', 1) if a.get('high', 1) is not None else 1)
-    return fft_filter(x, type_, low, high)
+    return fft_filter(x, type_, low, high, a.get('length') or 'pad')
 
 
 COLUMN_PROCESS_MAP = {

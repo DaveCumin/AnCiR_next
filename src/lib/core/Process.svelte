@@ -69,11 +69,17 @@
 				// Start from the registry defaults, then let any provided args
 				// override. (Provided args alone could omit keys with defaults — e.g.
 				// a palette-spawned Add passing only { inIN } would otherwise have no
-				// `value` and compute NaN.)
+				// `value` and compute NaN.) The registry defaults are what a SAVED node
+				// lacking a key means; a NEW node also gets its definition's `newNodeArgs`
+				// (as a table process does, core/tpDefaults.js), so a better default can
+				// replace an old one without changing saved sessions. `loaded` marks a node
+				// read from a file (fromJSON, a saved pre-process).
 				const defaults = Object.fromEntries(
 					Array.from(processInfo.defaults?.entries() ?? []).map(([key, value]) => [key, value.val])
 				);
-				this.args = { ...defaults, ...(dataIN.args ?? {}) };
+				const extra = dataIN.loaded ? null : processInfo.definition?.newNodeArgs;
+				const fresh = (typeof extra === 'function' ? extra(dataIN.args ?? {}) : extra) ?? {};
+				this.args = { ...defaults, ...fresh, ...(dataIN.args ?? {}) };
 			}
 			//set the type of data of the parent - for display purposes
 			this.parentCol = parent;
@@ -140,7 +146,7 @@
 			return loadKeepingUnknown(json, (saved) => {
 				const { id, name, args, linkedGroupId, displayName } = saved;
 				return new Process(
-					{ name, args, linkedGroupId: linkedGroupId ?? null, displayName },
+					{ name, args, linkedGroupId: linkedGroupId ?? null, displayName, loaded: true },
 					column,
 					id
 				);

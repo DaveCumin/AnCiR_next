@@ -734,6 +734,11 @@
         {
           "name": "high",
           "default": 0.4
+        },
+        {
+          "name": "length",
+          "default": "mirror",
+          "savedDefault": "pad"
         }
       ],
       "outputs": [

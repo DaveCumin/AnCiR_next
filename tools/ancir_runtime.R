@@ -7703,7 +7703,11 @@ dc_in_band <- function(type_, low, high) {
 # before the transform (so they do not ring) and restored as NA afterwards, and the mean is
 # added back only when the band actually contains DC — otherwise a high-pass would
 # reintroduce the offset it just removed.
-fft_filter <- function(y, type_ = "low", low = 0, high = 1) {
+# `len_rule` (filters.js TRANSFORM LENGTH, the node's `length` arg): "mirror" = the record then its mirror image, "exact" =
+# the record's own length, "pad" = zero-padded to a power of two (the rule of a node saved
+# without one, so it is the default here).
+fft_filter <- function(y, type_ = "low", low = 0, high = 1, len_rule = "pad") {
+  if (is.null(len_rule) || !(len_rule %in% c("mirror", "exact", "pad"))) len_rule <- "pad"
   raw <- suppressWarnings(as.numeric(unlist(y, use.names = FALSE)))
   n <- length(raw)
   if (!n) return(numeric(0))
@@ -7713,9 +7717,10 @@ fft_filter <- function(y, type_ = "low", low = 0, high = 1) {
   # Only the span from the first to the last valid value is transformed: leading and trailing
   # blanks take no part (filters.js, LEADING AND TRAILING BLANKS).
   first <- min(which(valid)); last <- max(which(valid)); span <- last - first + 1
-  M <- next_pow2(span)
+  M <- if (identical(len_rule, "mirror")) 2 * span else if (identical(len_rule, "exact")) span else next_pow2(span)
   re <- numeric(M)
   re[seq_len(span)] <- ifelse(valid[first:last], raw[first:last], m) - m
+  if (identical(len_rule, "mirror")) re[(span + 1):M] <- rev(re[seq_len(span)])
   spec <- fft(re)
   for (k in seq_len(M)) {
     kk <- min(k - 1, M - (k - 1))
@@ -7736,7 +7741,7 @@ cp_frequencyfilter <- function(x, args, cols, raw_data) {
   type_ <- if (is.null(args$type)) "low" else args$type
   low <- as.numeric(if (is.null(args$low)) 0 else args$low)
   high <- as.numeric(if (is.null(args$high)) 1 else args$high)
-  fft_filter(x, type_, low, high)
+  fft_filter(x, type_, low, high, if (is.null(args$length)) "pad" else args$length)
 }
 
 # ---------------------------------------------------------------------------

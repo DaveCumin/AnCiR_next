@@ -143,3 +143,82 @@ describe('fftFilter — degenerate / missing inputs', () => {
 		out.forEach((v) => expect(v).toBeCloseTo(0, 9));
 	});
 });
+
+// TRANSFORM LENGTH (filters.js). 'pad' was the only rule until 2026-12 and is still the rule
+// for an omitted `length`; 'exact' and 'mirror' add no zeros. A low-pass at 8 h of a noisy 24 h
+// rhythm (amplitude 5, uniform noise of width 2) against the clean rhythm: the rms error over
+// the first and last tenth of the record, where the rules differ.
+describe('fftFilter — transform length', () => {
+	const run = (n, dt, length) => {
+		let seed = 3;
+		const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+		const clean = Array.from(
+			{ length: n },
+			(_, i) => 10 + 5 * Math.cos((2 * Math.PI * i * dt) / 24)
+		);
+		const noisy = clean.map((v) => v + 2 * rnd());
+		const out = fftFilter(noisy, { type: 'low', high: (2 * dt) / 8, length });
+		const tail = Math.round(n / 10);
+		const err = out.map((v, i) => v - clean[i]);
+		const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+		return { ends: rms([...err.slice(0, tail), ...err.slice(-tail)]), out, noisy };
+	};
+
+	it('an omitted length is the padded rule (saved sessions keep their values)', () => {
+		const y = run(240, 1, 'pad').noisy;
+		expect(fftFilter(y, { type: 'low', high: 0.25 })).toEqual(
+			fftFilter(y, { type: 'low', high: 0.25, length: 'pad' })
+		);
+		expect(fftFilter(y, { type: 'low', high: 0.25, length: 'bogus' })).toEqual(
+			fftFilter(y, { type: 'low', high: 0.25, length: 'pad' })
+		);
+	});
+
+	it('the three rules differ only when the length is not a power of two, except mirror', () => {
+		const y = run(256, 1, 'pad').noisy;
+		const pad = fftFilter(y, { type: 'low', high: 0.25, length: 'pad' });
+		const exact = fftFilter(y, { type: 'low', high: 0.25, length: 'exact' });
+		exact.forEach((v, i) => expect(v).toBeCloseTo(pad[i], 9));
+		const mirror = fftFilter(y, { type: 'low', high: 0.25, length: 'mirror' });
+		expect(mirror.some((v, i) => Math.abs(v - pad[i]) > 1e-3)).toBe(true);
+	});
+
+	it('exact keeps a passband rhythm over whole cycles unchanged; padding does not', () => {
+		// 10 days hourly (240 samples, padded to 256): a pure 24 h rhythm is in the passband.
+		const y = Array.from({ length: 240 }, (_, i) => 3 + Math.cos((2 * Math.PI * i) / 24));
+		const exact = fftFilter(y, { type: 'low', high: 0.25, length: 'exact' });
+		exact.forEach((v, i) => expect(v).toBeCloseTo(y[i], 9));
+		const pad = fftFilter(y, { type: 'low', high: 0.25, length: 'pad' });
+		expect(Math.max(...pad.map((v, i) => Math.abs(v - y[i])))).toBeGreaterThan(0.05);
+	});
+
+	it.each([
+		// [samples, step (h), what the record is]
+		[240, 1, '10 d hourly'],
+		[300, 1, '12.5 d hourly'],
+		[256, 1, '10.7 d hourly (a power of two)'],
+		[2016, 1 / 12, '7 d at 5 min'],
+		[2000, 1 / 12, '6.9 d at 5 min'],
+		[1440, 1 / 6, '10 d at 10 min']
+	])('mirror is within 25 percent of the best rule at the ends: %i samples', (n, dt) => {
+		const errs = Object.fromEntries(['mirror', 'exact', 'pad'].map((l) => [l, run(n, dt, l).ends]));
+		expect(errs.mirror).toBeLessThanOrEqual(1.25 * Math.min(errs.exact, errs.pad));
+		expect(errs.mirror).toBeLessThan(errs.pad);
+	});
+
+	it('exact rings when the record holds a non-whole number of cycles; mirror does not', () => {
+		const errs = Object.fromEntries(['mirror', 'exact'].map((l) => [l, run(300, 1, l).ends]));
+		expect(errs.exact).toBeGreaterThan(2 * errs.mirror);
+	});
+
+	it('mirror and exact keep blanks and the length, as pad does', () => {
+		for (const length of ['mirror', 'exact']) {
+			const y = [null, ...run(50, 1, length).noisy, null, null];
+			y[20] = NaN;
+			const out = fftFilter(y, { type: 'high', low: 0.2, length });
+			expect(out).toHaveLength(53);
+			expect([out[0], out[20], out[51], out[52]]).toEqual([null, null, null, null]);
+			expect(out.filter((v) => v !== null).every(Number.isFinite)).toBe(true);
+		}
+	});
+});

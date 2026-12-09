@@ -279,6 +279,10 @@ export function describeCapabilities() {
 		for (const [k, v] of entry.defaults ?? new Map()) {
 			params[k] = v && typeof v === 'object' && 'val' in v ? v.val : v;
 		}
+		// What add_column_process gives a NEW transform (the Process constructor applies the
+		// definition's newNodeArgs on top of the defaults, which are a saved node's values).
+		const fresh = entry.definition?.newNodeArgs;
+		Object.assign(params, (typeof fresh === 'function' ? fresh({}) : fresh) ?? {});
 		transforms.push({
 			id: name,
 			displayName: entry.displayName,
