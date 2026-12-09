@@ -193,6 +193,8 @@
 	// analysis (its inputs are then wired for it), the same contract as the other nodes.
 	let { p = $bindable(), hideInputs = false } = $props();
 	let mounted = $state(false);
+	// A session saved before the Peak setting gets the default rule (the select would show blank).
+	if (p.args.peakRule === undefined) p.args.peakRule = 'positive';
 
 	// The node's own output columns must not be offered as inputs.
 	let outIds = $derived(

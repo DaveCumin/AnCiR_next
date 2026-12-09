@@ -121,6 +121,7 @@ export const PROPER_NOUNS = new Set([
 	'Watson-Williams',
 	'Mann-Whitney',
 	'Welch',
+	'Dowse',
 	'Kruskal-Wallis',
 	'Tukey-Kramer',
 	'Lomb-Scargle',
