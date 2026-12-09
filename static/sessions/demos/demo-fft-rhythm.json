@@ -572,7 +572,7 @@
   "notes": [
     {
       "id": "note_39",
-      "text": "Fourier analysis decomposes an evenly sampled series into sinusoidal components and plots their amplitude against frequency (a pure rhythm of amplitude A reads A, whatever the record length); a peak at a given frequency corresponds to a rhythm of period 1/frequency, and the reported peak is refined between frequency bins. The series is put on its own sampling grid first: up to 3 missing samples in a row are interpolated, and a longer gap is refused with a reason (use the Lomb-Scargle periodogram for gappy data). Use it to identify dominant frequencies and harmonics. The threshold line tests the peak against the chosen Background (Red noise for a new series; White noise for one saved before the setting existed): with White noise it is Fisher's g test (Fisher 1929), which asks whether the largest peak stands out from uncorrelated noise, all frequencies considered; with Red noise (AR(1)) it is the 1 - alpha level (95% by default) of noise in which each value follows on from the last (Torrence and Compo 1998), frequency by frequency. Fisher's g is reported with either. Activity records are autocorrelated, so the white-noise test is optimistic; the Surrogate Test node gives a resampling test. See the Fourier Analysis chapter.",
+      "text": "Fourier analysis decomposes an evenly sampled series into sinusoidal components and plots their amplitude against frequency (a pure rhythm of amplitude A reads A, whatever the record length); a peak at a given frequency corresponds to a rhythm of period 1/frequency, and the reported peak is refined between frequency bins. For an even number of samples, on the record's own frequency grid (no finer step), the spectrum ends with the Nyquist term (a period of two samples, amplitude |X|/N), so sums over the whole spectrum can be formed; it is never taken as the peak and is not part of Fisher's g. The series is put on its own sampling grid first: up to 3 missing samples in a row are interpolated, and a longer gap is refused with a reason (use the Lomb-Scargle periodogram for gappy data). Use it to identify dominant frequencies and harmonics. The threshold line tests the peak against the chosen Background (Red noise for a new series; White noise for one saved before the setting existed): with White noise it is Fisher's g test (Fisher 1929), which asks whether the largest peak stands out from uncorrelated noise, all frequencies considered; with Red noise (AR(1)) it is the 1 - alpha level (95% by default) of noise in which each value follows on from the last (Torrence and Compo 1998), frequency by frequency. Fisher's g is reported with either. Activity records are autocorrelated, so the white-noise test is optimistic; the Surrogate Test node gives a resampling test. See the Fourier Analysis chapter.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -682,5 +682,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

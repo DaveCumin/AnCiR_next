@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "834": [
+    "836": [
       0,
       1,
       2,
@@ -338,7 +338,7 @@
       334,
       335
     ],
-    "835": [
+    "837": [
       1,
       0.9659258262890683,
       0.8660254037844387,
@@ -676,7 +676,7 @@
       0.8660254037844426,
       0.9659258262890652
     ],
-    "836": [
+    "838": [
       84,
       108,
       132,
@@ -686,7 +686,7 @@
       228,
       252
     ],
-    "837": [
+    "839": [
       24,
       24,
       24,
@@ -696,7 +696,7 @@
       24,
       24
     ],
-    "838": [
+    "840": [
       83.5,
       83.49999999999999,
       83.49999999999999,
@@ -709,20 +709,20 @@
   },
   "data": [
     {
-      "id": 834,
+      "id": 836,
       "name": "x",
-      "data": 834,
+      "data": 836,
       "type": "number",
-      "tableProcessGUId": "47e6a144-36eb-46a5-a476-23b6df31a987",
+      "tableProcessGUId": "2eee07b3-0c7b-4e63-a387-1554dbd703c7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 835,
+      "id": 837,
       "name": "y",
-      "data": 835,
+      "data": 837,
       "type": "number",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -731,33 +731,33 @@
       "processes": []
     },
     {
-      "id": 836,
-      "name": "movex_79",
-      "data": 836,
-      "type": "number",
-      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 837,
-      "name": "835_peak_period_79",
-      "data": 837,
-      "type": "number",
-      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 838,
-      "name": "835_peak_power_79",
+      "name": "movex_79",
       "data": 838,
       "type": "number",
-      "tableProcessGUId": "65ab6336-f403-4426-a294-68e133b1cc08",
+      "tableProcessGUId": "878b295f-7e5d-4a3b-9871-e4e798c16b94",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 839,
+      "name": "837_peak_period_79",
+      "data": 839,
+      "type": "number",
+      "tableProcessGUId": "878b295f-7e5d-4a3b-9871-e4e798c16b94",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 840,
+      "name": "837_peak_power_79",
+      "data": 840,
+      "type": "number",
+      "tableProcessGUId": "878b295f-7e5d-4a3b-9871-e4e798c16b94",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -841,9 +841,9 @@
         "data": [
           {
             "x": {
-              "id": 839,
+              "id": 841,
               "name": "x",
-              "refId": 834,
+              "refId": 836,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -852,9 +852,9 @@
               "processes": []
             },
             "y": {
-              "id": 840,
+              "id": 842,
               "name": "y",
-              "refId": 835,
+              "refId": 837,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -880,9 +880,9 @@
           },
           {
             "x": {
-              "id": 841,
+              "id": 843,
               "name": "movex_79",
-              "refId": 836,
+              "refId": 838,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -891,9 +891,9 @@
               "processes": []
             },
             "y": {
-              "id": 842,
-              "name": "835_peak_period_79",
-              "refId": 837,
+              "id": 844,
+              "name": "837_peak_period_79",
+              "refId": 839,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -968,9 +968,9 @@
       },
       "plot": {
         "columnRefs": [
-          836,
-          837,
-          838
+          838,
+          839,
+          840
         ],
         "showCol": [
           true,
@@ -998,7 +998,7 @@
         "count": 336,
         "end": 335,
         "out": {
-          "result": 834
+          "result": 836
         }
       },
       "refTPId": null
@@ -1008,9 +1008,9 @@
       "name": "MovingAnalysis",
       "displayName": "Moving Analysis",
       "args": {
-        "xIN": 834,
+        "xIN": 836,
         "yIN": [
-          835
+          837
         ],
         "windowSize": 168,
         "stepSize": 24,
@@ -1029,9 +1029,9 @@
         "alpha": 0.05,
         "preProcesses": [],
         "out": {
-          "movex": 836,
-          "835_peak_period": 837,
-          "835_peak_power": 838
+          "movex": 838,
+          "837_peak_period": 839,
+          "837_peak_power": 840
         }
       },
       "refTPId": null
@@ -1076,7 +1076,7 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_835": {
+    "data_837": {
       "x": 60,
       "y": 314
     },
@@ -1161,5 +1161,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

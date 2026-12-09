@@ -31,8 +31,16 @@ import { setWorkerFactory } from '$lib/workers/workerPool.js';
 import AppViews from '$lib/components/views/__fixtures__/AppViews.svelte';
 
 const DEMO = join(process.cwd(), 'static/sessions/demos/demo-tp-chisquared.json');
-const A = 795; // the demo's two input columns
-const B = 796;
+// The demo's ChiSquared node and its two input columns, read from the shipped demo rather than
+// hard-coded: a demo regeneration renumbers columns whenever an earlier demo gains an output.
+const DEMO_TP = JSON.parse(readFileSync(DEMO, 'utf8')).tableProcesses.find(
+	(t) => t.name === 'ChiSquared'
+);
+const TP_ID = DEMO_TP.id;
+const A = DEMO_TP.args.xIN;
+const B = DEMO_TP.args.yIN;
+/** The rawData key of a column of the shipped demo. */
+const rawKey = (json, id) => json.data.find((d) => d.id === id).data;
 
 // 200 subjects, one row each: treatment A or B, outcome yes or no (75/25 v 30/70).
 const TRT = [...Array(100).fill('A'), ...Array(100).fill('B')];
@@ -94,12 +102,12 @@ async function load(json) {
 }
 function session(a, b, mutateArgs) {
 	const json = JSON.parse(readFileSync(DEMO, 'utf8'));
-	json.rawData[A] = a;
-	json.rawData[B] = b;
+	json.rawData[rawKey(json, A)] = a;
+	json.rawData[rawKey(json, B)] = b;
 	mutateArgs?.(json.tableProcesses.find((t) => t.name === 'ChiSquared').args);
 	return json;
 }
-const saved = () => core.tableProcesses.find((t) => t.id === 73);
+const saved = () => core.tableProcesses.find((t) => t.id === TP_ID);
 const port = (tp, key) => getColumnById(tp.args.out[key])?.getData()?.[0];
 
 /** A node as the palette adds it, then wired. */

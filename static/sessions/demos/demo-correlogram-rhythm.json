@@ -501,7 +501,7 @@
   "notes": [
     {
       "id": "note_38",
-      "text": "Plots the autocorrelation of a series against lag (or the cross-correlation between two series). A rhythmic signal produces a decaying wave whose first strong positive peak away from zero lag estimates the period. Use it as a robust complement to the periodogram. See the Correlograms chapter.",
+      "text": "Plots the autocorrelation of a series against lag (or the cross-correlation between two series). A rhythmic signal produces a decaying wave whose first strong positive peak away from zero lag estimates the period. Use it as a robust complement to the periodogram. The rhythmicity_index port is the rhythmicity index of Dowse (2007): r at the third peak counting lag 0 as the first (near two periods on; only peaks above zero count), which falls with noise and an unstable period; below 2/sqrt(N) Dowse calls the record arrhythmic. See the Correlograms chapter.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -611,5 +611,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

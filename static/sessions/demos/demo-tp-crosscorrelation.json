@@ -184,6 +184,12 @@
       0.0033167965666137844,
       0.15291021379194414,
       0.9706407477729591
+    ],
+    "808": [
+      6
+    ],
+    "809": [
+      1
     ]
   },
   "data": [
@@ -214,7 +220,7 @@
       "name": "lag_74",
       "data": 805,
       "type": "number",
-      "tableProcessGUId": "cc8429d2-80df-4528-b166-b12ee4986b25",
+      "tableProcessGUId": "436da9b0-a74a-4733-8a7e-cc83877e44f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -225,7 +231,7 @@
       "name": "correlation_74",
       "data": 806,
       "type": "number",
-      "tableProcessGUId": "cc8429d2-80df-4528-b166-b12ee4986b25",
+      "tableProcessGUId": "436da9b0-a74a-4733-8a7e-cc83877e44f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -236,7 +242,29 @@
       "name": "pvalue_74",
       "data": 807,
       "type": "number",
-      "tableProcessGUId": "cc8429d2-80df-4528-b166-b12ee4986b25",
+      "tableProcessGUId": "436da9b0-a74a-4733-8a7e-cc83877e44f2",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 808,
+      "name": "peakLag_74",
+      "data": 808,
+      "type": "number",
+      "tableProcessGUId": "436da9b0-a74a-4733-8a7e-cc83877e44f2",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 809,
+      "name": "peakR_74",
+      "data": 809,
+      "type": "number",
+      "tableProcessGUId": "436da9b0-a74a-4733-8a7e-cc83877e44f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -282,9 +310,13 @@
           804,
           805,
           806,
-          807
+          807,
+          808,
+          809
         ],
         "showCol": [
+          true,
+          true,
           true,
           true,
           true,
@@ -313,8 +345,11 @@
         "out": {
           "lag": 805,
           "correlation": 806,
-          "pvalue": 807
+          "pvalue": 807,
+          "peakLag": 808,
+          "peakR": 809
         },
+        "peakRule": "positive",
         "valid": false
       },
       "refTPId": null
@@ -326,7 +361,7 @@
   "notes": [
     {
       "id": "note_69",
-      "text": "Computes the cross-correlogram of two series (A = the first input, B = the second): the correlation between A and B at each lag from -maxLag to +maxLag, using the overlapping segment only. The peak lag is the delay between the signals: a peak at a positive lag means B repeats A that many samples later, so A leads (B[t] = A[t - 3] peaks at +3); a negative lag means B leads. Use it to find the phase relationship between two rhythms, or the response delay between a driver and a follower. The p-value at each lag tests the prewhitened correlation (an AR model fitted to A filters both series), because the raw correlations of two autocorrelated series vary far more than an independence test assumes; each p is for one lag, and the panel also gives the smallest p corrected for the number of lags. Choose Pearson (linear) or Spearman (rank); leave max lag at 0 to auto-pick a quarter of the shorter series. Quick-plot draws the correlogram (lag vs r). Chatfield, The Analysis of Time Series.",
+      "text": "Computes the cross-correlogram of two series (A = the first input, B = the second): the correlation between A and B at each lag from -maxLag to +maxLag, using the overlapping segment only. The peak lag is the delay between the signals: a peak at a positive lag means B repeats A that many samples later, so A leads (B[t] = A[t - 3] peaks at +3); a negative lag means B leads. The peak is the largest POSITIVE correlation by default: a strong negative correlation means B is an inverted (anti-phase) copy of A, which is not a lead, and the panel says so; the Peak setting also offers Dowse's peak nearest lag 0 and the sign-blind largest |r|. The peak lag and its r are output ports. Use it to find the phase relationship between two rhythms, or the response delay between a driver and a follower. The p-value at each lag tests the prewhitened correlation (an AR model fitted to A filters both series), because the raw correlations of two autocorrelated series vary far more than an independence test assumes; each p is for one lag, and the panel also gives the smallest p corrected for the number of lags. Choose Pearson (linear) or Spearman (rank); leave max lag at 0 to auto-pick a quarter of the shorter series. Quick-plot draws the correlogram (lag vs r). Chatfield, The Analysis of Time Series.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -440,5 +475,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

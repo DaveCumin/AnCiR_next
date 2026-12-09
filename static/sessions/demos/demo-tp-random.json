@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "843": [
+    "845": [
       9.23,
       3.33,
       1.98,
@@ -55,11 +55,11 @@
   },
   "data": [
     {
-      "id": 843,
+      "id": 845,
       "name": "result_80",
-      "data": 843,
+      "data": 845,
       "type": "number",
-      "tableProcessGUId": "12e63da9-ef1c-46e5-9308-43d796bbee94",
+      "tableProcessGUId": "c5e871d7-cdb2-4bfe-a429-b61808429019",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -101,7 +101,7 @@
       },
       "plot": {
         "columnRefs": [
-          843
+          845
         ],
         "showCol": [
           true
@@ -127,7 +127,7 @@
         "seed": 12345,
         "distribution": "uniform",
         "out": {
-          "result": 843
+          "result": 845
         }
       },
       "refTPId": null
@@ -245,5 +245,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

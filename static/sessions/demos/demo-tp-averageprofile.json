@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "926": [
+    "928": [
       0,
       1,
       2,
@@ -98,7 +98,7 @@
       94,
       95
     ],
-    "927": [
+    "929": [
       10,
       11.362966948437268,
       15.35898384862245,
@@ -196,7 +196,7 @@
       15.358983848622422,
       11.362966948437233
     ],
-    "928": [
+    "930": [
       0.5,
       1.5,
       2.5,
@@ -222,7 +222,7 @@
       22.5,
       23.5
     ],
-    "929": [
+    "931": [
       10,
       11.362966948437267,
       15.358983848622461,
@@ -251,33 +251,11 @@
   },
   "data": [
     {
-      "id": 926,
-      "name": "Average Profile input 1",
-      "data": 926,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 927,
-      "name": "Average Profile input 2",
-      "data": 927,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 928,
-      "name": "avgprofx_97",
+      "name": "Average Profile input 1",
       "data": 928,
       "type": "number",
-      "tableProcessGUId": "4722f9e3-4d9d-49a4-bd43-4eceb1d2ee42",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -285,10 +263,32 @@
     },
     {
       "id": 929,
-      "name": "avgprof_927_97",
+      "name": "Average Profile input 2",
       "data": 929,
       "type": "number",
-      "tableProcessGUId": "4722f9e3-4d9d-49a4-bd43-4eceb1d2ee42",
+      "tableProcessGUId": "",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 930,
+      "name": "avgprofx_97",
+      "data": 930,
+      "type": "number",
+      "tableProcessGUId": "f6c69a52-6e30-4494-a416-81126717acb4",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 931,
+      "name": "avgprof_929_97",
+      "data": 931,
+      "type": "number",
+      "tableProcessGUId": "f6c69a52-6e30-4494-a416-81126717acb4",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -330,10 +330,10 @@
       },
       "plot": {
         "columnRefs": [
-          926,
-          927,
           928,
-          929
+          929,
+          930,
+          931
         ],
         "showCol": [
           true,
@@ -356,16 +356,16 @@
       "name": "AverageProfile",
       "displayName": "Average Profile",
       "args": {
-        "xIN": 926,
+        "xIN": 928,
         "yIN": [
-          927
+          929
         ],
         "period": 24,
         "nBins": 24,
         "preProcesses": [],
         "out": {
-          "avgprofx": 928,
-          "avgprof_927": 929
+          "avgprofx": 930,
+          "avgprof_929": 931
         }
       },
       "refTPId": null
@@ -410,11 +410,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_926": {
+    "data_928": {
       "x": 60,
       "y": 314
     },
-    "data_927": {
+    "data_929": {
       "x": 60,
       "y": 814
     },
@@ -491,5 +491,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

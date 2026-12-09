@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "906": [
+    "908": [
       "2024-07-01T00:00:00.000Z",
       "2024-07-01T01:00:00.000Z",
       "2024-07-01T02:00:00.000Z",
@@ -74,7 +74,7 @@
       "2024-07-03T22:00:00.000Z",
       "2024-07-03T23:00:00.000Z"
     ],
-    "907": [
+    "909": [
       9.73,
       8.63,
       7.97,
@@ -148,7 +148,7 @@
       12.76,
       10.51
     ],
-    "908": [
+    "910": [
       "2024-07-01T00:07:00.000Z",
       "2024-07-01T00:22:00.000Z",
       "2024-07-01T00:37:00.000Z",
@@ -438,7 +438,7 @@
       "2024-07-03T23:37:00.000Z",
       "2024-07-03T23:52:00.000Z"
     ],
-    "909": [
+    "911": [
       26.3,
       25.69,
       25.73,
@@ -728,7 +728,7 @@
       26.69,
       26.18
     ],
-    "910": [
+    "912": [
       1719792000000,
       1719792420000,
       1719793320000,
@@ -1090,7 +1090,7 @@
       1720049820000,
       1720050720000
     ],
-    "911": [
+    "913": [
       9.73,
       null,
       null,
@@ -1452,7 +1452,7 @@
       null,
       null
     ],
-    "912": [
+    "914": [
       null,
       26.3,
       25.69,
@@ -1814,7 +1814,7 @@
       26.69,
       26.18
     ],
-    "913": [
+    "915": [
       1719792000000,
       1719795600000,
       1719799200000,
@@ -1889,7 +1889,7 @@
       1720047600000,
       1720051200000
     ],
-    "914": [
+    "916": [
       9.73,
       8.63,
       7.97,
@@ -1964,7 +1964,7 @@
       10.51,
       null
     ],
-    "915": [
+    "917": [
       25.8575,
       25.029999999999998,
       24.5625,
@@ -2042,31 +2042,8 @@
   },
   "data": [
     {
-      "id": 906,
-      "name": "weather time",
-      "data": 906,
-      "type": "time",
-      "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 907,
-      "name": "ambient temp",
-      "data": 907,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 908,
-      "name": "hive time",
+      "name": "weather time",
       "data": 908,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
@@ -2078,7 +2055,7 @@
     },
     {
       "id": 909,
-      "name": "hive temp",
+      "name": "ambient temp",
       "data": 909,
       "type": "number",
       "tableProcessGUId": "",
@@ -2089,11 +2066,11 @@
     },
     {
       "id": 910,
-      "name": "jointime_94",
+      "name": "hive time",
       "data": 910,
       "type": "time",
-      "timeFormat": null,
-      "tableProcessGUId": "19d0fda8-4172-429c-8dde-ed347f0c92b6",
+      "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2101,10 +2078,10 @@
     },
     {
       "id": 911,
-      "name": "joined_907_94",
+      "name": "hive temp",
       "data": 911,
       "type": "number",
-      "tableProcessGUId": "19d0fda8-4172-429c-8dde-ed347f0c92b6",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2112,10 +2089,11 @@
     },
     {
       "id": 912,
-      "name": "joined_909_94",
+      "name": "jointime_94",
       "data": 912,
-      "type": "number",
-      "tableProcessGUId": "19d0fda8-4172-429c-8dde-ed347f0c92b6",
+      "type": "time",
+      "timeFormat": null,
+      "tableProcessGUId": "93e881c1-4b8f-44c3-aee3-bab5f8db74c5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2123,12 +2101,10 @@
     },
     {
       "id": 913,
-      "name": "binnedx_95",
+      "name": "joined_909_94",
       "data": 913,
-      "type": "time",
-      "timeFormat": null,
-      "originTime_ms": 1719792000000,
-      "tableProcessGUId": "dd02231f-83ba-4ac8-95cd-43100d598361",
+      "type": "number",
+      "tableProcessGUId": "93e881c1-4b8f-44c3-aee3-bab5f8db74c5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2136,10 +2112,10 @@
     },
     {
       "id": 914,
-      "name": "binnedy_911_95",
+      "name": "joined_911_94",
       "data": 914,
       "type": "number",
-      "tableProcessGUId": "dd02231f-83ba-4ac8-95cd-43100d598361",
+      "tableProcessGUId": "93e881c1-4b8f-44c3-aee3-bab5f8db74c5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2147,10 +2123,34 @@
     },
     {
       "id": 915,
-      "name": "binnedy_912_95",
+      "name": "binnedx_95",
       "data": 915,
+      "type": "time",
+      "timeFormat": null,
+      "originTime_ms": 1719792000000,
+      "tableProcessGUId": "f4af0855-8774-470b-9718-1ba55eb232e7",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 916,
+      "name": "binnedy_913_95",
+      "data": 916,
       "type": "number",
-      "tableProcessGUId": "dd02231f-83ba-4ac8-95cd-43100d598361",
+      "tableProcessGUId": "f4af0855-8774-470b-9718-1ba55eb232e7",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 917,
+      "name": "binnedy_914_95",
+      "data": 917,
+      "type": "number",
+      "tableProcessGUId": "f4af0855-8774-470b-9718-1ba55eb232e7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2234,9 +2234,9 @@
         "data": [
           {
             "x": {
-              "id": 916,
+              "id": 918,
               "name": "binnedx_95",
-              "refId": 913,
+              "refId": 915,
               "type": "time",
               "timeFormat": "",
               "originTime_ms": 1719792000000,
@@ -2247,9 +2247,9 @@
               "processes": []
             },
             "y": {
-              "id": 917,
-              "name": "binnedy_911_95",
-              "refId": 914,
+              "id": 919,
+              "name": "binnedy_913_95",
+              "refId": 916,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -2275,9 +2275,9 @@
           },
           {
             "x": {
-              "id": 918,
+              "id": 920,
               "name": "binnedx_95",
-              "refId": 913,
+              "refId": 915,
               "type": "time",
               "timeFormat": "",
               "originTime_ms": 1719792000000,
@@ -2288,9 +2288,9 @@
               "processes": []
             },
             "y": {
-              "id": 919,
-              "name": "binnedy_912_95",
-              "refId": 915,
+              "id": 921,
+              "name": "binnedy_914_95",
+              "refId": 917,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -2338,21 +2338,21 @@
       "name": "JoinData",
       "displayName": "Join Data",
       "args": {
-        "aTimeIN": 906,
+        "aTimeIN": 908,
         "aValuesIN": [
-          907
-        ],
-        "bTimeIN": 908,
-        "bValuesIN": [
           909
+        ],
+        "bTimeIN": 910,
+        "bValuesIN": [
+          911
         ],
         "pairing": {},
         "shiftB": 0,
         "sourceColumn": false,
         "out": {
-          "jointime": 910,
-          "joined_907": 911,
-          "joined_909": 912
+          "jointime": 912,
+          "joined_909": 913,
+          "joined_911": 914
         },
         "_resolvedPairs": {},
         "_sourceLabels": [
@@ -2367,10 +2367,10 @@
       "name": "BinnedData",
       "displayName": "Bin Data",
       "args": {
-        "xIN": 910,
+        "xIN": 912,
         "yIN": [
-          911,
-          912
+          913,
+          914
         ],
         "binMode": "uniform",
         "binSize": 1,
@@ -2380,9 +2380,9 @@
         "cuts": [],
         "aggFunction": "mean",
         "out": {
-          "binnedx": 913,
-          "binnedy_911": 914,
-          "binnedy_912": 915
+          "binnedx": 915,
+          "binnedy_913": 916,
+          "binnedy_914": 917
         }
       },
       "refTPId": null
@@ -2427,19 +2427,19 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_906": {
+    "data_908": {
       "x": 60,
       "y": 314
     },
-    "data_907": {
+    "data_909": {
       "x": 60,
       "y": 814
     },
-    "data_908": {
+    "data_910": {
       "x": 60,
       "y": 1314
     },
-    "data_909": {
+    "data_911": {
       "x": 60,
       "y": 1814
     },
@@ -2520,5 +2520,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

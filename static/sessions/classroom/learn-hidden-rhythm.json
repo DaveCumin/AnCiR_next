@@ -348,7 +348,7 @@
       "data": 0,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "5e40842c-2dcb-4f8a-95e1-746592a41043",
+      "tableProcessGUId": "c5aa7018-f96a-44da-9c2d-58080218b2b7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -359,7 +359,7 @@
       "name": "values_0",
       "data": 1,
       "type": "number",
-      "tableProcessGUId": "5e40842c-2dcb-4f8a-95e1-746592a41043",
+      "tableProcessGUId": "c5aa7018-f96a-44da-9c2d-58080218b2b7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -532,8 +532,12 @@
       },
       "plot": {
         "periodlimsIN": [
-          1,
+          2,
           30
+        ],
+        "periodlimsAuto": [
+          true,
+          true
         ],
         "periodSteps": 0.25,
         "ylimsIN": [
@@ -762,5 +766,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

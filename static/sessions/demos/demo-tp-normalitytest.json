@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "808": [
+    "810": [
       10,
       11.362966948437268,
       15.35898384862245,
@@ -52,7 +52,7 @@
       10,
       11.362966948437261
     ],
-    "809": [
+    "811": [
       1,
       21.831051418620845,
       7.38905609893065,
@@ -104,56 +104,34 @@
       8.729138363720132,
       2.9545115270921065
     ],
-    "810": [
+    "812": [
       "Normality Test input 1",
       "Normality Test input 2"
     ],
-    "811": [
+    "813": [
       0.8884940768269717,
       0.8065802789114069
     ],
-    "812": [
+    "814": [
       0.00020472387230591337,
       0.0000012486219889648333
     ],
-    "813": [
+    "815": [
       50,
       50
     ],
-    "814": [
+    "816": [
       0,
       0
     ]
   },
   "data": [
     {
-      "id": 808,
-      "name": "Normality Test input 1",
-      "data": 808,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 809,
-      "name": "Normality Test input 2",
-      "data": 809,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 810,
-      "name": "variable_75",
+      "name": "Normality Test input 1",
       "data": 810,
-      "type": "category",
-      "tableProcessGUId": "27317c57-4695-4f29-8c35-1deba2fe3e85",
+      "type": "number",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -161,10 +139,10 @@
     },
     {
       "id": 811,
-      "name": "statistic_75",
+      "name": "Normality Test input 2",
       "data": 811,
       "type": "number",
-      "tableProcessGUId": "27317c57-4695-4f29-8c35-1deba2fe3e85",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -172,10 +150,10 @@
     },
     {
       "id": 812,
-      "name": "pvalue_75",
+      "name": "variable_75",
       "data": 812,
-      "type": "number",
-      "tableProcessGUId": "27317c57-4695-4f29-8c35-1deba2fe3e85",
+      "type": "category",
+      "tableProcessGUId": "f852a814-5963-4892-87fe-f8ea7471d07b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -183,10 +161,10 @@
     },
     {
       "id": 813,
-      "name": "n_75",
+      "name": "statistic_75",
       "data": 813,
       "type": "number",
-      "tableProcessGUId": "27317c57-4695-4f29-8c35-1deba2fe3e85",
+      "tableProcessGUId": "f852a814-5963-4892-87fe-f8ea7471d07b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -194,10 +172,32 @@
     },
     {
       "id": 814,
-      "name": "normal_75",
+      "name": "pvalue_75",
       "data": 814,
       "type": "number",
-      "tableProcessGUId": "27317c57-4695-4f29-8c35-1deba2fe3e85",
+      "tableProcessGUId": "f852a814-5963-4892-87fe-f8ea7471d07b",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 815,
+      "name": "n_75",
+      "data": 815,
+      "type": "number",
+      "tableProcessGUId": "f852a814-5963-4892-87fe-f8ea7471d07b",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 816,
+      "name": "normal_75",
+      "data": 816,
+      "type": "number",
+      "tableProcessGUId": "f852a814-5963-4892-87fe-f8ea7471d07b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -239,13 +239,13 @@
       },
       "plot": {
         "columnRefs": [
-          808,
-          809,
           810,
           811,
           812,
           813,
-          814
+          814,
+          815,
+          816
         ],
         "showCol": [
           true,
@@ -272,22 +272,22 @@
       "displayName": "Normality Test",
       "args": {
         "yIN": [
-          808,
-          809
+          810,
+          811
         ],
         "method": "shapiro",
         "alpha": 0.05,
         "out": {
-          "variable": 810,
-          "statistic": 811,
-          "pvalue": 812,
-          "n": 813,
-          "normal": 814
+          "variable": 812,
+          "statistic": 813,
+          "pvalue": 814,
+          "n": 815,
+          "normal": 816
         },
         "valid": false,
         "_inputLabels": {
-          "808": "Normality Test input 1",
-          "809": "Normality Test input 2"
+          "810": "Normality Test input 1",
+          "811": "Normality Test input 2"
         }
       },
       "refTPId": null
@@ -332,11 +332,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_808": {
+    "data_810": {
       "x": 60,
       "y": 314
     },
-    "data_809": {
+    "data_811": {
       "x": 60,
       "y": 814
     },
@@ -413,5 +413,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

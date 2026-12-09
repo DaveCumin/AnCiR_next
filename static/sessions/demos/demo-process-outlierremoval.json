@@ -113,7 +113,7 @@
       "name": "x",
       "data": 625,
       "type": "number",
-      "tableProcessGUId": "e6c48295-4568-41a7-bbdd-464b14ce3be2",
+      "tableProcessGUId": "e5509bee-dabc-494e-b128-3f7d1ee5d4ac",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -139,6 +139,7 @@
       "producerNodeId": "process_5",
       "producerPort": "out_626",
       "producerArtifactKind": "column",
+      "customName": "Remove Outliers result",
       "processes": []
     }
   ],
@@ -517,5 +518,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

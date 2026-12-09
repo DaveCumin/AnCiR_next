@@ -111,7 +111,7 @@
       "name": "x",
       "data": 596,
       "type": "number",
-      "tableProcessGUId": "52bddee0-e240-4962-b686-020061868e02",
+      "tableProcessGUId": "161ed4e8-ace7-45c1-b9f0-eb9a88625afa",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -137,6 +137,7 @@
       "producerNodeId": "process_1",
       "producerPort": "out_597",
       "producerArtifactKind": "column",
+      "customName": "Substitute result",
       "processes": []
     }
   ],
@@ -514,5 +515,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

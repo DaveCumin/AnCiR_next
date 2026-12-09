@@ -400,8 +400,12 @@
       },
       "plot": {
         "periodlimsIN": [
-          1,
+          2,
           30
+        ],
+        "periodlimsAuto": [
+          true,
+          true
         ],
         "periodSteps": 0.25,
         "ylimsIN": [
@@ -620,5 +624,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

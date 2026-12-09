@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "855": [
+    "857": [
       0,
       1,
       2,
@@ -338,7 +338,7 @@
       334,
       335
     ],
-    "856": [
+    "858": [
       1,
       0.9659258262890683,
       0.8660254037844387,
@@ -676,7 +676,7 @@
       0.8660254037844426,
       0.9659258262890652
     ],
-    "857": [
+    "859": [
       20,
       20.163934426229506,
       20.330578512396695,
@@ -712,7 +712,7 @@
       27.74774774774775,
       28
     ],
-    "858": [
+    "860": [
       0.8956207800972891,
       2.1561572085015728,
       3.0910898589507148,
@@ -748,7 +748,7 @@
       0.45951554531669453,
       9.439856176943119e-29
     ],
-    "859": [
+    "861": [
       0.8956207800972891,
       2.1561572085015728,
       3.0910898589507148,
@@ -787,20 +787,20 @@
   },
   "data": [
     {
-      "id": 855,
+      "id": 857,
       "name": "x",
-      "data": 855,
+      "data": 857,
       "type": "number",
-      "tableProcessGUId": "7331246f-5937-4e13-ac9a-238b53515690",
+      "tableProcessGUId": "3040afdf-2c55-42e2-a472-b6cf34994e33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 856,
+      "id": 858,
       "name": "y",
-      "data": 856,
+      "data": 858,
       "type": "number",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -809,33 +809,33 @@
       "processes": []
     },
     {
-      "id": 857,
-      "name": "856_period_84",
-      "data": 857,
-      "type": "number",
-      "tableProcessGUId": "1c68a79e-b9fe-447a-b4bc-96c7b099686e",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 858,
-      "name": "856_power_84",
-      "data": 858,
-      "type": "number",
-      "tableProcessGUId": "1c68a79e-b9fe-447a-b4bc-96c7b099686e",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 859,
-      "name": "rhythmicityy_856_84",
+      "name": "858_period_84",
       "data": 859,
       "type": "number",
-      "tableProcessGUId": "1c68a79e-b9fe-447a-b4bc-96c7b099686e",
+      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 860,
+      "name": "858_power_84",
+      "data": 860,
+      "type": "number",
+      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 861,
+      "name": "rhythmicityy_858_84",
+      "data": 861,
+      "type": "number",
+      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -919,9 +919,9 @@
         "data": [
           {
             "x": {
-              "id": 860,
+              "id": 862,
               "name": "x",
-              "refId": 855,
+              "refId": 857,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -930,9 +930,9 @@
               "processes": []
             },
             "y": {
-              "id": 861,
+              "id": 863,
               "name": "y",
-              "refId": 856,
+              "refId": 858,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -1049,9 +1049,9 @@
         "data": [
           {
             "x": {
-              "id": 862,
-              "name": "856_period_84",
-              "refId": 857,
+              "id": 864,
+              "name": "858_period_84",
+              "refId": 859,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -1060,9 +1060,9 @@
               "processes": []
             },
             "y": {
-              "id": 863,
-              "name": "856_power_84",
-              "refId": 858,
+              "id": 865,
+              "name": "858_power_84",
+              "refId": 860,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -1116,7 +1116,7 @@
         "count": 336,
         "end": 335,
         "out": {
-          "result": 855
+          "result": 857
         }
       },
       "refTPId": null
@@ -1126,9 +1126,9 @@
       "name": "RhythmicityAnalysis",
       "displayName": "Rhythmicity Analysis",
       "args": {
-        "xIN": 855,
+        "xIN": 857,
         "yIN": [
-          856
+          858
         ],
         "analysis": "periodogram",
         "pgMethod": "Lomb-Scargle",
@@ -1142,9 +1142,9 @@
         "corrMaxLag": 0,
         "preProcesses": [],
         "out": {
-          "856_period": 857,
-          "856_power": 858,
-          "rhythmicityy_856": 859
+          "858_period": 859,
+          "858_power": 860,
+          "rhythmicityy_858": 861
         }
       },
       "refTPId": null
@@ -1156,7 +1156,7 @@
   "notes": [
     {
       "id": "note_76",
-      "text": "Runs a spectral / periodicity analysis over the series and reports the dominant period and its strength. Choose the method: a periodogram (Lomb-Scargle by default, which tolerates uneven sampling and gaps; chi-squared or Enright also available), a Fourier transform (FFT), or an autocorrelogram. Use it to detect whether a rhythm is present and to estimate its period without assuming a waveform. In the demo, read the output spectrum: a clear peak marks the dominant period, its height is the power/magnitude, and (for chi-squared) the significance line shows whether it exceeds chance. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold, because the threshold (like the noise level of Qp) grows with the period and the largest raw Qp drifts to long periods on a weak rhythm; the stat_peak_pvalue port gives the family-wise p of that peak, and a value at or above alpha means no period crossed its threshold. For Lomb-Scargle the same port gives the family-wise false-alarm probability of the peak (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the period range, a slightly conservative bound, and stat_threshold_power is the power where that probability equals alpha. That tests against uncorrelated (white) noise; activity records are autocorrelated, so it is optimistic. Background Red noise (AR(1)), the default for a new node (a node saved before the setting existed keeps White noise, as it was computed), adds REDFIT's background (Schulz and Mudelsee 2002): the power AR(1) noise with the record's own persistence (stat_red_tau) gives on average, its 1 - alpha curve, and stat_red_p, the peak against it at that one period only (not corrected for the many periods tested). The Surrogate Test node gives a resampling test. Enright has no p. For the FFT, stat_fisher_p is Fisher's g test of the largest peak against uncorrelated (white) noise over all the record's Fourier frequencies; activity records are autocorrelated, so it is optimistic, and the Red noise background (a new node's default) adds stat_red_p, the peak against AR(1) noise at its own frequency only. Lomb-Scargle periodogram (Lomb 1976; Scargle 1982); chi-squared periodogram (Sokolove & Bushell 1978); false-alarm probability (Baluev 2008).",
+      "text": "Runs a spectral / periodicity analysis over the series and reports the dominant period and its strength. Choose the method: a periodogram (Lomb-Scargle by default, which tolerates uneven sampling and gaps; chi-squared or Enright also available), a Fourier transform (FFT), or an autocorrelogram. Use it to detect whether a rhythm is present and to estimate its period without assuming a waveform. In the demo, read the output spectrum: a clear peak marks the dominant period, its height is the power/magnitude, and (for chi-squared) the significance line shows whether it exceeds chance. For chi-squared the reported peak is the period whose Qp rises furthest above its own threshold, because the threshold (like the noise level of Qp) grows with the period and the largest raw Qp drifts to long periods on a weak rhythm; the stat_peak_pvalue port gives the family-wise p of that peak, and a value at or above alpha means no period crossed its threshold. For Lomb-Scargle the same port gives the family-wise false-alarm probability of the peak (Baluev 2008): the chance that noise alone would put a peak this high anywhere in the period range, a slightly conservative bound, and stat_threshold_power is the power where that probability equals alpha. That tests against uncorrelated (white) noise; activity records are autocorrelated, so it is optimistic. Background Red noise (AR(1)), the default for a new node (a node saved before the setting existed keeps White noise, as it was computed), adds REDFIT's background (Schulz and Mudelsee 2002): the power AR(1) noise with the record's own persistence (stat_red_tau) gives on average, its 1 - alpha curve, and stat_red_p, the peak against it at that one period only (not corrected for the many periods tested). The Surrogate Test node gives a resampling test. Enright has no p. For the correlogram, stat_peak_correlation is the first peak after lag 0 and stat_rhythmicity_index the rhythmicity index of Dowse (2007), the third peak counting lag 0 (below 2/sqrt(N): arrhythmic). For the FFT, stat_fisher_p is Fisher's g test of the largest peak against uncorrelated (white) noise over all the record's Fourier frequencies; activity records are autocorrelated, so it is optimistic, and the Red noise background (a new node's default) adds stat_red_p, the peak against AR(1) noise at its own frequency only. Lomb-Scargle periodogram (Lomb 1976; Scargle 1982); chi-squared periodogram (Sokolove & Bushell 1978); false-alarm probability (Baluev 2008).",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -1189,7 +1189,7 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_856": {
+    "data_858": {
       "x": 60,
       "y": 314
     },
@@ -1274,5 +1274,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

@@ -185,7 +185,7 @@
       "name": "result_69",
       "data": 751,
       "type": "number",
-      "tableProcessGUId": "96718a0a-a045-42e4-a8db-bcde267b7d29",
+      "tableProcessGUId": "c47bae5b-9807-4450-8d56-0e7be3e8be31",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -392,5 +392,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

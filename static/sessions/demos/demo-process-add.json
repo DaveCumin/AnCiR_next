@@ -111,7 +111,7 @@
       "name": "x",
       "data": 589,
       "type": "number",
-      "tableProcessGUId": "e2aef2b5-77f8-406d-aa49-886c94e9f6a5",
+      "tableProcessGUId": "ce18bf8b-3e0d-43ca-ab91-3e6692a29fc3",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -137,6 +137,7 @@
       "producerNodeId": "process_0",
       "producerPort": "out_590",
       "producerArtifactKind": "column",
+      "customName": "Add result",
       "processes": []
     }
   ],
@@ -513,5 +514,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

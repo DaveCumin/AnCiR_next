@@ -59,9 +59,9 @@
 					"data": [
 						{
 							"x": {
-								"id": 916,
+								"id": 918,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -72,9 +72,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 917,
-								"name": "binnedy_911_95",
-								"refId": 914,
+								"id": 919,
+								"name": "binnedy_913_95",
+								"refId": 916,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -95,9 +95,9 @@
 						},
 						{
 							"x": {
-								"id": 918,
+								"id": 920,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -108,9 +108,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 919,
-								"name": "binnedy_912_95",
-								"refId": 915,
+								"id": 921,
+								"name": "binnedy_914_95",
+								"refId": 917,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -147,12 +147,12 @@
 				}
 			},
 			"columnLabels": {
-				"910": "Time",
-				"911": "ambient temp",
-				"912": "hive temp",
-				"913": "Binned: x",
-				"914": "Binned: ambient temp",
-				"915": "Binned: hive temp"
+				"912": "Time",
+				"913": "ambient temp",
+				"914": "hive temp",
+				"915": "Binned: x",
+				"916": "Binned: ambient temp",
+				"917": "Binned: hive temp"
 			},
 			"expected": {
 				"axes": {
@@ -287,9 +287,9 @@
 					"data": [
 						{
 							"x": {
-								"id": 916,
+								"id": 918,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -300,9 +300,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 917,
-								"name": "binnedy_911_95",
-								"refId": 914,
+								"id": 919,
+								"name": "binnedy_913_95",
+								"refId": 916,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -323,9 +323,9 @@
 						},
 						{
 							"x": {
-								"id": 918,
+								"id": 920,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -336,9 +336,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 919,
-								"name": "binnedy_912_95",
-								"refId": 915,
+								"id": 921,
+								"name": "binnedy_914_95",
+								"refId": 917,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -375,12 +375,12 @@
 				}
 			},
 			"columnLabels": {
-				"910": "Time",
-				"911": "ambient temp",
-				"912": "hive temp",
-				"913": "Binned: x",
-				"914": "Binned: ambient temp",
-				"915": "Binned: hive temp"
+				"912": "Time",
+				"913": "ambient temp",
+				"914": "hive temp",
+				"915": "Binned: x",
+				"916": "Binned: ambient temp",
+				"917": "Binned: hive temp"
 			},
 			"expected": {
 				"axes": {
@@ -515,9 +515,9 @@
 					"data": [
 						{
 							"x": {
-								"id": 916,
+								"id": 918,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -528,9 +528,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 917,
-								"name": "binnedy_911_95",
-								"refId": 914,
+								"id": 919,
+								"name": "binnedy_913_95",
+								"refId": 916,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -551,9 +551,9 @@
 						},
 						{
 							"x": {
-								"id": 918,
+								"id": 920,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -564,9 +564,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 919,
-								"name": "binnedy_912_95",
-								"refId": 915,
+								"id": 921,
+								"name": "binnedy_914_95",
+								"refId": 917,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -603,12 +603,12 @@
 				}
 			},
 			"columnLabels": {
-				"910": "Time",
-				"911": "ambient temp",
-				"912": "hive temp",
-				"913": "Binned: x",
-				"914": "Binned: ambient temp",
-				"915": "Binned: hive temp"
+				"912": "Time",
+				"913": "ambient temp",
+				"914": "hive temp",
+				"915": "Binned: x",
+				"916": "Binned: ambient temp",
+				"917": "Binned: hive temp"
 			},
 			"expected": {
 				"axes": {
@@ -742,9 +742,9 @@
 					"data": [
 						{
 							"x": {
-								"id": 916,
+								"id": 918,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -755,9 +755,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 917,
-								"name": "binnedy_911_95",
-								"refId": 914,
+								"id": 919,
+								"name": "binnedy_913_95",
+								"refId": 916,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -778,9 +778,9 @@
 						},
 						{
 							"x": {
-								"id": 918,
+								"id": 920,
 								"name": "binnedx_95",
-								"refId": 913,
+								"refId": 915,
 								"type": "time",
 								"timeFormat": "",
 								"originTime_ms": 1719792000000,
@@ -791,9 +791,9 @@
 								"processes": []
 							},
 							"y": {
-								"id": 919,
-								"name": "binnedy_912_95",
-								"refId": 915,
+								"id": 921,
+								"name": "binnedy_914_95",
+								"refId": 917,
 								"type": "number",
 								"tableProcessGUId": "",
 								"producerNodeId": null,
@@ -830,12 +830,12 @@
 				}
 			},
 			"columnLabels": {
-				"910": "Time",
-				"911": "ambient temp",
-				"912": "hive temp",
-				"913": "Binned: x",
-				"914": "Binned: ambient temp",
-				"915": "Binned: hive temp"
+				"912": "Time",
+				"913": "ambient temp",
+				"914": "hive temp",
+				"915": "Binned: x",
+				"916": "Binned: ambient temp",
+				"917": "Binned: hive temp"
 			},
 			"expected": {
 				"axes": {
@@ -1890,7 +1890,8 @@
 					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
 				},
 				"plot": {
-					"periodlimsIN": [1, 30],
+					"periodlimsIN": [2, 30],
+					"periodlimsAuto": [true, true],
 					"periodSteps": 0.25,
 					"ylimsIN": [null, null],
 					"logScale": false,
@@ -1968,9 +1969,9 @@
 				}
 			},
 			"columnLabels": {
-				"1012": "Peak period (h)",
-				"1013": "Peak power",
-				"1014": "Peak p (family-wise)"
+				"1014": "Peak period (h)",
+				"1015": "Peak power",
+				"1016": "Peak p (family-wise)"
 			},
 			"expected": {
 				"axes": {
@@ -2003,7 +2004,7 @@
 						"labelPx": 16
 					}
 				},
-				"domains": { "yScale": [0, 100], "overlayXScale": [1, 30], "overlayYScale": [0, 100] },
+				"domains": { "yScale": [0, 100], "overlayXScale": [2, 30], "overlayYScale": [0, 100] },
 				"plotSize": [470, 255],
 				"sizes": {
 					"axisLabel": 16,
@@ -2056,7 +2057,8 @@
 					"roleScale": { "tick": 0.9375, "legend": 0.75, "sigBar": 0.6875 }
 				},
 				"plot": {
-					"periodlimsIN": [1, 30],
+					"periodlimsIN": [2, 30],
+					"periodlimsAuto": [true, true],
 					"periodSteps": 0.25,
 					"ylimsIN": [null, null],
 					"logScale": true,
@@ -2134,9 +2136,9 @@
 				}
 			},
 			"columnLabels": {
-				"1019": "Peak period (h)",
-				"1020": "Peak power",
-				"1021": "Peak p (family-wise)"
+				"1021": "Peak period (h)",
+				"1022": "Peak power",
+				"1023": "Peak p (family-wise)"
 			},
 			"expected": {
 				"axes": {
@@ -2172,7 +2174,7 @@
 				},
 				"domains": {
 					"yScale": [0.000093416, 100],
-					"overlayXScale": [1, 30],
+					"overlayXScale": [2, 30],
 					"overlayYScale": [0.000093416, 100]
 				},
 				"plotSize": [470, 255],
@@ -2227,7 +2229,8 @@
 					"roleScale": null
 				},
 				"plot": {
-					"periodlimsIN": [1, 30],
+					"periodlimsIN": [2, 30],
+					"periodlimsAuto": [true, true],
 					"periodSteps": 0.25,
 					"ylimsIN": [null, null],
 					"logScale": false,
@@ -2310,9 +2313,9 @@
 				}
 			},
 			"columnLabels": {
-				"1026": "Peak period (h)",
-				"1027": "Peak power",
-				"1028": "Peak p (family-wise)"
+				"1028": "Peak period (h)",
+				"1029": "Peak power",
+				"1030": "Peak p (family-wise)"
 			},
 			"expected": {
 				"axes": {
@@ -2343,7 +2346,7 @@
 						"labelPx": 9.333333
 					}
 				},
-				"domains": { "yScale": [0, 100], "overlayXScale": [1, 30], "overlayYScale": [0, 100] },
+				"domains": { "yScale": [0, 100], "overlayXScale": [2, 30], "overlayYScale": [0, 100] },
 				"plotSize": [470, 255],
 				"sizes": {
 					"axisLabel": 9.333333333333332,
@@ -2480,15 +2483,15 @@
 				}
 			},
 			"columnLabels": {
-				"1033": "Peak period (h)",
-				"1034": "Peak frequency (1/h)",
-				"1035": "Peak magnitude",
-				"1036": "Fisher's g peak period (h)",
-				"1037": "Fisher's g",
-				"1038": "Fourier frequencies tested (m)",
-				"1039": "Fisher p (all frequencies)",
-				"1040": "Lag-1 autocorrelation",
-				"1041": "Red-noise p (this frequency)"
+				"1035": "Peak period (h)",
+				"1036": "Peak frequency (1/h)",
+				"1037": "Peak magnitude",
+				"1038": "Fisher's g peak period (h)",
+				"1039": "Fisher's g",
+				"1040": "Fourier frequencies tested (m)",
+				"1041": "Fisher p (all frequencies)",
+				"1042": "Lag-1 autocorrelation",
+				"1043": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -2660,15 +2663,15 @@
 				}
 			},
 			"columnLabels": {
-				"1046": "Peak period (h)",
-				"1047": "Peak frequency (1/h)",
-				"1048": "Peak magnitude",
-				"1049": "Fisher's g peak period (h)",
-				"1050": "Fisher's g",
-				"1051": "Fourier frequencies tested (m)",
-				"1052": "Fisher p (all frequencies)",
-				"1053": "Lag-1 autocorrelation",
-				"1054": "Red-noise p (this frequency)"
+				"1048": "Peak period (h)",
+				"1049": "Peak frequency (1/h)",
+				"1050": "Peak magnitude",
+				"1051": "Fisher's g peak period (h)",
+				"1052": "Fisher's g",
+				"1053": "Fourier frequencies tested (m)",
+				"1054": "Fisher p (all frequencies)",
+				"1055": "Lag-1 autocorrelation",
+				"1056": "Red-noise p (this frequency)"
 			},
 			"expected": {
 				"axes": {
@@ -2863,9 +2866,9 @@
 				}
 			},
 			"columnLabels": {
-				"1059": "Peak lag (h)",
-				"1060": "Peak correlation (r)",
-				"1061": "Rhythmicity index (RI)"
+				"1061": "Peak lag (h)",
+				"1062": "Peak correlation (r)",
+				"1063": "Rhythmicity index (RI)"
 			},
 			"expected": {
 				"axes": {

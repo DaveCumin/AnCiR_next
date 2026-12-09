@@ -111,6 +111,14 @@
 			0.953927037
 		]
 	},
+	"demo-tp-crosscorrelation.json": {
+		"CrossCorrelation.peakLag": [
+			6
+		],
+		"CrossCorrelation.peakR": [
+			1
+		]
+	},
 	"demo-tp-crossing.json": {
 		"Crossing.count": [
 			2
@@ -290,7 +298,7 @@
 		]
 	},
 	"demo-tp-marknonwear.json": {
-		"MarkNonWear.nwdata_985": [
+		"MarkNonWear.nwdata_y0": [
 			24,
 			24
 		],
@@ -298,15 +306,15 @@
 			1704067200000,
 			1704153600000
 		],
-		"MarkNonWear.nwoff_985": [
+		"MarkNonWear.nwoff_y0": [
 			0,
 			4
 		],
-		"MarkNonWear.nwpct_985": [
+		"MarkNonWear.nwpct_y0": [
 			100,
 			83.333333333
 		],
-		"MarkNonWear.nwworn_985": [
+		"MarkNonWear.nwworn_y0": [
 			24,
 			20
 		]

@@ -41,8 +41,15 @@ import AppViews from '$lib/components/views/__fixtures__/AppViews.svelte';
 
 const DEMOS = join(process.cwd(), 'static/sessions/demos');
 const demo = (name) => JSON.parse(readFileSync(join(DEMOS, name), 'utf8'));
-const A = 930; // the Rayleigh demo's two input columns
-const B = 931;
+// The Rayleigh demo's node and its two input columns, read from the shipped demo rather than
+// hard-coded: a demo regeneration renumbers columns whenever an earlier demo gains an output.
+const DEMO_TP = demo('demo-tp-rayleightest.json').tableProcesses.find(
+	(t) => t.name === 'RayleighTest'
+);
+const TP_ID = DEMO_TP.id;
+const [A, B] = DEMO_TP.args.yIN;
+/** The rawData key of a column of the shipped demo. */
+const rawKey = (json, id) => json.data.find((d) => d.id === id).data;
 
 class ThrowOnPost {
 	postMessage() {
@@ -97,12 +104,12 @@ const CLOCK_HOURS = Array.from({ length: 24 }, (_, i) => 10.87 + (i * (16.98 - 1
 /** The shipped Rayleigh demo with its two input columns holding `a` and `b`. */
 function session(a, b, mutateArgs) {
 	const json = demo('demo-tp-rayleightest.json');
-	json.rawData[A] = a;
-	if (b) json.rawData[B] = b;
+	json.rawData[rawKey(json, A)] = a;
+	if (b) json.rawData[rawKey(json, B)] = b;
 	mutateArgs?.(json.tableProcesses.find((t) => t.name === 'RayleighTest').args);
 	return json;
 }
-const saved = () => core.tableProcesses.find((t) => t.id === 98);
+const saved = () => core.tableProcesses.find((t) => t.id === TP_ID);
 const R = (tp, i = 0) => getColumnById(tp.args.out.R)?.getData()?.[i];
 const direct = (values, unit, period = 24) => rayleighTest(toRadiansColumn(values, unit, period)).R;
 
@@ -352,14 +359,20 @@ describe('saved sessions keep their unit and their numbers', () => {
 		expect(tp.args.unitAuto ?? false).toBe(false);
 		expect(R(tp)).toBeCloseTo(direct(CLOCK_HOURS, 'radians'), 9);
 		const notice = angleUnitMismatch(
-			[CLOCK_HOURS, demo('demo-tp-rayleightest.json').rawData[B]],
+			[
+				CLOCK_HOURS,
+				(() => {
+					const json = demo('demo-tp-rayleightest.json');
+					return json.rawData[rawKey(json, B)];
+				})()
+			],
 			'radians'
 		);
 		expect(notice.likely).toBe('hours');
 		await until(() => (tp.warnings ?? []).includes(notice.message));
 		expect(tp.warnings).toContain(notice.message);
 		// Not written back on save either.
-		const args = JSON.parse(outputCoreAsJson()).tableProcesses.find((t) => t.id === 98).args;
+		const args = JSON.parse(outputCoreAsJson()).tableProcesses.find((t) => t.id === TP_ID).args;
 		expect(args.unit).toBe('radians');
 		expect(args.unitAuto ?? false).toBe(false);
 		// And on screen, where the user reads the result.

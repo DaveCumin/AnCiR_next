@@ -1818,7 +1818,7 @@
       "name": "stat_peak_period_29",
       "data": 358,
       "type": "number",
-      "tableProcessGUId": "ac1a091d-e6d0-4610-9ff2-2c3e96b49ab2",
+      "tableProcessGUId": "fed1076f-ac5d-420d-ae66-69a3ecfae376",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1829,7 +1829,7 @@
       "name": "stat_peak_power_29",
       "data": 359,
       "type": "number",
-      "tableProcessGUId": "ac1a091d-e6d0-4610-9ff2-2c3e96b49ab2",
+      "tableProcessGUId": "fed1076f-ac5d-420d-ae66-69a3ecfae376",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1840,7 +1840,7 @@
       "name": "rhythmicityy_353_29",
       "data": 360,
       "type": "number",
-      "tableProcessGUId": "ac1a091d-e6d0-4610-9ff2-2c3e96b49ab2",
+      "tableProcessGUId": "fed1076f-ac5d-420d-ae66-69a3ecfae376",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1991,6 +1991,10 @@
         "periodlimsIN": [
           6,
           30
+        ],
+        "periodlimsAuto": [
+          false,
+          false
         ],
         "periodSteps": 0.02,
         "ylimsIN": [
@@ -2296,5 +2300,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

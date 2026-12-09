@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "878": [
+    "880": [
       "2024-01-01T00:00:00.000Z",
       "2024-01-01T01:00:00.000Z",
       "2024-01-01T02:00:00.000Z",
@@ -50,7 +50,7 @@
       "2024-01-02T22:00:00.000Z",
       "2024-01-02T23:00:00.000Z"
     ],
-    "879": [
+    "881": [
       100,
       100,
       100,
@@ -103,23 +103,23 @@
   },
   "data": [
     {
-      "id": 878,
+      "id": 880,
       "name": "time_87",
-      "data": 878,
+      "data": 880,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "9a98e28b-e395-40a7-a211-8a421e3a4133",
+      "tableProcessGUId": "7f911f45-6d2c-4769-b62c-cfa4a4381b66",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 879,
+      "id": 881,
       "name": "values_87",
-      "data": 879,
+      "data": 881,
       "type": "number",
-      "tableProcessGUId": "9a98e28b-e395-40a7-a211-8a421e3a4133",
+      "tableProcessGUId": "7f911f45-6d2c-4769-b62c-cfa4a4381b66",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -161,8 +161,8 @@
       },
       "plot": {
         "columnRefs": [
-          878,
-          879
+          880,
+          881
         ],
         "showCol": [
           true,
@@ -197,8 +197,8 @@
         ],
         "samplingPeriod_hours": 1,
         "out": {
-          "time": 878,
-          "values": 879
+          "time": 880,
+          "values": 881
         }
       },
       "refTPId": null
@@ -316,5 +316,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

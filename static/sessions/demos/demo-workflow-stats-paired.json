@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "997": [
+    "999": [
       "P01",
       "P02",
       "P03",
@@ -22,7 +22,7 @@
       "P19",
       "P20"
     ],
-    "998": [
+    "1000": [
       59.6,
       52.7,
       43.1,
@@ -44,7 +44,7 @@
       29.8,
       32
     ],
-    "999": [
+    "1001": [
       64.5,
       38.6,
       30.3,
@@ -66,30 +66,30 @@
       18.6,
       23.7
     ],
-    "1000": [
+    "1002": [
       4.613810273223177
     ],
-    "1001": [
+    "1003": [
       0.00018944930529086015
     ],
-    "1002": [
+    "1004": [
       1.0316793406213902
     ],
-    "1003": [
+    "1005": [
       1.4258592138404087
     ],
-    "1004": [
+    "1006": [
       0.162210176975482
     ],
-    "1005": [
+    "1007": [
       0.45089627384727726
     ]
   },
   "data": [
     {
-      "id": 997,
+      "id": 999,
       "name": "person",
-      "data": 997,
+      "data": 999,
       "type": "category",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -98,33 +98,11 @@
       "processes": []
     },
     {
-      "id": 998,
-      "name": "before",
-      "data": 998,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 999,
-      "name": "after",
-      "data": 999,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 1000,
-      "name": "statistic_103",
+      "name": "before",
       "data": 1000,
       "type": "number",
-      "tableProcessGUId": "a634be59-e693-49eb-9fc7-11d5b563929c",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -132,10 +110,10 @@
     },
     {
       "id": 1001,
-      "name": "p (paired t-test)",
+      "name": "after",
       "data": 1001,
       "type": "number",
-      "tableProcessGUId": "a634be59-e693-49eb-9fc7-11d5b563929c",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -143,10 +121,10 @@
     },
     {
       "id": 1002,
-      "name": "effectSize_103",
+      "name": "statistic_103",
       "data": 1002,
       "type": "number",
-      "tableProcessGUId": "a634be59-e693-49eb-9fc7-11d5b563929c",
+      "tableProcessGUId": "0617a663-52ee-4649-b63f-a3b8b6cd070c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -154,10 +132,10 @@
     },
     {
       "id": 1003,
-      "name": "statistic_104",
+      "name": "p (paired t-test)",
       "data": 1003,
       "type": "number",
-      "tableProcessGUId": "220363a7-ac07-4299-8133-ae181c4bc128",
+      "tableProcessGUId": "0617a663-52ee-4649-b63f-a3b8b6cd070c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -165,10 +143,10 @@
     },
     {
       "id": 1004,
-      "name": "p (unpaired test)",
+      "name": "effectSize_103",
       "data": 1004,
       "type": "number",
-      "tableProcessGUId": "220363a7-ac07-4299-8133-ae181c4bc128",
+      "tableProcessGUId": "0617a663-52ee-4649-b63f-a3b8b6cd070c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -176,10 +154,32 @@
     },
     {
       "id": 1005,
-      "name": "effectSize_104",
+      "name": "statistic_104",
       "data": 1005,
       "type": "number",
-      "tableProcessGUId": "220363a7-ac07-4299-8133-ae181c4bc128",
+      "tableProcessGUId": "141e58b3-99ab-418d-80c3-fd5cc163bcb0",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 1006,
+      "name": "p (unpaired test)",
+      "data": 1006,
+      "type": "number",
+      "tableProcessGUId": "141e58b3-99ab-418d-80c3-fd5cc163bcb0",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 1007,
+      "name": "effectSize_104",
+      "data": 1007,
+      "type": "number",
+      "tableProcessGUId": "141e58b3-99ab-418d-80c3-fd5cc163bcb0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -263,9 +263,9 @@
         "data": [
           {
             "x": {
-              "id": 1006,
+              "id": 1008,
               "name": "before",
-              "refId": 998,
+              "refId": 1000,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -274,9 +274,9 @@
               "processes": []
             },
             "y": {
-              "id": 1007,
+              "id": 1009,
               "name": "after",
-              "refId": 999,
+              "refId": 1001,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -302,9 +302,9 @@
           },
           {
             "x": {
-              "id": 1008,
+              "id": 1010,
               "name": "before",
-              "refId": 998,
+              "refId": 1000,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -313,9 +313,9 @@
               "processes": []
             },
             "y": {
-              "id": 1009,
+              "id": 1011,
               "name": "before",
-              "refId": 998,
+              "refId": 1000,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -390,8 +390,8 @@
       },
       "plot": {
         "columnRefs": [
-          1001,
-          1004
+          1003,
+          1006
         ],
         "showCol": [
           true,
@@ -414,16 +414,16 @@
       "args": {
         "xIN": -1,
         "yIN": [
-          998,
-          999
+          1000,
+          1001
         ],
         "method": "auto",
         "alpha": 0.05,
         "postHocEnabled": true,
         "out": {
-          "statistic": 1000,
-          "pvalue": 1001,
-          "effectSize": 1002
+          "statistic": 1002,
+          "pvalue": 1003,
+          "effectSize": 1004
         },
         "design": "paired",
         "pairedMethod": "pairedt"
@@ -437,16 +437,16 @@
       "args": {
         "xIN": -1,
         "yIN": [
-          998,
-          999
+          1000,
+          1001
         ],
         "method": "auto",
         "alpha": 0.05,
         "postHocEnabled": true,
         "out": {
-          "statistic": 1003,
-          "pvalue": 1004,
-          "effectSize": 1005
+          "statistic": 1005,
+          "pvalue": 1006,
+          "effectSize": 1007
         },
         "design": "independent"
       },
@@ -492,15 +492,15 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_997": {
+    "data_999": {
       "x": 60,
       "y": 314
     },
-    "data_998": {
+    "data_1000": {
       "x": 60,
       "y": 814
     },
-    "data_999": {
+    "data_1001": {
       "x": 60,
       "y": 1314
     },
@@ -585,5 +585,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

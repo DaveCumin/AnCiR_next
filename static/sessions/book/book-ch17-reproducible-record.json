@@ -15670,7 +15670,7 @@
   "notes": [
     {
       "id": "note_9",
-      "text": "From the book, chapter 17, \"Run it in AnCiR: making a session the reproducible record\".\n\nThe analysis is the graph. The raw import (\"activity (raw)\", 10-minute epochs, 14 days, two glitches and a 2 h gap) is cleaned only with nodes: Remove Outliers (IQR 1.5), Interpolate, Remove Trend, Bin Data. Every node that uses random numbers has its seed set and shown in its name: the Cosinor permutation tests (seed 2024) and the Surrogate Test (seed 12345). The sensitivity analysis is a duplicated branch that differs in one setting, 15 instead of 60 minute bins, side by side. Built with AnCiR β.84.4; record the version in your methods and deposit this file with the raw data.",
+      "text": "From the book, chapter 17, \"Run it in AnCiR: making a session the reproducible record\".\n\nThe analysis is the graph. The raw import (\"activity (raw)\", 10-minute epochs, 14 days, two glitches and a 2 h gap) is cleaned only with nodes: Remove Outliers (IQR 1.5), Interpolate, Remove Trend, Bin Data. Every node that uses random numbers has its seed set and shown in its name: the Cosinor permutation tests (seed 2024) and the Surrogate Test (seed 12345). The sensitivity analysis is a duplicated branch that differs in one setting, 15 instead of 60 minute bins, side by side. Built with AnCiR β.84.6; record the version in your methods and deposit this file with the raw data.",
       "x": 40,
       "y": 24,
       "width": 420,
@@ -15849,5 +15849,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

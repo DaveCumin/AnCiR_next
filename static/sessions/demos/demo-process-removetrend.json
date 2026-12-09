@@ -111,7 +111,7 @@
       "name": "x",
       "data": 632,
       "type": "number",
-      "tableProcessGUId": "3f1cb45f-c3c9-494f-bccc-232c03b1fc36",
+      "tableProcessGUId": "20f56214-ee79-4ece-a37d-8a6a53a25f83",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -137,6 +137,7 @@
       "producerNodeId": "process_6",
       "producerPort": "out_633",
       "producerArtifactKind": "column",
+      "customName": "Remove Trend result",
       "processes": []
     }
   ],
@@ -517,5 +518,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

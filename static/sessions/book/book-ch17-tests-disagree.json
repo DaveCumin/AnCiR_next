@@ -1897,6 +1897,10 @@
           16,
           32
         ],
+        "periodlimsAuto": [
+          false,
+          false
+        ],
         "periodSteps": 0.05,
         "ylimsIN": [
           null,
@@ -2392,5 +2396,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

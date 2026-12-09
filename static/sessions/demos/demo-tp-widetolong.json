@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "920": [
+    "922": [
       "2024-01-01T00:00:00.000Z",
       "2024-01-01T01:00:00.000Z",
       "2024-01-01T02:00:00.000Z",
@@ -52,7 +52,7 @@
       "2024-01-03T00:00:00.000Z",
       "2024-01-03T01:00:00.000Z"
     ],
-    "921": [
+    "923": [
       10,
       11,
       12,
@@ -104,7 +104,7 @@
       58,
       59
     ],
-    "922": [
+    "924": [
       100,
       99,
       98,
@@ -156,7 +156,7 @@
       52,
       51
     ],
-    "923": [
+    "925": [
       1704067200000,
       1704070800000,
       1704074400000,
@@ -258,7 +258,7 @@
       1704240000000,
       1704243600000
     ],
-    "924": [
+    "926": [
       "Wide To Long input 2",
       "Wide To Long input 2",
       "Wide To Long input 2",
@@ -360,7 +360,7 @@
       "Wide To Long input 3",
       "Wide To Long input 3"
     ],
-    "925": [
+    "927": [
       10,
       11,
       12,
@@ -465,9 +465,9 @@
   },
   "data": [
     {
-      "id": 920,
+      "id": 922,
       "name": "Wide To Long input 1",
-      "data": 920,
+      "data": 922,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
       "tableProcessGUId": "",
@@ -477,34 +477,11 @@
       "processes": []
     },
     {
-      "id": 921,
-      "name": "Wide To Long input 2",
-      "data": 921,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 922,
-      "name": "Wide To Long input 3",
-      "data": 922,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 923,
-      "name": "time_96",
+      "name": "Wide To Long input 2",
       "data": 923,
-      "type": "time",
-      "timeFormat": null,
-      "tableProcessGUId": "e10e6079-8716-4f1a-ab1f-ad37265d0c4b",
+      "type": "number",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -512,10 +489,10 @@
     },
     {
       "id": 924,
-      "name": "category_96",
+      "name": "Wide To Long input 3",
       "data": 924,
-      "type": "category",
-      "tableProcessGUId": "e10e6079-8716-4f1a-ab1f-ad37265d0c4b",
+      "type": "number",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -523,10 +500,33 @@
     },
     {
       "id": 925,
-      "name": "value_96",
+      "name": "time_96",
       "data": 925,
+      "type": "time",
+      "timeFormat": null,
+      "tableProcessGUId": "eec57f30-cd17-4fac-92c6-52837b3ed1a2",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 926,
+      "name": "category_96",
+      "data": 926,
+      "type": "category",
+      "tableProcessGUId": "eec57f30-cd17-4fac-92c6-52837b3ed1a2",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 927,
+      "name": "value_96",
+      "data": 927,
       "type": "number",
-      "tableProcessGUId": "e10e6079-8716-4f1a-ab1f-ad37265d0c4b",
+      "tableProcessGUId": "eec57f30-cd17-4fac-92c6-52837b3ed1a2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -568,12 +568,12 @@
       },
       "plot": {
         "columnRefs": [
-          920,
-          921,
           922,
           923,
           924,
-          925
+          925,
+          926,
+          927
         ],
         "showCol": [
           true,
@@ -598,19 +598,19 @@
       "name": "WideToLong",
       "displayName": "Wide To Long",
       "args": {
-        "timeIN": 920,
+        "timeIN": 922,
         "valueColIds": [
-          921,
-          922
+          923,
+          924
         ],
         "out": {
-          "time": 923,
-          "category": 924,
-          "value": 925
+          "time": 925,
+          "category": 926,
+          "value": 927
         },
         "_inputLabels": {
-          "921": "Wide To Long input 2",
-          "922": "Wide To Long input 3"
+          "923": "Wide To Long input 2",
+          "924": "Wide To Long input 3"
         }
       },
       "refTPId": null
@@ -655,15 +655,15 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_920": {
+    "data_922": {
       "x": 60,
       "y": 314
     },
-    "data_921": {
+    "data_923": {
       "x": 60,
       "y": 814
     },
-    "data_922": {
+    "data_924": {
       "x": 60,
       "y": 1314
     },
@@ -740,5 +740,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

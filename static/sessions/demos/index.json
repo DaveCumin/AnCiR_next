@@ -1210,14 +1210,14 @@
       "id": "tp-crosscorrelation",
       "name": "Cross-correlation",
       "family": "Analysis",
-      "description": "Cross-correlogram of two series: the correlation at each lag, with the peak lag revealing the delay between them.",
-      "summary": "Cross-correlogram of two series: the correlation at each lag, with the peak lag revealing the delay between them.",
+      "description": "Cross-correlogram of two series: the correlation at each lag, with the peak lag (largest positive r) revealing the delay between them.",
+      "summary": "Cross-correlogram of two series: the correlation at each lag, with the peak lag (largest positive r) revealing the delay between them.",
       "url": "sessions/demos/demo-tp-crosscorrelation.json",
       "kind": "tableProcess",
       "showcases": [
         "CrossCorrelation"
       ],
-      "keywords": "cross-correlation cross-correlogram of two series: the correlation at each lag, with the peak lag revealing the delay between them. analysis crosscorrelation"
+      "keywords": "cross-correlation cross-correlogram of two series: the correlation at each lag, with the peak lag (largest positive r) revealing the delay between them. analysis crosscorrelation"
     },
     {
       "id": "tp-normalitytest",

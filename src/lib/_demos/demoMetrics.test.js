@@ -56,16 +56,24 @@ function metricsOf(session) {
 }
 
 /**
- * Per-input out keys embed the input COLUMN ID (`775_peak_period`), and a demo regeneration
- * renumbers every id. Keyed raw, an unchanged value reads as "port renamed or removed". Swap the
- * id for its position among the node's y inputs (`y0_peak_period`) so the key survives a regen.
+ * Per-input out keys embed the input COLUMN ID, as a prefix (`775_peak_period`) or a suffix
+ * (`nwdata_987`), and a demo regeneration renumbers every id. Keyed raw, an unchanged value reads
+ * as "port renamed or removed". Swap the id for its position among the node's y inputs
+ * (`y0_peak_period`, `nwdata_y0`) so the key survives a regen.
  */
 function stableOutKey(key, args) {
-	const m = /^(\d+)_(.+)$/.exec(key);
-	if (!m) return key;
 	const ys = [args?.yIN].flat().map(String);
-	const i = ys.indexOf(m[1]);
-	return i === -1 ? key : `y${i}_${m[2]}`;
+	const pre = /^(\d+)_(.+)$/.exec(key);
+	if (pre) {
+		const i = ys.indexOf(pre[1]);
+		return i === -1 ? key : `y${i}_${pre[2]}`;
+	}
+	const suf = /^(.+)_(\d+)$/.exec(key);
+	if (suf) {
+		const i = ys.indexOf(suf[2]);
+		return i === -1 ? key : `${suf[1]}_y${i}`;
+	}
+	return key;
 }
 
 function currentSnapshot() {

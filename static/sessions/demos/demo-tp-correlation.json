@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "815": [
+    "817": [
       10,
       11.362966948437268,
       15.35898384862245,
@@ -52,7 +52,7 @@
       10,
       11.362966948437261
     ],
-    "816": [
+    "818": [
       25,
       26.192596079882613,
       29.689110867544645,
@@ -104,7 +104,7 @@
       25,
       26.192596079882605
     ],
-    "817": [
+    "819": [
       100,
       98,
       96,
@@ -156,47 +156,47 @@
       4,
       2
     ],
-    "818": [
+    "820": [
       "Correlation input 1",
       "Correlation input 1",
       "Correlation input 2"
     ],
-    "819": [
+    "821": [
       "Correlation input 2",
       "Correlation input 3",
       "Correlation input 3"
     ],
-    "820": [
+    "822": [
       1,
       0.044645731583387575,
       0.04464573158338759
     ],
-    "821": [
+    "823": [
       0,
       0.7581875239105605,
       0.7581875239105605
     ],
-    "822": [
+    "824": [
       0,
       1,
       1
     ],
-    "823": [
+    "825": [
       50,
       50,
       50
     ],
-    "824": [
+    "826": [
       1,
       -0.2366427555642181,
       -0.2366427555642181
     ],
-    "825": [
+    "827": [
       1,
       0.3190288666233962,
       0.31902886662339625
     ],
-    "826": [
+    "828": [
       1,
       0,
       0
@@ -204,30 +204,8 @@
   },
   "data": [
     {
-      "id": 815,
-      "name": "Correlation input 1",
-      "data": 815,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
-      "id": 816,
-      "name": "Correlation input 2",
-      "data": 816,
-      "type": "number",
-      "tableProcessGUId": "",
-      "producerNodeId": null,
-      "producerPort": null,
-      "producerArtifactKind": null,
-      "processes": []
-    },
-    {
       "id": 817,
-      "name": "Correlation input 3",
+      "name": "Correlation input 1",
       "data": 817,
       "type": "number",
       "tableProcessGUId": "",
@@ -238,10 +216,10 @@
     },
     {
       "id": 818,
-      "name": "var_i_76",
+      "name": "Correlation input 2",
       "data": 818,
-      "type": "category",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "type": "number",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -249,10 +227,10 @@
     },
     {
       "id": 819,
-      "name": "var_j_76",
+      "name": "Correlation input 3",
       "data": 819,
-      "type": "category",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "type": "number",
+      "tableProcessGUId": "",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -260,10 +238,10 @@
     },
     {
       "id": 820,
-      "name": "r_76",
+      "name": "var_i_76",
       "data": 820,
-      "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "type": "category",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -271,10 +249,10 @@
     },
     {
       "id": 821,
-      "name": "pvalue_76",
+      "name": "var_j_76",
       "data": 821,
-      "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "type": "category",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -282,10 +260,10 @@
     },
     {
       "id": 822,
-      "name": "padj_76",
+      "name": "r_76",
       "data": 822,
       "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -293,10 +271,10 @@
     },
     {
       "id": 823,
-      "name": "n_76",
+      "name": "pvalue_76",
       "data": 823,
       "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -304,10 +282,10 @@
     },
     {
       "id": 824,
-      "name": "ciLow_76",
+      "name": "padj_76",
       "data": 824,
       "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -315,10 +293,10 @@
     },
     {
       "id": 825,
-      "name": "ciHigh_76",
+      "name": "n_76",
       "data": 825,
       "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -326,10 +304,32 @@
     },
     {
       "id": 826,
-      "name": "significant_76",
+      "name": "ciLow_76",
       "data": 826,
       "type": "number",
-      "tableProcessGUId": "f5ec1654-f30d-4c1c-9f43-3ec30c1b8d13",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 827,
+      "name": "ciHigh_76",
+      "data": 827,
+      "type": "number",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
+      "producerNodeId": null,
+      "producerPort": null,
+      "producerArtifactKind": null,
+      "processes": []
+    },
+    {
+      "id": 828,
+      "name": "significant_76",
+      "data": 828,
+      "type": "number",
+      "tableProcessGUId": "910411c9-a34b-4bd9-9389-ef2030ecc885",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -371,8 +371,6 @@
       },
       "plot": {
         "columnRefs": [
-          815,
-          816,
           817,
           818,
           819,
@@ -382,7 +380,9 @@
           823,
           824,
           825,
-          826
+          826,
+          827,
+          828
         ],
         "showCol": [
           true,
@@ -414,28 +414,28 @@
       "displayName": "Correlation",
       "args": {
         "yIN": [
-          815,
-          816,
-          817
+          817,
+          818,
+          819
         ],
         "method": "auto",
         "alpha": 0.05,
         "out": {
-          "var_i": 818,
-          "var_j": 819,
-          "r": 820,
-          "pvalue": 821,
-          "padj": 822,
-          "n": 823,
-          "ciLow": 824,
-          "ciHigh": 825,
-          "significant": 826
+          "var_i": 820,
+          "var_j": 821,
+          "r": 822,
+          "pvalue": 823,
+          "padj": 824,
+          "n": 825,
+          "ciLow": 826,
+          "ciHigh": 827,
+          "significant": 828
         },
         "valid": false,
         "_inputLabels": {
-          "815": "Correlation input 1",
-          "816": "Correlation input 2",
-          "817": "Correlation input 3"
+          "817": "Correlation input 1",
+          "818": "Correlation input 2",
+          "819": "Correlation input 3"
         }
       },
       "refTPId": null
@@ -480,15 +480,15 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_815": {
+    "data_817": {
       "x": 60,
       "y": 314
     },
-    "data_816": {
+    "data_818": {
       "x": 60,
       "y": 814
     },
-    "data_817": {
+    "data_819": {
       "x": 60,
       "y": 1314
     },
@@ -565,5 +565,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

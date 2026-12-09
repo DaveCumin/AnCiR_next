@@ -111,7 +111,7 @@
       "name": "x",
       "data": 646,
       "type": "number",
-      "tableProcessGUId": "de9e034e-b648-4f65-911c-8f91ce9ef81d",
+      "tableProcessGUId": "a4c33626-bd05-428d-84e3-ed46e340a32e",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -137,6 +137,7 @@
       "producerNodeId": "process_8",
       "producerPort": "out_647",
       "producerArtifactKind": "column",
+      "customName": "Frequency Filter result",
       "processes": []
     }
   ],
@@ -384,7 +385,7 @@
   "notes": [
     {
       "id": "note_49",
-      "text": "An FFT-based low-, high-, or band-pass filter for evenly sampled series: it transforms to the frequency domain, zeroes the frequencies outside the chosen band, and transforms back. Cutoffs are given as a fraction of the Nyquist frequency (0 = DC, 1 = fastest resolvable). Use low-pass to smooth, high-pass to remove drift, band-pass to isolate a rhythm. The demo shows the filtered series with the unwanted frequency content removed.\n\nOppenheim & Schafer, Discrete-Time Signal Processing.",
+      "text": "An FFT-based low-, high-, or band-pass filter for evenly sampled series: it transforms to the frequency domain, zeroes the frequencies outside the chosen band, and transforms back. Cutoffs are given as a fraction of the Nyquist frequency (0 = DC, 1 = fastest resolvable). Use low-pass to smooth, high-pass to remove drift, band-pass to isolate a rhythm. Transform sets what the FFT sees: Mirrored (a new node) transforms the record followed by its mirror image, so the filter sees a signal that continues smoothly past both ends; Own length treats the record as repeating and rings at both ends when it holds a non-whole number of cycles; Zero-padded (to a power of 2; the method of sessions saved before the option) pulls the values near the ends towards the mean. The demo shows the filtered series with the unwanted frequency content removed.\n\nOppenheim & Schafer, Discrete-Time Signal Processing.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -401,6 +402,7 @@
         "type": "low",
         "low": 0.1,
         "high": 0.4,
+        "length": "mirror",
         "inIN": [
           647
         ]
@@ -515,5 +517,5 @@
       "No"
     ]
   },
-  "version": "β.84.4"
+  "version": "β.84.6"
 }

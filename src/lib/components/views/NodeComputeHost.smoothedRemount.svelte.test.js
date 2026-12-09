@@ -28,9 +28,16 @@ import { setWorkerFactory } from '$lib/workers/workerPool.js';
 import AppViews from './__fixtures__/AppViews.svelte';
 
 const DEMO = join(process.cwd(), 'static/sessions/demos/demo-tp-smootheddata.json');
-const NODE = 'tableprocess_89'; // SmoothedData: y (881) -> smoothedy_881 (883)
-const Y_IN = 881;
-const Y_OUT = 883;
+// The SmoothedData node, its y input and its smoothed-y output, read from the shipped demo
+// rather than hard-coded: a demo regeneration renumbers columns whenever an earlier demo
+// gains an output.
+const DEMO_TP = JSON.parse(readFileSync(DEMO, 'utf8')).tableProcesses.find(
+	(t) => t.name === 'SmoothedData'
+);
+const TP_ID = DEMO_TP.id;
+const NODE = `tableprocess_${TP_ID}`;
+const [Y_IN] = DEMO_TP.args.yIN;
+const Y_OUT = DEMO_TP.args.out[`smoothedy_${Y_IN}`];
 
 class ThrowOnPost {
 	postMessage() {
@@ -61,7 +68,7 @@ async function settle(rounds = 6) {
 }
 
 const data = (id) => getColumnById(id)?.getData() ?? [];
-const tp = () => core.tableProcesses.find((t) => t.id === 89);
+const tp = () => core.tableProcesses.find((t) => t.id === TP_ID);
 const wrapper = () => document.querySelector(`.workflow-node-wrapper[data-node-id="${NODE}"]`);
 const expanded = () => !!wrapper()?.querySelector('.process-editor-panel');
 async function toggle() {
