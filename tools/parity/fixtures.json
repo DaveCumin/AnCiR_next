@@ -5380,6 +5380,7 @@
 				"yIN": "@b",
 				"maxLag": 5,
 				"method": "pearson",
+				"peakRule": "positive",
 				"out": {
 					"lag": -1,
 					"correlation": -1,
@@ -5390,6 +5391,41 @@
 			},
 			"compareOutputs": ["lag", "correlation", "pvalue", "peakLag", "peakR"],
 			"rFunc": "crosscorrelation"
+		},
+		{
+			"id": "tp-crosscorrelation-absolute",
+			"kind": "tableProcess",
+			"jsName": "CrossCorrelation",
+			"pyFunc": "crosscorrelation",
+			"generate": {
+				"type": "linear",
+				"n": 80,
+				"slope": -0.9,
+				"intercept": 1,
+				"noise": 6,
+				"seed": 524,
+				"refs": {
+					"x": "a",
+					"y": "b"
+				}
+			},
+			"args": {
+				"xIN": "@a",
+				"yIN": "@b",
+				"maxLag": 5,
+				"method": "pearson",
+				"peakRule": "absolute",
+				"out": {
+					"lag": -1,
+					"correlation": -1,
+					"pvalue": -1,
+					"peakLag": -1,
+					"peakR": -1
+				}
+			},
+			"compareOutputs": ["lag", "correlation", "pvalue", "peakLag", "peakR"],
+			"rFunc": "crosscorrelation",
+			"note": "Cross-correlation of an inverted relation (slope -0.9) with the legacy Peak rule absolute: the peak is the largest |r|, here a negative r, as nodes saved before the positive rule read."
 		},
 		{
 			"id": "tp-crosscorrelation-spearman",
@@ -11571,7 +11607,8 @@
 					"smoothedx": -1
 				},
 				"movingAvgWindowSize": 5,
-				"movingAvgType": "simple"
+				"movingAvgType": "simple",
+				"movingAvgAlign": "centred"
 			},
 			"compareOutputs": ["smoothedx", "smoothedy"]
 		},

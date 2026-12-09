@@ -220,7 +220,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Dowse’s rhythmicity index: r at the third peak counting lag 0 as the first, each peak the top of a run of positive r, over the whole correlogram (blank with a min lag). Below 2/√N Dowse calls the record arrhythmic. One value per series."
+          "description": "Dowse’s rhythmicity index: r at the third peak counting lag 0, over the whole correlogram (blank with a min lag). Below 2/√N the record is arrhythmic; one value per series."
         }
       ],
       "demo": "sessions/demos/demo-correlogram-rhythm.json"

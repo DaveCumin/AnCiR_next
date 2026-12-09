@@ -2862,7 +2862,11 @@
 					"overlays": []
 				}
 			},
-			"columnLabels": { "1059": "Peak lag (h)", "1060": "Peak correlation (r)" },
+			"columnLabels": {
+				"1059": "Peak lag (h)",
+				"1060": "Peak correlation (r)",
+				"1061": "Rhythmicity index (RI)"
+			},
 			"expected": {
 				"axes": {
 					"left": {
