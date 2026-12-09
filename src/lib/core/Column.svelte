@@ -725,6 +725,12 @@
 			jsonOut.producerNodeId = this.producerNodeId;
 			jsonOut.producerPort = this.producerPort;
 			jsonOut.producerArtifactKind = this.producerArtifactKind;
+			// A node output's `name` is derived from its producer ("HR → Add"), so a load cannot
+			// tell a name the user gave it from that default, and used to drop the rename. Saved
+			// separately, only when set.
+			if (this.producerNodeId != null && this.refId == null && this.customName != null) {
+				jsonOut.customName = this.customName;
+			}
 			// `provenance` is a display-only $derived (a human-readable "refers to …"
 			// string) that nothing reads back on load. Serialising it walked the
 			// recursive refColumn chain during JSON.stringify; on a cyclic ref chain
@@ -763,7 +769,8 @@
 				processes,
 				compression,
 				provenance,
-				groupLabel
+				groupLabel,
+				customName
 			} = json;
 			// `binWidth`, `originTime_ms`, `provenance`, `name`, `type` are $derived
 			// getters that delegate to refColumn for referencial columns. Object.assign
@@ -791,6 +798,9 @@
 			if (provenance != null) columnData.provenance = provenance;
 			let column = new Column(columnData, id);
 			if (isTap === true) column.isTap = true;
+			if (typeof customName === 'string' && customName !== '' && producerNodeId != null) {
+				column.customName = customName;
+			}
 
 			column.processes = [];
 			if (Array.isArray(processes)) {

@@ -63,7 +63,8 @@
 				this.displayName = this.name;
 			} else {
 				const processInfo = appConsts.processMap.get(this.name);
-				this.displayName = processInfo.displayName || this.name;
+				// A name the user gave the node (renameNode) is saved with it; else the registry's.
+				this.displayName = dataIN.displayName || processInfo.displayName || this.name;
 
 				// Start from the registry defaults, then let any provided args
 				// override. (Provided args alone could omit keys with defaults — e.g.
@@ -126,14 +127,23 @@
 			if (this.linkedGroupId != null) {
 				out.linkedGroupId = this.linkedGroupId;
 			}
+			// Only a name the user gave it: a node with its default name saves as before.
+			const defaultName = appConsts.processMap.get(this.name)?.displayName || this.name;
+			if (this.displayName && this.displayName !== defaultName) {
+				out.displayName = this.displayName;
+			}
 			return out;
 		}
 
 		// Fields of the saved process this version does not read are kept and saved again (ROB-22).
 		static fromJSON(json, column) {
 			return loadKeepingUnknown(json, (saved) => {
-				const { id, name, args, linkedGroupId } = saved;
-				return new Process({ name, args, linkedGroupId: linkedGroupId ?? null }, column, id);
+				const { id, name, args, linkedGroupId, displayName } = saved;
+				return new Process(
+					{ name, args, linkedGroupId: linkedGroupId ?? null, displayName },
+					column,
+					id
+				);
 			});
 		}
 	}
