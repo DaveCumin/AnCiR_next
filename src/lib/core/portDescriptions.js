@@ -198,6 +198,8 @@ export const STAT_DESCRIPTIONS = {
 		`Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r at any lag), in ${xUnit(ctx)}.`,
 	peak_correlation:
 		'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0.',
+	rhythmicity_index:
+		'Dowse’s rhythmicity index: r at the third peak counting lag 0 as the first, each peak the top of a run of positive r. Below 2/√N Dowse calls the record arrhythmic.',
 	mean: 'Mean, in y units.',
 	sd: 'Sample standard deviation (n - 1), in y units.',
 	percentile: (ctx) => {
@@ -1179,7 +1181,9 @@ export const PLOT_PORT_DESCRIPTIONS = {
 			peak_lag:
 				'Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r), within the axis limits. In hours; one value per series.',
 			peak_correlation:
-				'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series.'
+				'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series.',
+			rhythmicity_index:
+				'Dowse’s rhythmicity index: r at the third peak counting lag 0, over the whole correlogram (blank with a min lag). Below 2/√N the record is arrhythmic; one value per series.'
 		}
 	},
 	cwt: {

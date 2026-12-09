@@ -259,12 +259,58 @@ export function computeAutocorrelation(
 	// The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
 	const peakBound = correlogramBand(acf, ACF_PEAK_BAND).upper;
 	const peak = findAutocorrelationPeak(lags, correlations, peakBound);
+	const ri = rhythmicityIndex(lags, correlations);
 	return {
 		...acf,
 		peakBound,
 		peakLag: peak?.lag ?? NaN,
-		peakCorrelation: peak?.correlation ?? NaN
+		peakCorrelation: peak?.correlation ?? NaN,
+		rhythmicityIndex: ri?.ri ?? NaN,
+		rhythmicityIndexLag: ri?.lag ?? NaN
 	};
+}
+
+/**
+ * Dowse's rhythmicity index (RI): the height of the THIRD peak of the correlogram, counting
+ * the peak at lag 0 as the first (Levine et al. 2002; Dowse 2007, Methods Mol
+ * Biol 362:29-45, p. 40, doi:10.1007/978-1-59745-257-1_2). A peak is the maximum of a positive
+ * lobe, a run of r > 0 between zero crossings, so wiggles inside a lobe never count; a
+ * non-finite r ends a lobe. Ties go to the smaller lag. As Dowse's methods take it (the MiMB
+ * 362 replication's dowse_methods.py `third_peak`).
+ *
+ * For a rhythm of period tau the third peak sits near lag 2 tau, so the RI is the correlation
+ * two cycles on: it falls with noise and with an unstable period, and Dowse calls a record
+ * with RI below 2 / sqrt(N) arrhythmic (Note 8; the Correlogram plot's 'white' band, at
+ * 1.96 / sqrt(N), is that line).
+ * It is NOT `peakCorrelation` (findAutocorrelationPeak), the first peak after lag 0.
+ *
+ * Needs the correlogram from lag 0 (a min lag above 0 cuts off the first lobe, so its peaks
+ * cannot be counted): null then, and when there is no third lobe.
+ *
+ * @param {number[]} lags
+ * @param {number[]} correlations
+ * @returns {{ri:number, lag:number, index:number}|null}
+ */
+export function rhythmicityIndex(lags, correlations) {
+	const n = Math.min(lags?.length ?? 0, correlations?.length ?? 0);
+	if (!n || lags[0] !== 0) return null;
+	let lobes = 0;
+	for (let i = 0; i < n; ) {
+		if (!(correlations[i] > 0)) {
+			i++;
+			continue;
+		}
+		let best = i;
+		let j = i;
+		while (j < n && correlations[j] > 0) {
+			if (correlations[j] > correlations[best]) best = j;
+			j++;
+		}
+		lobes++;
+		if (lobes === 3) return { ri: correlations[best], lag: lags[best], index: best };
+		i = j;
+	}
+	return null;
 }
 
 /**

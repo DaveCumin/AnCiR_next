@@ -7613,11 +7613,34 @@ js_upper_median <- function(d) sort(d)[length(d) %/% 2 + 1]
 # normalization (correlogram.js ACF_NORMALIZATIONS): "pairs" (default) divides each lag's sum
 # by its pair count, "biased" by N (the standard sample ACF, as acf() reports). With no bin
 # size the median step is refined to sampling_step when they agree within 1%.
+# Port of correlogram.js rhythmicityIndex: Dowse's RI, the largest r of the THIRD run of r > 0
+# counting the run at lag 0 as the first (a non-finite r ends a run; ties to the smaller lag).
+# NULL when the correlogram does not start at lag 0 or has no third run.
+rhythmicity_index <- function(lags, corrs) {
+  n <- min(length(lags), length(corrs))
+  if (!n || !isTRUE(lags[1] == 0)) return(NULL)
+  pos <- function(v) is.finite(v) && v > 0
+  runs <- 0; i <- 1
+  while (i <= n) {
+    if (!pos(corrs[i])) { i <- i + 1; next }
+    best <- i; j <- i
+    while (j <= n && pos(corrs[j])) {
+      if (corrs[j] > corrs[best]) best <- j
+      j <- j + 1
+    }
+    runs <- runs + 1
+    if (runs == 3) return(list(ri = corrs[best], lag = lags[best]))
+    i <- j
+  }
+  NULL
+}
+
 compute_autocorrelation <- function(times, values, bin_size = NULL,
                                     max_lag = NULL, min_lag = 0, normalization = "pairs") {
   biased <- identical(normalization, "biased")
   empty <- function(dt) list(lags = numeric(0), correlations = numeric(0), counts = numeric(0),
-                             n = 0, dt = dt, peakLag = NA_real_, peakCorrelation = NA_real_)
+                             n = 0, dt = dt, peakLag = NA_real_, peakCorrelation = NA_real_,
+                             rhythmicityIndex = NA_real_, rhythmicityIndexLag = NA_real_)
   t <- suppressWarnings(as.numeric(unlist(times, use.names = FALSE)))
   y <- suppressWarnings(as.numeric(unlist(values, use.names = FALSE)))
   if (length(t) < 2 || length(y) < 2 || length(t) != length(y)) return(empty(1))
@@ -7702,7 +7725,10 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
   bound <- acf_peak_bound(acf)
   pk <- find_autocorrelation_peak(lags, corrs, bound)
-  c(acf, list(peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation))
+  ri <- rhythmicity_index(acf$lags, acf$correlations)
+  c(acf, list(peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation,
+              rhythmicityIndex = if (is.null(ri)) NA_real_ else ri$ri,
+              rhythmicityIndexLag = if (is.null(ri)) NA_real_ else ri$lag))
 }
 
 # ---------------------------------------------------------------------------
@@ -7969,8 +7995,10 @@ tp_rhythmicityanalysis <- function(args, env) {
     } else if (identical(analysis, "correlogram") && length(ac$lags)) {
       # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or none,
       # which the app says under the series (and leaves the stats blank).
+      # Dowse's RI, read whether or not the first peak clears the band.
+      st <- list(rhythmicity_index = ac$rhythmicityIndex)
       if (!is.na(ac$peakLag)) {
-        st <- list(peak_lag = ac$peakLag, peak_correlation = ac$peakCorrelation)
+        st$peak_lag <- ac$peakLag; st$peak_correlation <- ac$peakCorrelation
       } else {
         nr <- min(length(t), length(y))
         ok <- vapply(seq_len(nr), function(i) !.js_invalid(t[[i]]) && !.js_invalid(y[[i]]),
@@ -8019,7 +8047,8 @@ tp_rhythmicityanalysis <- function(args, env) {
                                              if (.rhythmicity_ls_red(args)) c("red_tau", "red_lag1", "red_p")),
                    fft = c("peak_period", "peak_frequency", "peak_magnitude", "fisher_period",
                            "fisher_g", "fisher_m", "fisher_p", "red_lag1", "red_p"),
-                   correlogram = c("peak_lag", "peak_correlation"), character(0))
+                   correlogram = c("peak_lag", "peak_correlation", "rhythmicity_index"),
+                   character(0))
     for (k in keys) {
       v <- vapply(y_ins, function(y) {
         x <- stats_by_y[[as.character(y)]][[k]]
@@ -8094,7 +8123,7 @@ moving_stat_keys <- function(args) {
         "r2", "rmse")
     },
     fft = c("peak_period", "peak_frequency", "peak_magnitude"),
-    correlogram = c("peak_lag", "peak_correlation"),
+    correlogram = c("peak_lag", "peak_correlation", "rhythmicity_index"),
     rectfit = c("mesor", "amplitude", "period", "acrophase", "duty_cycle", "kappa", "r2", "rmse"),
     doublelogistic = c("mesor", "amplitude", "onset", "offset", "k1", "k2",
                        if (isTRUE(args$dlPeriodic)) "period", "r2", "rmse"),
@@ -8188,6 +8217,7 @@ moving_stat_keys <- function(args) {
                                  max_lag = if (is.numeric(mx) && isTRUE(mx > 0)) mx else NULL,
                                  min_lag = if (is.numeric(mn) && isTRUE(mn > 0)) mn else 0,
                                  normalization = if (isTRUE(args$corrBiased)) "biased" else "pairs")
+    if (length(r$lags)) st$rhythmicity_index <- r$rhythmicityIndex
     # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
     if (length(r$lags) && !is.na(r$peakLag)) {
       st$peak_lag <- r$peakLag; st$peak_correlation <- r$peakCorrelation

@@ -2216,7 +2216,8 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
 
     def empty(dt):
         return {'lags': [], 'correlations': [], 'counts': [], 'n': 0, 'dt': dt,
-                'peakLag': float('nan'), 'peakCorrelation': float('nan')}
+                'peakLag': float('nan'), 'peakCorrelation': float('nan'),
+                'rhythmicityIndex': float('nan'), 'rhythmicityIndexLag': float('nan')}
 
     times = list(times) if times is not None else None
     values = list(values) if values is not None else None
@@ -2312,7 +2313,36 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
     bound = correlogram_band(acf, ACF_PEAK_BAND['method'], ACF_PEAK_BAND['level'])
     peak_lag, peak_r = find_autocorrelation_peak(lags, corrs, bound)
-    return {**acf, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r}
+    ri = rhythmicity_index(lags, corrs)
+    return {**acf, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r,
+            'rhythmicityIndex': ri[0] if ri else float('nan'),
+            'rhythmicityIndexLag': ri[1] if ri else float('nan')}
+
+
+def rhythmicity_index(lags, corrs):
+    """Port of correlogram.js rhythmicityIndex: Dowse's RI, the largest r of the THIRD run of
+    r > 0 counting the run at lag 0 as the first (a non-finite r ends a run; ties to the
+    smaller lag). (ri, lag) or None when the correlogram does not start at lag 0 or has no
+    third run."""
+    n = min(len(lags or []), len(corrs or []))
+    if not n or lags[0] != 0:
+        return None
+    pos = lambda v: v is not None and _finite(v) and v > 0
+    runs, i = 0, 0
+    while i < n:
+        if not pos(corrs[i]):
+            i += 1
+            continue
+        best, j = i, i
+        while j < n and pos(corrs[j]):
+            if corrs[j] > corrs[best]:
+                best = j
+            j += 1
+        runs += 1
+        if runs == 3:
+            return corrs[best], lags[best]
+        i = j
+    return None
 
 
 # The Correlogram plot's significance bands (utils/correlogram.js CORRELOGRAM_BAND_METHODS):
@@ -8148,8 +8178,10 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
             # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or
             # none, which the app says under the series (and leaves the stats blank).
             lag, r_ = ac['peakLag'], ac['peakCorrelation']
+            # Dowse's RI, read whether or not the first peak clears the band.
+            st = {'rhythmicity_index': ac['rhythmicityIndex']}
             if not math.isnan(lag):
-                st = {'peak_lag': lag, 'peak_correlation': r_}
+                st.update({'peak_lag': lag, 'peak_correlation': r_})
             elif len(_js_valid_pairs(t, y)) >= 3:
                 node_warning('Rhythmicity Analysis', no_autocorrelation_peak_notice(ac['lags']))
         stats_by_y[y_id] = st
@@ -8192,7 +8224,8 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 (['red_tau', 'red_lag1', 'red_p'] if _rhythmicity_ls_red(args) else []),
                 'fft': ['peak_period', 'peak_frequency', 'peak_magnitude', 'fisher_period',
                         'fisher_g', 'fisher_m', 'fisher_p', 'red_lag1', 'red_p'],
-                'correlogram': ['peak_lag', 'peak_correlation']}.get(analysis, [])
+                'correlogram': ['peak_lag', 'peak_correlation', 'rhythmicity_index']
+                }.get(analysis, [])
         for k in keys:
             _set_col(raw_data, cols, _out_id(args, f'stat_{k}'),
                      [stats_by_y.get(y, {}).get(k, float('nan')) for y in y_ins],
@@ -22156,7 +22189,7 @@ def moving_stat_keys(args):
     if an == 'fft':
         return ['peak_period', 'peak_frequency', 'peak_magnitude']
     if an == 'correlogram':
-        return ['peak_lag', 'peak_correlation']
+        return ['peak_lag', 'peak_correlation', 'rhythmicity_index']
     if an == 'rectfit':
         return ['mesor', 'amplitude', 'period', 'acrophase', 'duty_cycle', 'kappa', 'r2', 'rmse']
     if an == 'doublelogistic':
@@ -22277,6 +22310,7 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
                                     normalization='biased' if args.get('corrBiased') else 'pairs')
         if not r['lags']:
             return st
+        st['rhythmicity_index'] = r['rhythmicityIndex']
         # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
         lag, cr = r['peakLag'], r['peakCorrelation']
         if not math.isnan(lag):

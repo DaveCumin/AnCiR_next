@@ -57,7 +57,7 @@ export function movingStatKeys(args) {
 		return keys;
 	}
 	if (args.analysis === 'fft') return ['peak_period', 'peak_frequency', 'peak_magnitude'];
-	if (args.analysis === 'correlogram') return ['peak_lag', 'peak_correlation'];
+	if (args.analysis === 'correlogram') return ['peak_lag', 'peak_correlation', 'rhythmicity_index'];
 	if (args.analysis === 'rectfit')
 		return ['mesor', 'amplitude', 'period', 'acrophase', 'duty_cycle', 'kappa', 'r2', 'rmse'];
 	if (args.analysis === 'doublelogistic') {

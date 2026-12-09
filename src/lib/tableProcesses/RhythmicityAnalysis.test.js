@@ -165,7 +165,11 @@ describe('getStatKeys', () => {
 	});
 
 	it('returns correlogram peak stats', () => {
-		expect(getStatKeys({ analysis: 'correlogram' })).toEqual(['peak_lag', 'peak_correlation']);
+		expect(getStatKeys({ analysis: 'correlogram' })).toEqual([
+			'peak_lag',
+			'peak_correlation',
+			'rhythmicity_index'
+		]);
 	});
 });
 

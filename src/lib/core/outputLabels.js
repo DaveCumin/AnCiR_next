@@ -101,6 +101,7 @@ export const STAT_LABELS = Object.freeze({
 	red_tau: 'Red-noise persistence tau (h)',
 	peak_lag: 'Peak lag (h)',
 	peak_correlation: 'Peak correlation (r)',
+	rhythmicity_index: 'Rhythmicity index (RI)',
 	// Spectral / autocorrelation curves (one array per input)
 	power: 'Power',
 	threshold: 'Significance threshold',
@@ -688,7 +689,8 @@ export const PLOT_OUTPUT_LABELS = {
 	},
 	correlogram: {
 		peak_lag: STAT_LABELS.peak_lag,
-		peak_correlation: STAT_LABELS.peak_correlation
+		peak_correlation: STAT_LABELS.peak_correlation,
+		rhythmicity_index: STAT_LABELS.rhythmicity_index
 	},
 	qqplot: { qq_r: 'Q-Q correlation (r)', qq_n: 'n' }
 };

@@ -214,6 +214,13 @@
           "cardinality": "one",
           "metric": true,
           "description": "Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series."
+        },
+        {
+          "name": "rhythmicity_index",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Dowse’s rhythmicity index: r at the third peak counting lag 0 as the first, each peak the top of a run of positive r, over the whole correlogram (blank with a min lag). Below 2/√N Dowse calls the record arrhythmic. One value per series."
         }
       ],
       "demo": "sessions/demos/demo-correlogram-rhythm.json"

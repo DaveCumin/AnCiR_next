@@ -194,10 +194,16 @@ export const PLOT_METRIC_DEFS = {
 		}
 	},
 	correlogram: {
-		keys: ['peak_lag', 'peak_correlation'],
+		keys: ['peak_lag', 'peak_correlation', 'rhythmicity_index'],
 		statsFor(datum) {
 			const p = datum?.visiblePeak ?? datum?.peak;
-			return { peak_lag: p?.lag ?? NaN, peak_correlation: p?.correlation ?? NaN };
+			return {
+				peak_lag: p?.lag ?? NaN,
+				peak_correlation: p?.correlation ?? NaN,
+				// Dowse's RI over the whole correlogram (utils/correlogram.js rhythmicityIndex);
+				// blank with a min lag, which cuts off lag 0.
+				rhythmicity_index: datum?.acfData?.rhythmicityIndex ?? NaN
+			};
 		}
 	},
 	qqplot: {

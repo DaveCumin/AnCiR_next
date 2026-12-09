@@ -292,7 +292,9 @@
 				'red_lag1',
 				'red_p'
 			];
-		if (args.analysis === 'correlogram') return ['peak_lag', 'peak_correlation'];
+		// rhythmicity_index: Dowse's RI (utils/correlogram.js rhythmicityIndex).
+		if (args.analysis === 'correlogram')
+			return ['peak_lag', 'peak_correlation', 'rhythmicity_index'];
 		return [];
 	}
 
@@ -478,6 +480,10 @@
 			outputs.lag = r.lags ?? [];
 			outputs.correlation = r.correlations ?? [];
 			if (!r.lags?.length) return { outputs, stats };
+			// Dowse's RI, the third positive-lobe peak counting lag 0 (blank without a third lobe,
+			// or when a min lag cuts off lag 0). Read whether or not a first peak clears the band:
+			// Dowse judges the RI itself against 2 / sqrt(N).
+			stats.rhythmicity_index = r.rhythmicityIndex;
 			// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above
 			// the white-noise 95% band (computeAutocorrelation's peakBound). No peak leaves
 			// peak_lag / peak_correlation blank and says so.
@@ -1284,6 +1290,14 @@
 				<input type="checkbox" bind:checked={p.args.corrBiased} />
 			</ControlInput>
 		</div>
+		<p class="pg-note" data-testid="rhythmicity-index-note">
+			peak_correlation is the first peak after lag 0. rhythmicity_index is Dowse's RI: the third
+			peak counting lag 0 as the first, each peak the top of a run of positive r. Dowse calls a
+			record with RI below 2/√N arrhythmic (N the samples; the correlogram's white-noise line).
+			{#if p.args.corrMinLag > 0}
+				It needs the correlogram from lag 0, so it is blank with a min lag.
+			{/if}
+		</p>
 	{/if}
 </div>
 

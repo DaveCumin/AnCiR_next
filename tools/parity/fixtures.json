@@ -2847,7 +2847,7 @@
 				]
 			},
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"],
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"],
 			"rFunc": "compute_autocorrelation"
 		},
 		{
@@ -2912,7 +2912,7 @@
 			"pyFunc": "compute_autocorrelation",
 			"rFunc": "compute_autocorrelation",
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"]
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"]
 		},
 		{
 			"id": "util-autocorrelation-no-peak-trend",
@@ -2975,7 +2975,7 @@
 			"pyFunc": "compute_autocorrelation",
 			"rFunc": "compute_autocorrelation",
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"]
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"]
 		},
 		{
 			"id": "util-autocorrelation-peak-narrow-window",
@@ -3040,7 +3040,7 @@
 			"pyFunc": "compute_autocorrelation",
 			"rFunc": "compute_autocorrelation",
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"]
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"]
 		},
 		{
 			"id": "util-autocorrelation-peak-empty-slots",
@@ -3105,7 +3105,7 @@
 				]
 			},
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"]
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"]
 		},
 		{
 			"id": "plot-correlogram-uneven-3day",
@@ -3203,7 +3203,7 @@
 				]
 			},
 			"argRefs": ["t", "y"],
-			"compareScalars": ["peakLag", "peakCorrelation"]
+			"compareScalars": ["peakLag", "peakCorrelation", "rhythmicityIndex", "rhythmicityIndexLag"]
 		},
 		{
 			"id": "util-chisquare-gof",

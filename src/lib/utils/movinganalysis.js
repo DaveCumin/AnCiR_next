@@ -157,7 +157,8 @@ export function getStatKeys(args) {
 		return ['peak_period', 'peak_frequency', 'peak_magnitude'];
 	}
 	if (args.analysis === 'correlogram') {
-		return ['peak_lag', 'peak_correlation'];
+		// rhythmicity_index: Dowse's RI (correlogram.js rhythmicityIndex).
+		return ['peak_lag', 'peak_correlation', 'rhythmicity_index'];
 	}
 	if (args.analysis === 'rectfit') {
 		return ['mesor', 'amplitude', 'period', 'acrophase', 'duty_cycle', 'kappa', 'r2', 'rmse'];
@@ -376,6 +377,8 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 			normalization: args.corrBiased ? 'biased' : 'pairs'
 		});
 		if (!r.lags?.length) return stats;
+		// Dowse's RI, whether or not the first peak clears the band (NaN without a third lobe).
+		stats.rhythmicity_index = r.rhythmicityIndex;
 		// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above the
 		// white-noise 95% band (findAutocorrelationPeak, run by computeAutocorrelation): a window
 		// with no rhythm leaves the stats blank.
