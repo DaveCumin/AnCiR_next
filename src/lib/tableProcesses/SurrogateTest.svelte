@@ -71,9 +71,11 @@
 	 */
 	function bandPowerStatistic(times, periodMin, periodMax) {
 		return (y) => {
-			const { frequencies, magnitudes } = computeFFT(times, y);
+			const { frequencies, magnitudes, nyquistIndex } = computeFFT(times, y);
 			let best = 0;
-			for (let i = 0; i < frequencies.length; i++) {
+			// Below Nyquist, as the FFT peak (fft.js, THE NYQUIST TERM).
+			const n = nyquistIndex >= 0 ? nyquistIndex : frequencies.length;
+			for (let i = 0; i < n; i++) {
 				const period = 1 / frequencies[i];
 				if (period >= periodMin && period <= periodMax && magnitudes[i] > best) {
 					best = magnitudes[i];

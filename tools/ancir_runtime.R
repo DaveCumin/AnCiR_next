@@ -6082,15 +6082,15 @@ regrid_uniform <- function(times, values) {
 
 .empty_spectrum <- function(reason = "") {
   list(frequencies = numeric(0), magnitudes = numeric(0), phases = numeric(0),
-       samplingRate = 0, nyquistFreq = 0, minPeriod = 0, resolution = 0, nSamples = 0,
+       nyquistIndex = -1, samplingRate = 0, nyquistFreq = 0, minPeriod = 0, resolution = 0, nSamples = 0,
        nTransform = 0, nFilled = 0, grid = NULL, flat = FALSE, warnings = character(0),
        reason = reason)
 }
 
 # Port of fft.js computeFFT (see the Python port): own grid, mean removed, DFT at the
 # record's own length N (or M = ceil(rate / freq_step) zero-padded when finer), bins 1 ..
-# below M/2 at k rate / M, magnitude 2|X_k| / N, phase atan2(Im, Re); flat data has
-# magnitude 0 everywhere. R's fft() handles any length.
+# below M/2 at k rate / M, magnitude 2|X_k| / N, phase atan2(Im, Re), then the Nyquist bin of
+# an even M at |X| / N; flat data has magnitude 0 everywhere. R's fft() handles any length.
 compute_fft <- function(times, values, freq_step = NULL) {
   if (is.null(times) || is.null(values) || length(times) < 2 || length(values) < 2 ||
       length(times) != length(values)) return(.empty_spectrum())
@@ -6110,14 +6110,26 @@ compute_fft <- function(times, values, freq_step = NULL) {
   spec <- fft(c(yc, rep(0, m - n)))
   k <- seq_len(ceiling(m / 2) - 1)
   z <- spec[k + 1]
+  mags <- if (flat) rep(0, length(k)) else 2 * Mod(z) / n
+  freqs <- k * rate / m
+  phs <- atan2(Im(z), Re(z))
+  # The Nyquist bin of an even M, last, at |X| / N (fft.js, THE NYQUIST TERM); its index is
+  # 0-based as in the JS (-1 for an odd M).
+  nyq <- -1
+  if (m %% 2 == 0) {
+    zn <- spec[m / 2 + 1]
+    nyq <- length(freqs)
+    freqs <- c(freqs, rate / 2)
+    mags <- c(mags, if (flat) 0 else Mod(zn) / n)
+    phs <- c(phs, atan2(Im(zn), Re(zn)))
+  }
   # The interpolated samples, said as the app says them (computeFFT warnings).
   warnings <- if (g$nFilled > 0)
     paste0(g$nFilled, " missing sample", if (g$nFilled > 1) "s were" else " was",
            " filled by linear interpolation on the ", .fmt_h(dt), " h grid (longest run ",
            g$longestGap, ").") else character(0)
-  list(frequencies = k * rate / m,
-       magnitudes = if (flat) rep(0, length(k)) else 2 * Mod(z) / n,
-       phases = atan2(Im(z), Re(z)), samplingRate = rate, nyquistFreq = rate / 2,
+  list(frequencies = freqs, magnitudes = mags, phases = phs, nyquistIndex = nyq,
+       samplingRate = rate, nyquistFreq = rate / 2,
        minPeriod = 2 * dt, resolution = rate / n, nSamples = n, nTransform = m,
        nFilled = g$nFilled, grid = list(t0 = g$t0, dt = dt, y = yc), flat = flat,
        warnings = warnings, reason = "")
@@ -6151,11 +6163,13 @@ compute_fft <- function(times, values, freq_step = NULL) {
 fft_peak <- function(spec, period_min = NULL, period_max = NULL, indices = NULL) {
   f <- spec$frequencies; m <- spec$magnitudes
   if (!length(f) || isTRUE(spec$flat)) return(NULL)
-  cand <- indices
+  # Below Nyquist only (fft.js, THE NYQUIST TERM; nyquistIndex is 0-based).
+  nf <- if (!is.null(spec$nyquistIndex) && spec$nyquistIndex >= 0) spec$nyquistIndex else length(f)
+  cand <- if (is.null(indices)) NULL else indices[indices <= nf]
   if (is.null(cand)) {
     lo <- if (is.null(period_min)) 0 else period_min
     hi <- if (is.null(period_max)) Inf else period_max
-    cand <- which(1 / f >= lo & 1 / f <= hi)
+    cand <- which(1 / f[seq_len(nf)] >= lo & 1 / f[seq_len(nf)] <= hi)
   }
   best <- 0
   for (i in cand) if (is.finite(m[i]) && (best == 0 || m[i] > m[best])) best <- i
@@ -6164,7 +6178,7 @@ fft_peak <- function(spec, period_min = NULL, period_max = NULL, indices = NULL)
   gy <- spec$grid$y; gdt <- spec$grid$dt
   if (length(gy)) {
     a <- if (best > 1) f[best - 1] else f[best]
-    b <- if (best < length(f)) f[best + 1] else f[best]
+    b <- if (best < nf) f[best + 1] else f[best]
     if (!is.null(period_max) && is.finite(period_max)) a <- max(a, 1 / period_max)
     if (!is.null(period_min) && period_min > 0) b <- min(b, 1 / period_min)
     if (b > a) {
@@ -7081,8 +7095,10 @@ tp_surrogatetest <- function(args, env) {
   pmin_ <- num_or(args$periodMin, 20); pmax_ <- num_or(args$periodMax, 28)
   stat <- function(y) {
     f <- compute_fft(grid_t, y)
-    per <- 1 / f$frequencies
-    m <- f$magnitudes[per >= pmin_ & per <= pmax_]
+    # Below Nyquist, as the FFT peak (fft.js, THE NYQUIST TERM).
+    nf <- if (f$nyquistIndex >= 0) f$nyquistIndex else length(f$frequencies)
+    per <- 1 / f$frequencies[seq_len(nf)]
+    m <- f$magnitudes[seq_len(nf)][per >= pmin_ & per <= pmax_]
     if (length(m)) max(0, m) else 0
   }
   res <- surrogate_test(vals, stat, method,

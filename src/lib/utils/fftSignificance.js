@@ -183,10 +183,11 @@ export function fftSignificance(spec, opts = {}) {
 	if (spec.flat)
 		return { ...base, reason: 'the series does not vary, so there is no peak to test' };
 
-	// The record's own Fourier ordinates. Unpadded already when the plot drew no finer step.
+	// The record's own Fourier ordinates below Nyquist. Unpadded already when the plot drew no
+	// finer step (the spectrum then also ends with the Nyquist term of an even N, not tested).
 	const amps =
-		spec.nTransform === N && spec.magnitudes?.length === m
-			? spec.magnitudes.slice()
+		spec.nTransform === N && spec.magnitudes?.length >= m
+			? spec.magnitudes.slice(0, m)
 			: fourierAmplitudes(y);
 	const freqAt = (k) => k / (N * dt);
 

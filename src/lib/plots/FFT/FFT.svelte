@@ -1420,6 +1420,11 @@
 								{:else}
 									Auto: {datum.fftData.frequencies.length} points
 								{/if}
+								{#if datum.fftData.nyquistIndex >= 0}
+									<span data-testid="fft-nyquist-note"
+										>(the last is the Nyquist term, two samples; never the peak)</span
+									>
+								{/if}
 								{#if datum.fftData.resolution > 0}
 									<br />Resolution {datum.fftData.resolution.toPrecision(3)} cycles/h (1 / record length);
 									a finer step interpolates between independent bins.

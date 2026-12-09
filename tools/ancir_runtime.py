@@ -1709,7 +1709,8 @@ def gap_fill_notice(g):
 
 
 def _empty_spectrum(reason=''):
-    return {'frequencies': [], 'magnitudes': [], 'phases': [], 'samplingRate': 0.0,
+    return {'frequencies': [], 'magnitudes': [], 'phases': [], 'nyquistIndex': -1,
+            'samplingRate': 0.0,
             'nyquistFreq': 0.0, 'minPeriod': 0.0, 'resolution': 0.0, 'nSamples': 0,
             'nTransform': 0, 'nFilled': 0, 'grid': None, 'flat': False, 'warnings': [],
             'reason': reason}
@@ -1720,7 +1721,8 @@ def compute_fft(times, values, freq_step=None):
     gaps filled, long ones refused with `reason`), the mean removed (no linear detrend), and
     the DFT taken at the record's own length N, or at M = ceil(rate / freqStep) when a finer
     frequency step is asked for (zero padding). Bins k = 1 .. below M/2 at k * rate / M;
-    magnitude 2|X_k| / N (N samples, not the padded length); phase atan2(Im, Re). A series
+    magnitude 2|X_k| / N (N samples, not the padded length); phase atan2(Im, Re); then, for an
+    even M, the Nyquist bin at |X_{M/2}| / N (`nyquistIndex`, -1 for an odd M). A series
     with no variation at all has magnitude exactly 0 everywhere (`flat`).
 
     numpy's FFT handles any length directly (the JS uses Bluestein for non-powers of two):
@@ -1756,11 +1758,20 @@ def compute_fft(times, values, freq_step=None):
         mags.append(0.0 if flat else 2 * math.hypot(spec[k].real, spec[k].imag) / n)
         phases.append(math.atan2(spec[k].imag, spec[k].real))
         k += 1
+    # The Nyquist bin of an even M, last, at |X| / N (fft.js, THE NYQUIST TERM).
+    nyq = -1
+    if m % 2 == 0:
+        k = m // 2
+        nyq = len(freqs)
+        freqs.append(rate / 2)
+        mags.append(0.0 if flat else math.hypot(spec[k].real, spec[k].imag) / n)
+        phases.append(math.atan2(spec[k].imag, spec[k].real))
     warnings = []
     filled = gap_fill_notice(g)
     if filled:
         warnings.append(filled)
-    return {'frequencies': freqs, 'magnitudes': mags, 'phases': phases, 'samplingRate': rate,
+    return {'frequencies': freqs, 'magnitudes': mags, 'phases': phases, 'nyquistIndex': nyq,
+            'samplingRate': rate,
             'nyquistFreq': rate / 2, 'minPeriod': 2 * dt, 'resolution': rate / n,
             'nSamples': n, 'nTransform': m, 'nFilled': g['nFilled'],
             'grid': {'t0': g['t0'], 'dt': dt, 'y': yc}, 'flat': flat, 'warnings': warnings,
@@ -1803,11 +1814,14 @@ def fft_peak(spec, period_min=None, period_max=None, indices=None):
     m = (spec or {}).get('magnitudes') or []
     if not f or spec.get('flat'):
         return None
-    cand = indices
+    # Below Nyquist only (fft.js, THE NYQUIST TERM).
+    ny = spec.get('nyquistIndex', -1)
+    nf = ny if ny is not None and ny >= 0 else len(f)
+    cand = None if indices is None else [i for i in indices if i < nf]
     if cand is None:
         lo = 0 if period_min is None else period_min
         hi = math.inf if period_max is None else period_max
-        cand = [i for i in range(len(f)) if lo <= 1 / f[i] <= hi]
+        cand = [i for i in range(nf) if lo <= 1 / f[i] <= hi]
     best = -1
     for i in cand:
         if _finite(m[i]) and (best < 0 or m[i] > m[best]):
@@ -1820,7 +1834,7 @@ def fft_peak(spec, period_min=None, period_max=None, indices=None):
     if grid and grid.get('y'):
         gy, gdt = grid['y'], grid['dt']
         a = f[best - 1] if best > 0 else f[best]
-        b = f[best + 1] if best < len(f) - 1 else f[best]
+        b = f[best + 1] if best < nf - 1 else f[best]
         if period_max is not None and math.isfinite(period_max):
             a = max(a, 1 / period_max)
         if period_min is not None and period_min > 0:
@@ -6863,7 +6877,9 @@ def tp_surrogatetest(args, cols, raw_data, _sv):
     def stat(y):
         spec = compute_fft(grid_t, y)
         best = 0.0
-        for f, m in zip(spec['frequencies'], spec['magnitudes']):
+        ny = spec.get('nyquistIndex', -1)
+        nf = ny if ny >= 0 else len(spec['frequencies'])
+        for f, m in zip(spec['frequencies'][:nf], spec['magnitudes'][:nf]):
             per = 1 / f
             if pmin <= per <= pmax and m > best:
                 best = m

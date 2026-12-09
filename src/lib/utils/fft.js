@@ -321,6 +321,7 @@ const EMPTY_SPECTRUM = {
 	frequencies: [],
 	magnitudes: [],
 	phases: [],
+	nyquistIndex: -1,
 	samplingRate: 0,
 	nyquistFreq: 0,
 	minPeriod: 0,
@@ -353,6 +354,14 @@ const MAX_FFT_N = 1 << 24;
  * - Magnitude is 2|X_k| / N with N the number of samples (not the padded length), so a pure
  *   sinusoid of amplitude A reads A at its frequency whatever the record length or padding
  *   (SPEC-3). {@link fftPeak} refines a peak that falls between bins.
+ * - THE NYQUIST TERM. When the transform length M is even, its bin M/2 is the Nyquist
+ *   frequency (period two samples). It is the LAST entry of the spectrum, at `nyquistIndex`
+ *   (-1 when M is odd), with magnitude |X_{M/2}| / N: it has no conjugate partner, so 2|X| / N
+ *   would double it, and a component A cos(pi n) reads A. It was left out until 2026-12, which
+ *   made sums over the whole spectrum (a Fourier signal-to-noise ratio, Yamada & Ueda 2007,
+ *   Methods Mol Biol 362 Ch 17) impossible. It is NOT a candidate for the peak ({@link fftPeak})
+ *   or part of Fisher's g (fftSignificance.js), which use the ordinates strictly below Nyquist,
+ *   as they always have: a rhythm of two samples is not a rhythm the record resolves.
  *
  * @param {number[]} times hours
  * @param {number[]} values
@@ -410,11 +419,19 @@ export function computeFFT(times, values, freqStep = null) {
 	const frequencies = [];
 	const magnitudes = [];
 	const phases = [];
-	// Bins 1 .. below M/2: DC is the removed mean, and the Nyquist bin (even M) has no
-	// conjugate partner, so 2|X|/N would double it.
+	// Bins 1 .. below M/2: DC is the removed mean.
 	for (let k = 1; 2 * k < M; k++) {
 		frequencies.push((k * samplingRate) / M);
 		magnitudes.push(flat ? 0 : (2 * Math.hypot(re[k], im[k])) / N);
+		phases.push(Math.atan2(im[k], re[k]));
+	}
+	// The Nyquist bin of an even M, last, at |X| / N (no conjugate partner): THE NYQUIST TERM.
+	let nyquistIndex = -1;
+	if (M % 2 === 0) {
+		const k = M / 2;
+		nyquistIndex = frequencies.length;
+		frequencies.push(nyquistFreq);
+		magnitudes.push(flat ? 0 : Math.hypot(re[k], im[k]) / N);
 		phases.push(Math.atan2(im[k], re[k]));
 	}
 
@@ -426,6 +443,7 @@ export function computeFFT(times, values, freqStep = null) {
 		frequencies,
 		magnitudes,
 		phases,
+		nyquistIndex,
 		samplingRate,
 		nyquistFreq,
 		minPeriod,
@@ -514,12 +532,14 @@ export function fftPeak(spec, opts = {}) {
 	// Flat data, or a spectrum with no positive magnitude anywhere: there is no peak to
 	// report, so no period (ROB-13). Callers treat null as "no rhythm".
 	if (!f.length || spec?.flat) return null;
-	let cand = opts.indices;
+	// The ordinates below Nyquist only (computeFFT, THE NYQUIST TERM): the Nyquist bin is last.
+	const nf = spec.nyquistIndex >= 0 ? spec.nyquistIndex : f.length;
+	let cand = opts.indices?.filter((i) => i < nf);
 	if (!cand) {
 		const lo = opts.periodMin ?? 0;
 		const hi = opts.periodMax ?? Infinity;
 		cand = [];
-		for (let i = 0; i < f.length; i++) {
+		for (let i = 0; i < nf; i++) {
 			const p = 1 / f[i];
 			if (p >= lo && p <= hi) cand.push(i);
 		}
@@ -536,7 +556,7 @@ export function fftPeak(spec, opts = {}) {
 		// Between the neighbouring bins only: below the first bin lie periods longer than the
 		// record, which it cannot show (a trend would otherwise "refine" to twice its length).
 		let a = best > 0 ? f[best - 1] : f[best];
-		let b = best < f.length - 1 ? f[best + 1] : f[best];
+		let b = best < nf - 1 ? f[best + 1] : f[best];
 		// Stay inside the requested period range, if any.
 		if (opts.periodMax != null && Number.isFinite(opts.periodMax))
 			a = Math.max(a, 1 / opts.periodMax);

@@ -578,7 +578,8 @@ export const NODE_PORT_DESCRIPTIONS = {
 						red_level:
 							'The 1 - α red-noise curve at each trial period: power above it stands out from AR(1) noise at that period only.',
 						frequency: `Frequency of each FFT point, in cycles ${perXUnit(ctx)}.`,
-						magnitude: 'FFT magnitude (an amplitude, in y units) at each frequency.',
+						magnitude:
+							'FFT magnitude (an amplitude, in y units) at each frequency. The last row of an even-length record is the Nyquist term.',
 						phase: 'FFT phase at each frequency, in radians.',
 						lag: `Lag of each correlogram point, in ${xUnit(ctx)}.`,
 						correlation: 'Autocorrelation r at each lag, -1 to 1.'

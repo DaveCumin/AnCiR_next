@@ -1264,6 +1264,10 @@
 			Activity records are autocorrelated, so the white-noise test is optimistic; the Surrogate Test
 			node gives a resampling test.
 		</p>
+		<p class="pg-note" data-testid="fft-nyquist-note">
+			With an even number of samples the last row is the Nyquist term (a period of two samples, at
+			amplitude |X|/N). It is never the peak and is not part of Fisher's g.
+		</p>
 	{:else if p.args.analysis === 'correlogram'}
 		<div class="control-input-horizontal">
 			<ControlInput label={`Min lag (${xUnit})`}>
