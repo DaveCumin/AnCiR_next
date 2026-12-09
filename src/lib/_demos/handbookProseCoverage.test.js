@@ -109,6 +109,9 @@ const CONCEPT = {
 	rmse_n: /rmse_n/,
 	r: /correlat/,
 	correlation: /correlat/,
+	// Cross-correlation's peak (one value each): the lag of the chosen peak and its r.
+	peakLag: /peak/,
+	peakR: /peak/,
 	significant: /significan|alpha/,
 	padj: /adjust|correct/,
 	reject: /reject|significan/,
