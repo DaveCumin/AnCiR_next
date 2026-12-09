@@ -1421,7 +1421,7 @@ export class AncirSession {
 				'render_plot with plotId draws the overlays the plot already has; add overlays with add_plot.'
 			);
 		}
-		const json = JSON.parse(JSON.stringify(plot));
+		const json = freezeSessionDerived(JSON.parse(JSON.stringify(plot)), plot);
 		// Every column the plot reads (series, overlay wires, a table's columns), under its own
 		// id: the render page rebuilds them with those ids, so the saved plot needs no remapping.
 		const ids = [...new Set(columnIdsIn(json.plot))].filter((id) => getColumnById(id));
@@ -1491,6 +1491,35 @@ function columnIdsIn(node, out = []) {
 		}
 	}
 	return out;
+}
+
+/**
+ * A session plot's saved JSON with every setting the plot works out from the SESSION (not
+ * from its own columns) fixed at the value the session gives it now, for the render page,
+ * which holds the plot's columns but no analyses. The plotId counterpart of
+ * sessionPlotDefaults.
+ *
+ * A periodogram's automatic period ends come from a Rhythmicity Analysis on the same columns
+ * (utils/periodRange.js). Saved automatic (periodlimsAuto), they load automatic again and
+ * the page, which has no analysis, works them out as the 1 to 30 h fallback: a plot drawn at
+ * 10 to 50 h in the session rendered at 2 to 30 h. Here they are the numbers the session
+ * draws, given as the plot's own ends.
+ *
+ * No other plot works a SETTING out from analyses: the periodogram is the only plot that reads
+ * core.tableProcesses for one. Series colours, shapes and dashes are resolved into each
+ * series when it is made and saved with it. Session state the page still lacks is not a
+ * setting: a Table whose source is a node or another plot, and category colours a user pinned
+ * (core.categoryColours).
+ */
+function freezeSessionDerived(json, plot) {
+	if (plot.type === 'periodogram' && Array.isArray(json.plot?.periodlimsAuto)) {
+		const live = plot.plot.periodlims;
+		json.plot.periodlimsIN = json.plot.periodlimsAuto.map((auto, i) =>
+			auto ? live[i] : json.plot.periodlimsIN[i]
+		);
+		json.plot.periodlimsAuto = json.plot.periodlimsAuto.map(() => false);
+	}
+	return json;
 }
 
 /**

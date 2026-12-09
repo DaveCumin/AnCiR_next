@@ -19,6 +19,7 @@ vi.mock('../src/engine/renderPlot.js', () => ({
 import { AncirSession, ensureRegistry } from '../src/engine/session.js';
 import { core } from '$lib/core/core.svelte.js';
 import { displayNameOf } from '$lib/core/columnLabels.js';
+import { Plot } from '$lib/core/Plot.svelte';
 
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const DT = 2;
@@ -133,6 +134,66 @@ describe('render_plot settings', () => {
 			settings: { ylimsIN: [-1, 1] }
 		});
 		expect(rendered[1].plot.settings).toEqual({ ylimsIN: [-1, 1] });
+	});
+
+	// MiMB 362 Ch 38 (repro_periodogram_plotid_range.mjs): a session periodogram whose range is
+	// automatic from its Rhythmicity Analysis (10 to 50 h) rendered by plotId at 2 to 30 h,
+	// because the render page rebuilds the saved plot with no analyses and worked the automatic
+	// ends out again. The page is played here: the payload JSON rebuilt with no analyses.
+	it('draws a session periodogram at the automatic range the session gives it', async () => {
+		const s = session();
+		await s.runTableProcess('RhythmicityAnalysis', {
+			xIN: idOf(s, 'time_h'),
+			yIN: [idOf(s, 'signal')],
+			analysis: 'periodogram',
+			periodMin: 10,
+			periodMax: 50
+		});
+		const { plotId } = s.addPlot('periodogram', { time: 'time_h', values: ['signal'] });
+		const live = core.plots.find((p) => p.id === plotId).plot;
+		expect(live.periodlimsIN).toEqual([null, null]); // automatic in the session...
+		expect(live.periodlims).toEqual([10, 50]); // ...at the analysis range
+
+		await s.renderPlotToFiles(null, null, { outBase: '/tmp/x', plotId });
+		await s.renderPlotToFiles(
+			'periodogram',
+			{ time: 'time_h', values: ['signal'] },
+			{ outBase: '/tmp/x' }
+		);
+		const [byId, byInputs] = rendered;
+		expect(byInputs.plot.settings.periodlimsIN).toEqual([10, 50]);
+
+		const saved = core.tableProcesses;
+		core.tableProcesses = []; // the render page holds the columns, not the analyses
+		try {
+			const drawn = Plot.fromJSON(byId.plot.json).plot;
+			expect(drawn.periodlims).toEqual([10, 50]);
+		} finally {
+			core.tableProcesses = saved;
+		}
+		// The session's own plot is untouched: still automatic.
+		expect(live.periodlimsIN).toEqual([null, null]);
+	});
+
+	it('keeps a periodogram end the user set when drawing by plotId', async () => {
+		const s = session();
+		await s.runTableProcess('RhythmicityAnalysis', {
+			xIN: idOf(s, 'time_h'),
+			yIN: [idOf(s, 'signal')],
+			analysis: 'periodogram',
+			periodMin: 10,
+			periodMax: 50
+		});
+		const { plotId } = s.addPlot('periodogram', { time: 'time_h', values: ['signal'] });
+		core.plots.find((p) => p.id === plotId).plot.periodlimsIN = [16, null];
+		await s.renderPlotToFiles(null, null, { outBase: '/tmp/x', plotId });
+		const saved = core.tableProcesses;
+		core.tableProcesses = [];
+		try {
+			expect(Plot.fromJSON(rendered[0].plot.json).plot.periodlims).toEqual([16, 50]);
+		} finally {
+			core.tableProcesses = saved;
+		}
 	});
 
 	it('refuses an unknown plot id with the ids there are', async () => {
