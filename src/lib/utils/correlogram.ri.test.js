@@ -97,3 +97,14 @@ describe('rhythmicityIndex (Dowse RI)', () => {
 		expect(computeAutocorrelation(t, y, 1, 120, 10).rhythmicityIndex).toBeNaN();
 	});
 });
+
+describe('rhythmicityIndex: only lobes above zero count', () => {
+	it('skips a peak that stays below zero and takes the next positive lobe (third_peak)', () => {
+		// The "peak" near one period (-0.05 at lag 4) never rises above zero, so it is not a
+		// lobe: lobes are lag 0, lag 6..7, lag 10, and the RI is the third, 0.2 at lag 10.
+		const lags = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+		const r = [1, 0.3, -0.4, -0.2, -0.05, -0.3, 0.25, 0.1, -0.2, -0.1, 0.2, -0.1];
+		expect(rhythmicityIndex(lags, r)).toEqual({ ri: 0.2, lag: 10, index: 10 });
+		expect(thirdPeak(r)).toEqual({ ri: 0.2, index: 10 });
+	});
+});

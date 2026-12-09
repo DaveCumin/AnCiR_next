@@ -6113,10 +6113,10 @@ compute_fft <- function(times, values, freq_step = NULL) {
   mags <- if (flat) rep(0, length(k)) else 2 * Mod(z) / n
   freqs <- k * rate / m
   phs <- atan2(Im(z), Re(z))
-  # The Nyquist bin of an even M, last, at |X| / N (fft.js, THE NYQUIST TERM); its index is
-  # 0-based as in the JS (-1 for an odd M).
+  # The Nyquist bin of an even record on its own grid (m == n), last, at |X| / N (fft.js,
+  # THE NYQUIST TERM); none on a padded grid. Its index is 0-based as in the JS (-1 otherwise).
   nyq <- -1
-  if (m %% 2 == 0) {
+  if (m == n && n %% 2 == 0) {
     zn <- spec[m / 2 + 1]
     nyq <- length(freqs)
     freqs <- c(freqs, rate / 2)

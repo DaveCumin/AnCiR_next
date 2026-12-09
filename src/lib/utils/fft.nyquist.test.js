@@ -96,12 +96,32 @@ describe('computeFFT: the Nyquist term', () => {
 		expect(sig.line).toHaveLength(r.frequencies.length);
 	});
 
-	it('a padded transform (finer frequency step) ends with its Nyquist bin too', () => {
+	it('a padded transform (finer frequency step) has no Nyquist row, even or odd M', () => {
 		const t = hours(10, 1);
 		const y = t.map((_, j) => Math.cos(Math.PI * j));
-		const r = computeFFT(t, y, 1 / 16); // M = 16
+		const r = computeFFT(t, y, 1 / 16); // M = 16 > N = 10
 		expect(r.nTransform).toBe(16);
-		expect(r.nyquistIndex).toBe(7);
-		expect(r.magnitudes[7]).toBeCloseTo(1, 12);
+		expect(r.nyquistIndex).toBe(-1);
+		expect(r.frequencies.length).toBe(7);
+		expect(Math.max(...r.frequencies)).toBeLessThan(r.nyquistFreq);
+	});
+});
+
+describe('the Nyquist term on a padded grid', () => {
+	it('a padded spectrum has no Nyquist row, so its curve does not halve at the end', () => {
+		// Review finding: N = 24 of 3 cos(pi n) on the plot's default 0.0001 cycles/h grid. The
+		// padded bins near Nyquist read 2|X|/N -> 2A = 6, and an appended |X|/N = 3 made every
+		// padded FFT line end with a halving step.
+		const t = Array.from({ length: 24 }, (_, i) => i);
+		const y = t.map((i) => 3 * Math.cos(Math.PI * i));
+		const s = computeFFT(t, y, 0.0001);
+		expect(s.nTransform).toBeGreaterThan(24);
+		expect(s.nyquistIndex).toBe(-1);
+		const m = s.magnitudes;
+		expect(m[m.length - 1]).toBeGreaterThan(0.99 * m[m.length - 2]);
+		// On the record's own grid the Nyquist term is there, at A.
+		const own = computeFFT(t, y);
+		expect(own.nyquistIndex).toBe(own.frequencies.length - 1);
+		expect(own.magnitudes[own.nyquistIndex]).toBeCloseTo(3, 10);
 	});
 });

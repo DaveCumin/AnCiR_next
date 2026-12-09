@@ -1722,7 +1722,8 @@ def compute_fft(times, values, freq_step=None):
     the DFT taken at the record's own length N, or at M = ceil(rate / freqStep) when a finer
     frequency step is asked for (zero padding). Bins k = 1 .. below M/2 at k * rate / M;
     magnitude 2|X_k| / N (N samples, not the padded length); phase atan2(Im, Re); then, for an
-    even M, the Nyquist bin at |X_{M/2}| / N (`nyquistIndex`, -1 for an odd M). A series
+    even record on its own grid, the Nyquist bin at |X_{M/2}| / N (`nyquistIndex`, -1 for an
+    odd or padded M). A series
     with no variation at all has magnitude exactly 0 everywhere (`flat`).
 
     numpy's FFT handles any length directly (the JS uses Bluestein for non-powers of two):
@@ -1758,9 +1759,10 @@ def compute_fft(times, values, freq_step=None):
         mags.append(0.0 if flat else 2 * math.hypot(spec[k].real, spec[k].imag) / n)
         phases.append(math.atan2(spec[k].imag, spec[k].real))
         k += 1
-    # The Nyquist bin of an even M, last, at |X| / N (fft.js, THE NYQUIST TERM).
+    # The Nyquist bin of an even record on its own grid (m == n), last, at |X| / N (fft.js,
+    # THE NYQUIST TERM); none on a padded grid.
     nyq = -1
-    if m % 2 == 0:
+    if m == n and n % 2 == 0:
         k = m // 2
         nyq = len(freqs)
         freqs.append(rate / 2)

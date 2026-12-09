@@ -362,6 +362,11 @@ const MAX_FFT_N = 1 << 24;
  *   Methods Mol Biol 362 Ch 17) impossible. It is NOT a candidate for the peak ({@link fftPeak})
  *   or part of Fisher's g (fftSignificance.js), which use the ordinates strictly below Nyquist,
  *   as they always have: a rhythm of two samples is not a rhythm the record resolves.
+ *   Only on the record's own grid (M = N, N even). A padded grid (a `freqStep` finer than the
+ *   record's, as the FFT plot's default) is the transform's continuous curve sampled finely,
+ *   and its 2|X| / N tends to 2A as it nears Nyquist for a component A cos(pi n): a |X| / N
+ *   point there would end every padded line with a step down to half its height. There is no
+ *   Nyquist ordinate of the record to report on that grid, so the curve stops below Nyquist.
  *
  * @param {number[]} times hours
  * @param {number[]} values
@@ -425,9 +430,10 @@ export function computeFFT(times, values, freqStep = null) {
 		magnitudes.push(flat ? 0 : (2 * Math.hypot(re[k], im[k])) / N);
 		phases.push(Math.atan2(im[k], re[k]));
 	}
-	// The Nyquist bin of an even M, last, at |X| / N (no conjugate partner): THE NYQUIST TERM.
+	// The Nyquist bin of an even record on its own grid, last, at |X| / N (no conjugate
+	// partner): THE NYQUIST TERM. Not on a padded grid.
 	let nyquistIndex = -1;
-	if (M % 2 === 0) {
+	if (M === N && N % 2 === 0) {
 		const k = M / 2;
 		nyquistIndex = frequencies.length;
 		frequencies.push(nyquistFreq);

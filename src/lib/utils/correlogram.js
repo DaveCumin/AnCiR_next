@@ -275,7 +275,9 @@ export function computeAutocorrelation(
  * the peak at lag 0 as the first (Levine et al. 2002; Dowse 2007, Methods Mol
  * Biol 362:29-45, p. 40, doi:10.1007/978-1-59745-257-1_2). A peak is the maximum of a positive
  * lobe, a run of r > 0 between zero crossings, so wiggles inside a lobe never count; a
- * non-finite r ends a lobe. Ties go to the smaller lag. As Dowse's methods take it (the MiMB
+ * non-finite r ends a lobe. Only runs above zero count: a cycle whose peak stays below zero (a
+ * weak or irregular rhythm near one period) is skipped and a later lobe is taken, which can read
+ * a higher RI than the cycle-by-cycle decay would suggest. Ties go to the smaller lag. As Dowse's methods take it (the MiMB
  * 362 replication's dowse_methods.py `third_peak`).
  *
  * For a rhythm of period tau the third peak sits near lag 2 tau, so the RI is the correlation

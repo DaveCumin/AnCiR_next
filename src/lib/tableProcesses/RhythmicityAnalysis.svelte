@@ -1271,8 +1271,13 @@
 			node gives a resampling test.
 		</p>
 		<p class="pg-note" data-testid="fft-nyquist-note">
-			With an even number of samples the last row is the Nyquist term (a period of two samples, at
-			amplitude |X|/N). It is never the peak and is not part of Fisher's g.
+			{#if p.args.fftFreqStep > 0}
+				A finer frequency step samples the spectrum between its bins, so the curve stops below the
+				Nyquist frequency.
+			{:else}
+				With an even number of samples the last row is the Nyquist term (a period of two samples, at
+				amplitude |X|/N). It is never the peak and is not part of Fisher's g.
+			{/if}
 		</p>
 	{:else if p.args.analysis === 'correlogram'}
 		<div class="control-input-horizontal">
@@ -1292,8 +1297,9 @@
 		</div>
 		<p class="pg-note" data-testid="rhythmicity-index-note">
 			peak_correlation is the first peak after lag 0. rhythmicity_index is Dowse's RI: the third
-			peak counting lag 0 as the first, each peak the top of a run of positive r. Dowse calls a
-			record with RI below 2/√N arrhythmic (N the samples; the correlogram's white-noise line).
+			peak counting lag 0 as the first, each peak the top of a run of positive r. A peak that stays
+			below zero is not counted, so the next positive run is taken instead. Dowse calls a record
+			with RI below 2/√N arrhythmic (N the samples; the correlogram's white-noise line).
 			{#if p.args.corrMinLag > 0}
 				It needs the correlogram from lag 0, so it is blank with a min lag.
 			{/if}
