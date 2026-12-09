@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crossCorrelation, fitAR } from './crossCorrelation.js';
+import { crossCorrelation, fitAR, findCorrelogramPeak } from './crossCorrelation.js';
 
 // A triangle wave and the same wave shifted right by 2 samples: Y[t] = X[t - 2], so X LEADS
 // and Y follows 2 samples later (the peak is at lag +2).
@@ -51,16 +51,68 @@ describe('crossCorrelation', () => {
 		expect(c.peakR).toBeCloseTo(1, 9);
 	});
 
-	// The strongest association really is negative and nothing ties it: report it,
-	// sign and all, rather than the strongest POSITIVE correlation.
-	it('reports a genuinely negative strongest correlation, at its own lag', () => {
+	// The strongest association is negative. Under the 'absolute' rule it is the peak,
+	// sign and all; under the default 'positive' rule the peak is the largest POSITIVE r
+	// (an inversion is not a lead) and the negative one is reported as the trough.
+	it('keeps a negative strongest correlation out of the default peak', () => {
 		const inverted = X.map((v) => -v);
-		// Y2 = -X shifted right by 2, so lag 2 gives exactly -1 and no lag gives +1.
-		const c = crossCorrelation(X, [...inverted.slice(-2), ...inverted.slice(0, -2)], {
-			maxLag: 3
+		// Y2 = -X shifted right by 2, so lag 2 gives exactly -1 and no lag gives +1 (the
+		// best positive r is 0.684 at lag -2, cut short by the wrapped start of Y2).
+		const y2 = [...inverted.slice(-2), ...inverted.slice(0, -2)];
+		const abs = crossCorrelation(X, y2, { maxLag: 3, peakRule: 'absolute' });
+		expect(abs.peakLag).toBe(2);
+		expect(abs.peakR).toBeCloseTo(-1, 9);
+		const c = crossCorrelation(X, y2, { maxLag: 3 });
+		expect(c.peakRule).toBe('positive');
+		expect(c.peakLag).toBe(-2);
+		expect(c.peakR).toBeCloseTo(0.6842, 4);
+		expect(c.minRLag).toBe(2);
+		expect(c.minR).toBeCloseTo(-1, 9);
+	});
+
+	// Two anti-phase rhythms with the lag window shorter than half a period, so no lag
+	// reaches the repeat of the positive peak: the 'absolute' rule picks the negative r near
+	// lag 0 (MiMB 362 Ch 8 read "A leads B by 1 sample" with r = -0.92 that way), while the
+	// 'positive' rule picks the best positive r and keeps the trough apart.
+	it('does not read an anti-phase (inverted) pair as a lead', () => {
+		const n = 96;
+		const a = Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * i) / 12));
+		// B is A inverted and delayed by 1 sample: b[t] = a[t + 5].
+		const b = Array.from({ length: n }, (_, i) => -Math.cos((2 * Math.PI * (i - 1)) / 12));
+		const abs = crossCorrelation(a, b, { maxLag: 3, peakRule: 'absolute' });
+		expect(abs.peakLag).toBe(1);
+		expect(abs.peakR).toBeLessThan(-0.99);
+		const pos = crossCorrelation(a, b, { maxLag: 3 });
+		expect(pos.peakLag).toBe(-3);
+		expect(pos.peakR).toBeCloseTo(0.508, 3);
+		expect(pos.minRLag).toBe(1);
+		expect(pos.minR).toBeLessThan(-0.99);
+		// With the window wide enough, the positive peak is the real shift: B leads A by 5.
+		const wide = crossCorrelation(a, b, { maxLag: 8 });
+		expect(wide.peakLag).toBe(-5);
+		expect(wide.peakR).toBeGreaterThan(0.99);
+	});
+
+	it("'nearest' takes the peak of the positive lobe nearest lag 0 (Dowse)", () => {
+		// The lobe around lag -5 is nearer lag 0 than the one around +7.
+		const n = 96;
+		const a = Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * i) / 12));
+		const b = Array.from({ length: n }, (_, i) => -Math.cos((2 * Math.PI * (i - 1)) / 12));
+		const c = crossCorrelation(a, b, { maxLag: 10, peakRule: 'nearest' });
+		expect(c.peakLag).toBe(-5);
+		// With a noise wiggle inside the lobe the lobe still has one peak, and a farther
+		// higher peak does not win.
+		const lags = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+		const r = [0.9, 0.2, -0.1, 0.3, 0.35, 0.33, 0.36, 0.1, -0.2];
+		const out = findCorrelogramPeak(lags, r, 'nearest');
+		expect(out).toEqual({ lag: 2, r: 0.36 });
+		expect(findCorrelogramPeak(lags, r, 'positive')).toEqual({ lag: -4, r: 0.9 });
+		expect(findCorrelogramPeak([-1, 0, 1], [-0.5, -0.2, -0.4], 'positive').lag).toBeNaN();
+		expect(findCorrelogramPeak([-1, 0, 1], [-0.5, -0.2, -0.4], 'nearest').lag).toBeNaN();
+		expect(findCorrelogramPeak([-1, 0, 1], [-0.5, -0.2, -0.4], 'absolute')).toEqual({
+			lag: -1,
+			r: -0.5
 		});
-		expect(c.peakLag).toBe(2);
-		expect(c.peakR).toBeCloseTo(-1, 9);
 	});
 
 	// Two lags tie on |r| and on sign; the nearer-to-zero lag is the honest answer.

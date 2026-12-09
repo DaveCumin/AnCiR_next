@@ -144,20 +144,27 @@ function ccfAtLags(x, y, maxLag, method) {
 	return { lags, r, pvalue, n };
 }
 
+/** The peak rules a caller may ask for (see findCorrelogramPeak). */
+export const PEAK_RULES = ['positive', 'nearest', 'absolute'];
+
 /**
  * @param {number[]} x
  * @param {number[]} y
- * @param {{maxLag?:number, method?:'pearson'|'spearman'}} [opts]
+ * @param {{maxLag?:number, method?:'pearson'|'spearman', peakRule?:'positive'|'nearest'|'absolute'}} [opts]
  * @returns {{lags:number[], r:number[], pvalue:number[], n:number[], peakLag:number,
  *            peakR:number, pwR:number[], pwPeakLag:number, pwPeakR:number, arOrder:number,
  *            minP:number, minPLag:number, familywiseP:number, nLags:number}}
- *   `r`, `n`, `peakLag`, `peakR`: the raw cross-correlogram. `pvalue`: per-lag p of the
+ *   `r`, `n`: the raw cross-correlogram. `peakLag`, `peakR`: its peak under `peakRule`
+ *   (default 'positive', see findCorrelogramPeak); `minRLag`, `minR`: its most NEGATIVE r,
+ *   so a caller can say when an inverse (anti-phase) relationship is stronger than the
+ *   positive peak. `pvalue`: per-lag p of the
  *   PREWHITENED correlation `pwR` (see the header). `familywiseP`: 1 - (1 - minP)^L over the
  *   L lags with a p-value, so it can be read against alpha for "is there a lead-lag
  *   relationship at ANY lag in the window".
  */
 export function crossCorrelation(x, y, opts = {}) {
 	const method = opts.method === 'spearman' ? 'spearman' : 'pearson';
+	const peakRule = PEAK_RULES.includes(opts.peakRule) ? opts.peakRule : 'positive';
 	const xs = x ?? [];
 	const ys = y ?? [];
 	const nx = xs.length;
@@ -211,15 +218,19 @@ export function crossCorrelation(x, y, opts = {}) {
 	// Sidak, written with log1p/expm1 so a tiny minP is not rounded to 0 by 1 - (1 - p)^L.
 	const familywiseP = nLags ? -Math.expm1(nLags * Math.log1p(-Math.min(minP, 1))) : NaN;
 
-	const peak = findPeak(raw.lags, raw.r);
-	const pwPeak = findPeak(pw.lags, pw.r);
+	const peak = findCorrelogramPeak(raw.lags, raw.r, peakRule);
+	const pwPeak = findCorrelogramPeak(pw.lags, pw.r, peakRule);
+	const trough = findTrough(raw.lags, raw.r);
 	return {
 		lags: raw.lags,
 		r: raw.r,
 		pvalue: pw.pvalue,
 		n: raw.n,
+		peakRule,
 		peakLag: peak.lag,
 		peakR: peak.r,
+		minRLag: trough.lag,
+		minR: trough.r,
 		pwR: pw.r,
 		pwPeakLag: pwPeak.lag,
 		pwPeakR: pwPeak.r,
@@ -238,7 +249,100 @@ export function crossCorrelation(x, y, opts = {}) {
 const TIE = 1e-12;
 
 /**
- * Peak convention, in order:
+ * The peak of a cross-correlogram under one of three rules.
+ *
+ *   'positive' (the default): the largest POSITIVE r. Its lag is the lead/lag of one series
+ *       over the other. A strongly negative r is NOT a lead: it says one series is an
+ *       inverted (anti-phase) copy of the other, which callers report separately from
+ *       `findTrough`. Ties: the smaller |lag|, then the smaller (negative) lag. NaN when no
+ *       lag has r > 0.
+ *   'nearest': Dowse's rule (MiMB 362 Ch 2, p.41: "displacement of the first peak from lag
+ *       zero in either direction"): the peak of the positive lobe nearest lag 0. A lobe is a
+ *       run of consecutive lags with r > 0 (a non-finite or non-positive r ends it), so the
+ *       noise wiggles inside one lobe are never separate peaks; its peak is its largest r.
+ *       The lobe whose peak has the smallest |lag| wins; on +k against -k the larger r, then
+ *       the negative lag. NaN when no lag has r > 0.
+ *   'absolute': the largest |r|, sign-blind (the rule before December 2026), with the
+ *       tie-breaks of findPeak. Its r may be negative.
+ *
+ * @param {number[]} lags
+ * @param {number[]} r
+ * @param {'positive'|'nearest'|'absolute'} [rule]
+ * @returns {{lag:number, r:number}}
+ */
+export function findCorrelogramPeak(lags, r, rule = 'positive') {
+	if (rule === 'absolute') {
+		const pk = findPeak(lags, r);
+		return { lag: pk.lag, r: pk.r };
+	}
+	if (rule === 'nearest') return nearestLobePeak(lags, r);
+	let best = { lag: NaN, r: NaN };
+	for (let i = 0; i < lags.length; i++) {
+		const v = r[i];
+		if (!(Number.isFinite(v) && v > 0)) continue;
+		if (
+			!(best.r === best.r) ||
+			v > best.r + TIE ||
+			(Math.abs(v - best.r) <= TIE && closer(lags[i], best.lag))
+		)
+			best = { lag: lags[i], r: v };
+	}
+	return best;
+}
+
+/** True when lag `a` is nearer lag 0 than `b` (on |a| = |b|, the negative one). */
+function closer(a, b) {
+	if (Math.abs(a) !== Math.abs(b)) return Math.abs(a) < Math.abs(b);
+	return a < b;
+}
+
+/** 'nearest' rule of findCorrelogramPeak: the peak of the positive lobe nearest lag 0. */
+function nearestLobePeak(lags, r) {
+	let best = { lag: NaN, r: NaN };
+	let i = 0;
+	while (i < lags.length) {
+		if (!(Number.isFinite(r[i]) && r[i] > 0)) {
+			i++;
+			continue;
+		}
+		// One lobe: [i, j). Its peak is its largest r (ties: nearer lag 0).
+		let top = i;
+		let j = i;
+		while (j < lags.length && Number.isFinite(r[j]) && r[j] > 0) {
+			if (r[j] > r[top] + TIE || (Math.abs(r[j] - r[top]) <= TIE && closer(lags[j], lags[top])))
+				top = j;
+			j++;
+		}
+		const cand = { lag: lags[top], r: r[top] };
+		const nearer =
+			!(best.lag === best.lag) ||
+			Math.abs(cand.lag) < Math.abs(best.lag) ||
+			(Math.abs(cand.lag) === Math.abs(best.lag) &&
+				(cand.r > best.r + TIE || (Math.abs(cand.r - best.r) <= TIE && cand.lag < best.lag)));
+		if (nearer) best = cand;
+		i = j;
+	}
+	return best;
+}
+
+/** The most negative r (ties: nearer lag 0, then the negative lag); NaN when none is < 0. */
+function findTrough(lags, r) {
+	let best = { lag: NaN, r: NaN };
+	for (let i = 0; i < lags.length; i++) {
+		const v = r[i];
+		if (!(Number.isFinite(v) && v < 0)) continue;
+		if (
+			!(best.r === best.r) ||
+			v < best.r - TIE ||
+			(Math.abs(v - best.r) <= TIE && closer(lags[i], best.lag))
+		)
+			best = { lag: lags[i], r: v };
+	}
+	return best;
+}
+
+/**
+ * The 'absolute' peak convention, in order:
  *   1. the strongest association: the largest |r| (sign-blind, so an inverse
  *      relationship is still a peak);
  *   2. on a tie in |r|, the POSITIVE r: an exact +1 is never beaten by an

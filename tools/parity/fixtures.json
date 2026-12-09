@@ -2652,6 +2652,117 @@
 			"rFunc": "cross_correlation"
 		},
 		{
+			"_comment": "Peak rule 'positive' on an anti-phase pair (B is A inverted and delayed by 1 sample, period 12, lag window 7): the sign-blind peak is the NEGATIVE r at lag 1, the positive peak is the shift of -5, and the trough is reported apart (MiMB 362 Ch 8).",
+			"id": "util-crosscorrelation-antiphase-positive",
+			"kind": "pureUtil",
+			"jsFn": "crossCorrelation",
+			"pyFunc": "cross_correlation",
+			"input": {
+				"x": [
+					1.0, 0.9156086443, 0.4872229449, -0.0462907341, -0.4752943324, -0.8261010482,
+					-1.0349937344, -0.8969322594, -0.4570419093, 0.0198370287, 0.4519301254, 0.8585754525,
+					1.049989645, 0.860593574, 0.4514100777, 0.0179529177, -0.4560363469, -0.8953072708,
+					-1.0364180384, -0.8273590093, -0.4735458657, -0.0454833336, 0.4852664199, 0.9153054187,
+					1.0020346629, 0.8162210786, 0.5107993633, 0.0470214481, -0.5229162727, -0.9071415808,
+					-0.9664885412, -0.8335447607, -0.5418813629, -0.021688277, 0.547470193, 0.8754811348,
+					0.9500931692, 0.8694301135, 0.5490294746, -0.0160390655, -0.544896384, -0.8384170345,
+					-0.9622179887, -0.9033697813, -0.5281587764, 0.0446005841, 0.516665697, 0.817130253
+				],
+				"y": [
+					-0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5,
+					0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0,
+					0.8660254038, 0.5, 0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5,
+					0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5, -0.8660254038, -1.0, -0.8660254038,
+					-0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5
+				]
+			},
+			"argRefs": ["x", "y"],
+			"jsArgs": [
+				{
+					"maxLag": 7,
+					"method": "pearson",
+					"peakRule": "positive"
+				}
+			],
+			"pyArgs": [7, "pearson", "positive"],
+			"compareScalars": ["peakLag", "peakR", "minRLag", "minR"],
+			"rFunc": "cross_correlation"
+		},
+		{
+			"_comment": "Peak rule 'nearest' on an anti-phase pair (B is A inverted and delayed by 1 sample, period 12, lag window 7): the sign-blind peak is the NEGATIVE r at lag 1, the positive peak is the shift of -5, and the trough is reported apart (MiMB 362 Ch 8).",
+			"id": "util-crosscorrelation-antiphase-nearest",
+			"kind": "pureUtil",
+			"jsFn": "crossCorrelation",
+			"pyFunc": "cross_correlation",
+			"input": {
+				"x": [
+					1.0, 0.9156086443, 0.4872229449, -0.0462907341, -0.4752943324, -0.8261010482,
+					-1.0349937344, -0.8969322594, -0.4570419093, 0.0198370287, 0.4519301254, 0.8585754525,
+					1.049989645, 0.860593574, 0.4514100777, 0.0179529177, -0.4560363469, -0.8953072708,
+					-1.0364180384, -0.8273590093, -0.4735458657, -0.0454833336, 0.4852664199, 0.9153054187,
+					1.0020346629, 0.8162210786, 0.5107993633, 0.0470214481, -0.5229162727, -0.9071415808,
+					-0.9664885412, -0.8335447607, -0.5418813629, -0.021688277, 0.547470193, 0.8754811348,
+					0.9500931692, 0.8694301135, 0.5490294746, -0.0160390655, -0.544896384, -0.8384170345,
+					-0.9622179887, -0.9033697813, -0.5281587764, 0.0446005841, 0.516665697, 0.817130253
+				],
+				"y": [
+					-0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5,
+					0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0,
+					0.8660254038, 0.5, 0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5,
+					0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5, -0.8660254038, -1.0, -0.8660254038,
+					-0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5
+				]
+			},
+			"argRefs": ["x", "y"],
+			"jsArgs": [
+				{
+					"maxLag": 7,
+					"method": "pearson",
+					"peakRule": "nearest"
+				}
+			],
+			"pyArgs": [7, "pearson", "nearest"],
+			"compareScalars": ["peakLag", "peakR", "minRLag", "minR"],
+			"rFunc": "cross_correlation"
+		},
+		{
+			"_comment": "Peak rule 'absolute' on an anti-phase pair (B is A inverted and delayed by 1 sample, period 12, lag window 7): the sign-blind peak is the NEGATIVE r at lag 1, the positive peak is the shift of -5, and the trough is reported apart (MiMB 362 Ch 8).",
+			"id": "util-crosscorrelation-antiphase-absolute",
+			"kind": "pureUtil",
+			"jsFn": "crossCorrelation",
+			"pyFunc": "cross_correlation",
+			"input": {
+				"x": [
+					1.0, 0.9156086443, 0.4872229449, -0.0462907341, -0.4752943324, -0.8261010482,
+					-1.0349937344, -0.8969322594, -0.4570419093, 0.0198370287, 0.4519301254, 0.8585754525,
+					1.049989645, 0.860593574, 0.4514100777, 0.0179529177, -0.4560363469, -0.8953072708,
+					-1.0364180384, -0.8273590093, -0.4735458657, -0.0454833336, 0.4852664199, 0.9153054187,
+					1.0020346629, 0.8162210786, 0.5107993633, 0.0470214481, -0.5229162727, -0.9071415808,
+					-0.9664885412, -0.8335447607, -0.5418813629, -0.021688277, 0.547470193, 0.8754811348,
+					0.9500931692, 0.8694301135, 0.5490294746, -0.0160390655, -0.544896384, -0.8384170345,
+					-0.9622179887, -0.9033697813, -0.5281587764, 0.0446005841, 0.516665697, 0.817130253
+				],
+				"y": [
+					-0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5,
+					0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5, 0.8660254038, 1.0,
+					0.8660254038, 0.5, 0.0, -0.5, -0.8660254038, -1.0, -0.8660254038, -0.5, -0.0, 0.5,
+					0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5, -0.8660254038, -1.0, -0.8660254038,
+					-0.5, -0.0, 0.5, 0.8660254038, 1.0, 0.8660254038, 0.5, -0.0, -0.5
+				]
+			},
+			"argRefs": ["x", "y"],
+			"jsArgs": [
+				{
+					"maxLag": 7,
+					"method": "pearson",
+					"peakRule": "absolute"
+				}
+			],
+			"pyArgs": [7, "pearson", "absolute"],
+			"compareScalars": ["peakLag", "peakR", "minRLag", "minR"],
+			"rFunc": "cross_correlation"
+		},
+		{
 			"_comment": "The peak of an AUTOcorrelogram is the dominant PERIOD, which is a different question from the cross-correlogram's peak and needs a different rule. The input is a triangle wave of period 6 sampled 40 times. Lag 0 is exactly 1 by definition, so an argmax over every lag answers 0 and says nothing (what the Python and R ports did). The repeats at 12 and 18 are normalised by ever fewer overlapping pairs and come out ABOVE the one at 6, so an argmax that merely skips lag 0 answers 18 (what the JS did). The peak is the largest correlation in the first positive lobe: lag 6.",
 			"id": "util-autocorrelation-peak",
 			"kind": "pureUtil",
@@ -5204,10 +5315,12 @@
 				"out": {
 					"lag": -1,
 					"correlation": -1,
-					"pvalue": -1
+					"pvalue": -1,
+					"peakLag": -1,
+					"peakR": -1
 				}
 			},
-			"compareOutputs": ["lag", "correlation", "pvalue"],
+			"compareOutputs": ["lag", "correlation", "pvalue", "peakLag", "peakR"],
 			"rFunc": "crosscorrelation"
 		},
 		{
@@ -5232,13 +5345,16 @@
 				"yIN": "@b",
 				"maxLag": 5,
 				"method": "spearman",
+				"peakRule": "nearest",
 				"out": {
 					"lag": -1,
 					"correlation": -1,
-					"pvalue": -1
+					"pvalue": -1,
+					"peakLag": -1,
+					"peakR": -1
 				}
 			},
-			"compareOutputs": ["lag", "correlation", "pvalue"],
+			"compareOutputs": ["lag", "correlation", "pvalue", "peakLag", "peakR"],
 			"rFunc": "crosscorrelation",
 			"note": "Cross-correlation with Spearman's rank correlation at each lag (n 80, max lag 5): the method no fixture reached."
 		},

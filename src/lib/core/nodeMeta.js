@@ -410,7 +410,7 @@ const meta = new Map([
 			keywords: ['lag', 'delay', 'xcorr', 'coupling', 'lead'], // search-only synonyms; never rendered
 			nodeIcon: 'correlogram',
 			description:
-				'Cross-correlogram of two series: the correlation at each lag, with the peak lag revealing the delay between them.'
+				'Cross-correlogram of two series: the correlation at each lag, with the peak lag (largest positive r) revealing the delay between them.'
 		}
 	],
 	[

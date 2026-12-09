@@ -3560,8 +3560,10 @@ ar_filter <- function(z, ar, mu) {
 # Port of utils/crossCorrelation.js crossCorrelation (see the Python port): raw r(k) =
 # corr(x[t], y[t + k]); per-lag p of the PREWHITENED pair; minP, minPLag and the Sidak
 # familywiseP over the lags with a finite p.
-cross_correlation <- function(x, y, max_lag = 0, method = "pearson") {
+cross_correlation <- function(x, y, max_lag = 0, method = "pearson", peak_rule = "positive") {
   method <- if (identical(method, "spearman")) "spearman" else "pearson"
+  if (is.null(peak_rule) || !(peak_rule %in% c("positive", "nearest", "absolute")))
+    peak_rule <- "positive"
   num <- function(v) vapply(as.list(v), function(e) if (.js_invalid(e)) NA_real_
                             else .js_number(e), numeric(1))
   xa <- num(x); ya <- num(y)
@@ -3594,10 +3596,11 @@ cross_correlation <- function(x, y, max_lag = 0, method = "pearson") {
   }
   if (!n_lags) min_p <- NaN
   fw <- if (n_lags) -expm1(n_lags * log1p(-min(min_p, 1))) else NaN
-  peak <- cross_correlation_peak(raw$lags, raw$r)
-  pw_peak <- cross_correlation_peak(pw$lags, pw$r)
-  list(lags = raw$lags, r = raw$r, pvalue = pw$pvalue, n = raw$n,
-       peakLag = peak$lag, peakR = peak$r, pwR = pw$r, pwPeakLag = pw_peak$lag,
+  peak <- correlogram_peak(raw$lags, raw$r, peak_rule)
+  pw_peak <- correlogram_peak(pw$lags, pw$r, peak_rule)
+  trough <- .cc_trough(raw$lags, raw$r)
+  list(lags = raw$lags, r = raw$r, pvalue = pw$pvalue, n = raw$n, peakRule = peak_rule,
+       peakLag = peak$lag, peakR = peak$r, minRLag = trough$lag, minR = trough$r, pwR = pw$r, pwPeakLag = pw_peak$lag,
        pwPeakR = pw_peak$r, arOrder = ar$order, minP = min_p, minPLag = min_lag,
        familywiseP = fw, nLags = n_lags)
 }
@@ -3617,6 +3620,62 @@ CC_TIE <- 1e-12
 # then the POSITIVE r (an exact +1 is never beaten by an exact -1 at the anti-phase lag);
 # then the smallest |lag| (a periodic series repeats its own peak once per period); then
 # the smaller lag, for determinism.
+.cc_ok <- function(r) !is.na(r) && is.finite(r)
+# Lag a nearer 0 than b; on |a| = |b| the negative one.
+.cc_closer <- function(a, b) if (abs(a) != abs(b)) abs(a) < abs(b) else a < b
+
+# Port of crossCorrelation.js findCorrelogramPeak (see the Python correlogram_peak):
+# "positive" the largest r > 0; "nearest" the peak of the positive lobe nearest lag 0
+# (Dowse); "absolute" the sign-blind cross_correlation_peak.
+correlogram_peak <- function(lags, rs, rule = "positive") {
+  if (identical(rule, "absolute")) return(cross_correlation_peak(lags, rs))
+  best_lag <- NA_real_; best_r <- NA_real_
+  n <- length(lags)
+  if (identical(rule, "nearest")) {
+    i <- 1
+    while (i <= n) {
+      if (!(.cc_ok(rs[i]) && rs[i] > 0)) { i <- i + 1; next }
+      top <- i; j <- i
+      while (j <= n && .cc_ok(rs[j]) && rs[j] > 0) {
+        if (rs[j] > rs[top] + CC_TIE ||
+            (abs(rs[j] - rs[top]) <= CC_TIE && .cc_closer(lags[j], lags[top]))) top <- j
+        j <- j + 1
+      }
+      cl <- lags[top]; cr <- rs[top]
+      if (is.na(best_lag) || abs(cl) < abs(best_lag) ||
+          (abs(cl) == abs(best_lag) &&
+           (cr > best_r + CC_TIE || (abs(cr - best_r) <= CC_TIE && cl < best_lag)))) {
+        best_lag <- cl; best_r <- cr
+      }
+      i <- j
+    }
+    return(list(lag = best_lag, r = best_r))
+  }
+  for (i in seq_len(n)) {
+    r <- rs[i]
+    if (!(.cc_ok(r) && r > 0)) next
+    if (is.na(best_r) || r > best_r + CC_TIE ||
+        (abs(r - best_r) <= CC_TIE && .cc_closer(lags[i], best_lag))) {
+      best_lag <- lags[i]; best_r <- r
+    }
+  }
+  list(lag = best_lag, r = best_r)
+}
+
+# crossCorrelation.js findTrough: the most negative r (ties: nearer lag 0).
+.cc_trough <- function(lags, rs) {
+  best_lag <- NA_real_; best_r <- NA_real_
+  for (i in seq_along(lags)) {
+    r <- rs[i]
+    if (!(.cc_ok(r) && r < 0)) next
+    if (is.na(best_r) || r < best_r - CC_TIE ||
+        (abs(r - best_r) <= CC_TIE && .cc_closer(lags[i], best_lag))) {
+      best_lag <- lags[i]; best_r <- r
+    }
+  }
+  list(lag = best_lag, r = best_r)
+}
+
 cross_correlation_peak <- function(lags, rs) {
   best_lag <- NA_real_; best_r <- NA_real_; best_mag <- -Inf
   for (i in seq_along(lags)) {
@@ -3899,9 +3958,11 @@ tp_crosscorrelation <- function(args, env) {
                            col_data(env$cols[[as.character(y_in)]], env$cols, env$raw_data),
                            max(0, .js_number(if (is.null(args$maxLag)) 0 else args$maxLag),
                                na.rm = TRUE),
-                           if (is.null(args$method)) "pearson" else args$method)
+                           if (is.null(args$method)) "pearson" else args$method,
+                           if (is.null(args$peakRule)) "positive" else args$peakRule)
   .write_result_rows(args, env,
-                     list(lag = res$lags, correlation = res$r, pvalue = res$pvalue))
+                     list(lag = res$lags, correlation = res$r, pvalue = res$pvalue,
+                          peakLag = res$peakLag, peakR = res$peakR))
 }
 
 # Counts of (x, y) category pairs, with rows and columns ordered by FIRST APPEARANCE rather

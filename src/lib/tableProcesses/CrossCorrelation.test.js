@@ -53,7 +53,68 @@ describe('crosscorrelation', () => {
 		const [r] = crosscorrelation(args());
 		expect(r.peakLag).toBe(-2);
 		expect(leadSentence(r)).toBe('B leads A by 2 samples.');
-		expect(leadSentence({ ...r, peakLag: 0 })).toBe('');
+		expect(leadSentence({ ...r, peakLag: 0, minR: -0.1 })).toBe('');
+	});
+
+	it('writes the peak to the peakLag and peakR metric ports', async () => {
+		const { core } = await import('$lib/core/core.svelte');
+		core.rawData.set.mockClear();
+		mockColumns[11] = {};
+		mockColumns[12] = {};
+		const [r] = crosscorrelation(
+			args({ out: { lag: -1, correlation: -1, pvalue: -1, peakLag: 11, peakR: 12 } })
+		);
+		expect(r.peakLag).toBe(2);
+		const writes = Object.fromEntries(core.rawData.set.mock.calls.map(([id, v]) => [id, v]));
+		expect(writes[11]).toEqual([2]);
+		expect(writes[12][0]).toBeCloseTo(1, 6);
+	});
+
+	// MiMB 362 Ch 8: two anti-phase reporters. The sign-blind peak was the NEGATIVE r near
+	// lag 0 and the sentence read it as a lead ("A leads B by 1 sample", r = -0.92).
+	describe('anti-phase pair', () => {
+		const n = 96;
+		const a = Array.from(
+			{ length: n },
+			(_, i) => Math.cos((2 * Math.PI * i) / 12) + 0.05 * Math.sin(i * 1.7)
+		);
+		// B is A inverted and delayed by 1 sample.
+		const b = Array.from({ length: n }, (_, i) => -Math.cos((2 * Math.PI * (i - 1)) / 12));
+		beforeEach(() => {
+			mockColumns[1] = { name: 'PkaiBC', getData: () => a };
+			mockColumns[2] = { name: 'PpurF', getData: () => b };
+		});
+
+		it('never calls the inversion a lead', () => {
+			const [r] = crosscorrelation(args({ maxLag: 3 }));
+			expect(r.peakR).toBeGreaterThan(0);
+			expect(r.minRLag).toBe(1);
+			const s = leadSentence(r);
+			expect(s).not.toMatch(/by 1 sample\b/);
+			expect(s).toMatch(/strongest correlation is negative/);
+			expect(s).toMatch(/anti-phase/);
+		});
+
+		it('describes a negative absolute peak as an inversion, not a lead', () => {
+			const [r] = crosscorrelation(args({ maxLag: 3, peakRule: 'absolute' }));
+			expect(r.peakLag).toBe(1);
+			expect(r.peakR).toBeLessThan(-0.9);
+			const s = leadSentence(r);
+			expect(s).not.toMatch(/leads/);
+			expect(s).toMatch(/inverted \(anti-phase\) copy of PkaiBC, shifted by 1 sample/);
+		});
+
+		it('reports the real shift once the window reaches it', () => {
+			// (Lag +7 repeats it a period later; keep the window short of it.)
+			const [r] = crosscorrelation(args({ maxLag: 6 }));
+			expect(r.peakLag).toBe(-5);
+			expect(leadSentence(r)).toMatch(/^PpurF leads PkaiBC by 5 samples\./);
+		});
+
+		it("'nearest' gives Dowse's peak nearest lag 0", () => {
+			const [r] = crosscorrelation(args({ maxLag: 10, peakRule: 'nearest' }));
+			expect(r.peakLag).toBe(-5);
+		});
 	});
 
 	it('honours maxLag=0 as auto', () => {

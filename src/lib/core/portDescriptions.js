@@ -720,7 +720,11 @@ export const NODE_PORT_DESCRIPTIONS = {
 			lag: 'Lag in samples (rows), from -max to +max lag, one row per lag. Positive means A leads B.',
 			correlation: 'Correlation r of A with B shifted by that lag, -1 to 1, one row per lag.',
 			pvalue:
-				'p of the prewhitened correlation at that lag, one row per lag. Per-lag: not corrected for testing many lags.'
+				'p of the prewhitened correlation at that lag, one row per lag. Per-lag: not corrected for testing many lags.',
+			peakLag:
+				'Lag of the peak, in samples (one value), under the Peak setting: by default the largest positive r, so positive means A leads B. Blank when no lag has a positive r.',
+			peakR:
+				'Correlation r at the peak lag (one value). Negative only under the sign-blind (largest |r|) rule, and then it marks an inversion, not a lead.'
 		}
 	},
 

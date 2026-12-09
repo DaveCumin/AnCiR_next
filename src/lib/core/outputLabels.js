@@ -375,7 +375,13 @@ export const NODE_OUTPUT_LABELS = {
 		]
 	},
 	CrossCorrelation: {
-		keys: { lag: 'Lag (samples)', correlation: 'Correlation (r)', pvalue: 'p-value' }
+		keys: {
+			lag: 'Lag (samples)',
+			correlation: 'Correlation (r)',
+			pvalue: 'p-value',
+			peakLag: 'Peak lag (samples)',
+			peakR: 'Peak r'
+		}
 	},
 	Crossing: {
 		keys: { breach: 'Rule met (1 = yes)', crossing: 'Crossing at', count: 'Crossing count' }

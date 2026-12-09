@@ -11552,11 +11552,15 @@ def tp_crosscorrelation(args, cols, raw_data, _sv):
         return False
     ml = _js_number(args.get('maxLag', 0))
     res = cross_correlation(cols[x_in].get_data() or [], cols[y_in].get_data() or [],
-                            ml if ml > 0 else 0, args.get('method', 'pearson'))
+                            ml if ml > 0 else 0, args.get('method', 'pearson'),
+                            args.get('peakRule', 'positive'))
     if not res['lags']:
+        _result_rows(raw_data, cols, args, {'peakLag': [float('nan')],
+                                            'peakR': [float('nan')]})
         return False
     return _result_rows(raw_data, cols, args, {
-        'lag': res['lags'], 'correlation': res['r'], 'pvalue': res['pvalue']})
+        'lag': res['lags'], 'correlation': res['r'], 'pvalue': res['pvalue'],
+        'peakLag': [res['peakLag']], 'peakR': [res['peakR']]})
 
 
 def _is_missing_category(v):
@@ -21581,14 +21585,18 @@ def _ccf_at_lags(x, y, max_lag, method):
     return {"lags": lags, "r": rs, "pvalue": ps, "n": ns}
 
 
-def cross_correlation(x, y, max_lag=0, method="pearson"):
+def cross_correlation(x, y, max_lag=0, method="pearson", peak_rule="positive"):
     """Port of utils/crossCorrelation.js crossCorrelation. r(k) = corr(x[t], y[t + k]) on
     the overlap (k > 0: x LEADS y). The per-lag `pvalue` is for the PREWHITENED pair (x's
     Yule-Walker AR filter applied to x and, with y's own mean, to y; raw p when the order is
     0); `r` stays raw. minP / minPLag (ties: larger |prewhitened r|, then positive, then
     smaller |lag|) and the Sidak familywiseP = -expm1(L log1p(-minP)) over the L lags with a
-    finite p."""
+    finite p. `peak_rule` picks the peak (crossCorrelation.js findCorrelogramPeak):
+    "positive" (default) the largest positive r, "nearest" the peak of the positive lobe
+    nearest lag 0 (Dowse), "absolute" the largest |r|. minRLag / minR: the most negative r."""
     method = 'spearman' if method == 'spearman' else 'pearson'
+    if peak_rule not in ('positive', 'nearest', 'absolute'):
+        peak_rule = 'positive'
     xs = list(x or [])
     ys = list(y or [])
     nx, ny = len(xs), len(ys)
@@ -21621,10 +21629,12 @@ def cross_correlation(x, y, max_lag=0, method="pearson"):
         min_p = float('nan')
     familywise = (-math.expm1(n_lags * math.log1p(-min(min_p, 1))) if n_lags
                   else float('nan'))
-    peak_lag, peak_r = _cross_correlation_peak(raw['lags'], raw['r'])
-    pw_peak_lag, pw_peak_r = _cross_correlation_peak(pw['lags'], pw['r'])
+    peak_lag, peak_r = correlogram_peak(raw['lags'], raw['r'], peak_rule)
+    pw_peak_lag, pw_peak_r = correlogram_peak(pw['lags'], pw['r'], peak_rule)
+    min_r_lag, min_r = _cc_trough(raw['lags'], raw['r'])
     return {"lags": raw['lags'], "r": raw['r'], "pvalue": pw['pvalue'], "n": raw['n'],
-            "peakLag": peak_lag, "peakR": peak_r, "pwR": pw['r'], "pwPeakLag": pw_peak_lag,
+            "peakRule": peak_rule, "peakLag": peak_lag, "peakR": peak_r,
+            "minRLag": min_r_lag, "minR": min_r, "pwR": pw['r'], "pwPeakLag": pw_peak_lag,
             "pwPeakR": pw_peak_r, "arOrder": ar['order'], "minP": min_p,
             "minPLag": min_p_lag, "familywiseP": familywise, "nLags": n_lags}
 
@@ -21642,6 +21652,70 @@ def _cc_beats_on_tie(lag, r, mag, best_lag, best_r, best_mag):
 
 # Two lags whose |r| differ by less than this are a TIE, not a ranking.
 _CC_TIE = 1e-12
+
+
+def _cc_ok(r):
+    return r is not None and not math.isnan(r) and not math.isinf(r)
+
+
+def _cc_closer(a, b):
+    """Lag a nearer 0 than b; on |a| = |b| the negative one."""
+    if abs(a) != abs(b):
+        return abs(a) < abs(b)
+    return a < b
+
+
+def correlogram_peak(lags, rs, rule="positive"):
+    """Port of crossCorrelation.js findCorrelogramPeak. "positive": the largest r > 0
+    (ties: nearer lag 0, then the negative lag). "nearest": a lobe is a run of
+    consecutive r > 0; its peak is its largest r; the lobe peak with the smallest |lag|
+    wins (on +k against -k the larger r, then -k). "absolute": the sign-blind findPeak.
+    Returns (nan, nan) when no lag qualifies."""
+    nan = float("nan")
+    if rule == "absolute":
+        return _cross_correlation_peak(lags, rs)
+    if rule == "nearest":
+        best_lag, best_r = nan, nan
+        i, n = 0, len(lags)
+        while i < n:
+            if not (_cc_ok(rs[i]) and rs[i] > 0):
+                i += 1
+                continue
+            top, j = i, i
+            while j < n and _cc_ok(rs[j]) and rs[j] > 0:
+                if rs[j] > rs[top] + _CC_TIE or (abs(rs[j] - rs[top]) <= _CC_TIE
+                                                and _cc_closer(lags[j], lags[top])):
+                    top = j
+                j += 1
+            cl, cr = lags[top], rs[top]
+            if (math.isnan(best_lag) or abs(cl) < abs(best_lag)
+                    or (abs(cl) == abs(best_lag)
+                        and (cr > best_r + _CC_TIE
+                             or (abs(cr - best_r) <= _CC_TIE and cl < best_lag)))):
+                best_lag, best_r = cl, cr
+            i = j
+        return best_lag, best_r
+    best_lag, best_r = nan, nan
+    for lag, r in zip(lags, rs):
+        if not (_cc_ok(r) and r > 0):
+            continue
+        if (math.isnan(best_r) or r > best_r + _CC_TIE
+                or (abs(r - best_r) <= _CC_TIE and _cc_closer(lag, best_lag))):
+            best_lag, best_r = lag, r
+    return best_lag, best_r
+
+
+def _cc_trough(lags, rs):
+    """crossCorrelation.js findTrough: the most negative r (ties: nearer lag 0)."""
+    nan = float("nan")
+    best_lag, best_r = nan, nan
+    for lag, r in zip(lags, rs):
+        if not (_cc_ok(r) and r < 0):
+            continue
+        if (math.isnan(best_r) or r < best_r - _CC_TIE
+                or (abs(r - best_r) <= _CC_TIE and _cc_closer(lag, best_lag))):
+            best_lag, best_r = lag, r
+    return best_lag, best_r
 
 
 def _cross_correlation_peak(lags, rs):
