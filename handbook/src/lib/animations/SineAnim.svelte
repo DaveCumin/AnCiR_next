@@ -113,6 +113,14 @@
 		ctx.fillText(text, x, y);
 	}
 
+	// The longest of `options` that fits in `maxW` drawing units (label font), so
+	// a narrow canvas gets a shorter label instead of one that runs into the curve
+	// or off the edge.
+	function fit(ctx, options, maxW) {
+		ctx.font = 'bold 11px Inter,sans-serif';
+		return options.find((o) => ctx.measureText(o).width <= maxW) ?? options[options.length - 1];
+	}
+
 	function draw(t) {
 		const ctx = canvas.getContext('2d');
 		const { W, H } = canvasSize(canvas);
@@ -202,7 +210,9 @@
 			ctx.lineTo(X(T_MAX), Y(M));
 			ctx.stroke();
 			ctx.setLineDash([]);
-			label(ctx, `MESOR  M = ${M}`, X(T_MAX) - 4, Y(M) - 7, COL.mesor, 'right');
+			// right end, above the line: the curve is below the MESOR from t = 38 h
+			const mesorText = fit(ctx, [`MESOR  M = ${M}`, `M = ${M}`], X(T_MAX) - 4 - X(39));
+			label(ctx, mesorText, X(T_MAX) - 4, Y(M) - 7, COL.mesor, 'right');
 			ctx.globalAlpha = 1;
 		}
 
@@ -219,7 +229,19 @@
 			ctx.setLineDash([]);
 			const xa = X(PHI + TAU);
 			arrow(ctx, xa, Y(M), xa, Y(M + A), COL.amp);
-			label(ctx, `Amplitude  A = ${A}`, xa + 8, (Y(M) + Y(M + A)) / 2 + 4, COL.amp, 'left');
+			// Above the dotted peak line, where the curve never reaches (beside the
+			// arrow's middle, the falling curve ran through the label).
+			const room = X(T_MAX) - (xa + 8);
+			const ampText = fit(ctx, [`Amplitude  A = ${A}`, `A = ${A}`], room);
+			const ampRight = ctx.measureText(ampText).width <= room;
+			label(
+				ctx,
+				ampText,
+				ampRight ? xa + 8 : xa - 8,
+				Y(M + A) - 6,
+				COL.amp,
+				ampRight ? 'left' : 'right'
+			);
 			ctx.globalAlpha = 1;
 		}
 
@@ -246,7 +268,15 @@
 			if (grow >= 1) {
 				label(
 					ctx,
-					`Acrophase  φ = ${PHI} h  (time of the peak, from t = 0)`,
+					fit(
+						ctx,
+						[
+							`Acrophase  φ = ${PHI} h  (time of the peak, from t = 0)`,
+							`Acrophase  φ = ${PHI} h  (peak time)`,
+							`φ = ${PHI} h`
+						],
+						X(T_MAX) - X(0) - 8
+					),
 					X(0) + 4,
 					Y(9) - 8,
 					COL.acro,
@@ -271,7 +301,17 @@
 			ctx.stroke();
 			ctx.setLineDash([]);
 			if (grow > 0.02) arrow(ctx, x1, Y(1), x2, Y(1), COL.period, grow >= 1);
-			if (grow >= 1) label(ctx, `Period  τ = ${TAU} h`, (x1 + x2) / 2, Y(1) - 8, COL.period);
+			if (grow >= 1) {
+				// Centred over the trough while the plot is tall enough to clear it;
+				// on a short plot the label (11 px tall) would touch the trough at
+				// t = 20 h, so it moves right, over the rising flank, and shortens.
+				const tall = Y(1) - 8 - 11 > Y(M - A) + 2;
+				const periodText = tall
+					? fit(ctx, [`Period  τ = ${TAU} h`, `τ = ${TAU} h`], x2 - x1 - 8)
+					: `τ = ${TAU} h`;
+				const periodX = tall ? (x1 + x2) / 2 : X(27);
+				label(ctx, periodText, periodX, Y(1) - 8, COL.period);
+			}
 			ctx.globalAlpha = 1;
 		}
 
