@@ -1607,15 +1607,15 @@
 			// After the series: a ribbon's default fill reads the first series' colour. A session
 			// saved before the periodogram had overlays carries none.
 			overlaysFromJSON(periodogram, json);
-			// An end saved as automatic loads automatic again, unless its number is no longer the
-			// automatic one (someone edited the file, or the data changed): then the saved number,
-			// which is what the figure showed, is kept as the user's.
+			// An end saved as automatic (periodlimsAuto, the explicit flag) loads automatic again,
+			// whatever number was saved beside it. That number is only for readers of the file. It
+			// is not compared with the automatic range here: at load the range may not be known
+			// yet (an x column that a table process has not filled, Nyquist NaN) or the data may
+			// have changed, and an automatic end must not turn into a fixed one because of that.
 			if (Array.isArray(json.periodlimsIN) && Array.isArray(json.periodlimsAuto)) {
-				const auto = periodogram.autoPeriodlims;
-				periodogram.periodlimsIN = [0, 1].map((i) => {
-					const v = json.periodlimsIN[i] ?? null;
-					return json.periodlimsAuto[i] === true && (v == null || v === auto[i]) ? null : v;
-				});
+				periodogram.periodlimsIN = [0, 1].map((i) =>
+					json.periodlimsAuto[i] === true ? null : (json.periodlimsIN[i] ?? null)
+				);
 			}
 			return periodogram;
 		}

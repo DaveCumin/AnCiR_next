@@ -112,6 +112,27 @@ describe('Periodogram automatic period range', () => {
 		expect(save(back)).toEqual(json);
 	});
 
+	it('an end saved automatic loads automatic even when its data is not there yet', () => {
+		// Review finding: the x column may be a table-process output that is empty at load, so
+		// the automatic range cannot be worked out then (Nyquist NaN). Inferring "automatic" from
+		// the saved number equalling it turned such an end into a fixed user value.
+		const ids = wired();
+		const json = save(newPlot(ids));
+		expect(json.plot.periodlimsAuto).toEqual([true, true]);
+		const saved = core.rawData.get(ids.t);
+		core.rawData.set(ids.t, []); // not computed yet
+		const back = Plot.fromJSON(json);
+		expect(back.plot.periodlimsIN).toEqual([null, null]);
+		core.rawData.set(ids.t, saved); // the upstream node fills it
+		const fresh = newPlot(ids);
+		expect(back.plot.autoPeriodlims).toEqual(fresh.plot.autoPeriodlims);
+		// The flag decides, not the saved number: an automatic end saved as 40 (the range at
+		// save time) loads automatic; a user end stays the user's.
+		json.plot.periodlimsIN = [5, 40];
+		json.plot.periodlimsAuto = [false, true];
+		expect(Plot.fromJSON(json).plot.periodlimsIN).toEqual([5, null]);
+	});
+
 	it('keeps the range of a session saved before the automatic range (no periodlimsAuto)', () => {
 		const ids = wired();
 		const json = save(newPlot(ids));
