@@ -31,6 +31,7 @@ const NOT_EDITORS = {
 	'lib/core/columnLabels.js': 'restoreAutoNameIfLabel, the auto-name restore the rename op uses',
 	'lib/core/graphPatch.js': 'undo/redo restoring a node as it was captured',
 	'lib/core/Column.svelte': 'Column.fromJSON building the constructor argument',
+	'lib/core/Process.svelte': "Process.toJSON saving a renamed node's name",
 	'lib/core/TableProcess.svelte': "names a new analysis's output columns",
 	'lib/components/workflow/WorkflowEditor.svelte': 'names a new tap column and a pasted copy',
 	'lib/components/views/modals/ImportData.svelte': 'names the columns an import creates',

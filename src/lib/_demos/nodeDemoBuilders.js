@@ -38,8 +38,18 @@ import { SAMPLE } from './nodeCatalog.js';
 export function addDemoNote(nodeId) {
 	const text = NODE_NOTES[nodeId];
 	if (!text) return;
-	const NOTE_W = 360;
-	const NOTE_H = 190;
+	addCaptionNote(text);
+}
+
+/**
+ * Add `text` as the session's caption Note, in a lane above the node graph (see addDemoNote).
+ * The book-session generator captions its sessions with their own text, not a NODE_NOTES entry.
+ * @param {string} text
+ * @param {{width?: number, height?: number}} [size] the note's size (the default fits a few sentences)
+ */
+export function addCaptionNote(text, { width = 360, height = 190 } = {}) {
+	const NOTE_W = width;
+	const NOTE_H = height;
 	const NOTE_X = 40;
 	const NOTE_Y = 24;
 	const LANE = NOTE_Y + NOTE_H + 40; // vertical space to reserve above the graph

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "count": 9,
+  "sessions": [
+    {
+      "file": "book-ch03-aliasing.json",
+      "url": "sessions/book/book-ch03-aliasing.json",
+      "chapter": 3,
+      "box": "chapter 3, \"Run it in AnCiR: sampling rate and aliasing\"",
+      "title": "Sampling rate and aliasing, one analysis per record"
+    },
+    {
+      "file": "book-ch04-time-zones.json",
+      "url": "sessions/book/book-ch04-time-zones.json",
+      "chapter": 4,
+      "box": "chapter 4, \"Run it in AnCiR: time zones and daylight saving\"",
+      "title": "A record across the end of daylight saving"
+    },
+    {
+      "file": "book-ch04-preprocessing.json",
+      "url": "sessions/book/book-ch04-preprocessing.json",
+      "chapter": 4,
+      "box": "chapter 4, \"Run it in AnCiR: a preprocessing chain you can inspect\"",
+      "title": "Remove Outliers on the seven counts, and a preprocessing chain"
+    },
+    {
+      "file": "book-ch06-surrogates.json",
+      "url": "sessions/book/book-ch06-surrogates.json",
+      "chapter": 6,
+      "box": "chapter 6, \"Run it in AnCiR: one record, three nulls\"",
+      "title": "Surrogate Test with 199 surrogates"
+    },
+    {
+      "file": "book-ch10-several-components.json",
+      "url": "sessions/book/book-ch10-several-components.json",
+      "chapter": 10,
+      "box": "chapter 10, \"Run it in AnCiR: one record, several components\"",
+      "title": "Several components in one record: records A and B"
+    },
+    {
+      "file": "book-ch14-prc.json",
+      "url": "sessions/book/book-ch14-prc.json",
+      "chapter": 14,
+      "box": "chapter 14, section \"Phase response curves\" (sec:prc), \"Run it in AnCiR: fitting a PRC with the Cosinor node\"",
+      "title": "Fitting a phase response curve with the Cosinor node"
+    },
+    {
+      "file": "book-ch15-dlmo.json",
+      "url": "sessions/book/book-ch15-dlmo.json",
+      "chapter": 15,
+      "box": "chapter 15, \"Run it in AnCiR: finding a threshold crossing\"",
+      "title": "Finding a melatonin threshold crossing"
+    },
+    {
+      "file": "book-ch17-tests-disagree.json",
+      "url": "sessions/book/book-ch17-tests-disagree.json",
+      "chapter": 17,
+      "box": "chapter 17, \"Run it in AnCiR: running the tour\"",
+      "title": "A noise record and the tests that disagree about its largest peak"
+    },
+    {
+      "file": "book-ch17-reproducible-record.json",
+      "url": "sessions/book/book-ch17-reproducible-record.json",
+      "chapter": 17,
+      "box": "chapter 17, \"Run it in AnCiR: making a session the reproducible record\"",
+      "title": "A session as the reproducible record"
+    }
+  ]
+}

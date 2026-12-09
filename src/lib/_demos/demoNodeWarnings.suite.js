@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Every shipped example (demos and classroom lessons) loads through the real importJson and
+// Every shipped example (demos, classroom lessons and the book's sessions) loads through the real importJson and
 // the real components, and no analysis node shows a warning the example does not mean to
 // show.
 //
@@ -42,8 +42,8 @@ export const SHARDS = 4;
  */
 const EXAMPLE_TIMEOUT_MS = 60_000;
 
-const DIRS = ['static/sessions/demos', 'static/sessions/classroom'].map((d) =>
-	join(process.cwd(), d)
+const DIRS = ['static/sessions/demos', 'static/sessions/classroom', 'static/sessions/book'].map(
+	(d) => join(process.cwd(), d)
 );
 
 /**
@@ -81,6 +81,28 @@ const INTENDED = {
 	],
 	// Three off-wrist episodes (36 h of 14 days) are marked on purpose: the share passes the
 	// 10% check, and the cleaned series then has that many empty epochs, which is the point.
+	// Book sessions (static/sessions/book, generateBookSessions.svelte.test.js). Each warning is
+	// part of what the book's box teaches, or a caveat true of the box's data.
+	// The daylight-saving note is the box's subject.
+	'book-ch04-time-zones.json': [
+		/^NonparametricRA: Daylight saving ended on 27 Oct 2024 in Europe\/London\. Days are 24 h of elapsed time/
+	],
+	// Record B's 12.4 h component is not a harmonic, so the fixed 24 h model leaves it in the
+	// residuals: the comparison the box asks for.
+	'book-ch10-several-components.json': [
+		/^Cosinor: The F-test p-value for "B detrended" assumes independent/
+	],
+	// A phase response curve spans one circadian cycle (CT 0 to 22) by design.
+	'book-ch14-prc.json': [/^Cosinor: Short record: 0\.9 cycles at a period of 24/],
+	// Binned activity is autocorrelated; the session reads the block permutation p-value.
+	'book-ch17-reproducible-record.json': [
+		/^Cosinor: The F-test p-value for "60 min bins" assumes independent/,
+		/^Cosinor: The F-test p-value for "15 min bins" assumes independent/
+	],
+	// Red noise: the warning is pitfall 2 itself.
+	'book-ch17-tests-disagree.json': [
+		/^Cosinor: The F-test p-value for "record \(red noise\)" assumes independent/
+	],
 	'demo-workflow-nonwear-actigraphy.json': [
 		/^MarkNonWear: activity: [\d.]+% of the data were marked as non-wear/,
 		/^NonparametricRA: "activity without non-wear": \d+% of the 1 h epochs have no data/
