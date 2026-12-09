@@ -19,11 +19,7 @@
 
 	export const frequencyFilterTypeOptions = ['low', 'high', 'band'];
 	export const frequencyFilterTypeDisplay = ['Low-pass', 'High-pass', 'Band-pass'];
-	export const frequencyFilterLengthDisplay = [
-		'Record + mirror image',
-		"Record's own length",
-		'Zero-padded to a power of 2'
-	];
+	export const frequencyFilterLengthDisplay = ['Mirrored', 'Own length', 'Zero-padded'];
 
 	// Column-process: transform one column's data → filtered array (same length).
 	// Cutoffs are normalized frequency (fraction of Nyquist, 0..1). Assumes the
@@ -127,7 +123,7 @@
 		{:else}
 			The record is zero-padded to the next power of two before the transform (the method of
 			sessions saved before this option). The padding pulls the filtered values near the ends of the
-			record towards its mean; "Record + mirror image" does not.
+			record towards its mean; Mirrored does not.
 		{/if}
 	</div>
 	<div class="info-text">
