@@ -114,6 +114,18 @@ function changed(value) {
 	return undefined;
 }
 
+// Numbers saved only for readers of the file, beside a flag that says they are automatic: the
+// flag decides on load, so an edited number under it is (by design) not loaded back. The
+// Periodogram's period ends: periodlimsAuto[i] true means automatic whatever number
+// periodlimsIN[i] holds (that number is the range drawn at save time; at load the automatic
+// range may not be known yet).
+const READER_ONLY = {
+	periodogram: (path, edited) => {
+		const m = /^periodlimsIN\[(\d)\]$/.exec(path);
+		return !!m && edited.plot.periodlimsAuto?.[Number(m[1])] === true;
+	}
+};
+
 describe('every scalar setting a plot saves, it loads back', () => {
 	it.each(PLOT_TYPES)('%s', (key) => {
 		const plot = new Plot({
@@ -128,6 +140,7 @@ describe('every scalar setting a plot saves, it loads back', () => {
 			const next = changed(value);
 			if (next === undefined) continue;
 			const edited = save(plot);
+			if (READER_ONLY[key]?.(path, edited)) continue;
 			setPath(edited.plot, path, next);
 			const back = getPath(save(Plot.fromJSON(edited)).plot, path);
 			if (back !== next)
