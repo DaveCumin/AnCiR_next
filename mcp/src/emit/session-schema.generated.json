@@ -296,17 +296,20 @@
 			},
 			"params": {
 				"maxLag": 0,
-				"method": "pearson"
+				"method": "pearson",
+				"peakRule": "positive"
 			},
 			"fixedOut": [
 				"lag",
 				"correlation",
-				"pvalue"
+				"pvalue",
+				"peakLag",
+				"peakR"
 			],
 			"dynamicKind": "fixed",
 			"perYPrefix": null,
 			"fitOut": null,
-			"paramNote": "`xIN` is series A, `yIN` series B. `method`: \"pearson\" (linear) or \"spearman\" (rank). `maxLag` is in SAMPLES (0 ⇒ auto). Outputs lag/correlation/pvalue; peak lag = the delay (positive ⇒ A leads B: B[t] = A[t - k] peaks at +k; negative ⇒ B leads A)."
+			"paramNote": "`xIN` is series A, `yIN` series B. `method`: \"pearson\" (linear) or \"spearman\" (rank). `maxLag` is in SAMPLES (0 ⇒ auto). `peakRule`: \"positive\" (default: the largest positive r; a negative r is an inversion, not a lead), \"nearest\" (Dowse: the peak of the positive lobe nearest lag 0) or \"absolute\" (largest |r|, may be negative). Outputs lag/correlation/pvalue per lag, plus peakLag and peakR (one value each); peakLag = the delay (positive ⇒ A leads B: B[t] = A[t - k] peaks at +k; negative ⇒ B leads A)."
 		},
 		"Crossing": {
 			"displayName": "Crossing",

@@ -1858,7 +1858,7 @@
       "displayName": "Cross-correlation",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Cross-correlogram of two series: the correlation at each lag, with the peak lag revealing the delay between them.",
+      "description": "Cross-correlogram of two series: the correlation at each lag, with the peak lag (largest positive r) revealing the delay between them.",
       "keywords": [
         "lag",
         "delay",
@@ -1891,6 +1891,10 @@
         {
           "name": "method",
           "default": "pearson"
+        },
+        {
+          "name": "peakRule",
+          "default": "positive"
         }
       ],
       "outputs": [
@@ -1911,6 +1915,20 @@
           "kind": "column",
           "cardinality": "one",
           "description": "p of the prewhitened correlation at that lag, one row per lag. Per-lag: not corrected for testing many lags."
+        },
+        {
+          "name": "peakLag",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Lag of the peak, in samples (one value), under the Peak setting: by default the largest positive r, so positive means A leads B. Blank when no lag has a positive r."
+        },
+        {
+          "name": "peakR",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Correlation r at the peak lag (one value). Negative only under the sign-blind (largest |r|) rule, and then it marks an inversion, not a lead."
         }
       ],
       "demo": "sessions/demos/demo-tp-crosscorrelation.json"
