@@ -121,7 +121,9 @@ for (const width of [250, 200]) {
 	test(`FFT example: a new series tests against red noise (${width} px panel)`, async ({
 		page
 	}) => {
-		const { panel, svg } = await openFftExample(page, width, { legacy: false });
+		// The example as saved before the setting (its shipped copy has stored red noise since
+		// the demos were regenerated in v84.3), so its series reads white beside the new one.
+		const { panel, svg } = await openFftExample(page, width);
 		expect((await series(page)).background).toBe('white');
 		await panel.getByRole('button', { name: 'Add a series' }).click();
 		await expect.poll(() => page.evaluate(() => window.__core.plots[0].plot.data.length)).toBe(2);
@@ -139,7 +141,11 @@ for (const width of [250, 200]) {
 			)
 			.toEqual({ background: 'red', red: true });
 		await expect(panel.getByTestId('fft-red')).toHaveCount(1);
-		await page.evaluate(() => (window.__core.plots[0].plot.legend.show = true));
+		// The saved series' line is hidden until its eye is clicked (first test); show it.
+		await page.evaluate(() => {
+			window.__core.plots[0].plot.data[0].thresholdline.draw = true;
+			window.__core.plots[0].plot.legend.show = true;
+		});
 		await expect(svg.getByText(/threshold \(white noise, 5%\)/)).toBeVisible();
 		await expect(svg.getByText(/threshold \(red noise, 5%\)/)).toBeVisible();
 		await expectNoOverflow(panel);

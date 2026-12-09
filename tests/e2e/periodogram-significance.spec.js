@@ -143,9 +143,10 @@ for (const width of [250, 200]) {
 	test(`Periodogram example: a new series tests against red noise (${width} px panel)`, async ({
 		page
 	}) => {
-		const { panel, svg } = await openExample(page, width, { legacy: false });
-		// The shipped example stores white noise and draws its white-noise line.
-		expect(await series(page)).toEqual({ background: 'white', lsAlpha: 0.05, lineShown: true });
+		// The example as saved before the setting (its shipped copy has stored red noise since the
+		// demos were regenerated in v84.3), so its series reads white beside the new one.
+		const { panel, svg } = await openExample(page, width);
+		expect((await series(page)).background).toBe('white');
 		await panel.getByRole('button', { name: 'Add a series' }).click();
 		await expect.poll(() => page.evaluate(() => window.__core.plots[0].plot.data.length)).toBe(2);
 		// Wire the new series to the same columns, as picking them in its selectors does.
@@ -178,7 +179,11 @@ for (const width of [250, 200]) {
 		await expect(selects.nth(0)).toHaveValue('white');
 		await expect(selects.nth(1)).toHaveValue('red');
 		await expect(panel.getByTestId('periodogram-red-p')).toHaveCount(1);
-		await page.evaluate(() => (window.__core.plots[0].plot.legend.show = true));
+		// The saved series' line is hidden until its eye is clicked (first test); show it.
+		await page.evaluate(() => {
+			window.__core.plots[0].plot.data[0].thresholdline.draw = true;
+			window.__core.plots[0].plot.legend.show = true;
+		});
 		await expect(svg.getByText(/white-noise threshold/)).toBeVisible();
 		await expect(svg.getByText(/red noise 95% \(per period\)/)).toBeVisible();
 		await expect(svg.getByText(/AR\(1\) background/)).toBeVisible();
