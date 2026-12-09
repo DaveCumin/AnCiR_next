@@ -27,7 +27,7 @@
 	} from '$lib/components/plotbits/legendAuto.svelte.js';
 	import { Column as ColumnClass } from '$lib/core/Column.svelte';
 	import { core } from '$lib/core/core.svelte';
-	import { autoPeriodRange, analysisPeriodRange, nyquistPeriod } from '$lib/utils/periodRange.js';
+	import { plotPeriodRange, analysisPeriodRange, nyquistPeriod } from '$lib/utils/periodRange.js';
 	import {
 		viewFontScale,
 		viewStyleFor,
@@ -1194,7 +1194,7 @@
 		// numbers it was saved with unless it was saved automatic (periodlimsAuto).
 		periodlimsIN = $state([null, null]);
 		autoPeriodlims = $derived.by(() =>
-			autoPeriodRange(
+			plotPeriodRange(
 				this.data.map((d) => {
 					const xId = d.x?.refId;
 					const yId = d.y?.refId;

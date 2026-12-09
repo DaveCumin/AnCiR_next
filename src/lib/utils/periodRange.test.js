@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	autoPeriodRange,
+	plotPeriodRange,
 	analysisPeriodRange,
 	nyquistPeriod,
 	DEFAULT_PERIOD_RANGE
@@ -38,21 +38,21 @@ describe('analysisPeriodRange', () => {
 	});
 });
 
-describe('autoPeriodRange', () => {
+describe('plotPeriodRange', () => {
 	it('falls back to 1 to 30 h', () => {
-		expect(autoPeriodRange([])).toEqual([...DEFAULT_PERIOD_RANGE]);
-		expect(autoPeriodRange([{ nyquist: 0.5, range: null }])).toEqual([1, 30]);
+		expect(plotPeriodRange([])).toEqual([...DEFAULT_PERIOD_RANGE]);
+		expect(plotPeriodRange([{ nyquist: 0.5, range: null }])).toEqual([1, 30]);
 	});
 	it('never starts below the largest Nyquist period', () => {
-		expect(autoPeriodRange([{ nyquist: 4.12, range: null }])).toEqual([4.12, 30]);
+		expect(plotPeriodRange([{ nyquist: 4.12, range: null }])).toEqual([4.12, 30]);
 		expect(
-			autoPeriodRange([
+			plotPeriodRange([
 				{ nyquist: 0.5, range: [10, 50] },
 				{ nyquist: 12, range: [5, 40] }
 			])
 		).toEqual([12, 50]);
 	});
 	it('keeps a span when the Nyquist period passes the top', () => {
-		expect(autoPeriodRange([{ nyquist: 48, range: null }])).toEqual([48, 144]);
+		expect(plotPeriodRange([{ nyquist: 48, range: null }])).toEqual([48, 144]);
 	});
 });

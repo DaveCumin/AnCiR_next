@@ -57,7 +57,7 @@ export function analysisPeriodRange(tableProcesses, xId, yId) {
  * @param {[number, number]} [fallback]  the range of a series with no analysis node
  * @returns {[number, number]}
  */
-export function autoPeriodRange(series, fallback = DEFAULT_PERIOD_RANGE) {
+export function plotPeriodRange(series, fallback = DEFAULT_PERIOD_RANGE) {
 	let lo = Infinity;
 	let hi = -Infinity;
 	let nyq = -Infinity;
