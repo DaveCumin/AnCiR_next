@@ -248,6 +248,43 @@ export function fitViewPadding(plot) {
 	return true;
 }
 
+const PAD_SIDES = ['top', 'right', 'bottom', 'left'];
+
+/**
+ * Write measured margins into a plot's stored figure padding, for a plot class's
+ * `autoScalePadding(side)`. AUTOMATIC VERSUS USER-SET PADDING.
+ *
+ * A plot re-measures whenever what its axes print changes (autoPadWhenDrawn, below) and, with
+ * its control panel open, on every limit or label edit. Writing every side each time replaced a
+ * padding the user had typed as soon as the limits moved. So the plot keeps `paddingAuto`, the
+ * value the measure last wrote to each side, and saves it with the session: a side still holding
+ * that value follows the measure; a side holding anything else was set by the user (in the
+ * Padding controls, the multi-plot panel or the MCP; undoing the edit brings the measured value
+ * back, and with it the automatic behaviour) and is left alone by `side === 'all'`. Naming one
+ * side (its reset button) always measures it and hands it back to the measure. A session saved
+ * before `paddingAuto` existed has none, so every side is automatic, as it was.
+ *
+ * @param {object} plot the plot class (its `padding` is the stored figure padding here: the
+ *   caller has already returned for a node view, `renderBox`)
+ * @param {'all'|'top'|'right'|'bottom'|'left'} side
+ * @param {object} measured the plot's getAutoScaleValues()
+ * @param {(v:any) => boolean} [usable] which measured values may be written for 'all'
+ */
+export function applyAutoPadding(plot, side, measured, usable = (v) => v != null) {
+	const pad = plot.padding;
+	const record = { ...(plot.paddingAuto ?? {}) };
+	for (const name of side === 'all' ? PAD_SIDES : [side]) {
+		const v = measured?.[name];
+		if (side === 'all') {
+			if (!usable(v)) continue;
+			if (record[name] != null && pad[name] !== record[name]) continue; // the user's
+		} else if (v == null) continue;
+		pad[name] = v;
+		record[name] = v;
+	}
+	if (JSON.stringify(record) !== JSON.stringify(plot.paddingAuto ?? {})) plot.paddingAuto = record;
+}
+
 /**
  * Measure a figure's automatic padding (`plot.autoScalePadding('all')`) once the plot's draw
  * has settled, for a plot component's `onMount`. Returns the cleanup.

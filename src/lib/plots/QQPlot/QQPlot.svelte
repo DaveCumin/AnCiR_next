@@ -24,6 +24,7 @@
 		viewStyleFor,
 		scalePadding,
 		viewPadFloorFor,
+		applyAutoPadding,
 		autoPadWhenDrawn
 	} from '$lib/plots/viewBox.js';
 	import Column from '$lib/core/Column.svelte';
@@ -204,6 +205,8 @@
 		// proportionally less room for it, so `padding` reads back SCALED while a renderBox is
 		// set; the raw value is what gets saved. See plots/viewBox.js.
 		#padding = $state({ top: 20, right: 20, bottom: 45, left: 60 });
+		// The value the measure last wrote to each side (applyAutoPadding, plots/viewBox.js).
+		paddingAuto = $state(null);
 		// A node view's own measured floor (fitViewPadding, plots/viewBox.js); never saved.
 		viewPadFloor = $state(null);
 		paddingScaled = $derived(
@@ -538,14 +541,8 @@
 			// node, not the figure. Letting it write would redefine the figure's margins from
 			// whichever view happened to mount last.
 			if (this.renderBox) return;
-			const v = this.getAutoScaleValues();
-			if (side === 'all') {
-				['top', 'left', 'right', 'bottom'].forEach((s) => {
-					this.padding[s] = v[s] ?? this.padding[s];
-				});
-			} else {
-				this.padding[side] = v[side] ?? this.padding[side];
-			}
+			// A side the user set is kept (applyAutoPadding, plots/viewBox.js).
+			applyAutoPadding(this, side, this.getAutoScaleValues());
 		}
 
 		toJSON() {
@@ -558,6 +555,7 @@
 				xlimsIN: this.xlimsIN,
 				ylimsIN: this.ylimsIN,
 				padding: this.#padding,
+				...(this.paddingAuto ? { paddingAuto: { ...this.paddingAuto } } : {}),
 				xAxis: this.xAxis.toJSON(),
 				yAxis: this.yAxis.toJSON(),
 				data: this.data.map((d) => d.toJSON()),
@@ -580,6 +578,7 @@
 			chart.confidence = json.confidence ?? chart.confidence;
 			chart.showStats = json.showStats ?? chart.showStats;
 			chart.padding = json.padding ?? chart.padding;
+			chart.paddingAuto = json.paddingAuto ?? null;
 			chart.xlimsIN = json.xlimsIN ?? chart.xlimsIN;
 			chart.ylimsIN = json.ylimsIN ?? chart.ylimsIN;
 			if (json.xAxis) chart.xAxis = AxisClass.fromJSON(json.xAxis);

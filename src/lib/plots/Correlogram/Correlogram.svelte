@@ -12,6 +12,7 @@
 		viewStyleFor,
 		scalePadding,
 		viewPadFloorFor,
+		applyAutoPadding,
 		autoPadWhenDrawn
 	} from '$lib/plots/viewBox.js';
 	import Column from '$lib/core/Column.svelte';
@@ -388,6 +389,8 @@
 		// proportionally less room for it, so `padding` reads back SCALED while a renderBox is
 		// set; the raw value is what gets saved. See plots/viewBox.js.
 		#padding = $state({ top: 15, right: 20, bottom: 30, left: 50 });
+		// The value the measure last wrote to each side (applyAutoPadding, plots/viewBox.js).
+		paddingAuto = $state(null);
 		// A node view's own measured floor (fitViewPadding, plots/viewBox.js); never saved.
 		viewPadFloor = $state(null);
 		paddingScaled = $derived(
@@ -654,13 +657,8 @@
 			// node, not the figure. Letting it write would redefine the figure's margins from
 			// whichever view happened to mount last.
 			if (this.renderBox) return;
-			if (side == 'all') {
-				['top', 'left', 'right', 'bottom'].forEach((theSide) => {
-					this.padding[theSide] = this.getAutoScaleValues()[theSide] || this.padding[theSide];
-				});
-			} else {
-				this.padding[side] = this.getAutoScaleValues()[side];
-			}
+			// A side the user set is kept (applyAutoPadding, plots/viewBox.js).
+			applyAutoPadding(this, side, this.getAutoScaleValues(), (v) => !!v);
 		}
 
 		addData(dataIN) {
@@ -696,6 +694,7 @@
 				laglimsIN: this.laglimsIN,
 				ylimsIN: this.ylimsIN,
 				padding: this.#padding,
+				...(this.paddingAuto ? { paddingAuto: { ...this.paddingAuto } } : {}),
 				xAxis: this.xAxis.toJSON(),
 				yAxis: this.yAxis.toJSON(),
 				legend: this.legend.toJSON(),
@@ -715,6 +714,7 @@
 			// Quick-Plot and the NL emitter write — still landed `undefined` on the default and
 			// threw at render.
 			correlogram.padding = json.padding ?? json.paddingIN ?? correlogram.padding;
+			correlogram.paddingAuto = json.paddingAuto ?? null;
 			correlogram.laglimsIN = json.laglimsIN || [null, null];
 			correlogram.ylimsIN = json.ylimsIN ?? correlogram.ylimsIN;
 			// withDefaults, not fromJSON: a session saved before the correlogram had a

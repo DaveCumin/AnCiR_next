@@ -7,6 +7,7 @@
 		viewStyleFor,
 		scalePadding,
 		viewPadFloorFor,
+		applyAutoPadding,
 		autoPadWhenDrawn
 	} from '$lib/plots/viewBox.js';
 	import Column from '$lib/core/Column.svelte';
@@ -437,6 +438,8 @@
 		// proportionally less room for it, so `padding` reads back SCALED while a renderBox is
 		// set; the raw value is what gets saved. See plots/viewBox.js.
 		#padding = $state({ top: 15, right: 30, bottom: 30, left: 50 });
+		// The value the measure last wrote to each side (applyAutoPadding, plots/viewBox.js).
+		paddingAuto = $state(null);
 		// A node view's own measured floor (fitViewPadding, plots/viewBox.js); never saved.
 		viewPadFloor = $state(null);
 		paddingScaled = $derived(
@@ -853,13 +856,8 @@
 			// node, not the figure. Letting it write would redefine the figure's margins from
 			// whichever view happened to mount last.
 			if (this.renderBox) return;
-			if (side == 'all') {
-				['top', 'left', 'right', 'bottom'].forEach((theSide) => {
-					this.padding[theSide] = this.getAutoScaleValues()[theSide] || this.padding[theSide];
-				});
-			} else {
-				this.padding[side] = this.getAutoScaleValues()[side];
-			}
+			// A side the user set is kept (applyAutoPadding, plots/viewBox.js).
+			applyAutoPadding(this, side, this.getAutoScaleValues(), (v) => !!v);
 		}
 
 		addData(dataIN) {
@@ -1081,6 +1079,7 @@
 				xlimsIN: this.xlimsIN,
 				ylimsIN: this.ylimsIN,
 				padding: this.#padding,
+				...(this.paddingAuto ? { paddingAuto: { ...this.paddingAuto } } : {}),
 				xAxis: this.xAxis.toJSON(),
 				yAxis: this.yAxis.toJSON(),
 				data: this.data,
@@ -1119,6 +1118,7 @@
 			// (e.g. a Quick-Plot spawn passing just `{ data }`) must still yield valid
 			// layout, or plotheight reads `undefined.top`. Mirrors CircularPhase.
 			chart.padding = json.padding ?? chart.padding;
+			chart.paddingAuto = json.paddingAuto ?? null;
 			chart.xlimsIN = json.xlimsIN ?? chart.xlimsIN;
 			chart.ylimsIN = json.ylimsIN ?? chart.ylimsIN;
 
