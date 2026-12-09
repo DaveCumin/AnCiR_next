@@ -260,7 +260,7 @@
 			: `Period: ${p.toFixed(1)} h`;
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
 		stepInd.textContent = done
-			? `Done \u2014 ${TEST_PERIODS[dominantIdx].toFixed(1)} h`
+			? `Done: ${TEST_PERIODS[dominantIdx].toFixed(1)} h`
 			: `${p.toFixed(1)} h`;
 		progFill.style.width = (f / TOTAL) * 100 + '%';
 	}

@@ -98,8 +98,12 @@
 			ctx.stroke();
 			ctx.fillStyle = C.navy;
 			ctx.font = '10px ' + F;
-			ctx.textAlign = 'left';
-			ctx.fillText('BH:  i/m × α', X(end) + 4, Y((end / M) * ALPHA) - 4);
+			// beside the line's end while there is room; above it once the line reaches
+			// the right edge, so the label never runs off the canvas
+			const bh = 'BH:  i/m × α';
+			const fits = X(end) + 4 + ctx.measureText(bh).width <= W - 2;
+			ctx.textAlign = fits ? 'left' : 'right';
+			ctx.fillText(bh, fits ? X(end) + 4 : X(end), Y((end / M) * ALPHA) - (fits ? 4 : 8));
 		}
 
 		// Bonferroni: a flat line at alpha/m

@@ -29,8 +29,11 @@
 
 	let cTop, cBot, btnPlay;
 
+	// A cosine, as in the book (y = cos(2πt/24) peaks at t = 0), so sampling at
+	// exactly the Nyquist interval catches peak, trough, peak... rather than only
+	// zero crossings.
 	function trueSignal(t) {
-		return Math.sin((2 * Math.PI * t) / TRUE_PERIOD);
+		return Math.cos((2 * Math.PI * t) / TRUE_PERIOD);
 	}
 
 	function getSamples(T_s) {
@@ -41,12 +44,31 @@
 		return pts;
 	}
 
-	// When T_s ∈ (NYQUIST_LIMIT, TRUE_PERIOD), the aliased sinusoid that passes
-	// through every sample point is  y_alias(t) = -sin(2π t / T_alias)
-	// Derivation: sin(-2πn·T_s/T_alias) = sin(-2πn(24-T_s)/24) = sin(2πn·T_s/24) ✓
-	function aliasedPeriod(T_s) {
-		if (T_s < NYQUIST_LIMIT || T_s >= TRUE_PERIOD) return null;
-		return (T_s * TRUE_PERIOD) / (TRUE_PERIOD - T_s);
+	// At or past the Nyquist interval the samples are matched exactly by a slower
+	// cosine, y_alias(t) = cos(2π f t), with f = 1/τ − k/T_s and k the whole number
+	// nearest T_s/τ (the book's f_alias = |f − k f_s|). Check: at t = n·T_s,
+	// cos(2πn·T_s/τ − 2πnk) = cos(2πn·T_s/τ), the true value. Returns the signed f
+	// (0 when every sample falls at the same phase), or null below the limit.
+	function aliasFrequency(T_s) {
+		if (T_s < NYQUIST_LIMIT) return null;
+		const k = Math.round(T_s / TRUE_PERIOD);
+		return 1 / TRUE_PERIOD - k / T_s;
+	}
+
+	// A right-aligned status label on a background patch, so the curve passing
+	// under the top-right corner never runs through the text. Uses the current
+	// fillStyle for the text.
+	function badge(ctx, text, x, y) {
+		ctx.font = 'bold 9.5px Inter,sans-serif';
+		ctx.textAlign = 'right';
+		const w = ctx.measureText(text).width;
+		const colour = ctx.fillStyle;
+		ctx.fillStyle = C.bg;
+		ctx.globalAlpha = 0.9;
+		ctx.fillRect(x - w - 4, y - 10, w + 8, 14);
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = colour;
+		ctx.fillText(text, x, y);
 	}
 
 	function drawCanvas(canvas, T_s, isTop) {
@@ -136,9 +158,8 @@
 			// Nyquist status badge (top-right of plot)
 			const ok = T_s < NYQUIST_LIMIT;
 			ctx.fillStyle = ok ? C.green : C.red;
-			ctx.font = 'bold 9.5px Inter,sans-serif';
-			ctx.textAlign = 'right';
-			ctx.fillText(
+			badge(
+				ctx,
 				ok ? '✓ Nyquist satisfied (Ts < 12 h)' : '✗ Below Nyquist (Ts \u2265 12 h)',
 				padL + pW - 5,
 				padT + 13
@@ -172,35 +193,33 @@
 				ctx.stroke();
 			}
 
-			// ── Aliased sinusoid (red dashed) when T_s ∈ (12, 24) ──
-			const T_alias = aliasedPeriod(T_s);
-			if (T_alias !== null) {
+			// ── Aliased cosine (red dashed) at or past the Nyquist interval ──
+			const fAlias = aliasFrequency(T_s);
+			if (fAlias !== null) {
 				ctx.strokeStyle = C.red;
 				ctx.lineWidth = 2;
 				ctx.setLineDash([6, 4]);
 				ctx.beginPath();
 				for (let i = 0; i <= pW; i++) {
 					const t = (i / pW) * DURATION;
-					const y = -Math.sin((2 * Math.PI * t) / T_alias);
+					const y = Math.cos(2 * Math.PI * fAlias * t);
 					i === 0 ? ctx.moveTo(padL + i, toY(y)) : ctx.lineTo(padL + i, toY(y));
 				}
 				ctx.stroke();
 				ctx.setLineDash([]);
 
 				ctx.fillStyle = C.red;
-				ctx.font = 'bold 9.5px Inter,sans-serif';
-				ctx.textAlign = 'right';
-				ctx.fillText(`Apparent period \u2248 ${T_alias.toFixed(1)} h`, padL + pW - 5, padT + 13);
-			} else if (T_s < NYQUIST_LIMIT) {
-				ctx.fillStyle = C.green;
-				ctx.font = 'bold 9.5px Inter,sans-serif';
-				ctx.textAlign = 'right';
-				ctx.fillText('Faithful reconstruction', padL + pW - 5, padT + 13);
+				badge(
+					ctx,
+					Math.abs(fAlias) < 1e-9
+						? 'Apparent rhythm: none (every sample at the same phase)'
+						: `Apparent period \u2248 ${(1 / Math.abs(fAlias)).toFixed(1)} h`,
+					padL + pW - 5,
+					padT + 13
+				);
 			} else {
-				ctx.fillStyle = C.red;
-				ctx.font = 'bold 9.5px Inter,sans-serif';
-				ctx.textAlign = 'right';
-				ctx.fillText('Severely undersampled', padL + pW - 5, padT + 13);
+				ctx.fillStyle = C.green;
+				badge(ctx, 'Faithful reconstruction', padL + pW - 5, padT + 13);
 			}
 
 			// Dots on reconstruction canvas

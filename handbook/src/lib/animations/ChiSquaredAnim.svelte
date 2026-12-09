@@ -234,8 +234,10 @@
 		ctx.setLineDash([]);
 		ctx.fillStyle = C.red;
 		ctx.font = '10px ' + F;
-		ctx.textAlign = 'left';
-		ctx.fillText(`expected ${EXP[0].toFixed(1)} each`, L + 4, Y(EXP[0]) - 5);
+		// in the left margin, like an axis value, so it never sits on a bar or on a
+		// contribution label (inside the plot it covered the first bar)
+		ctx.textAlign = 'right';
+		ctx.fillText(`E = ${+EXP[0].toFixed(1)}`, L - 5, Y(EXP[0]) + 3.5);
 
 		ctx.strokeStyle = C.border;
 		ctx.strokeRect(L, T, pw, ph);

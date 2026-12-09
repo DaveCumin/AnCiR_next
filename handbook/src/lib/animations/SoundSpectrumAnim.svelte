@@ -298,15 +298,9 @@
 		specOffCtx.putImageData(img, 0, 0);
 	}
 
-	function pushSpecColumn(mag, nBins, hzPerBin) {
-		if (nBins !== specBins || hzPerBin !== specHz) {
-			specCols = [];
-			specBins = nBins;
-			specHz = hzPerBin;
-			rebuildSpecOffscreen();
-		}
-		/* Row 0 is the top (highest bin); bin 0 (DC) is left dark.
-		   Gain x2.5: the Hann peak for an amplitude-1 pure tone is ~0.5. */
+	/* One spectrogram column as RGBA. Row 0 is the top (highest bin); bin 0 (DC)
+	   is left dark. Gain x2.5: the Hann peak for an amplitude-1 pure tone is ~0.5. */
+	function specColumn(mag, nBins) {
 		const col = new Uint8ClampedArray(nBins * 4);
 		for (let r = 0; r < nBins; r++) {
 			const k = nBins - 1 - r;
@@ -316,6 +310,17 @@
 			col[r * 4 + 2] = rgb[2];
 			col[r * 4 + 3] = 255;
 		}
+		return col;
+	}
+
+	function pushSpecColumn(mag, nBins, hzPerBin) {
+		if (nBins !== specBins || hzPerBin !== specHz) {
+			specCols = [];
+			specBins = nBins;
+			specHz = hzPerBin;
+			rebuildSpecOffscreen();
+		}
+		const col = specColumn(mag, nBins);
 		specCols.push(col);
 		if (specCols.length > SPEC_HISTORY * 2) specCols = specCols.slice(-SPEC_HISTORY);
 
@@ -496,14 +501,25 @@
 		setNoteInfo('Peak: -');
 	}
 
+	/* A seek shows the spectrogram as playback would have left it at that point:
+	   the columns up to the cursor, one per hop, as many as the plot is wide. (It
+	   used to add one column to whatever was there, so a seek from the start
+	   showed an empty spectrogram.) */
 	function demoSeek(p) {
-		const t = p;
-		demoCursor = Math.floor(t * DEMO_END);
+		demoCursor = Math.floor(p * DEMO_END);
 		accumSamples = 0;
+		specCols = [];
+		specBins = MAX_BIN_DEMO;
+		specHz = FS / NFFT;
+		const n = specOff ? specPlotWidth() : 0;
+		const cols = [];
+		for (let c = demoCursor; c > 0 && cols.length < n; c -= HOP) {
+			cols.push(specColumn(computeFFT(demoSig.slice(c, c + NFFT)), MAX_BIN_DEMO));
+		}
+		specCols = cols.reverse();
+		rebuildSpecOffscreen();
 		const slice = demoSig.slice(demoCursor, demoCursor + NFFT);
-		const mag = computeFFT(slice);
-		pushSpecColumn(mag, MAX_BIN_DEMO, FS / NFFT);
-		showDemo(slice, mag);
+		showDemo(slice, computeFFT(slice));
 	}
 
 	/* ------------------------------------------------------------------

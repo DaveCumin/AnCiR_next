@@ -116,7 +116,9 @@
 		the Surrogate Test.
 	</p>
 
-	<CorrelogramAnim />
+	<div class="anim-anchor" id="anim-correlogram">
+		<CorrelogramAnim />
+	</div>
 
 	<AnCiRBox
 		title="Creating a Correlogram in AnCiR"

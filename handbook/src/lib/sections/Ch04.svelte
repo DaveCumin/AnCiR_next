@@ -161,7 +161,9 @@
 		ones.
 	</p>
 
-	<InterpolationAnim />
+	<div class="anim-anchor" id="anim-interpolation">
+		<InterpolationAnim />
+	</div>
 
 	<p>
 		<strong>Caution:</strong> interpolation invents data. Across a gap much shorter than the rhythm
@@ -503,7 +505,9 @@
 		baseline instead of climbing across the record.
 	</p>
 
-	<DetrendAnim />
+	<div class="anim-anchor" id="anim-detrend">
+		<DetrendAnim />
+	</div>
 
 	<p>
 		Match the model to the drift. A <strong>linear</strong> fit handles steady drift and is the safe

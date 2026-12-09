@@ -133,7 +133,9 @@
 		= 24.52 h for days 1–14 and τ̂ = 22.28 h for days 15–28.
 	</p>
 
-	<ActogramAnim height="400px" />
+	<div class="anim-anchor" id="anim-actogram">
+		<ActogramAnim height="400px" />
+	</div>
 
 	<AnCiRBox
 		title="Creating an Actogram in AnCiR"

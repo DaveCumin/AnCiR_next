@@ -19,7 +19,7 @@
 //   outDir defaults to build/animations; --only builds a subset while iterating
 //   (and skips the coverage check, so never use it for a release build).
 
-import { readdirSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
@@ -37,7 +37,7 @@ const onlyAt = args.indexOf('--only');
 const ONLY = onlyAt >= 0 ? new Set(args.splice(onlyAt, 2)[1].split(',')) : null;
 const OUT = resolve(ROOT, args[0] ?? 'build/animations');
 
-const { ANIMATIONS, NOT_ANIMATIONS } = await import(
+const { ANIMATIONS, NOT_ANIMATIONS, BOOK_CHAPTERS } = await import(
 	pathToFileURL(resolve(ROOT, 'src/standalone/registry.js')).href
 );
 const { VERSION } = await import(pathToFileURL(resolve(LIB, 'version.js')).href);
@@ -57,6 +57,27 @@ if (!ONLY && (uncovered.length || missing.length)) {
 		);
 	if (missing.length)
 		console.error(`Registry names components that do not exist: ${missing.join(', ')}.`);
+	process.exit(1);
+}
+
+// ── Published slugs: the book prints these URLs, so none may disappear ──
+// (this script deletes and rewrites the output folder on every build).
+const PUBLISHED = JSON.parse(
+	readFileSync(resolve(ROOT, 'src/standalone/published-slugs.json'), 'utf8')
+).slugs;
+const slugs = new Set(ANIMATIONS.map((a) => a.slug));
+const gone = PUBLISHED.filter((s) => !slugs.has(s));
+const unpinned = [...slugs].filter((s) => !PUBLISHED.includes(s));
+if (!ONLY && (gone.length || unpinned.length)) {
+	if (gone.length)
+		console.error(
+			`Published animation slugs missing from the registry: ${gone.join(', ')}.\n` +
+				'The book prints animations/<slug>.html; restore the entry (a slug is never renamed).'
+		);
+	if (unpinned.length)
+		console.error(
+			`Registry slugs not yet in src/standalone/published-slugs.json: ${unpinned.join(', ')}.`
+		);
 	process.exit(1);
 }
 
@@ -167,13 +188,15 @@ const { css: indexCss } = await bundle(
 	'index',
 	`import ${JSON.stringify(APP_CSS)};\nimport ${JSON.stringify(STANDALONE_CSS)};\n`
 );
+const bookChapters = (a) => [...new Set(a.book.map((b) => BOOK_CHAPTERS[b.chapter]))].join('; ');
 const cards = ANIMATIONS.map(
-	(a) => `<li><a href="${a.slug}.html">
-<span class="where">${escapeHtml(a.where)}</span>
+	(a) => `<li id="${a.slug}"><a href="${a.slug}.html">
+<span class="where">Handbook: ${escapeHtml(a.where)}</span>
 <h2>${escapeHtml(a.title)}</h2>
 <p>${escapeHtml(a.blurb)}</p>
+<span class="book">Book: ${escapeHtml(bookChapters(a))}</span>
 <code>${a.slug}.html</code>
-</a></li>`
+</a>${a.embedded ? `<a class="in-context" href="../handbook.html#anim-${a.slug}">In the handbook</a>` : ''}</li>`
 ).join('\n');
 writeFileSync(
 	resolve(OUT, 'index.html'),

@@ -130,7 +130,9 @@
 		(the dead zone), turn <strong>negative (delays) in the early night</strong>, and swing
 		<strong>positive (advances) in the late night and early morning</strong>.
 	</p>
-	<PRCAnim height="520px" />
+	<div class="anim-anchor" id="anim-prc">
+		<PRCAnim height="520px" />
+	</div>
 
 	<NoteBox title="Human Clinical Relevance">
 		Human light and melatonin PRCs have direct clinical relevance: they underpin timing protocols

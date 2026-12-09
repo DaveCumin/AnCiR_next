@@ -336,6 +336,34 @@ body.anim-index {
 	font-size: 0.75rem;
 	color: var(--muted);
 }
+.anim-index .cards .book {
+	display: block;
+	font-size: 0.78rem;
+	color: var(--muted);
+	margin-bottom: 0.3rem;
+}
+/* The card is one link to the page; the in-context link to the handbook anchor
+   sits on its own line at the foot of the card, below the file name (every card
+   keeps that line free, so the cards in a row stay level). */
+.anim-index .cards li {
+	position: relative;
+}
+.anim-index .cards li > a:first-child {
+	padding-bottom: 2.1rem;
+}
+.anim-index .cards a.in-context {
+	position: absolute;
+	left: 1rem;
+	bottom: 0.8rem;
+	height: auto;
+	padding: 0;
+	border: none;
+	background: none;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--link);
+	text-decoration: underline;
+}
 .anim-index .howto {
 	margin-top: 1.75rem;
 	font-size: 0.9rem;

@@ -443,7 +443,9 @@
 		rhythm, not a second rhythm). The bin means find a 12 h peak too, because folding at 12 h overlays
 		the two halves of a lopsided day.
 	</p>
-	<FoldedPeriodogramAnim />
+	<div class="anim-anchor" id="anim-folded-periodogram">
+		<FoldedPeriodogramAnim />
+	</div>
 	<p>
 		Two consequences are worth carrying away. A sinusoid is the right summary when the waveform is
 		close to one, and its few parameters keep its noise floor low; bin means are the right summary

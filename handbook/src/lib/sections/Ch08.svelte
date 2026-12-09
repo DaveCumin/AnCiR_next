@@ -161,7 +161,9 @@
 		Rhythmicity Analysis node reports the same numbers (fisher_p, red_p) in FFT mode.
 	</p>
 
-	<FftAnim />
+	<div class="anim-anchor" id="anim-fft">
+		<FftAnim />
+	</div>
 
 	<NoteBox title="FFT vs. periodogram">
 		<p>
@@ -254,7 +256,9 @@
 		steps down to 21 h in the second. An FFT of this record would report one smeared peak somewhere
 		in between.
 	</p>
-	<WaveletAnim height="560px" />
+	<div class="anim-anchor" id="anim-wavelet">
+		<WaveletAnim height="560px" />
+	</div>
 
 	<NoteBox title="Why the wavelet changes width, and why that is the whole idea">
 		<p>
