@@ -12,6 +12,7 @@ import Papa from 'papaparse';
 import { runPeriodogramCalculation } from '$lib/utils/periodogram.js';
 import { cosinorFitMany } from '$lib/utils/cosinor.worker-task.js';
 import { computeFFT } from '$lib/utils/fft.js';
+// nFreq counts the ordinates below Nyquist, as before the Nyquist row (fft.js, THE NYQUIST TERM).
 import { computeNPCRA } from '$lib/utils/npcra.js';
 import { cwtFromSeries } from '$lib/utils/cwt.js';
 import { smoothingApply } from '$lib/utils/smoothing.worker-task.js';
@@ -131,12 +132,12 @@ function run(d) {
 		case 'fft': {
 			// FFT plot default freqStep 0.0001 cycles/h (plots/FFT/FFT.svelte l.150).
 			const r = computeFFT(d.t, d.y, 0.0001);
-			return { nFreq: r.frequencies.length };
+			return { nFreq: r.nyquistIndex >= 0 ? r.nyquistIndex : r.frequencies.length };
 		}
 		case 'fft_auto': {
 			// FFT with freqStep = null ("auto": pad to next power of two of N).
 			const r = computeFFT(d.t, d.y, null);
-			return { nFreq: r.frequencies.length };
+			return { nFreq: r.nyquistIndex >= 0 ? r.nyquistIndex : r.frequencies.length };
 		}
 		case 'smooth_whittaker': {
 			// Smooth Data default: Whittaker, lambda 100, order 2 (tableProcesses/SmoothedData.svelte l.18-20).

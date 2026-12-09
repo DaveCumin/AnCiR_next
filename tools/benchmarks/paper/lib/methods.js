@@ -79,8 +79,10 @@ export function periodogramPeak(
 export function fftPeak(t, y, freqStep = null) {
 	const r = computeFFT(t, y, freqStep);
 	if (!r.frequencies.length) return { period: NaN };
+	// Below Nyquist only, as the app's fftPeak (fft.js, THE NYQUIST TERM).
+	const nf = r.nyquistIndex >= 0 ? r.nyquistIndex : r.frequencies.length;
 	let b = 0;
-	for (let i = 1; i < r.magnitudes.length; i++) if (r.magnitudes[i] > r.magnitudes[b]) b = i;
+	for (let i = 1; i < nf; i++) if (r.magnitudes[i] > r.magnitudes[b]) b = i;
 	return { period: 1 / r.frequencies[b], magnitude: r.magnitudes[b] };
 }
 
@@ -119,9 +121,11 @@ export function surrogateBlockP(
 	const dt = (t[t.length - 1] - t[0]) / (t.length - 1);
 	const blockLength = Math.max(1, Math.round(blockHours / dt));
 	const stat = (yy) => {
-		const { frequencies, magnitudes } = computeFFT(t.slice(0, yy.length), yy);
+		const { frequencies, magnitudes, nyquistIndex } = computeFFT(t.slice(0, yy.length), yy);
+		// Below Nyquist only, as SurrogateTest.svelte's band power (fft.js, THE NYQUIST TERM).
+		const nf = nyquistIndex >= 0 ? nyquistIndex : frequencies.length;
 		let best = 0;
-		for (let i = 0; i < frequencies.length; i++) {
+		for (let i = 0; i < nf; i++) {
 			const p = 1 / frequencies[i];
 			if (p >= pmin && p <= pmax && magnitudes[i] > best) best = magnitudes[i];
 		}

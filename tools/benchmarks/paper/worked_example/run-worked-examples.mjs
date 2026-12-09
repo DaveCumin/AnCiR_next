@@ -202,12 +202,16 @@ async function analyse(cfg) {
 		}
 		// FFT (as the FFT plot: computeFFT with freqStep, peak = max magnitude in range).
 		const f = fftm.computeFFT(tAll, yAll, s.fftFreqStep ?? 0.0001);
-		const per = f.frequencies.map((v) => 1 / v);
-		const fi = argMaxIn(per, f.magnitudes, lo, hi);
-		const fiAll = argMaxIn(per, f.magnitudes, 0, Infinity);
+		// Peaks below Nyquist only, as the app's (fft.js, THE NYQUIST TERM): the Nyquist row of
+		// an even record on its own grid is never the peak.
+		const nf = f.nyquistIndex >= 0 ? f.nyquistIndex : f.frequencies.length;
+		const per = f.frequencies.slice(0, nf).map((v) => 1 / v);
+		const mags = f.magnitudes.slice(0, nf);
+		const fi = argMaxIn(per, mags, lo, hi);
+		const fiAll = argMaxIn(per, mags, 0, Infinity);
 		out.fft = {
 			freqStep: s.fftFreqStep ?? 0.0001,
-			nFreq: f.frequencies.length,
+			nFreq: nf,
 			freqResolution: f.frequencies[1] - f.frequencies[0],
 			peakPeriodInRange: per[fi],
 			peakFrequency: f.frequencies[fi],
