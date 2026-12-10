@@ -4872,7 +4872,92 @@ def _sim_active_fraction(alpha):
     return min(0.99, max(0.01, a))
 
 
+def _sim_num(v, fallback):
+    """simulateSignal.js num(): missing, blank or non-finite is the fallback."""
+    if v is None or v == '':
+        return fallback
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return fallback
+    return n if math.isfinite(n) else fallback
+
+
+_SIM_NOISE_TYPES = ('gaussian', 'uniform', 'ar1', 'pink', 'randomwalk', 'trend', 'poisson',
+                    'spikes', 'gaps')
+
+
+def _sim_noise_components(sec):
+    """simulateSignal.js noiseComponentsOf(): the `noise` list, or the pre-list fields
+    (noiseEnabled / noiseMode / noiseAmplitude) read as one uniform component."""
+    noise = sec.get('noise')
+    if isinstance(noise, list):
+        return [c for c in noise if isinstance(c, dict) and c.get('type') in _SIM_NOISE_TYPES]
+    if not sec.get('noiseEnabled', True):
+        return []
+    mode = 'multiply' if sec.get('noiseMode', 'multiply') == 'multiply' else 'add'
+    return [{'type': 'uniform', 'mode': mode, 'amplitude': sec.get('noiseAmplitude', 1)}]
+
+
+def _sim_ar1(rng, n, phi):
+    """Stationary unit-variance AR(1) with lag-one correlation phi."""
+    out = np.empty(n)
+    innov = math.sqrt(1.0 - phi * phi)
+    z = rng.standard_normal(n)
+    x = 0.0
+    for i in range(n):
+        x = z[i] if i == 0 else phi * x + innov * z[i]
+        out[i] = x
+    return out
+
+
+def _sim_draw_component(c, n, dt, rng):
+    """One component's series for a section (simulateSignal.js drawComponent)."""
+    t = c['type']
+    if t == 'uniform':
+        return rng.random(n) * _sim_num(c.get('amplitude'), 1.0)
+    if t == 'gaussian':
+        return rng.standard_normal(n) * abs(_sim_num(c.get('sd'), 0.0))
+    if t == 'ar1':
+        tau = _sim_num(c.get('tau_hours'), 0.0)
+        phi = math.exp(-dt / tau) if tau > 0 else 0.0
+        return _sim_ar1(rng, n, phi) * abs(_sim_num(c.get('sd'), 0.0))
+    if t == 'pink':
+        terms = min(20, max(1, math.ceil(math.log2(max(2, n)))))
+        total = np.zeros(n)
+        for k in range(1, terms + 1):
+            total += _sim_ar1(rng, n, math.exp(-1.0 / (2.0 ** k)))
+        return total * (abs(_sim_num(c.get('sd'), 0.0)) / math.sqrt(terms))
+    if t == 'randomwalk':
+        steps = rng.standard_normal(n) * abs(_sim_num(c.get('sd'), 0.0)) * math.sqrt(dt)
+        steps[0:1] = 0.0
+        return np.cumsum(steps)
+    if t == 'spikes':
+        p = min(1.0, max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt / 24.0)
+        return np.where(rng.random(n) < p, _sim_num(c.get('amplitude'), 0.0), 0.0)
+    if t == 'gaps':
+        p = min(1.0, max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt / 24.0)
+        mean = max(0.0, _sim_num(c.get('duration_hours'), 0.0))
+        out = np.zeros(n, dtype=bool)
+        remaining = 0
+        for i in range(n):
+            if remaining > 0:
+                out[i] = True
+                remaining -= 1
+            elif rng.random() < p:
+                hours = -math.log(1.0 - rng.random()) * mean
+                remaining = max(1, math.ceil(hours / dt)) - 1
+                out[i] = True
+        return out
+    return None  # trend and poisson draw nothing up front
+
+
 def tp_simulateddata(args, cols, raw_data, _sv):
+    """Mirror of src/lib/utils/simulateSignal.js: a square or sine wave per section with the
+    section's noise components applied in list order. Same structure and distributions as the
+    app, drawn from numpy's generator rather than the app's minstd stream, so the values are
+    not the app's values: exported scripts carry the app's simulated data baked in and only
+    reach this function when that is missing."""
     # startTime may be epoch ms OR an ISO string (JS does new Date(startTime)).
     _st = args.get('startTime', 0)
     try:
@@ -4887,33 +4972,52 @@ def tp_simulateddata(args, cols, raw_data, _sv):
     sim_time, sim_vals = [], []
     current_time = 0.0
     rng = np.random.default_rng()
-    for sec in sections:
+    for sec in sections if sp > 0 else []:
         duration = float(sec.get('duration_hours', 0))
         period = float(sec.get('rhythmPeriod_hours', 24))
         phase = float(sec.get('rhythmPhase_hours', 0) or 0)
         amp = float(sec.get('rhythmAmplitude', 1))
-        noise_enabled = sec.get('noiseEnabled', True)
-        noise_mode = sec.get('noiseMode', 'multiply')
-        noise_amp = float(sec.get('noiseAmplitude', 1))
+        sine = sec.get('waveform') == 'sine'
         # Active for the first `alphaFraction` of each cycle (default 0.5 = period / 2).
         active_until = period * _sim_active_fraction(sec.get('alphaFraction'))
+        offsets, clean = [], []
         i = 0.0
         while i < duration:
-            ms = start_time + (current_time + i) * 3600000
-            sim_time.append(ms)
+            offsets.append(i)
             shifted = i + phase
-            # math.fmod, not %: JS `%` keeps the DIVIDEND's sign, Python's `%` the divisor's, so
-            # a negative phase shift (the UI allows down to -50 h) put Python's samples in the
-            # wrong half of the cycle. No floor (v81.11): the active phase ends exactly at
-            # period * alphaFraction, not at the next whole hour.
-            cur_amp = amp if (math.fmod(shifted, period) < active_until) else 1.0
-            if noise_enabled:
-                nz = float(rng.random()) * noise_amp
-                v = nz * cur_amp if noise_mode == 'multiply' else cur_amp + nz
+            if sine:
+                clean.append(1.0 + (amp - 1.0) * (0.5 + 0.5 * math.sin(2 * math.pi * shifted / period)))
             else:
-                v = cur_amp
-            sim_vals.append(v)
+                # math.fmod, not %: JS `%` keeps the DIVIDEND's sign, Python's `%` the
+                # divisor's, so a negative phase shift (the UI allows down to -50 h) put
+                # Python's samples in the wrong half of the cycle. No floor (v81.11): the
+                # active phase ends exactly at period * alphaFraction.
+                clean.append(amp if (math.fmod(shifted, period) < active_until) else 1.0)
             i += sp
+        n = len(clean)
+        components = _sim_noise_components(sec)
+        series = [_sim_draw_component(c, n, sp, rng) for c in components]
+        for s in range(n):
+            v = clean[s]
+            for c, d in zip(components, series):
+                if v is None:
+                    break
+                t = c['type']
+                if t == 'uniform':
+                    v = float(d[s]) * v if c.get('mode') == 'multiply' else v + float(d[s])
+                elif t == 'gaussian':
+                    v = v * (1.0 + float(d[s])) if c.get('mode') == 'multiply' else v + float(d[s])
+                elif t in ('ar1', 'pink', 'randomwalk', 'spikes'):
+                    v = v + float(d[s])
+                elif t == 'trend':
+                    v = v + _sim_num(c.get('slopePerDay'), 0.0) * (current_time + offsets[s]) / 24.0
+                elif t == 'poisson':
+                    v = float(rng.poisson(v)) if v > 0 else 0.0
+                elif t == 'gaps':
+                    if d[s]:
+                        v = None
+            sim_time.append(start_time + (current_time + offsets[s]) * 3600000)
+            sim_vals.append(v)
         current_time += duration
 
     _set_col(raw_data, cols, time_out, sim_time, type_='time', time_format=None)

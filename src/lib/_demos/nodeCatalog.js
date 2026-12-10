@@ -670,9 +670,9 @@ export const TP_SPECS = [
 					rhythmPeriod_hours: 24,
 					rhythmPhase_hours: 0,
 					rhythmAmplitude: 100,
-					noiseEnabled: false,
-					noiseMode: 'multiply',
-					noiseAmplitude: 1
+					waveform: 'square',
+					alphaFraction: 0.5,
+					noise: []
 				}
 			],
 			samplingPeriod_hours: 1,

@@ -928,7 +928,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 		outputs: {
 			time: 'Time of each simulated sample, every sampling interval from the start time.',
 			values:
-				'The simulated signal: a square wave (the amplitude while active, 1 at rest) with optional noise, one value per time.'
+				'The simulated signal: a square or sine wave between 1 and the amplitude, with the chosen noise and artefacts applied, one value per time (missing inside a simulated gap).'
 		}
 	},
 	StoredValueGroup: {

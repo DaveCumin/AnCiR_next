@@ -132,6 +132,8 @@ export const PROPER_NOUNS = new Set([
 	'Benjamini-Hochberg',
 	'Benjamini-Yekutieli',
 	'Holm',
+	'Gaussian',
+	'Poisson',
 	'Mexican',
 	'AnCiR',
 	'Python',

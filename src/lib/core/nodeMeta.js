@@ -27,10 +27,10 @@ const meta = new Map([
 		'SimulatedData',
 		{
 			family: 'Sources',
-			keywords: ['synthetic', 'fake', 'cosine', 'noise', 'demo', 'generate'], // search-only synonyms; never rendered
+			keywords: ['synthetic', 'fake', 'cosine', 'sine', 'sinusoid', 'noise', 'demo', 'generate'], // search-only synonyms; never rendered
 			nodeIcon: 'simulated-data',
 			description:
-				'Generate a synthetic time series from a square-wave (active/rest) rhythm plus noise.'
+				'Generate a synthetic time series: a square (active/rest) or sine rhythm with stackable noise and artefacts (white, red, pink, drift, trend, counting, spikes, gaps).'
 		}
 	],
 	[

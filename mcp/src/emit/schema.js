@@ -19,6 +19,7 @@
 
 import generated from './session-schema.generated.json' with { type: 'json' };
 import { simulatedData, sequenceColumn, randomColumn } from './generators.js';
+import { noiseListError, WAVEFORMS } from '../../../src/lib/utils/simulateSignal.js';
 import { dynamicOutKeys } from './dynamicOut.js';
 
 // The ISO format the generators stamp on a time column (SimulatedData / SequenceColumn).
@@ -34,6 +35,12 @@ const VALIDATORS = {
 		if (!(Number(a.samplingPeriod_hours) > 0)) return 'samplingPeriod_hours must be > 0';
 		if (!Array.isArray(a.sections) || a.sections.length === 0)
 			return 'sections must be a non-empty array';
+		for (const sec of a.sections) {
+			if (sec?.waveform != null && !WAVEFORMS.some((w) => w.id === sec.waveform))
+				return `unknown waveform "${sec.waveform}"; use ${WAVEFORMS.map((w) => w.id).join(' or ')}`;
+			const noiseError = noiseListError(sec?.noise);
+			if (noiseError) return noiseError;
+		}
 		return null;
 	},
 	SequenceColumn: (a) => (Number(a.count) > 0 ? null : 'count must be > 0'),

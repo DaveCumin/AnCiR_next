@@ -5683,6 +5683,43 @@
 			"pyFunc": "simulateddata",
 			"inputs": [],
 			"compareOutputs": ["values"],
+			"id": "tp-simulateddata-sine-trend",
+			"note": "The sine waveform (between 1 and the amplitude, peak a quarter period after the cycle start) with the one deterministic noise-list component, a linear trend counted from the start of the simulation and so continuous across the two sections; the second section is a clean square wave from an empty noise list. The random classes draw from different generators in JS (seeded minstd) and Python (numpy), so only their structure is mirrored and exports bake the app's values.",
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"seed": 7,
+				"samplingPeriod_hours": 0.5,
+				"sections": [
+					{
+						"duration_hours": 60,
+						"waveform": "sine",
+						"rhythmPeriod_hours": 23.5,
+						"rhythmPhase_hours": -3.2,
+						"rhythmAmplitude": 80,
+						"noise": [{ "type": "trend", "slopePerDay": -4 }]
+					},
+					{
+						"duration_hours": 36,
+						"waveform": "square",
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 50,
+						"alphaFraction": 0.4,
+						"noise": [{ "type": "trend", "slopePerDay": -4 }]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			}
+		},
+		{
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"inputs": [],
+			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-25h-default",
 			"note": "The exact active/rest boundary at the default active fraction (0.5, key absent) on periods whose half is not a whole hour, sampled every 0.25 h. 25 h: active while t mod 25 < 12.5, so 12.25 h is active and 12.5 h is rest (12.5 h each way; the old floor made it 13 h active, 12 h rest). 23.5 h with a 2.3 h phase shift: active while (t + 2.3) mod 23.5 < 11.75. The 24 h default (boundary 12 h, a whole hour) is unchanged sample for sample. Noise is off (see tp-simulateddata-alpha-fraction).",
 			"args": {

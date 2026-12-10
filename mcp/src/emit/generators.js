@@ -1,104 +1,46 @@
-// Pure ports of AnCiR's data GENERATORS, for the normalizer to bake outputs at emit time.
+// AnCiR's data GENERATORS, for the normalizer to bake outputs at emit time.
 //
 // Why bake at all: an analysis only recomputes on load when its INPUTS already hold data.
 // A generator→analysis chain where the generator's output is left empty leaves the analysis
 // stale (the GUI regenerates the generator, but the downstream analysis has already run
 // against empty inputs and doesn't re-fire). See ADR 2026-07-15-static-session-emission.
 //
-// Why a port and not an import: the real generator lives inside a .svelte module and writes
-// straight into `core`, so it can't be imported by a pure/portable normalizer. The pure part
-// is small, so we port it EXACTLY — same PRNG, same loop, same rounding — and guard against
-// drift with a parity test (generators.parity.test.js) that runs BOTH this port and AnCiR's
-// real `simulateddata()` and asserts identical output. Do not "improve" the maths here; if
-// the upstream algorithm changes, the parity test fails and this file must follow it.
+// SimulatedData runs the app's own generator: it lives in the import-free
+// src/lib/utils/simulateSignal.js, which the node itself calls, so there is nothing to port.
+// SequenceColumn and Random still live inside .svelte modules that write straight into
+// `core`, so those two are ported EXACTLY (same PRNG, same loop, same rounding) and held by
+// a parity test (generators.parity.test.js) against the real functions. Do not "improve" the
+// maths of the ports; if the upstream algorithm changes, the parity test fails and this file
+// must follow it.
 
 import minstd from '@stdlib/random-base-minstd-shuffle';
 import uniform from '@stdlib/random-base-uniform';
 import normal from '@stdlib/random-base-normal';
 import exponential from '@stdlib/random-base-exponential';
+import { simulateSignal } from '../../../src/lib/utils/simulateSignal.js';
 
 const MINSTD_MAX = 2147483646;
 
-// NB SimulatedData and Random normalise their seed DIFFERENTLY, so they get one helper each.
-// Do not "unify" them — the parity tests will fail, and the numbers would silently change.
+// NB Random normalises its seed differently from SimulatedData (simulateSignal.js): NaN → 1,
+// and 0 is not special-cased. Do not "unify" them; the numbers would silently change.
 
-/** SimulatedData.svelte's normalizeSeed: 0/NaN → 12345. */
-export function normalizeSeed(seed) {
-	const n = Math.trunc(Number(seed));
-	if (!Number.isFinite(n) || n === 0) return 12345;
-	return ((((n - 1) % MINSTD_MAX) + MINSTD_MAX) % MINSTD_MAX) + 1;
-}
-
-/** Random.svelte's normalizeSeed: NaN → 1, and 0 is NOT special-cased (0 → MINSTD_MAX). */
+/** Random.svelte's normalizeSeed. */
 function normalizeSeedRandom(seed) {
 	const n = Math.trunc(Number(seed));
 	if (!Number.isFinite(n)) return 1;
 	return ((((n - 1) % MINSTD_MAX) + MINSTD_MAX) % MINSTD_MAX) + 1;
 }
 
-/** SimulatedData.svelte's activeFraction: missing/non-numeric → 0.5, else clamped to [0.01, 0.99]. */
-function activeFraction(alphaFraction) {
-	if (alphaFraction == null || alphaFraction === '') return 0.5;
-	const a = Number(alphaFraction);
-	if (!Number.isFinite(a)) return 0.5;
-	return Math.min(0.99, Math.max(0.01, a));
-}
-
 /**
- * Port of SimulatedData's `simulateddata(args)` (the pure part, minus the core writes).
- * NB the rhythm is a SQUARE wave, not a cosine: high for the first `alphaFraction` of each
- * period (0.5 by default) and 1 for the rest. Noise is drawn from one seeded stream in
- * section → sample order.
+ * SimulatedData: the app's generator. Each section is a square or sine wave between 1 and
+ * `rhythmAmplitude`, with its `noise` components applied in list order; null marks a missing
+ * value (the `gaps` class).
  *
  * @param {{startTime:*, seed:*, samplingPeriod_hours:*, sections:Array}} args
- * @returns {{time:string[], values:number[]}}
+ * @returns {{time:string[], values:(number|null)[]}}
  */
 export function simulatedData(args) {
-	// A missing/invalid startTime would throw "Invalid time value"; a non-positive sampling
-	// period would loop forever. Mirror the upstream guards exactly.
-	const startMs = (() => {
-		const t = new Date(args.startTime ?? NaN).getTime();
-		return Number.isFinite(t) ? t : Date.now(); // upstream uses dayjs.utc().valueOf()
-	})();
-	const step = Number(args.samplingPeriod_hours) > 0 ? Number(args.samplingPeriod_hours) : null;
-
-	const prng = minstd.factory({ seed: normalizeSeed(args.seed) });
-	const nextNoise = () => prng.normalized(); // uniform in [0, 1)
-
-	const time = [];
-	const values = [];
-	let currentTime = 0;
-
-	for (const section of step && Array.isArray(args.sections) ? args.sections : []) {
-		const duration = section.duration_hours;
-		const period = section.rhythmPeriod_hours;
-		const phase = section.rhythmPhase_hours || 0;
-		const amplitude = section.rhythmAmplitude;
-		const noiseEnabled = section.noiseEnabled ?? true;
-		const noiseMode = section.noiseMode ?? 'multiply';
-		const noiseAmplitude = section.noiseAmplitude ?? 1;
-		const activeUntil = period * activeFraction(section.alphaFraction);
-
-		for (let i = 0; i < duration; i += step) {
-			time.push(new Date(startMs + (currentTime + i) * 3600000).toISOString());
-
-			const phaseShiftedTime = i + phase;
-			// Exact boundary (no floor since v81.11); JS remainder keeps the dividend's sign.
-			const currentAmplitude = phaseShiftedTime % period < activeUntil ? amplitude : 1;
-
-			let value;
-			if (noiseEnabled) {
-				const noise = nextNoise() * noiseAmplitude;
-				value = noiseMode === 'multiply' ? noise * currentAmplitude : currentAmplitude + noise;
-			} else {
-				value = currentAmplitude;
-			}
-			values.push(value);
-		}
-		currentTime += duration;
-	}
-
-	return { time, values };
+	return simulateSignal(args);
 }
 
 /**
@@ -169,7 +111,7 @@ export const USAGE_NOTES = {
 	SequenceColumn:
 		'a plain arithmetic sequence: `count` values from `start`, adding `step` each time (seqType:"number"), or a run of timestamps from `startTime` every `stepHours` (seqType:"time"). `step` (or `stepHours`) of 0 yields NOTHING — for a constant column use Random with distribution:"gaussian" and multiply:0',
 	SimulatedData:
-		'one rhythmic time series, sampled every `samplingPeriod_hours`. `sections` run BACK-TO-BACK IN TIME, each for its own `duration_hours` — so 2 sections give one recording whose period changes part-way through, NOT two separate datasets. For N independent datasets use N SimulatedData nodes, each with its own `seed`. Per section, `alphaFraction` (0.01 to 0.99, default 0.5) is the ACTIVE share of every cycle: 1/3 at 24 h is a short day (8 h active), 2/3 a long day'
+		'one rhythmic time series, sampled every `samplingPeriod_hours`. `sections` run BACK-TO-BACK IN TIME, each for its own `duration_hours` — so 2 sections give one recording whose period changes part-way through, NOT two separate datasets. For N independent datasets use N SimulatedData nodes, each with its own `seed`. Per section: `waveform` is "square" (default) or "sine"; both run between 1 (trough) and `rhythmAmplitude` (peak), so a sine has MESOR (A+1)/2 and amplitude (A-1)/2. `alphaFraction` (0.01 to 0.99, default 0.5; square only) is the ACTIVE share of every cycle: 1/3 at 24 h is a short day (8 h active), 2/3 a long day. `noise` is a LIST of components applied in order, [] for a clean signal: {type:"gaussian", sd, mode:"add"|"multiply"} white; {type:"uniform", amplitude, mode} white, uniform on 0 to amplitude; {type:"ar1", sd, tau_hours} red, autocorrelated; {type:"pink", sd} 1/f; {type:"randomwalk", sd} drift, SD gained per hour; {type:"trend", slopePerDay}; {type:"poisson"} replaces each value with a Poisson count of that mean; {type:"spikes", ratePerDay, amplitude} outliers; {type:"gaps", ratePerDay, duration_hours} runs of missing values. Left out, `noise` is one multiplied uniform component (the old default)'
 };
 
 /**

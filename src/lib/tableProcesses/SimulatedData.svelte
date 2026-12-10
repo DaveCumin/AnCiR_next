@@ -2,32 +2,33 @@
 	import { tooltip } from '$lib/utils/tooltip.js';
 	import dayjs from '$lib/utils/time/dayjsSetup.js';
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
-	import minstd from '@stdlib/random-base-minstd-shuffle';
+	import {
+		simulateSignal,
+		ALPHA_FRACTION_MIN,
+		ALPHA_FRACTION_MAX,
+		WAVEFORMS,
+		NOISE_TYPES,
+		waveformOf,
+		noiseComponentsOf,
+		defaultNoiseComponent
+	} from '$lib/utils/simulateSignal.js';
 
 	import { core } from '$lib/core/core.svelte';
 
 	const displayName = 'Simulate Data';
 
-	// Coerce any user seed into minstd's valid range [1, 2147483646] so the noise
-	// is reproducible. Mirrors Random.svelte's normalizeSeed. 0/NaN → a fixed seed.
-	const MINSTD_MAX = 2147483646;
-	function normalizeSeed(seed) {
-		const n = Math.trunc(Number(seed));
-		if (!Number.isFinite(n) || n === 0) return 12345;
-		return ((((n - 1) % MINSTD_MAX) + MINSTD_MAX) % MINSTD_MAX) + 1;
-	}
-
-	// The active (high) share of each cycle, per section: alpha / (alpha + rho) in the
-	// circadian sense, so 0.5 is the old fixed square wave (LD 12:12 at 24 h) and 1/3 a
-	// short-day LD 8:16. Clamped so a cycle always has some rest and some activity; a
-	// missing or non-numeric value is the old 0.5, so existing sessions are unchanged.
-	export const ALPHA_FRACTION_MIN = 0.01;
-	export const ALPHA_FRACTION_MAX = 0.99;
-	export function activeFraction(alphaFraction) {
-		if (alphaFraction == null || alphaFraction === '') return 0.5;
-		const a = Number(alphaFraction);
-		if (!Number.isFinite(a)) return 0.5;
-		return Math.min(ALPHA_FRACTION_MAX, Math.max(ALPHA_FRACTION_MIN, a));
+	// What a new section starts as: the square wave with multiplied uniform noise that the
+	// node has always opened with.
+	export function newSection(duration_hours) {
+		return {
+			duration_hours,
+			waveform: 'square',
+			rhythmPeriod_hours: 24,
+			rhythmPhase_hours: 0,
+			rhythmAmplitude: 100,
+			alphaFraction: 0.5,
+			noise: [{ type: 'uniform', mode: 'multiply', amplitude: 1 }]
+		};
 	}
 
 	const defaults = new Map([
@@ -38,18 +39,7 @@
 		[
 			'sections',
 			{
-				val: [
-					{
-						duration_hours: 4 * 24,
-						rhythmPeriod_hours: 24,
-						rhythmPhase_hours: 0,
-						rhythmAmplitude: 100,
-						noiseEnabled: true,
-						noiseMode: 'multiply',
-						noiseAmplitude: 1,
-						alphaFraction: 0.5
-					}
-				]
+				val: [newSection(4 * 24)]
 			}
 		],
 		['samplingPeriod_hours', { val: 0.25 }],
@@ -59,71 +49,14 @@
 	]);
 
 	export function simulateddata(argsIN) {
-		const startTime = argsIN.startTime;
-		const sections = argsIN.sections;
-		const samplingPeriod_hours = argsIN.samplingPeriod_hours;
 		const timeOUT = argsIN.out.time;
 		const valuesOUT = argsIN.out.values;
 
-		// Defensive: a missing/invalid startTime would throw "Invalid time value" and a
-		// non-positive sampling period would loop forever — a bad node (e.g. from a
-		// session created without a startTime) must never hang or crash a load, so we
-		// fall back to a valid time and skip when the period is unusable.
-		const startMs = (() => {
-			const t = new Date(startTime ?? NaN).getTime();
-			return Number.isFinite(t) ? t : dayjs.utc().valueOf();
-		})();
-		const step = Number(samplingPeriod_hours) > 0 ? Number(samplingPeriod_hours) : null;
-
-		// Seeded noise PRNG (one stream for the whole simulation, drawn in section →
-		// sample order) so the same seed always reproduces the same series.
-		const prng = minstd.factory({ seed: normalizeSeed(argsIN.seed) });
-		const nextNoise = () => prng.normalized(); // uniform in [0, 1)
-
-		let simulatedTime = [];
-		let simulatedValues = [];
-		let currentTime = 0;
-
-		for (const section of step && Array.isArray(sections) ? sections : []) {
-			const duration = section.duration_hours;
-			const period = section.rhythmPeriod_hours;
-			const phase = section.rhythmPhase_hours || 0;
-			const amplitude = section.rhythmAmplitude;
-			const noiseEnabled = section.noiseEnabled ?? true;
-			const noiseMode = section.noiseMode ?? 'multiply';
-			const noiseAmplitude = section.noiseAmplitude ?? 1;
-			const activeUntil = period * activeFraction(section.alphaFraction);
-
-			for (let i = 0; i < duration; i += step) {
-				simulatedTime.push(new Date(startMs + (currentTime + i) * 3600000).toISOString());
-
-				// Apply phase shift to the rhythm calculation
-				const phaseShiftedTime = i + phase;
-				// Active for exactly the first `alphaFraction` of each cycle: while the time within
-				// the cycle is below period * alphaFraction (24 h at 0.3: 7.2 h; 25 h at 0.5:
-				// 12.5 h). Until v81.10 that time was floored first, so the active phase ran on to
-				// the next whole hour (8 h; 13 h). Whenever the boundary is a whole hour (the 24 h
-				// default, 12 h) the two rules agree sample for sample. The within-cycle time is
-				// JS's remainder, which keeps the dividend's sign: with a negative phase shift the
-				// samples before t + phase reaches 0 have a negative time and read as active, as
-				// they always have (the Python and MCP ports match it).
-				const currentAmplitude = phaseShiftedTime % period < activeUntil ? amplitude : 1;
-
-				let value;
-				if (noiseEnabled) {
-					const noise = nextNoise() * noiseAmplitude;
-					if (noiseMode === 'multiply') {
-						value = noise * currentAmplitude;
-					} else {
-						value = currentAmplitude + noise;
-					}
-				} else {
-					value = currentAmplitude;
-				}
-				simulatedValues.push(value);
-			}
-			currentTime += duration;
-		}
+		// The generator itself (waveforms, noise classes, seeded stream) is the pure
+		// simulateSignal.js, shared with the MCP emitter.
+		const { time: simulatedTime, values: simulatedValues } = simulateSignal(argsIN, {
+			nowMs: () => dayjs.utc().valueOf()
+		});
 
 		if (timeOUT == -1 || valuesOUT == -1) {
 			//this is just for preview, when no column is made
@@ -167,7 +100,6 @@
 	import { formatTimeFromISO } from '$lib/utils/time/TimeUtils.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
-	import Toggle from '$lib/components/inputs/Toggle.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 
 	import { onMount } from 'svelte';
@@ -193,19 +125,7 @@
 	}
 
 	function addSection() {
-		p.args.sections = [
-			...p.args.sections,
-			{
-				duration_hours: 7 * 24,
-				rhythmPeriod_hours: 24,
-				rhythmPhase_hours: 0,
-				rhythmAmplitude: 100,
-				noiseEnabled: true,
-				noiseMode: 'multiply',
-				noiseAmplitude: 1,
-				alphaFraction: 0.5
-			}
-		];
+		p.args.sections = [...p.args.sections, newSection(7 * 24)];
 		doSimulated();
 	}
 
@@ -214,16 +134,41 @@
 		doSimulated();
 	}
 
+	function addNoise(section) {
+		section.noise = [...section.noise, defaultNoiseComponent('gaussian')];
+		doSimulated();
+	}
+
+	function removeNoise(section, index) {
+		section.noise = section.noise.filter((_, i) => i !== index);
+		doSimulated();
+	}
+
+	// Changing the class swaps in that class's own parameters at their defaults.
+	function setNoiseType(section, index, type) {
+		section.noise = section.noise.map((c, i) => (i === index ? defaultNoiseComponent(type) : c));
+		doSimulated();
+	}
+
+	const noiseSpec = (type) => NOISE_TYPES.find((t) => t.id === type);
+	const HOUR_UNITS = { default: 'h', days: 24, h: 1, min: 1 / 60, s: 1 / (60 * 60) };
+
 	onMount(() => {
 		// Backfill the noise seed for old saved sessions (pre-seed nodes). A node
 		// with baked output data keeps it (see below) so this only affects the
 		// displayed value + any future regeneration.
 		if (p.args.seed === undefined) p.args.seed = 12345;
-		// Backfill noise fields for old saved sessions
+		// Sessions saved before the waveform selector and the noise list: the square wave, and
+		// the old noise switch / mode / amplitude as one uniform component (or none). The
+		// generator reads the old fields the same way, so the series is unchanged.
 		for (const section of p.args.sections) {
-			if (section.noiseEnabled === undefined) section.noiseEnabled = true;
-			if (section.noiseMode === undefined) section.noiseMode = 'multiply';
-			if (section.noiseAmplitude === undefined) section.noiseAmplitude = 1;
+			if (section.waveform === undefined) section.waveform = waveformOf(section);
+			if (!Array.isArray(section.noise)) {
+				section.noise = noiseComponentsOf(section).map((c) => ({ ...c }));
+				delete section.noiseEnabled;
+				delete section.noiseMode;
+				delete section.noiseAmplitude;
+			}
 			if (section.alphaFraction === undefined) section.alphaFraction = 0.5;
 		}
 
@@ -317,6 +262,14 @@
 			</div>
 		</ControlInput>
 
+		<ControlInput label="Waveform">
+			<select bind:value={section.waveform} onchange={doSimulated}>
+				{#each WAVEFORMS as w (w.id)}
+					<option value={w.id}>{w.label}</option>
+				{/each}
+			</select>
+		</ControlInput>
+
 		<ControlInput label="Rhythm period">
 			<div style="display:flex;">
 				<NumberWithUnits
@@ -355,19 +308,23 @@
 			</div>
 		</ControlInput>
 
-		<ControlInput label="Active fraction of the cycle">
-			<div style="display:flex;">
-				<NumberWithUnits
-					bind:value={section.alphaFraction}
-					min={ALPHA_FRACTION_MIN}
-					max={ALPHA_FRACTION_MAX}
-					step="0.05"
-					onInput={doSimulated}
-				/>
-			</div>
-		</ControlInput>
+		{#if section.waveform !== 'sine'}
+			<ControlInput label="Active fraction of the cycle">
+				<div style="display:flex;">
+					<NumberWithUnits
+						bind:value={section.alphaFraction}
+						min={ALPHA_FRACTION_MIN}
+						max={ALPHA_FRACTION_MAX}
+						step="0.05"
+						onInput={doSimulated}
+					/>
+				</div>
+			</ControlInput>
+		{/if}
 
-		<ControlInput label="Rhythm amplitude">
+		<ControlInput
+			label={section.waveform === 'sine' ? 'Peak value (trough is 1)' : 'Rhythm amplitude'}
+		>
 			<div style="display:flex;">
 				<NumberWithUnits
 					bind:value={section.rhythmAmplitude}
@@ -379,32 +336,70 @@
 			</div>
 		</ControlInput>
 
-		<label class="control-input-checkbox">
-			<input type="checkbox" bind:checked={section.noiseEnabled} onchange={doSimulated} />
-			<span class="ci-label">Noise</span>
-		</label>
-
-		{#if section.noiseEnabled}
-			<ControlInput label="Noise mode" associate={false}>
-				<Toggle
-					Labels={['Multiply', 'Add']}
-					onChange={(v) => {
-						section.noiseMode = v ? 'add' : 'multiply';
-						doSimulated();
-					}}
-				/>
-			</ControlInput>
-
-			<ControlInput label="Noise amplitude">
-				<NumberWithUnits
-					bind:value={section.noiseAmplitude}
-					min="0.01"
-					step="0.1"
-					max={1000}
-					onInput={doSimulated}
-				/>
-			</ControlInput>
+		<div class="noise-heading">Noise and artefacts</div>
+		{#if (section.noise ?? []).length === 0}
+			<p class="noise-empty">None: the clean waveform.</p>
 		{/if}
+		{#each section.noise ?? [] as component, nIndex (nIndex)}
+			{@const spec = noiseSpec(component.type)}
+			<div class="noise-component">
+				<div class="noise-row">
+					<select
+						value={component.type}
+						aria-label="Noise class"
+						{@attach tooltip(spec?.hint ?? '')}
+						onchange={(e) => setNoiseType(section, nIndex, e.currentTarget.value)}
+					>
+						{#each NOISE_TYPES as t (t.id)}
+							<option value={t.id}>{t.label}</option>
+						{/each}
+					</select>
+					<button
+						type="button"
+						{@attach tooltip('Remove this noise')}
+						class="icon"
+						aria-label="Remove this noise"
+						onclick={() => removeNoise(section, nIndex)}
+					>
+						<Icon name="trash" width={16} height={16} className="control-component-title-icon" />
+					</button>
+				</div>
+				{#if spec?.modes}
+					<ControlInput label="Combine">
+						<select bind:value={component.mode} onchange={doSimulated}>
+							<option value="add">Add</option>
+							<option value="multiply">Multiply</option>
+						</select>
+					</ControlInput>
+				{/if}
+				{#each spec?.params ?? [] as param (param.key)}
+					<ControlInput label={param.label}>
+						<div style="display:flex;">
+							{#if param.hours}
+								<NumberWithUnits
+									bind:value={component[param.key]}
+									min={param.min}
+									step={param.step}
+									units={HOUR_UNITS}
+									onInput={doSimulated}
+								/>
+							{:else}
+								<NumberWithUnits
+									bind:value={component[param.key]}
+									min={param.min}
+									step={param.step}
+									onInput={doSimulated}
+								/>
+							{/if}
+						</div>
+					</ControlInput>
+				{/each}
+				{#if nIndex < section.noise.length - 1}
+					<p class="noise-then">then</p>
+				{/if}
+			</div>
+		{/each}
+		<button type="button" class="btn-add" onclick={() => addNoise(section)}>+ Add noise</button>
 	</div>
 {/each}
 
@@ -442,7 +437,9 @@
 					raw: formatTimeFromISO(v),
 					computed: ((new Date(v).getTime() - p.args.startTime) / 3600000).toFixed(2)
 				})),
-				simulatedValues.slice(previewStart - 1, previewStart + 5).map((y) => y.toFixed(2))
+				simulatedValues
+					.slice(previewStart - 1, previewStart + 5)
+					.map((y) => (y == null ? '' : y.toFixed(2)))
 			]}
 		/>
 		<p>
@@ -457,3 +454,32 @@
 		<p>Need to have valid inputs to create columns.</p>
 	{/if}
 {/key}
+
+<style>
+	.noise-heading {
+		font-size: var(--font-sm);
+		font-weight: 600;
+		margin-top: var(--space-2);
+	}
+	.noise-empty,
+	.noise-then {
+		font-size: var(--font-sm);
+		color: var(--color-lightness-35);
+		margin: var(--space-1) 0;
+	}
+	.noise-component {
+		width: 100%;
+		min-width: 0;
+	}
+	.noise-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.2rem;
+		margin-bottom: var(--space-1);
+	}
+	.noise-row select {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+</style>

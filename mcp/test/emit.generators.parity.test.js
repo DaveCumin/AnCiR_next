@@ -53,6 +53,31 @@ describe('SimulatedData port is identical to the real generator', () => {
 				}
 			]
 		},
+		'sine wave with a stacked noise list (every class)': {
+			startTime: '2024-02-01T00:00:00.000Z',
+			seed: 99,
+			samplingPeriod_hours: 0.5,
+			sections: [
+				{
+					duration_hours: 96,
+					waveform: 'sine',
+					rhythmPeriod_hours: 24.5,
+					rhythmPhase_hours: 3,
+					rhythmAmplitude: 200,
+					noise: [
+						{ type: 'ar1', sd: 10, tau_hours: 4 },
+						{ type: 'pink', sd: 5 },
+						{ type: 'randomwalk', sd: 1 },
+						{ type: 'trend', slopePerDay: -3 },
+						{ type: 'gaussian', mode: 'multiply', sd: 0.05 },
+						{ type: 'uniform', mode: 'add', amplitude: 2 },
+						{ type: 'poisson' },
+						{ type: 'spikes', ratePerDay: 3, amplitude: 150 },
+						{ type: 'gaps', ratePerDay: 1, duration_hours: 2 }
+					]
+				}
+			]
+		},
 		'short and long active fractions (alphaFraction)': {
 			startTime: '2024-06-01T00:00:00.000Z',
 			seed: 11,

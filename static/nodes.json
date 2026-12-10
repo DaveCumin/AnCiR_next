@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.84.7",
+  "generatedFromVersion": "β.84.8",
   "count": 64,
   "nodes": [
     {
@@ -4291,11 +4291,13 @@
       "displayName": "Simulate Data",
       "kind": "tableProcess",
       "family": "Sources",
-      "description": "Generate a synthetic time series from a square-wave (active/rest) rhythm plus noise.",
+      "description": "Generate a synthetic time series: a square (active/rest) or sine rhythm with stackable noise and artefacts (white, red, pink, drift, trend, counting, spikes, gaps).",
       "keywords": [
         "synthetic",
         "fake",
         "cosine",
+        "sine",
+        "sinusoid",
         "noise",
         "demo",
         "generate"
@@ -4316,13 +4318,18 @@
           "default": [
             {
               "duration_hours": 96,
+              "waveform": "square",
               "rhythmPeriod_hours": 24,
               "rhythmPhase_hours": 0,
               "rhythmAmplitude": 100,
-              "noiseEnabled": true,
-              "noiseMode": "multiply",
-              "noiseAmplitude": 1,
-              "alphaFraction": 0.5
+              "alphaFraction": 0.5,
+              "noise": [
+                {
+                  "type": "uniform",
+                  "mode": "multiply",
+                  "amplitude": 1
+                }
+              ]
             }
           ]
         },
@@ -4342,7 +4349,7 @@
           "name": "values",
           "kind": "column",
           "cardinality": "one",
-          "description": "The simulated signal: a square wave (the amplitude while active, 1 at rest) with optional noise, one value per time."
+          "description": "The simulated signal: a square or sine wave between 1 and the amplitude, with the chosen noise and artefacts applied, one value per time (missing inside a simulated gap)."
         }
       ],
       "demo": "sessions/demos/demo-tp-simulateddata.json"
