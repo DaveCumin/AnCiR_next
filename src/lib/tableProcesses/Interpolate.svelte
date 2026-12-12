@@ -3,6 +3,7 @@
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { core } from '$lib/core/core.svelte';
 	import { nodeMemo } from '$lib/core/computeMemo.js';
+	import { timeOriginMs } from '$lib/utils/phaseReference.js';
 	import {
 		min as arrayMin,
 		max as arrayMax
@@ -94,7 +95,8 @@
 		// otherwise the raw values. The OUTPUT x is converted back for display.
 		const xForInterp = isTime ? xInCol.hoursSinceStart : xInCol.getData();
 		const xRaw = xInCol.getData();
-		const baseline = isTime ? (arrayMin(xRaw) ?? 0) : 0;
+		// The baseline hoursSinceStart measures from (utils/phaseReference.js timeOriginMs).
+		const baseline = isTime ? (timeOriginMs(xInCol) ?? 0) : 0;
 
 		// Query points (in xForInterp units) + the display-x that pairs with them.
 		let queryX; // numeric grid used for interpolation

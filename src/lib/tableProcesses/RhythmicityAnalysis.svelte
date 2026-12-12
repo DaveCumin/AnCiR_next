@@ -485,9 +485,14 @@
 			// Dowse judges the RI itself against 2 / sqrt(N).
 			stats.rhythmicity_index = r.rhythmicityIndex;
 			// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above
-			// the white-noise 95% band (computeAutocorrelation's peakBound). No peak leaves
+			// the family-wise white-noise band (computeAutocorrelation's peakBound). No peak leaves
 			// peak_lag / peak_correlation blank and says so.
-			const peak = findAutocorrelationPeak(r.lags, r.correlations, r.peakBound);
+			const peak = findAutocorrelationPeak(
+				r.lags,
+				r.correlations,
+				r.peakBound,
+				r.priorCorrelations
+			);
 			if (!peak) return { outputs, stats, notice: noAutocorrelationPeakNotice(r.lags) };
 			stats.peak_lag = peak.lag;
 			stats.peak_correlation = peak.correlation;

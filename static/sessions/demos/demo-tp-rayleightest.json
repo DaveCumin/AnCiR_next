@@ -95,7 +95,7 @@
       "name": "R_98",
       "data": 934,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -106,7 +106,7 @@
       "name": "z_98",
       "data": 935,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -117,7 +117,7 @@
       "name": "pvalue_98",
       "data": 936,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -128,7 +128,7 @@
       "name": "F_98",
       "data": 937,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -139,7 +139,7 @@
       "name": "ww_pvalue_98",
       "data": 938,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -150,7 +150,7 @@
       "name": "acrophase_98",
       "data": 939,
       "type": "number",
-      "tableProcessGUId": "dee42346-e0cd-4c67-a2a3-a44b5981a659",
+      "tableProcessGUId": "810866f9-ba7d-410d-b12c-a1487ea47ba0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -365,5 +365,5 @@
       "No"
     ]
   },
-  "version": "β.84.6"
+  "version": "β.84.8"
 }

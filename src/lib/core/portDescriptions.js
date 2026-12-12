@@ -135,12 +135,15 @@ export const STAT_DESCRIPTIONS = {
 	mesor: (ctx) => {
 		const a = ctx?.args?.analysis;
 		if (a === 'rectfit')
-			return 'Midline of the rectangular wave, halfway between its high and low levels, in y units.';
+			return 'Midline of the fitted rectangular wave, halfway between its highest and lowest values, in y units. Equal to the model M when the curve reaches its plateaus.';
 		if (a === 'doublelogistic')
-			return 'Baseline (rest level) the activity bout rises from, in y units.';
+			return 'Baseline: the lowest level of the fitted curve, in y units. Equal to the model M (rest plateau) when the curve reaches its plateaus.';
 		return 'MESOR: the rhythm-adjusted mean of the fit, in y units.';
 	},
-	amplitude: 'Amplitude of the fit (half the peak-to-trough range for a cosine), in y units.',
+	amplitude: (ctx) =>
+		ctx?.args?.analysis === 'doublelogistic'
+			? 'Peak-to-trough height of the fitted curve, in y units.'
+			: 'Amplitude of the fit (half the peak-to-trough range of the fitted curve), in y units.',
 	rel_amplitude:
 		'Harmonic 1 amplitude divided by the MESOR, no units. Blank when the MESOR is near 0.',
 	// The per-window phases of Moving window, folded like its node does (movinganalysis.js).
@@ -195,7 +198,7 @@ export const STAT_DESCRIPTIONS = {
 	threshold_power:
 		'Lomb-Scargle power whose white-noise false-alarm probability over the period range is α (Baluev 2008). A peak above it stands out from uncorrelated noise.',
 	peak_lag: (ctx) =>
-		`Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r at any lag), in ${xUnit(ctx)}.`,
+		`Lag of the first peak after lag 0: the first stretch of r at or above 0 that clears the family-wise white-noise band. Blank when there is none (no rhythm detected). In ${xUnit(ctx)}.`,
 	peak_correlation:
 		'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0.',
 	rhythmicity_index:
@@ -368,17 +371,17 @@ export const NODE_PORT_DESCRIPTIONS = {
 			mesor: perY((ctx) => {
 				const m = fitModel(ctx);
 				if (m === 'rectangular')
-					return 'Midline of the rectangular wave, halfway between its high and low levels, in y units.';
+					return 'Midline of the fitted rectangular wave, halfway between its highest and lowest values, in y units. Equal to the model M when the curve reaches its plateaus.';
 				if (m === 'doublelogistic')
-					return 'Baseline (rest level) the activity bout rises from, in y units.';
+					return 'Baseline: the lowest level of the fitted curve, in y units. Equal to the model M (rest plateau) when the curve reaches its plateaus.';
 				return 'MESOR: the rhythm-adjusted mean of the fit, in y units.';
 			}),
 			amplitude: perY((ctx) => {
 				const m = fitModel(ctx);
 				if (m === 'rectangular')
-					return 'Half the distance between the high and low levels, in y units.';
+					return 'Half the peak-to-trough range of the fitted rectangular wave, in y units. Equal to the model A when the curve reaches its plateaus.';
 				if (m === 'doublelogistic')
-					return 'Height of the activity bout above the baseline, in y units.';
+					return 'Peak-to-trough height of the fitted curve, in y units. Equal to the model A when the curve reaches its plateaus.';
 				return call(FIT_COSINOR.amplitude, ctx).replace(` ${PER_SERIES}`, '');
 			}),
 			acrophase: perY((ctx) =>
@@ -513,7 +516,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 		},
 		outputs: {
 			binnedx:
-				'Each bin’s centre for a number x (its start with custom edges), or its start as a time for a time x. Points before the first bin, or past the last custom edge, are dropped.',
+				'Each bin’s centre, its start plus half its width: a time for a time x, the midpoint of its two edges with custom edges. Points before the first bin, or past the last custom edge, are dropped.',
 			'binnedy_*':
 				'y per bin by the function in the panel: mean (default), median, min, max, SD or count. Blank for an empty bin (SD needs 2 values); count is 0 within the column’s range.'
 		}
@@ -1179,7 +1182,7 @@ export const PLOT_PORT_DESCRIPTIONS = {
 		},
 		outputs: {
 			peak_lag:
-				'Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r), within the axis limits. In hours; one value per series.',
+				'Lag of the first peak after lag 0, within the axis limits: the first stretch of r at or above 0 that clears the family-wise white-noise band. Blank when there is none. In hours; one value per series.',
 			peak_correlation:
 				'Autocorrelation r at that peak (the first peak after lag 0), -1 to 1. Not Levine et al.’s (2002) rhythmicity index, which is the third peak counting lag 0. One value per series.',
 			rhythmicity_index:

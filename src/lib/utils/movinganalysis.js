@@ -10,6 +10,7 @@ import { computeFFT, fftPeak, regridUniform, FFT_GAP_RULE } from './fft.js';
 import { computeAutocorrelation } from './correlogram.js';
 import { fitRectangularWave } from './rectwave.js';
 import { fitDoubleLogistic } from './doublelogistic.js';
+import { rectWaveReported, doubleLogisticReported } from './plateauFit.js';
 // fitTrendSync, NOT fitTrend: fitTrend is `async` (it awaits an optional
 // permutation test) so it always returns a Promise. This loop is synchronous,
 // and reading `.parameters` off a Promise gave undefined — every 'trend'
@@ -198,7 +199,8 @@ export function getStatKeys(args) {
 //     fit uses one (per harmonic: period / k), the NPCRA period for NPCRA, else 24 h;
 //   - the node's phase reference then applies (clock time of day adds the origin's clock hour).
 //
-// `phase` = { recordStart, ref, windowOffsetHours? } where recordStart is the smallest valid x,
+// `phase` = { recordStart, ref, windowOffsetHours? } where recordStart is the smallest valid x
+// (for a series of bin centres, the start of its first bin: `binLead` before it),
 // ref the resolved phase reference ({clock, offsetHours}) and windowOffsetHours, when given,
 // each window's own clock offset (a record crossing a daylight-saving change in a column
 // with a real zone; tableProcesses/phaseReferenceSupport.js windowClockOffsets). Absent
@@ -261,6 +263,7 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 			lWindow: args.npcraLWindow ?? 5,
 			fullDays: args.npcraFullDays === true,
 			dayOrigin: phase?.dayOrigin ?? null,
+			binLead: phase?.binLead ?? 0,
 			minValidHours: Number(args.npcraMinValidHours) || 0,
 			minValidDays: Number(args.npcraMinValidDays) || 0
 		});
@@ -380,7 +383,7 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 		// Dowse's RI, whether or not the first peak clears the band (NaN without a third lobe).
 		stats.rhythmicity_index = r.rhythmicityIndex;
 		// Dominant period, not lag 0 and not the largest |r|, and only a genuine peak above the
-		// white-noise 95% band (findAutocorrelationPeak, run by computeAutocorrelation): a window
+		// family-wise white-noise band (findAutocorrelationPeak, run by computeAutocorrelation): a window
 		// with no rhythm leaves the stats blank.
 		if (!Number.isFinite(r.peakLag)) return stats;
 		stats.peak_lag = r.peakLag;
@@ -399,8 +402,12 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 		};
 		const r = fitRectangularWave(tt, yy, opts);
 		if (!r) return stats;
-		stats.mesor = r.parameters.M;
-		stats.amplitude = r.parameters.A;
+		// The fitted curve's midline and half peak-to-trough range, not the plateau parameters
+		// M and A, which are unbounded when a window's data are smooth (plateauFit.js). The
+		// same numbers for a window whose curve reaches its plateaus.
+		const rw = rectWaveReported(r);
+		stats.mesor = rw.midline;
+		stats.amplitude = rw.amplitude;
 		stats.period = r.period;
 		// Fixed period: rectwave's acrophase is already folded onto it on the record frame.
 		// Free period: read the peak nearest the window centre and fold onto 24 h.
@@ -429,8 +436,11 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 		};
 		const r = fitDoubleLogistic(tt, yy, opts);
 		if (!r) return stats;
-		stats.mesor = r.parameters.M;
-		stats.amplitude = r.parameters.A;
+		// The fitted curve's lowest level and peak-to-trough height, not the plateau parameters
+		// M and A (plateauFit.js); the same numbers for a window that reaches its plateaus.
+		const dl = doubleLogisticReported(r);
+		stats.mesor = dl.baseline;
+		stats.amplitude = dl.height;
 		// t1 / t2 are absolute record hours (an onset at 07:50 on day 3 read 55.8). Fold
 		// onto the fixed period when the periodic fit has one, else onto 24 h; a free
 		// periodic fit first moves each to the instance nearest the window centre.

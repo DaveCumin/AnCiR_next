@@ -104,16 +104,31 @@
 		this suggests arrhythmicity or signal-to-noise too low for reliable detection.
 	</p>
 	<p>
-		AnCiR reports a <strong>Peak lag</strong> only for a genuine peak: the highest point of the
-		first rise after the first trough (where the ACF first dips below zero, or, if it never does,
-		where it stops falling), which the ACF must fall from again inside the lag range and which must
-		clear the white-noise 95% band, ±1.96/√N. Otherwise Peak lag and Peak correlation are left blank
-		and AnCiR says
+		AnCiR reports a <strong>Peak lag</strong> only for a genuine peak. After the ACF first dips
+		below zero, each stretch at or above zero is a candidate lobe; the peak is the highest point of
+		the first lobe that clears a white-noise band, and the ACF must fall from it again inside the
+		lag range. A lobe that stays inside the band is passed over: noise recrosses zero near a zero
+		crossing, and a second daily peak brings the ACF back to zero at half the period, so a small
+		lobe often comes before the real one. If the ACF never dips below zero (a rhythm riding on a
+		trend), the peak is the highest point after it stops falling, and it must also stand above the
+		lowest value at any earlier lag by more than the band: without that, a noise wiggle on the slow
+		decay of a trend would always count as a peak. A <strong>Min lag</strong> does not hide the
+		earlier lags from this rule; the dip at half a period still counts when the searched range
+		starts after it, so a narrow range around the expected period (20 to 28 h, say) finds a 24 h
+		rhythm as readily as the full range does. Two limits follow. A trend strong enough to keep the
+		whole ACF above zero hides a rhythm riding on it, so remove the trend first. And the band is a
+		white-noise band: slowly varying (red) noise crosses it more often than 5% of the time, in a
+		narrow range as in a wide one. The band used here is not the ±1.96/√N drawn on the plot.
+		Searching m lags for a peak gives white noise m chances to cross a per-lag band, so the band is
+		made family-wise: at lag k it is z/√(pairs at lag k), with z the one-sided normal point at which
+		all m lags stay below it in 95% of white-noise records (about 3.3 for 120 lags). Otherwise Peak
+		lag and Peak correlation are left blank and AnCiR says
 		<em>No autocorrelation peak found: no rhythm detected in the searched lag range</em>. White
 		noise, a trend that has not been removed, and a lag range that ends before the ACF turns down
-		all give this answer. The white-noise band is a check against no correlation at all, not against
-		autocorrelated (red) noise, which can still produce a peak; test a rhythm with a periodogram or
-		the Surrogate Test.
+		all give this answer. A short or noisy record can give it too: three days of hourly data with
+		noise as large as the rhythm pass about half the time. The white-noise band is a check against
+		no correlation at all, not against autocorrelated (red) noise, which can still produce a peak;
+		test a rhythm with a periodogram or the Surrogate Test.
 	</p>
 
 	<div class="anim-anchor" id="anim-correlogram">

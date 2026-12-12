@@ -101,6 +101,8 @@ function fitRectangularModel(t, x, options = {}) {
 	return {
 		model: 'rectangular',
 		parameters: fitResult.parameters,
+		// The fitted curve's own amplitude and midline (rectwave.js rectWaveCurve).
+		curve: fitResult.curve,
 		fitted: fitResult.fitted,
 		rmse: fitResult.rmse,
 		rSquared: fitResult.rSquared,
@@ -132,6 +134,8 @@ function fitDoubleLogisticModel(t, x, options = {}) {
 		model: 'doublelogistic',
 		periodic,
 		parameters: fitResult.parameters,
+		// The fitted curve's own height and levels (doublelogistic.js doubleLogisticCurve).
+		curve: fitResult.curve,
 		fitted: fitResult.fitted,
 		rmse: fitResult.rmse,
 		rSquared: fitResult.rSquared,

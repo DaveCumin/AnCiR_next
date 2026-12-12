@@ -188,7 +188,6 @@
 					},
 					"bottom": {
 						"ticks": [
-							{ "value": 1719792000000, "label": "Jul", "grid": false },
 							{ "value": 1719835200000, "label": "12:00", "grid": true },
 							{ "value": 1719878400000, "label": "2 Jul", "grid": true },
 							{ "value": 1719921600000, "label": "12:00", "grid": true },
@@ -202,10 +201,10 @@
 					}
 				},
 				"domains": {
-					"XScale": [1719790737431, 1720048862568],
+					"XScale": [1719792537431, 1720050662568],
 					"YScaleLeft": [5, 30],
 					"YScaleRight": [22, 36],
-					"overlayXScale": [1719790737431, 1720048862568],
+					"overlayXScale": [1719792537431, 1720050662568],
 					"overlayYScale": [5, 30]
 				},
 				"plotSize": [460, 255],
@@ -416,7 +415,6 @@
 					},
 					"bottom": {
 						"ticks": [
-							{ "value": 1719792000000, "label": "05:30", "grid": false },
 							{ "value": 1719835200000, "label": "17:30", "grid": true },
 							{ "value": 1719878400000, "label": "05:30", "grid": true },
 							{ "value": 1719921600000, "label": "17:30", "grid": true },
@@ -430,10 +428,10 @@
 					}
 				},
 				"domains": {
-					"XScale": [1719790737431, 1720048862568],
+					"XScale": [1719792537431, 1720050662568],
 					"YScaleLeft": [5, 30],
 					"YScaleRight": [22, 36],
-					"overlayXScale": [1719790737431, 1720048862568],
+					"overlayXScale": [1719792537431, 1720050662568],
 					"overlayYScale": [5, 30]
 				},
 				"plotSize": [460, 255],
@@ -878,7 +876,6 @@
 					},
 					"bottom": {
 						"ticks": [
-							{ "value": 1719792000000, "label": "01 Jul 01:00", "grid": false },
 							{ "value": 1719878400000, "label": "02 Jul 01:00", "grid": true },
 							{ "value": 1719964800000, "label": "03 Jul 01:00", "grid": true }
 						],
@@ -889,10 +886,10 @@
 					}
 				},
 				"domains": {
-					"XScale": [1719790737431, 1720048862568],
+					"XScale": [1719792537431, 1720050662568],
 					"YScaleLeft": [5, 30],
 					"YScaleRight": [22, 36],
-					"overlayXScale": [1719790737431, 1720048862568],
+					"overlayXScale": [1719792537431, 1720050662568],
 					"overlayYScale": [5, 30]
 				},
 				"plotSize": [460, 255],
@@ -1327,7 +1324,6 @@
 					},
 					"bottom": {
 						"ticks": [
-							{ "value": 1705276800000, "label": "13:00", "grid": false },
 							{ "value": 1705320000000, "label": "01:00", "grid": true },
 							{ "value": 1705363200000, "label": "13:00", "grid": true },
 							{ "value": 1705406400000, "label": "01:00", "grid": true },
@@ -1343,10 +1339,10 @@
 					}
 				},
 				"domains": {
-					"XScale": [1705275110647, 1705620489352],
+					"XScale": [1705276910647, 1705622289352],
 					"YScaleLeft": [10.351040419, 28.366459581],
 					"YScaleRight": [0, 0],
-					"overlayXScale": [1705275110647, 1705620489352],
+					"overlayXScale": [1705276910647, 1705622289352],
 					"overlayYScale": [10.351040419, 28.366459581]
 				},
 				"plotSize": [460, 255],

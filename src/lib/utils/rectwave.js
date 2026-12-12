@@ -21,14 +21,21 @@ import {
 // carries `diagnostics` ({ converged, iterations, atBound: [side], periodRange }) that
 // rectWaveFitWarnings turns into the cosinor's at-bound and non-convergence warnings.
 
+/** The optimiser's bounds on the sharpness and the duty cycle. */
+const KAPPA_MIN = 0.01;
+const DUTY_MIN = 0.01;
+const DUTY_MAX = 0.99;
+
 /**
  * Fits a rectangular (square) wave model to data using a tanh approximation.
  * Model: f(t) = M + A·tanh(κ·(sin(ω·t + φ) − cos(π·d)))
  *
  * Parameters (full vector index):
- *   0: M  (midline): halfway between the high (M + A) and low (M − A) levels, not a
- *           rhythm-adjusted mean (FIT-16); reported under the `mesor` key
- *   1: A  — half-amplitude
+ *   0: M  (plateau midline): halfway between the high (M + A) and low (M − A) PLATEAUS, not a
+ *           rhythm-adjusted mean (FIT-16)
+ *   1: A  — plateau half-height. The fitted curve only reaches M ± A when tanh saturates;
+ *           its own amplitude and midline are `curve` (rectWaveCurve), and those are what
+ *           the nodes report as the amplitude and (under the `mesor` key) the midline
  *   2: κ  — sharpness (larger → more square; optionally fixed)
  *   3: ω  — angular frequency = 2π/period (optionally fixed)
  *   4: φ  — phase offset in radians (always free)
@@ -50,8 +57,9 @@ import {
  * @param {number}  options.numStarts     - Number of multi-starts (default 5)
  * @param {number}  options.minPeriod     - Free period only: shortest period (default 1 h)
  * @param {number}  options.maxPeriod     - Free period only: longest period (default 48 h)
- * @returns {Object|null} Fitting result, with `diagnostics` = { converged, iterations,
- *   atBound: ['min'|'max'|null], periodRange: [min, max] | null (fixed period) }; null
+ * @returns {Object|null} Fitting result, with `curve` (rectWaveCurve) and `diagnostics` =
+ *   { converged, iterations, atBound: ['min'|'max'|null] (the period), periodRange:
+ *   [min, max] | null (fixed period), paramsAtBound: ('kappa'|'dutyCycle')[] }; null
  *   when the free period's range is empty or every start failed.
  */
 export function fitRectangularWave(t, x, options = {}) {
@@ -125,6 +133,15 @@ export function fitRectangularWave(t, x, options = {}) {
 	if (bestResult) {
 		bestResult.diagnostics.periodRange = range ? [range.minPeriod, range.maxPeriod] : null;
 		if (fixOmega) bestResult.diagnostics.atBound = [null];
+		// The other bounded parameters that finished ON a bound (`atBound` is the period's
+		// side, kept as it was): free kappa at KAPPA_MIN, a free duty cycle at DUTY_MIN or
+		// DUTY_MAX. kappa at its bound is the signature of a smooth waveform (rectWaveCurve).
+		const { kappa, dutyCycle } = bestResult.parameters;
+		const at = [];
+		if (!fixKappa && kappa <= KAPPA_MIN * (1 + 1e-6)) at.push('kappa');
+		if (!fixDutyCycle && (dutyCycle <= DUTY_MIN + 1e-9 || dutyCycle >= DUTY_MAX - 1e-9))
+			at.push('dutyCycle');
+		bestResult.diagnostics.paramsAtBound = at;
 	}
 	return bestResult;
 }
@@ -156,6 +173,55 @@ export function rectWaveFitWarnings(
 		modelLabel,
 		opts
 	);
+}
+
+/**
+ * WHAT THE FITTED CURVE DOES, AS OPPOSED TO WHAT THE MODEL'S PLATEAUS ARE (2026-12-13).
+ *
+ * The model is f(t) = M + A tanh(kappa (sin(omega t + phi) - c)) with c = cos(pi d). M + A and
+ * M - A are the levels tanh would reach at +1 and -1, the PLATEAUS. The curve only gets there
+ * when tanh saturates. Over a cycle sin runs from -1 to 1, so the curve's own extremes are
+ *
+ *     max = M + A tanh(kappa (1 - c)),     min = M + A tanh(kappa (-1 - c))
+ *
+ * (closed form; for A >= 0, which the fit reports). On a smooth waveform the best fit has a
+ * small kappa: tanh is then nearly linear, the curve is close to a sinusoid, and only the
+ * product A * kappa is determined. kappa runs to its lower bound (0.01) and A grows without
+ * limit: a noise-free sine between 1 and 11 fitted A = 500.01, kappa = 0.01, R squared 1,
+ * while the fitted curve's half range was 5.000. A and M (and the duty cycle and the onset and
+ * offset read from it) are then not identifiable, and A was being reported as the amplitude.
+ *
+ * So the amplitude and midline a node reports are the CURVE's (half its peak-to-trough range,
+ * and the level halfway between its extremes), and `plateauHigh` / `plateauLow` say how far
+ * the curve gets towards each plateau: tanh(kappa (1 - c)) and tanh(kappa (1 + c)), each in
+ * (0, 1), 1 when the plateau is reached. `plateauReach` is the smaller and `plateauFraction`
+ * their mean: the curve's peak-to-trough range over the distance between the plateaus (2A),
+ * the number plateauFit.js tests. For a saturated fit (a square wave) all are 1 to rounding and
+ * the curve's amplitude and midline equal A and M.
+ *
+ * @param {{M:number, A:number, kappa:number, dutyCycle:number}} parameters
+ * @returns {{max:number, min:number, amplitude:number, midline:number, plateauHigh:number,
+ *   plateauLow:number, plateauReach:number, plateauFraction:number}}
+ */
+export function rectWaveCurve(parameters) {
+	const { M, A, kappa, dutyCycle } = parameters;
+	const c = Math.cos(Math.PI * dutyCycle);
+	const plateauHigh = Math.tanh(kappa * (1 - c));
+	const plateauLow = Math.tanh(kappa * (1 + c));
+	const a = M + A * plateauHigh;
+	const b = M - A * plateauLow;
+	const hi = Math.max(a, b);
+	const lo = Math.min(a, b);
+	return {
+		max: hi,
+		min: lo,
+		amplitude: (hi - lo) / 2,
+		midline: (hi + lo) / 2,
+		plateauHigh,
+		plateauLow,
+		plateauReach: Math.min(plateauHigh, plateauLow),
+		plateauFraction: (plateauHigh + plateauLow) / 2
+	};
 }
 
 /**
@@ -282,9 +348,9 @@ function fitWithLM(t, x, params, freeIndices, maxIterations, tolerance, wLo = 0.
 		}
 
 		// Clamp parameters to valid ranges
-		newP[2] = Math.max(0.01, newP[2]); // κ > 0
+		newP[2] = Math.max(KAPPA_MIN, newP[2]); // κ > 0
 		newP[3] = Math.max(wLo, Math.min(newP[3], wHi)); // ω inside the period range
-		newP[5] = Math.max(0.01, Math.min(newP[5], 0.99)); // d ∈ (0, 1)
+		newP[5] = Math.max(DUTY_MIN, Math.min(newP[5], DUTY_MAX)); // d ∈ (0, 1)
 
 		const { JtJ: newJtJ, JtR: newJtR, rss: newRss } = computeNormalEqs(t, x, newP, freeIndices);
 
@@ -351,6 +417,8 @@ function fitWithLM(t, x, params, freeIndices, maxIterations, tolerance, wLo = 0.
 
 	return {
 		parameters: { M, A, kappa, omega, phi, dutyCycle: d },
+		// The fitted curve's own amplitude, midline and plateau reach (rectWaveCurve).
+		curve: rectWaveCurve({ M, A, kappa, dutyCycle: d }),
 		period,
 		acrophase,
 		fitted,

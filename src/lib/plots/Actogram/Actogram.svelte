@@ -7,6 +7,8 @@
 	import { resolveStyle } from '$lib/plots/figureStyle.js';
 	import Hist from '$lib/components/plotbits/Hist.svelte';
 	import { keepSameBins, cachedRowBins } from './stableBins.js';
+	import { timeBinLeadHours } from '$lib/core/binColumn.js';
+	import { timeOriginMs } from '$lib/utils/phaseReference.js';
 	import Axis, { AxisClass } from '$lib/components/plotbits/Axis.svelte';
 
 	import { Column as ColumnClass } from '$lib/core/Column.svelte';
@@ -122,7 +124,9 @@
 		offset = $derived.by(() => {
 			if (this.x?.getData()) {
 				if (this.x.type == 'time') {
-					return (this.parentPlot?.startTime - min(this.x?.getData())) / 3600000;
+					// From hour 0 of hoursSinceStart (the minimum time; the first bin's start for
+					// a column of bin centres), so the two cancel in `allBins`.
+					return (this.parentPlot?.startTime - timeOriginMs(this.x)) / 3600000;
 				} else if (this.x.type === 'bin') {
 					// Read raw bin-start directly from rawData, bypassing getData()'s +binWidth/2 centering.
 					const rawDataKey = this.x.data ?? this.x.refColumn?.data;
@@ -175,6 +179,7 @@
 			const tempy = this.y.getData() ?? [];
 			const bins = [];
 			const offset = this.offset ?? 0;
+			const lead = timeBinLeadHours(this.x);
 
 			for (let i = 0; i < tempx.length; i++) {
 				if (isNaN(tempx[i]) || isNaN(tempy[i]) || tempy[i] == null || tempx[i] == null) {
@@ -188,9 +193,13 @@
 
 				if (this.x.binWidth) {
 					// Bin-aware path: works for type='bin' and for time-typed outputs
-					// (e.g. BinnedData/MovingAnalysis) that carry binWidth metadata.
-					binStart = tempx[i];
-					binEnd = tempx[i] + this.x.binWidth;
+					// (e.g. BinnedData/MovingAnalysis) that carry binWidth metadata. A 'bin'
+					// column's hoursSinceStart counts from its first bin, so it is start-based;
+					// a time column of bin CENTRES (Bin Data on a time x, core/binColumn.js)
+					// is half a width past its bin's start, which `lead` takes off, so the bar
+					// still covers [start, start + width).
+					binStart = tempx[i] - lead;
+					binEnd = binStart + this.x.binWidth;
 				} else {
 					binStart = tempx[i];
 					binEnd = tempx[i] + this.binSize;

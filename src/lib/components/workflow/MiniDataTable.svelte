@@ -2,6 +2,7 @@
 	// @ts-nocheck
 	import { formatCellNumber, isPValueLabel } from '$lib/utils/formatNumber.js';
 	import { core } from '$lib/core/core.svelte.js';
+	import { binHalfWidth } from '$lib/core/binColumn.js';
 	import { timeCellText } from '$lib/utils/time/TimeUtils.js';
 	import { formatDateTime } from '$lib/utils/time/displayTime.js';
 	import { columnDisplayName } from '$lib/core/columnLabels.js';
@@ -58,9 +59,10 @@
 		if (isBin && Array.isArray(rawArr)) {
 			const x = rawArr[i];
 			if (!Number.isFinite(x)) return { raw: '-', computed: '-', isTime: true };
-			// Centre = start + half the bin WIDTH, as Column.getData reports it. The step
-			// only spaces the starts: with a step smaller than the width the windows overlap.
-			const half = (column.binWidth ?? 0) / 2;
+			// Centre = start + half the bin WIDTH, as Column.getData reports it (with custom
+			// edges, half of this bin's own width; core/binColumn.js). The step only spaces
+			// the starts: with a step smaller than the width the windows overlap.
+			const half = binHalfWidth(x, column);
 			const rangeStr = `±${half.toFixed(2)}`;
 			if (column.originTime_ms != null) {
 				const centerMs = column.originTime_ms + (x + half) * 3600000;

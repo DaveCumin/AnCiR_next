@@ -450,9 +450,9 @@ const BOOK_SESSIONS = [
 			});
 			const daily = await tp('BinnedData', binArgs(24), 'Bin Data: daily (24 h)');
 			const hourly = await tp('BinnedData', binArgs(1), 'Bin Data: hourly (1 h)');
-			nameCol(daily.args.out.binnedx, 'daily bin start');
+			nameCol(daily.args.out.binnedx, 'daily bin centre');
 			nameCol(daily.args.out[`binnedy_${act}`], 'daily mean activity');
-			nameCol(hourly.args.out.binnedx, 'hourly bin start');
+			nameCol(hourly.args.out.binnedx, 'hourly bin centre');
 			tablePlot('Daily bins', [daily.args.out.binnedx, daily.args.out[`binnedy_${act}`]]);
 			tablePlot('Rest-activity measures', [
 				npcra.args.out.IS,
@@ -463,7 +463,7 @@ const BOOK_SESSIONS = [
 			]);
 			caption(
 				box(this),
-				'Three weeks of hourly activity from a logger on UK local time, through the end of daylight saving on Sunday 27 October 2024. The file has no offsets and writes 01:00 twice that night. The same text is imported twice: "time (Europe/London)" has its zone set (column properties), so the repeated hour is read in order as the first pass, then the second; "time (as written)" keeps the clock times exactly as written, with no daylight saving, so the two 01:00 rows share one time. Read the notes on the Europe/London actogram, Nonparametric RA (days from midnight) and the daily Bin Data: rows, days and daily bins are 24 h of elapsed time, so after the change they start at 23:00 local time. The hourly bins keep their clock times.'
+				'Three weeks of hourly activity from a logger on UK local time, through the end of daylight saving on Sunday 27 October 2024. The file has no offsets and writes 01:00 twice that night. The same text is imported twice: "time (Europe/London)" has its zone set (column properties), so the repeated hour is read in order as the first pass, then the second; "time (as written)" keeps the clock times exactly as written, with no daylight saving, so the two 01:00 rows share one time. Read the notes on the Europe/London actogram, Nonparametric RA (days from midnight) and the daily Bin Data: rows, days and daily bins are 24 h of elapsed time, so after the change they start at 23:00 local time. The hourly bins keep their clock times. Each bin is labelled by its centre, not its start: the daily bins read 12:00 local time before the change and 11:00 from the day of the change on (the bins after it start at 23:00 GMT), and the hourly bins read half past each hour.'
 			);
 		}
 	},

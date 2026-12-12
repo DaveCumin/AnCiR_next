@@ -25,7 +25,9 @@
 	import { runComputeTask } from '$lib/workers/workerPool.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import '$lib/utils/movinganalysis.worker-task.js';
+	import { binSeriesLead } from '$lib/core/binColumn.js';
 	import { rollingDoubleLogisticWarning } from '$lib/utils/doublelogisticReliability.js';
+	import { rollingRectWavePlateauWarning } from '$lib/utils/plateauFit.js';
 	import { chiSquaredShortRecordWarning } from '$lib/utils/chiSquaredShortRecord.js';
 	import { epochFinerWarning } from '$lib/utils/npcra.js';
 	import { samplingStep } from '$lib/utils/samplingInterval.js';
@@ -207,8 +209,12 @@
 		// cell must not coerce to 0 (v72.28).
 		const validX = tAll.filter((v) => !isInvalidValue(v));
 		if (validX.length < 3) return [empty, false];
-		const { min: xMin } = arrayMinMax(validX);
-		if (xMin == null) return [empty, false];
+		const { min: firstX } = arrayMinMax(validX);
+		if (firstX == null) return [empty, false];
+		// The record starts at its first sample; a series of bin centres starts at the start
+		// of its first bin (core/binColumn.js), so its windows sit where the raw series' do.
+		const binLead = binSeriesLead(tCol, firstX);
+		const xMin = firstX - binLead;
 		// Rolling NPCRA days that start on the clock (or a value of x): the windows start on the
 		// first day boundary at or after the first sample (utils/npcraDays.js).
 		const npcraPeriod = Number(argsIN.npcraPeriod) > 0 ? Number(argsIN.npcraPeriod) : 24;
@@ -228,7 +234,9 @@
 				? dayOrigin + Math.ceil((xMin - dayOrigin) / npcraPeriod - 1e-9) * npcraPeriod
 				: alignOrigin != null
 					? alignedFirstStart(xMin, alignOrigin, stepSize, samplingStep(validX))
-					: null;
+					: binLead > 0
+						? xMin
+						: null;
 		// Every complete window over the sampled span (last sample + one sampling step), see
 		// movingWindowStarts: judging on the last sample time dropped the last full window.
 		const starts = movingWindowStarts(validX, windowSize, stepSize, firstStart);
@@ -269,7 +277,7 @@
 			windowSize,
 			statKeys,
 			args: argsIN,
-			phase: { recordStart: xMin, ref: phaseRef, windowOffsetHours, dayOrigin }
+			phase: { recordStart: xMin, ref: phaseRef, windowOffsetHours, dayOrigin, binLead }
 		};
 		const perY = shouldUseWorkers({ work: starts.length * yEntries.length })
 			? await runComputeTask('movingAnalysis.compute', maParams)
@@ -303,6 +311,12 @@
 					fixedPeriod: argsIN.fixedPeriod ?? 24,
 					label
 				});
+				if (w) warnings.push(w);
+			}
+			// Rectangular-wave windows whose fitted curve does not reach its plateaus (smooth
+			// data; decision 2026-12-13, utils/plateauFit.js). Words only.
+			if (argsIN.analysis === 'rectfit') {
+				const w = rollingRectWavePlateauWarning(perY[i], { label });
 				if (w) warnings.push(w);
 			}
 		}

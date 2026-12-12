@@ -14,6 +14,11 @@
 	import { rectWaveFitWarnings } from '$lib/utils/rectwave.js';
 	import { doubleLogisticFitWarnings } from '$lib/utils/doublelogistic.js';
 	import { doubleLogisticReliabilityWarnings } from '$lib/utils/doublelogisticReliability.js';
+	import {
+		plateauWarnings,
+		rectWaveReported,
+		doubleLogisticReported
+	} from '$lib/utils/plateauFit.js';
 	import { periodRangeWarnings } from '$lib/utils/periodRangeWarnings.js';
 	import { periodUnitForColumn, periodInputProps } from '$lib/utils/periodUnits.js';
 	import { newPeriodRangeArgs } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
@@ -418,16 +423,19 @@
 		if (model === 'rectangular') {
 			if (key === 'period') return fr.period ?? NaN;
 			if (key === 'acrophase') return fr.acrophase ?? NaN;
-			if (key === 'mesor') return fr.parameters?.M ?? NaN;
-			if (key === 'amplitude') return fr.parameters?.A ?? NaN;
+			// The fitted curve's midline and half peak-to-trough range, not the plateau
+			// parameters M and A, which are unbounded on smooth data (utils/plateauFit.js).
+			if (key === 'mesor') return rectWaveReported(fr).midline;
+			if (key === 'amplitude') return rectWaveReported(fr).amplitude;
 			if (key === 'duty_cycle') return fr.parameters?.dutyCycle ?? NaN;
 			if (key === 'kappa') return fr.parameters?.kappa ?? NaN;
 			return NaN;
 		}
 		if (model === 'doublelogistic') {
 			if (key === 'period') return fr.parameters?.T ?? NaN;
-			if (key === 'mesor') return fr.parameters?.M ?? NaN;
-			if (key === 'amplitude') return fr.parameters?.A ?? NaN;
+			// The fitted curve's lowest level and peak-to-trough height, not M and A.
+			if (key === 'mesor') return doubleLogisticReported(fr).baseline;
+			if (key === 'amplitude') return doubleLogisticReported(fr).height;
 			if (key === 'onset') return fr.onsetPhase ?? fr.parameters?.t1 ?? NaN;
 			if (key === 'offset') return fr.offsetPhase ?? fr.parameters?.t2 ?? NaN;
 			if (key === 'k1') return fr.parameters?.k1 ?? NaN;
@@ -725,6 +733,13 @@
 		}
 		// Double logistic with shallow edges or a weak rhythm: the duty cycle, onset and offset
 		// are not pinned down (decision 2026-11-01). Words only; the fit is unchanged.
+		// A plateau model whose fitted curve does not reach its plateaus (smooth data): A and M
+		// are not identifiable, and the ports report the curve's own amplitude and level
+		// (decision 2026-12-13, utils/plateauFit.js).
+		const plateau =
+			model === 'rectangular' || model === 'doublelogistic'
+				? plateauWarnings(fitEntries, { model })
+				: [];
 		let reliability = [];
 		if (model === 'doublelogistic') {
 			const xCol = argsIN.xIN != null && argsIN.xIN !== -1 ? getColumnById(argsIN.xIN) : null;
@@ -753,6 +768,7 @@
 			...(result?.tooFewWarnings ?? []),
 			...checkFitResultsFinite(fitEntries, `The ${model} fit`),
 			...freeWarnings,
+			...plateau,
 			...reliability,
 			...validity,
 			...(result?.phaseRef?.warning ? [result.phaseRef.warning] : []),
@@ -1356,7 +1372,19 @@
 					);
 			}
 		} else if (model === 'rectangular') {
-			headers.push('period', `acrophase${clockSuffix}`, 'duty_cycle', 'kappa', 'M', 'A', 'pValue');
+			// amplitude and midline are the fitted curve's; M and A the model's plateau parameters.
+			headers.push(
+				'period',
+				`acrophase${clockSuffix}`,
+				'duty_cycle',
+				'kappa',
+				'amplitude',
+				'midline',
+				'plateau_fraction',
+				'M',
+				'A',
+				'pValue'
+			);
 		} else if (model === 'doublelogistic') {
 			headers.push(
 				`onset${clockSuffix}`,
@@ -1365,6 +1393,9 @@
 				'k2',
 				'period',
 				'duty_cycle',
+				'height',
+				'baseline',
+				'plateau_fraction',
 				'M',
 				'A',
 				'pValue'
@@ -1417,6 +1448,9 @@
 					fitMetricValue('acrophase', model, fr, phaseRef),
 					fr.parameters?.dutyCycle ?? null,
 					fr.parameters?.kappa ?? null,
+					rectWaveReported(fr).amplitude,
+					rectWaveReported(fr).midline,
+					fr.curve?.plateauFraction ?? null,
 					fr.parameters?.M ?? null,
 					fr.parameters?.A ?? null,
 					fr.pValue ?? null
@@ -1429,6 +1463,9 @@
 					fr.parameters?.k2 ?? null,
 					fr.parameters?.T ?? null,
 					fr.dutyCycle ?? null,
+					doubleLogisticReported(fr).height,
+					doubleLogisticReported(fr).baseline,
+					fr.curve?.plateauFraction ?? null,
 					fr.parameters?.M ?? null,
 					fr.parameters?.A ?? null,
 					fr.pValue ?? null
@@ -1946,9 +1983,22 @@
 					{/each}
 				{/if}
 			{:else if p.args.model === 'rectangular'}
-				<!-- M is halfway between the high and low levels, not a rhythm-adjusted mean (FIT-16). -->
-				<p>Midline: {yResult?.fitResult?.parameters?.M?.toFixed(3)}</p>
-				<p>Amplitude: {yResult?.fitResult?.parameters?.A?.toFixed(3)}</p>
+				<!-- The fitted curve's own midline and half peak-to-trough range (not a rhythm-adjusted
+				     mean, FIT-16), then the model's plateau parameters, which only equal them when
+				     the curve reaches its plateaus (utils/plateauFit.js). -->
+				<p>
+					Midline (of the fitted curve): {rectWaveReported(yResult?.fitResult).midline.toFixed(3)}
+				</p>
+				<p>
+					Amplitude (half peak-to-trough of the fitted curve): {rectWaveReported(
+						yResult?.fitResult
+					).amplitude.toFixed(3)}
+				</p>
+				<p>
+					Model plateaus: M {yResult?.fitResult?.parameters?.M?.toFixed(3)}, A {yResult?.fitResult?.parameters?.A?.toFixed(
+						3
+					)}
+				</p>
 				<p>Period: {yResult?.fitResult?.period?.toFixed(3)} {periodUnit}</p>
 				<p>
 					Acrophase ({phaseNote}): {fitMetricValue(
@@ -1964,8 +2014,21 @@
 			{:else if p.args.model === 'doublelogistic'}
 				<!-- M is the rest (baseline) level, not a time-averaged MESOR (review FIT-2); the
 				     mesor port keeps its key and is labelled Baseline. -->
-				<p>Baseline (M, rest level): {yResult?.fitResult?.parameters?.M?.toFixed(3)}</p>
-				<p>Amplitude: {yResult?.fitResult?.parameters?.A?.toFixed(3)}</p>
+				<p>
+					Baseline (lowest level of the fitted curve): {doubleLogisticReported(
+						yResult?.fitResult
+					).baseline.toFixed(3)}
+				</p>
+				<p>
+					Amplitude (peak-to-trough height of the fitted curve): {doubleLogisticReported(
+						yResult?.fitResult
+					).height.toFixed(3)}
+				</p>
+				<p>
+					Model plateaus: M {yResult?.fitResult?.parameters?.M?.toFixed(3)}, A {yResult?.fitResult?.parameters?.A?.toFixed(
+						3
+					)}
+				</p>
 				<p>
 					Onset ({phaseNote}): {fitMetricValue(
 						'onset',

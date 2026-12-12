@@ -141,15 +141,16 @@ describe("the import's sort and binning read the zone", () => {
 		const col = importedColumn('time');
 		const d = Array.from(col.getData());
 		// 20:00 NZDT on 6 Apr to 08:00 NZST on 7 Apr is 13 real hours: 14 hourly bins (the
-		// last holds 08:00), an hour apart.
+		// last holds 08:00), an hour apart. Each is labelled with its CENTRE, half past the
+		// hour (core/binColumn.js; with its start until 2026-12-13).
 		expect(d.length).toBe(14);
 		for (let i = 1; i < d.length; i++) expect(d[i] - d[i - 1]).toBe(H);
-		expect(d[0]).toBe(Date.UTC(2024, 3, 6, 7));
-		// The labels are NZ wall clock, 02:00 twice.
-		expect(core.rawData.get(col.data).filter((t) => t.includes('02:00:00')).length).toBe(2);
+		expect(d[0]).toBe(Date.UTC(2024, 3, 6, 7, 30));
+		// The labels are NZ wall clock, 02:30 twice.
+		expect(core.rawData.get(col.data).filter((t) => t.includes('02:30:00')).length).toBe(2);
 	});
 
-	it('binned with offsets in the text (+13:00): the same instants as without binning', async () => {
+	it('binned with offsets in the text (+13:00): the same instants, labelled at the bin centre', async () => {
 		const OFFSETS = [
 			'time,activity',
 			...Array.from(
@@ -164,6 +165,7 @@ describe("the import's sort and binning read the zone", () => {
 		await _importTestActions().confirmImport();
 		const col = importedColumn('time');
 		expect(col.timeZone).toBe('+13:00');
-		expect(col.getData()[0]).toBe(Date.UTC(2024, 2, 9, 19));
+		// The first bin starts at 08:00 +13:00 (19:00 UTC); its centre is half an hour on.
+		expect(col.getData()[0]).toBe(Date.UTC(2024, 2, 9, 19, 30));
 	});
 });

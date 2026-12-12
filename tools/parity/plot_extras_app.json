@@ -7513,7 +7513,8 @@
 							{ "value": 1705276800000, "label": "15 Jan", "grid": false },
 							{ "value": 1705363200000, "label": "16 Jan", "grid": true },
 							{ "value": 1705449600000, "label": "17 Jan", "grid": true },
-							{ "value": 1705536000000, "label": "18 Jan", "grid": true }
+							{ "value": 1705536000000, "label": "18 Jan", "grid": true },
+							{ "value": 1705622400000, "label": "19 Jan", "grid": true }
 						],
 						"label": "Time"
 					}

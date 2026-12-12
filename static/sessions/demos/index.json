@@ -831,14 +831,14 @@
       "id": "tp-simulateddata",
       "name": "Simulate Data",
       "family": "Sources",
-      "description": "Generate a synthetic time series from a square-wave (active/rest) rhythm plus noise.",
-      "summary": "Generate a synthetic time series from a square-wave (active/rest) rhythm plus noise.",
+      "description": "Generate a synthetic time series: a square (active/rest) or sine rhythm with stackable noise and artefacts (white, red, pink, drift, trend, counting, spikes, gaps).",
+      "summary": "Generate a synthetic time series: a square (active/rest) or sine rhythm with stackable noise and artefacts (white, red, pink, drift, trend, counting, spikes, gaps).",
       "url": "sessions/demos/demo-tp-simulateddata.json",
       "kind": "tableProcess",
       "showcases": [
         "SimulatedData"
       ],
-      "keywords": "simulate data generate a synthetic time series from a square-wave (active/rest) rhythm plus noise. sources simulateddata"
+      "keywords": "simulate data generate a synthetic time series: a square (active/rest) or sine rhythm with stackable noise and artefacts (white, red, pink, drift, trend, counting, spikes, gaps). sources simulateddata"
     },
     {
       "id": "process-add",

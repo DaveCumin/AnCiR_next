@@ -36,6 +36,7 @@
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
+	import { plateauWarnings, rectWaveReported } from '$lib/utils/plateauFit.js';
 
 	const displayName = 'Rectangular Wave';
 	const defaults = new Map([
@@ -346,6 +347,9 @@
 							unit: periodUnitForColumn(tCol)
 						})
 					]),
+			// The fitted curve does not reach its plateaus (smooth data): A, M, the sharpness and
+			// the duty cycle are not identifiable (decision 2026-12-13, utils/plateauFit.js).
+			...plateauWarnings(fitEntries, { model: 'rectangular' }),
 			...permWarnings,
 			...(result.phaseRef?.warning ? [result.phaseRef.warning] : []),
 			...fitSampleWarnings(argsIN),
@@ -654,6 +658,12 @@
 			rwave.phaseRef?.clock ? 'acrophase_clock_h' : 'acrophase',
 			'duty_cycle',
 			'kappa',
+			// The fitted curve's half peak-to-trough range and midline, and its range as a
+			// fraction of the distance between the plateaus; then the model's plateau
+			// parameters M and A, which equal them only when that fraction is 1.
+			'amplitude',
+			'midline',
+			'plateau_fraction',
 			'M',
 			'A'
 		];
@@ -671,6 +681,9 @@
 				rwAcrophase(fr),
 				fr.parameters?.dutyCycle,
 				fr.parameters?.kappa,
+				rectWaveReported(fr).amplitude,
+				rectWaveReported(fr).midline,
+				fr.curve?.plateauFraction ?? null,
 				fr.parameters?.M,
 				fr.parameters?.A
 			];
@@ -893,7 +906,7 @@
 					/>
 				</p>
 				<p>
-					Sharpness (κ): {fr.parameters.kappa.toFixed(3)}
+					Model sharpness (κ): {fr.parameters.kappa.toFixed(3)}
 					<StoreValueButton
 						label="Kappa"
 						getter={() => yResult?.fitResult?.parameters?.kappa}
@@ -901,21 +914,45 @@
 						source="Rectangular Wave"
 					/>
 				</p>
+				<!-- The amplitude and midline are the FITTED CURVE's (half its peak-to-trough range, and
+				     the level halfway between its extremes). They equal the model's A and M only
+				     when the curve reaches its plateaus; on smooth data A is unbounded
+				     (utils/plateauFit.js). The stored-value names are the ones A and M had. -->
 				<p>
-					Half-amplitude (A): {fr.parameters.A.toFixed(3)}
+					Amplitude (half peak-to-trough of the fitted curve): {rectWaveReported(
+						fr
+					).amplitude.toFixed(3)}
 					<StoreValueButton
-						label="Half-amplitude"
-						getter={() => yResult?.fitResult?.parameters?.A}
+						label="Amplitude (fitted curve)"
+						getter={() => rectWaveReported(yResult?.fitResult).amplitude}
 						{...storedValueNames('rectwave_amplitude', yId)}
 						source="Rectangular Wave"
 					/>
 				</p>
 				<p>
-					Midline (M): {fr.parameters.M.toFixed(3)}
+					Midline (of the fitted curve): {rectWaveReported(fr).midline.toFixed(3)}
 					<StoreValueButton
-						label="Midline"
-						getter={() => yResult?.fitResult?.parameters?.M}
+						label="Midline (fitted curve)"
+						getter={() => rectWaveReported(yResult?.fitResult).midline}
 						{...storedValueNames('rectwave_midline', yId)}
+						source="Rectangular Wave"
+					/>
+				</p>
+				<p>
+					Model plateau half-height (A): {fr.parameters.A.toFixed(3)}
+					<StoreValueButton
+						label="Plateau half-height (model A)"
+						getter={() => yResult?.fitResult?.parameters?.A}
+						{...storedValueNames('rectwave_plateau_A', yId)}
+						source="Rectangular Wave"
+					/>
+				</p>
+				<p>
+					Model plateau midline (M): {fr.parameters.M.toFixed(3)}
+					<StoreValueButton
+						label="Plateau midline (model M)"
+						getter={() => yResult?.fitResult?.parameters?.M}
+						{...storedValueNames('rectwave_plateau_M', yId)}
 						source="Rectangular Wave"
 					/>
 				</p>

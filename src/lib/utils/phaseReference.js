@@ -25,6 +25,7 @@
 // any statistic. Pure: no Svelte, no app state (the caller passes the zone).
 
 import { wallClockDayjs } from './time/zones.js';
+import { timeBinLeadHours } from '../core/binColumn.js';
 import { min, isInvalidValue } from './stats.js';
 import { wrapToPeriod } from './cosinorAddons.js';
 
@@ -44,8 +45,9 @@ export const PHASE_REFERENCE_OPTIONS = [
 ];
 
 /**
- * The epoch-ms origin of a time column's hour axis: its minimum valid timestamp,
- * the same baseline `Column.hoursSinceStart` measures from. Null for a non-time
+ * The epoch-ms origin of a time column's hour axis: its minimum valid timestamp (for a
+ * column of bin centres, the start of that first bin: half a bin width earlier), the same
+ * baseline `Column.hoursSinceStart` measures from. Null for a non-time
  * column, a missing column, or a column with no valid value.
  *
  * @param {{type?: string, getData?: () => any[]}|null|undefined} col
@@ -56,7 +58,8 @@ export function timeOriginMs(col) {
 	const m = min(col.getData() ?? []);
 	if (m == null) return null;
 	const n = Number(m);
-	return Number.isFinite(n) ? n : null;
+	// A column of bin CENTRES starts at the start of its first bin (core/binColumn.js).
+	return Number.isFinite(n) ? n - timeBinLeadHours(col) * 3600000 : null;
 }
 
 /**

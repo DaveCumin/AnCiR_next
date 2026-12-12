@@ -29,6 +29,7 @@
 		npcraRefuseBelowDays
 	} from '$lib/utils/npcraDays.js';
 	import { resolveNodeDayStart } from '$lib/tableProcesses/npcraDaySupport.js';
+	import { binSeriesLeadOf } from '$lib/core/binColumn.js';
 
 	const displayName = 'Nonparametric RA';
 
@@ -137,6 +138,8 @@
 		// Where days start (null = the first sample): utils/npcraDays.js.
 		const dayStart = resolveNodeDayStart(argsIN.dayStart, argsIN.dayStartTime, xCol, opts.period);
 		opts.dayOrigin = dayStart.origin;
+		// A series of bin centres starts at the start of its first bin (core/binColumn.js).
+		opts.binLead = binSeriesLeadOf(xCol, t);
 
 		const perY = {};
 		let binCentres = null;

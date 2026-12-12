@@ -2,6 +2,7 @@
 	// @ts-nocheck
 	import { formatCellNumber, isPValueLabel, exactNumberText } from '$lib/utils/formatNumber.js';
 	import { displayNameOf } from '$lib/core/columnLabels.js';
+	import { binHalfWidth } from '$lib/core/binColumn.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import { viewFontScale, viewStyleFor } from '$lib/plots/viewBox.js';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
@@ -649,8 +650,9 @@
 			if (!Array.isArray(rawArr)) return '—';
 			const x = rawArr[i];
 			if (!Number.isFinite(x)) return { raw: '-', computed: '-', isTime: true };
-			// Centre = start + half the bin WIDTH, as Column.getData reports it.
-			const half = (col.binWidth ?? 0) / 2;
+			// Centre = start + half the bin WIDTH, as Column.getData reports it (with custom
+			// edges, half of this bin's own width; core/binColumn.js).
+			const half = binHalfWidth(x, col);
 			const rangeStr = `±${half.toFixed(2)}`;
 			if (col.originTime_ms != null) {
 				const centerMs = col.originTime_ms + (x + half) * 3600000;

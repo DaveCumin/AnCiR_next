@@ -1175,20 +1175,27 @@ tp_binneddata <- function(args, env) {
     y_results[[yk]] <- apply_output_pre_processes(y_results[[yk]], args, env)
   x_out <- out_id(args, "binnedx")
   if (x_out == -1) return(TRUE)  # valid, but the app writes nothing without an x output
-  # As BinnedData.svelte writes it: the x output stores bin STARTS. A time input gives a time
-  # column of epoch ms (origin + start hours, origin = the input's earliest sample, the
-  # baseline hoursSinceStart used); anything else gives a 'bin' column, whose col_data then
-  # adds half the bin width. Uniform bins carry bin_width = binSize; cut bins carry the edge
-  # list (cuts_list) and the app's null binWidth, so they read back their starts.
+  # As BinnedData.svelte writes it: the x output is each bin's CENTRE, start + width / 2, for
+  # both x types (core/binColumn.js). A time input gives a time column of epoch ms holding
+  # the centres (origin + (start + binSize / 2) hours, origin = the input's earliest sample,
+  # the baseline hoursSinceStart used), marked bin_anchor "centre"; anything else gives a
+  # 'bin' column, which stores the starts and whose col_data adds half the bin width.
+  # Uniform bins carry bin_width = binSize; cut bins carry the edge list (cuts_list) and the
+  # app's null binWidth, and read as the midpoint of each pair of edges.
   key <- as.character(x_out)
   if (identical(x_col$type, "time")) {
     xs <- suppressWarnings(as.numeric(unlist(col_data(x_col, env$cols, env$raw_data),
                                              use.names = FALSE)))
-    origin <- if (any(is.finite(xs))) min(xs[is.finite(xs)]) else 0
-    set_col(env, env$cols, x_out, origin + bins_x * 3600000, type = "time")
-    if (!is.null(env$cols[[key]])) env$cols[[key]]["time_format"] <- list(NULL)
+    origin <- if (any(is.finite(xs)))
+      min(xs[is.finite(xs)]) - time_bin_lead_hours(x_col, env$cols) * 3600000 else 0
+    set_col(env, env$cols, x_out, origin + (bins_x + bin_size / 2) * 3600000, type = "time")
+    if (!is.null(env$cols[[key]])) {
+      env$cols[[key]]["time_format"] <- list(NULL)
+      env$cols[[key]]$bin_anchor <- BIN_ANCHOR_CENTRE
+    }
   } else {
     set_col(env, env$cols, x_out, bins_x, type = "bin")
+    if (!is.null(env$cols[[key]])) env$cols[[key]]["bin_anchor"] <- list(NULL)
   }
   if (!is.null(env$cols[[key]])) {
     if (identical(bin_mode, "cuts")) {
@@ -2045,7 +2052,8 @@ time_origin_ms <- function(col, cols, raw_data) {
   if (is.null(col) || !identical(col$type, "time")) return(NULL)
   v <- suppressWarnings(as.numeric(unlist(col_data(col, cols, raw_data), use.names = FALSE)))
   v <- v[is.finite(v)]
-  if (length(v)) min(v) else NULL
+  # (for a column of bin centres, the start of its first bin: binColumn.js)
+  if (length(v)) min(v) - time_bin_lead_hours(col, cols) * 3600000 else NULL
 }
 
 # phaseReference.js fitTimeFrame: list(origin, out) (see the Python port).
@@ -2469,7 +2477,8 @@ compute_average_profile <- function(t, y, period = 24, n_bins = 24, origin = NUL
 # a day origin).
 compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
                           m_window = 10, l_window = 5, full_days = FALSE,
-                          day_origin = NULL, min_valid_hours = 0, min_valid_days = 0) {
+                          day_origin = NULL, min_valid_hours = 0, min_valid_days = 0,
+                          bin_lead = 0) {
   d_origin <- if (is.numeric(day_origin) && length(day_origin) == 1 && is.finite(day_origin))
     day_origin else NULL
   mvh <- if (is.numeric(min_valid_hours) && length(min_valid_hours) == 1 &&
@@ -2485,7 +2494,10 @@ compute_npcra <- function(t, y, epoch_hours = 1, period = 24,
   if (!length(tf)) return(NULL)
   ord <- order(tf); tf <- tf[ord]; yf <- yf[ord]
 
-  t0 <- tf[1]; t_end <- tf[length(tf)]
+  # A series of bin centres starts at the start of its first bin, `bin_lead` earlier.
+  t0 <- tf[1] - (if (is.numeric(bin_lead) && length(bin_lead) == 1 && is.finite(bin_lead) &&
+                     bin_lead > 0) bin_lead else 0)
+  t_end <- tf[length(tf)]
   e <- epoch_hours
   # The 1e-9 slack matches the Python: without it a span that is an exact multiple of the
   # epoch gains a spurious final epoch through floating-point drift.
@@ -2660,7 +2672,11 @@ tp_averageprofile <- function(args, env) {
   # One fold origin for every series: the record's start, the first valid time of the x
   # column (AverageProfile.svelte; study 47, guard.multi-input-independence).
   xv <- suppressWarnings(as.numeric(unlist(x_data, use.names = FALSE)))
-  origin <- if (any(is.finite(xv))) min(xv[is.finite(xv)]) else NULL
+  # (A series of bin centres starts at the start of its first bin: binColumn.js.)
+  origin <- if (any(is.finite(xv)))
+    min(xv[is.finite(xv)]) -
+      bin_series_lead(env$cols[[as.character(x_in)]], env$cols, min(xv[is.finite(xv)]))
+  else NULL
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
@@ -2840,7 +2856,8 @@ tp_nonparametricra <- function(args, env) {
     res <- compute_npcra(x_data, col_data(env$cols[[yk]], env$cols, env$raw_data),
                          epoch, period, m_window, l_window, full_days = full_days,
                          day_origin = day_origin, min_valid_hours = mvh,
-                         min_valid_days = npcra_refuse_below_days(mvh, mvd))
+                         min_valid_days = npcra_refuse_below_days(mvh, mvd),
+                         bin_lead = bin_series_lead_of(env$cols[[as.character(x_in)]], env$cols, x_data))
     if (is.null(res)) next
     node_warning("Nonparametric RA", valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
     node_warning("Nonparametric RA", few_valid_days_warning(env$cols[[yk]]$name, res, mvh, mvd))
@@ -4437,7 +4454,7 @@ tp_interpolate <- function(args, env) {
   x_interp <- if (is_time) col_hours(x_col, env$cols, env$raw_data) else x_raw
   xr_num <- vapply(as.list(x_raw), function(v) if (.js_invalid(v)) NA_real_ else .js_number(v),
                    numeric(1))
-  baseline <- if (is_time && any(!is.na(xr_num))) min(xr_num, na.rm = TRUE) else 0
+  baseline <- if (is_time && any(!is.na(xr_num))) time_origin_ms(x_col, env$cols, env$raw_data) else 0
   is_num1 <- function(v) is.numeric(v) && length(v) == 1 && is.finite(v)
 
   if (identical(mode, "resample")) {
@@ -4747,7 +4764,8 @@ tp_circadianfunctionindex <- function(args, env) {
     if (!length(y)) next
     res <- compute_npcra(t, y, epoch, period, m_window, l_window, full_days = full_days,
                          day_origin = day_origin, min_valid_hours = mvh,
-                         min_valid_days = npcra_refuse_below_days(mvh, mvd))
+                         min_valid_days = npcra_refuse_below_days(mvh, mvd),
+                         bin_lead = bin_series_lead_of(env$cols[[as.character(x_in)]], env$cols, t))
     if (is.null(res)) next
     node_warning("Circadian Function Index",
                  valid_days_refusal(env$cols[[yk]]$name, res, mvh, mvd))
@@ -5271,8 +5289,8 @@ evaluate_rectwave_at_points <- function(parameters, x_points) {
     if (abs(p[4] - w_lo) <= .BOUND_RTOL * w_lo) side <- "max"
     else if (abs(p[4] - w_hi) <= .BOUND_RTOL * w_hi) side <- "min"
   }
-  list(parameters = list(M = p[1], A = p[2], kappa = p[3], omega = p[4], phi = p[5],
-                         dutyCycle = p[6]),
+  pars <- list(M = p[1], A = p[2], kappa = p[3], omega = p[4], phi = p[5], dutyCycle = p[6])
+  list(parameters = pars, curve = rect_wave_curve(pars),
        period = period, acrophase = acro, fitted = fitted, rmse = sqrt(rss / n),
        rSquared = r2, rss = rss,
        diagnostics = list(converged = converged && all(is.finite(p)) && is.finite(rss),
@@ -5283,6 +5301,75 @@ evaluate_rectwave_at_points <- function(parameters, x_points) {
 # multi-start Levenberg-Marquardt, free period bounded to [minPeriod, maxPeriod] (default
 # 1-48 h), start s seeded from the s-th least-squares periodogram peak, phi = pi/2 -
 # atan2(S, C). Callers pass the valid (t, x) pairs.
+.RW_KAPPA_MIN <- 0.01; .RW_DUTY_MIN <- 0.01; .RW_DUTY_MAX <- 0.99
+
+# rectwave.js rectWaveCurve: the fitted curve's own extremes, in closed form. The model's A and
+# M are its PLATEAU levels, which the curve only reaches when tanh saturates; on smooth data
+# kappa runs to its lower bound and A is unbounded. plateauFraction is the curve's
+# peak-to-trough range over 2A, the number plateau_warning tests.
+rect_wave_curve <- function(parameters) {
+  cc <- cos(pi * parameters$dutyCycle)
+  ph <- tanh(parameters$kappa * (1 - cc)); pl <- tanh(parameters$kappa * (1 + cc))
+  a <- parameters$M + parameters$A * ph; b <- parameters$M - parameters$A * pl
+  hi <- max(a, b); lo <- min(a, b)
+  list(max = hi, min = lo, amplitude = (hi - lo) / 2, midline = (hi + lo) / 2,
+       plateauHigh = ph, plateauLow = pl, plateauReach = min(ph, pl),
+       plateauFraction = (ph + pl) / 2)
+}
+
+# --- Plateau models on data without plateaus (utils/plateauFit.js, 2026-12-13) -----------
+# The amplitude and level the nodes REPORT are the fitted curve's own, not A and M: the
+# rectangular wave its half peak-to-trough range and midline, the double logistic its
+# peak-to-trough height and lowest level. A fit whose curve covers less than
+# PLATEAU_MIN_FRACTION of the distance between its plateaus warns.
+PLATEAU_MIN_FRACTION <- 0.9
+.PLATEAU_BOUND_WORDS <- c(
+  kappa = "the sharpness \u03ba is at its lower bound",
+  dutyCycle = "the duty cycle is at a bound",
+  k1 = "the rise rate k1 is at its lower bound",
+  k2 = "the fall rate k2 is at its lower bound")
+
+rect_wave_plateau_fraction <- function(kappa, duty_cycle) {
+  cc <- cos(pi * duty_cycle)
+  (tanh(kappa * (1 - cc)) + tanh(kappa * (1 + cc))) / 2
+}
+
+# plateauFit.js plateauWarnings for one fit: the sentence, or NULL.
+plateau_warning <- function(label, res, model) {
+  f <- res$curve$plateauFraction
+  if (is.null(f) || !is.finite(f) || f >= PLATEAU_MIN_FRACTION) return(NULL)
+  at <- res$diagnostics$paramsAtBound
+  why <- paste(c(sprintf("its peak-to-trough range is %d%% of the distance between them",
+                         as.integer(max(0, floor(f * 100 + 0.5)))),
+                 unname(.PLATEAU_BOUND_WORDS[at[at %in% names(.PLATEAU_BOUND_WORDS)]])),
+               collapse = "; ")
+  f3 <- function(v) if (is.finite(v)) sprintf("%.3f", v) else "n/a"
+  tail <- if (identical(model, "rectangular"))
+    paste0("so the data are not rectangular. The plateau parameters (A, M), the sharpness and ",
+           "the duty cycle, and so the onset and offset, are not identifiable; read the ",
+           "amplitude and midline of the fitted curve (", f3(res$curve$amplitude), " and ",
+           f3(res$curve$midline), ").")
+  else
+    paste0("so the data are not plateau-shaped. The plateau parameters (A, M), the duty cycle ",
+           "and the onset and offset are not identifiable; read the height and baseline of the ",
+           "fitted curve (", f3(res$curve$height), " and ", f3(res$curve$min), ").")
+  paste0(label, ": the fitted curve does not reach its plateaus (", why, "), ", tail)
+}
+
+# plateauFit.js rollingRectWavePlateauWarning: counts the Moving Analysis windows whose
+# rectangular-wave curve does not reach its plateaus; NULL when there is none.
+rolling_rect_wave_plateau_warning <- function(stats, label = "") {
+  r2 <- as.numeric(stats$r2); k <- as.numeric(stats$kappa); d <- as.numeric(stats$duty_cycle)
+  if (!length(r2) || length(k) != length(r2) || length(d) != length(r2)) return(NULL)
+  ok <- is.finite(r2) & is.finite(k) & is.finite(d)
+  missed <- sum(rect_wave_plateau_fraction(k[ok], d[ok]) < PLATEAU_MIN_FRACTION)
+  if (!missed) return(NULL)
+  paste0(if (nzchar(label)) paste0(label, ": ") else "", "in ", missed, " of ", sum(ok),
+         " fitted windows the fitted curve does not reach its plateaus, so the data there are ",
+         "not rectangular; the duty cycle and sharpness of those windows are not identifiable. ",
+         "The amplitude and midline are those of the fitted curve in every window.")
+}
+
 fit_rectangular_wave <- function(t, x, options = list()) {
   t <- as.numeric(t); x <- as.numeric(x)
   o <- options
@@ -5329,6 +5416,12 @@ fit_rectangular_wave <- function(t, x, options = list()) {
   if (!is.null(best)) {
     best$diagnostics$periodRange <- if (is.null(rng)) NULL else c(rng$minPeriod, rng$maxPeriod)
     if (fix_omega) best$diagnostics$atBound <- NA_character_
+    # rectwave.js paramsAtBound: free kappa on its bound, a free duty cycle on a bound.
+    bp <- best$parameters
+    best$diagnostics$paramsAtBound <- c(
+      if (!fix_kappa && bp$kappa <= .RW_KAPPA_MIN * (1 + 1e-6)) "kappa",
+      if (!fix_d && (bp$dutyCycle <= .RW_DUTY_MIN + 1e-9 || bp$dutyCycle >= .RW_DUTY_MAX - 1e-9))
+        "dutyCycle")
   }
   best
 }
@@ -5363,6 +5456,8 @@ tp_rectangularwave <- function(args, env) {
     if (length(pr$t) < 4) next
     res <- fit_rectangular_wave(pr$t, pr$y, opts)
     if (is.null(res)) next
+    node_warning("Rectangular Wave",
+                 plateau_warning(paste0('"', env$cols[[yk]]$name, '"'), res, "rectangular"))
     xs_out <- curve_x
     ys <- evaluate_rectwave_at_points(res$parameters, curve_x)
     # preProcesses on the fitted curve only (RectangularWave.svelte).
@@ -5436,6 +5531,36 @@ sigmoid <- function(z) 1 / (1 + exp(-z))
   jr <- .dl_jrange(t, m[4], m[6], m[7]); j <- jr[1]:jr[2]
   m[1] + m[2] * rowSums(sigmoid(m[3] * outer(t, m[4] + j * m[7], "-")) -
                           sigmoid(m[5] * outer(t, m[6] + j * m[7], "-")))
+}
+
+.DL_CURVE_GRID <- 2000
+.DL_RATE_MIN <- 1e-4
+
+# doublelogistic.js doubleLogisticCurve: the fitted curve's own extremes, by dense evaluation
+# over one period centred on the fitted x range (periodic, range longer than T), else over the
+# range. M and A are the PLATEAU levels, which the curve only reaches when the edges are
+# steep. height = max - min; plateauFraction = height / |A|.
+double_logistic_curve <- function(parameters, periodic, t_range) {
+  pr <- parameters; M <- pr$M; A <- pr$A
+  lo_t <- t_range[1]; hi_t <- t_range[2]
+  if (periodic && !is.null(pr$T) && pr$T > 0 && t_range[2] - t_range[1] > pr$T) {
+    lo_t <- (t_range[1] + t_range[2]) / 2 - pr$T / 2; hi_t <- lo_t + pr$T
+  }
+  ta <- lo_t + ((hi_t - lo_t) * (0:.DL_CURVE_GRID)) / .DL_CURVE_GRID
+  v <- if (periodic) {
+    jr <- .dl_jrange(t_range, pr$t1, pr$t2, pr$T)
+    acc <- rep(M, length(ta))
+    for (j in jr[1]:jr[2])
+      acc <- acc + A * (sigmoid(pr$k1 * (ta - pr$t1 - j * pr$T)) -
+                          sigmoid(pr$k2 * (ta - pr$t2 - j * pr$T)))
+    acc
+  } else M + A * (sigmoid(pr$k1 * (ta - pr$t1)) - sigmoid(pr$k2 * (ta - pr$t2)))
+  hi <- max(v); lo <- min(v)
+  p_max <- if (A != 0) ((if (A > 0) hi else lo) - M) / A else NaN
+  p_min <- if (A != 0) ((if (A > 0) lo else hi) - M) / A else NaN
+  list(max = hi, min = lo, height = hi - lo, amplitude = (hi - lo) / 2,
+       midline = (hi + lo) / 2, plateauHigh = p_max, plateauLow = 1 - p_min,
+       plateauReach = min(p_max, 1 - p_min), plateauFraction = p_max - p_min)
 }
 
 .dl_to_model <- function(q) c(q[1:5], q[4] + q[7] * sigmoid(q[6]), q[7])
@@ -5525,8 +5650,8 @@ canonical_periodic_params <- function(m) {
   rss <- sum((x - fitted)^2); sst <- sum((x - mean(x))^2)
   T <- if (periodic) m[7] else NULL
   dur <- m[6] - m[4]
-  list(parameters = list(M = m[1], A = m[2], k1 = m[3], t1 = m[4], k2 = m[5], t2 = m[6],
-                         T = T),
+  pars <- list(M = m[1], A = m[2], k1 = m[3], t1 = m[4], k2 = m[5], t2 = m[6], T = T)
+  list(parameters = pars, curve = double_logistic_curve(pars, periodic, range(t)),
        duration = dur,
        onsetPhase = if (periodic) .js_mod(.js_mod(m[4], T) + T, T) else NULL,
        offsetPhase = if (periodic) .js_mod(.js_mod(m[6], T) + T, T) else NULL,
@@ -5611,8 +5736,13 @@ fit_double_logistic <- function(t, x, options = list()) {
       best_rmse <- res$rmse; best <- res
     }
   }
-  if (!is.null(best))
+  if (!is.null(best)) {
     best$diagnostics$periodRange <- if (is.null(rng)) NULL else c(rng$minPeriod, rng$maxPeriod)
+    # doublelogistic.js paramsAtBound: free rates on their lower bound.
+    best$diagnostics$paramsAtBound <- c(
+      if (!o$fix_k1 && best$parameters$k1 <= .DL_RATE_MIN * (1 + 1e-6)) "k1",
+      if (!o$fix_k2 && best$parameters$k2 <= .DL_RATE_MIN * (1 + 1e-6)) "k2")
+  }
   best
 }
 
@@ -5654,6 +5784,8 @@ tp_doublelogistic <- function(args, env) {
     if (length(pr$t) < 4) next
     res <- fit_double_logistic(pr$t, pr$y, opts)
     if (is.null(res)) next
+    node_warning("Double Logistic",
+                 plateau_warning(paste0('"', env$cols[[yk]]$name, '"'), res, "doublelogistic"))
     ys <- evaluate_dl_at_points(res$parameters, curve_x, TRUE)
     y_out <- out_id(args, paste0("dlogy_", y_id))
     if (y_out == -1) y_out <- out_id(args, "dlogy")
@@ -5767,7 +5899,8 @@ ff_fit_curve_model <- function(tt, yy, model, args) {
       fixDutyCycle = args$fixDutyCycle, fixedDutyCycle = args$fixedDutyCycle,
       minPeriod = args$minPeriod, maxPeriod = args$maxPeriod))
     if (is.null(res)) return(NULL)
-    return(list(model = "rectangular", parameters = res$parameters, fitted = res$fitted,
+    return(list(model = "rectangular", parameters = res$parameters, curve = res$curve,
+                diagnostics = res$diagnostics, fitted = res$fitted,
                 rSquared = res$rSquared, rmse = res$rmse, period = res$period,
                 acrophase = res$acrophase))
   }
@@ -5779,7 +5912,8 @@ ff_fit_curve_model <- function(tt, yy, model, args) {
       fixedPeriod = args$fixedPeriod, minPeriod = args$minPeriod, maxPeriod = args$maxPeriod))
     if (is.null(res)) return(NULL)
     return(list(model = "doublelogistic", periodic = periodic,
-                parameters = res$parameters, fitted = res$fitted, rSquared = res$rSquared,
+                parameters = res$parameters, curve = res$curve,
+                diagnostics = res$diagnostics, fitted = res$fitted, rSquared = res$rSquared,
                 rmse = res$rmse, onsetPhase = res$onsetPhase, offsetPhase = res$offsetPhase,
                 dutyCycle = res$dutyCycle))
   }
@@ -5891,10 +6025,15 @@ ff_raw_metric <- function(key, model, fr) {
   }
   if (identical(model, "rectangular"))
     return(switch(key, period = .nz(fr$period), acrophase = .nz(fr$acrophase),
-                  mesor = .nz(p$M), amplitude = .nz(p$A), duty_cycle = .nz(p$dutyCycle),
+                  # The fitted curve's midline and half range, not the plateau parameters
+                  # M and A (utils/plateauFit.js rectWaveReported).
+                  mesor = .nz(fr$curve$midline, p$M), amplitude = .nz(fr$curve$amplitude, p$A),
+                  duty_cycle = .nz(p$dutyCycle),
                   kappa = .nz(p$kappa), NaN))
   if (identical(model, "doublelogistic"))
-    return(switch(key, period = .nz(p$T), mesor = .nz(p$M), amplitude = .nz(p$A),
+    # The fitted curve's lowest level and peak-to-trough height, not M and A.
+    return(switch(key, period = .nz(p$T), mesor = .nz(fr$curve$min, p$M),
+                  amplitude = .nz(fr$curve$height, p$A),
                   onset = .nz(fr$onsetPhase, p$t1), offset = .nz(fr$offsetPhase, p$t2),
                   k1 = .nz(p$k1), k2 = .nz(p$k2), duty_cycle = .nz(fr$dutyCycle), NaN))
   NaN
@@ -5943,6 +6082,9 @@ tp_fitfunction <- function(args, env) {
       useFixedPeriod = !identical(args$useFixedPeriod, FALSE))))) next
     fr <- ff_fit_curve_model(tt, yy, model, args)
     if (is.null(fr)) next
+    if (model %in% c("rectangular", "doublelogistic"))
+      node_warning("Fit Function", plateau_warning(
+        paste0('"', env$cols[[as.character(y_id)]]$name, '"'), fr, model))
     # The optional permutation test (attachFitPermutation), run only when one of its ports
     # is written (the x output and perm_pvalue or this y's permstats), since refits can be slow.
     if (.perm_truthy(args$permuteTest) && x_out != -1 &&
@@ -7526,65 +7668,110 @@ ACF_PEAK_TIE <- 1e-12
 # at lag 3P). A plain maximum over non-zero lags therefore reports 2P, 3P or the last
 # lag in the window.
 #
-# So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values; find where the
-# correlogram first goes negative and then returns to non-negative: that first positive lobe
-# holds the peak. If it dips and never comes back up (a trend) there is no peak. If it never
+# So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values (an empty lag slot is
+# skipped); find where the correlogram first goes negative. After that dip every contiguous
+# run of non-negative correlations is a candidate lobe, whose peak is its largest correlation,
+# ties within 1e-12 going to the smaller lag. With `bound` (the upper band at each lag, or one
+# number) THE lobe is the first run whose peak lies above the band at its lag: a run inside
+# the band (noise recrossing zero, a second harmonic touching zero at half the period) is
+# passed over, and with no run above the band there is no peak. Without `bound` the first run
+# is the lobe. If it dips and never comes back up (a trend) there is no peak. If it never
 # dips, the lobe is everything after the first minimum (where the correlogram stops falling);
-# one that only decays has none and so no peak. The peak is the largest correlation in the
-# lobe, ties within 1e-12 going to the smaller lag, and it must be a genuine local maximum
-# (some later lag falls below it) and, with `bound` (the upper band at each lag, or one
-# number), lie above the band; compute_autocorrelation passes the white-noise 95% band. Before
-# 2026-12-07 a missing lobe fell back to the largest non-zero-lag correlation, so a series
-# with no rhythm still reported a period. This is the standard reading of a circadian
-# autocorrelogram (Levine et al. 2002, BMC Neuroscience 3:1). Mirrors
-# findAutocorrelationPeak in utils/correlogram.js.
-find_autocorrelation_peak <- function(lags, correlations, bound = NULL) {
+# one that only decays has none and so no peak, and with `bound` the peak must lie above the
+# band and stand above that minimum by more than the band. The peak must be a genuine local
+# maximum (some later lag falls below it). compute_autocorrelation passes
+# autocorrelation_peak_bound, the family-wise white-noise band. Before 2026-12-07 a missing
+# lobe fell back to the largest non-zero-lag correlation; until 2026-12-13 the lobe was the
+# first non-negative run whatever its size, against a flat 1.96 / sqrt(N). This is the
+# standard reading of a circadian autocorrelogram (Levine et al. 2002, BMC Neuroscience 3:1).
+# Mirrors findAutocorrelationPeak in utils/correlogram.js.
+# `prior`: the correlations at the positive lags before the first of `lags`
+# (compute_autocorrelation's priorCorrelations under a min lag). The rise condition of the
+# never-dips branch is measured from the lowest correlation at ANY earlier lag, these
+# included; when they already went negative the window is read as runs, except that a run
+# falling from the window's first lag with a higher correlation just before the window (the
+# far side of a lobe that peaked before it) is passed over. As findAutocorrelationPeak.
+find_autocorrelation_peak <- function(lags, correlations, bound = NULL, prior = NULL) {
   none <- list(lag = NA_real_, correlation = NA_real_)
-  m <- min(length(lags), length(correlations))
-  cand <- if (m < 1) integer(0)
-          else Filter(function(i) lags[i] > 0 && is.finite(correlations[i]), seq_len(m))
-  if (!length(cand)) return(none)
-  dip <- NA_integer_
-  for (k in seq_along(cand)) if (correlations[cand[k]] < 0) { dip <- k; break }
-  if (!is.na(dip)) {
-    start <- NA_integer_
-    if (dip + 1 <= length(cand)) {
-      for (k in (dip + 1):length(cand)) if (correlations[cand[k]] >= 0) { start <- k; break }
-    }
-    # Falls through zero and stays down: a trend, no lobe.
-    if (is.na(start)) return(none)
-    end <- start
-    while (end + 1 <= length(cand) && correlations[cand[end + 1]] >= 0) end <- end + 1
-    window <- cand[start:end]
-  } else {
-    # The first minimum: where the correlogram stops falling.
-    low <- 1
-    while (low + 1 <= length(cand) &&
-           correlations[cand[low + 1]] <= correlations[cand[low]] + ACF_PEAK_TIE) low <- low + 1
-    if (low >= length(cand)) return(none)
-    window <- cand[(low + 1):length(cand)]
+  len <- min(length(lags), length(correlations))
+  cand <- if (len < 1) integer(0)
+          else Filter(function(i) lags[i] > 0 && is.finite(correlations[i]), seq_len(len))
+  m <- length(cand)
+  if (!m) return(none)
+  r <- correlations[cand]
+  bound_at <- function(k) {
+    if (length(bound) == 1 && length(lags) != 1) bound else bound[cand[k]]
   }
-  best <- window[1]
-  for (i in window) if (correlations[i] > correlations[best] + ACF_PEAK_TIE) best <- i
-  r <- correlations[best]
-  pos <- match(best, cand)
-  later <- if (pos < length(cand)) correlations[cand[(pos + 1):length(cand)]] else numeric(0)
   # A genuine local maximum: the correlogram comes down again after it.
-  if (!any(later < r - ACF_PEAK_TIE)) return(none)
-  if (!is.null(bound)) {
-    b <- if (length(bound) == 1 && length(lags) != 1) bound else bound[best]
-    if (!isTRUE(r > b)) return(none)
+  falls_after <- function(k) k < m && any(r[(k + 1):m] < r[k] - ACF_PEAK_TIE)
+  found <- function(k) list(lag = lags[cand[k]], correlation = r[k])
+
+  pv <- suppressWarnings(as.numeric(unlist(prior, use.names = FALSE)))
+  pv <- pv[is.finite(pv)]
+  prior_min <- if (length(pv)) min(pv) else Inf
+  prior_last <- if (length(pv)) pv[length(pv)] else NA_real_
+
+  k <- 1
+  if (!(prior_min < 0)) while (k <= m && !(r[k] < 0)) k <- k + 1
+  if (k > m) {
+    # Never dips: the first minimum, where the correlogram stops falling.
+    low <- 1
+    while (low + 1 <= m && r[low + 1] <= r[low] + ACF_PEAK_TIE) low <- low + 1
+    if (low >= m) return(none)
+    best <- low + 1
+    if (low + 2 <= m) for (j in (low + 2):m) if (r[j] > r[best] + ACF_PEAK_TIE) best <- j
+    if (!falls_after(best)) return(none)
+    if (!is.null(bound)) {
+      b <- bound_at(best)
+      lowest <- min(prior_min, r[seq_len(best - 1)])
+      if (!isTRUE(r[best] > b) || !isTRUE(r[best] - lowest > b)) return(none)
+    }
+    return(found(best))
   }
-  list(lag = lags[best], correlation = r)
+  # The runs of non-negative r after the first dip, in order.
+  while (k <= m) {
+    if (r[k] < 0) { k <- k + 1; next }
+    best <- k
+    end <- k
+    while (end <= m && r[end] >= 0) {
+      if (r[end] > r[best] + ACF_PEAK_TIE) best <- end
+      end <- end + 1
+    }
+    # The falling flank of a lobe that peaked before the window: not a peak.
+    if (best == 1 && isTRUE(prior_last > r[1] + ACF_PEAK_TIE)) { k <- end; next }
+    if (is.null(bound) || isTRUE(r[best] > bound_at(best))) {
+      return(if (falls_after(best)) found(best) else none)
+    }
+    k <- end
+  }
+  none
 }
 
-# correlogram.js ACF_PEAK_BAND: the band an autocorrelation peak must clear, the white-noise
-# 95% band 1.96 / sqrt(N) with N the valid samples (correlogramBand's 'white' band: 0 below two
-# samples). Not Bartlett's, whose null at lag k lets a strong rhythm's own first period widen
-# the band at its period.
-acf_peak_bound <- function(acf) {
+# correlogram.js ACF_PEAK_BAND, acfPeakZ and autocorrelationPeakBound: the band an
+# autocorrelation peak must clear, a family-wise, one-sided white-noise band at each lag:
+# z_fw / sqrt(c_k) for the 'pairs' normalisation and z_fw * sqrt(c_k) / N for 'biased' (the
+# same test), with c_k the pairs behind the lag, N the valid samples, and z_fw the upper
+# normal quantile of the per-lag tail 1 - level^(1/m) (Sidak over m, the positive lags that
+# have an estimate). NaN at a lag with no pairs. Not Bartlett's, whose null at lag k lets a
+# strong rhythm's own first period widen the band at its period.
+ACF_PEAK_LEVEL <- 0.95
+acf_peak_z <- function(m, level = ACF_PEAK_LEVEL) {
+  if (!isTRUE(m >= 1)) return(NaN)
+  qnorm(-expm1(log(level) / m), lower.tail = FALSE)
+}
+autocorrelation_peak_bound <- function(acf) {
   n <- if (is.null(acf$n)) 0 else acf$n
-  rep(if (n >= 2) 1.96 / sqrt(n) else 0, length(acf$lags))
+  len <- length(acf$lags)
+  if (!len) return(numeric(0))
+  corrs <- acf$correlations
+  m <- sum(acf$lags > 0 & is.finite(corrs[seq_len(len)]), na.rm = TRUE)
+  z <- acf_peak_z(m)
+  biased <- identical(acf$normalization, "biased")
+  vapply(seq_len(len), function(i) {
+    c_k <- if (i <= length(acf$counts)) acf$counts[i] else 0
+    if (!isTRUE(c_k > 0) || !isTRUE(n > 0)) return(NaN)
+    if (biased) z * sqrt(c_k) / n else z / sqrt(c_k)
+  }, numeric(1))
 }
 
 # correlogram.js fmtLag and noAutocorrelationPeakNotice: what the app says when a correlogram
@@ -7683,17 +7870,21 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   ydem <- y - ymean
   # The app's `for (lag = start; lag <= nLags; lag++)` runs zero times when start > nLags
   # (a minLag beyond the lag window); seq(start, nLags) would count DOWN instead.
-  lag_idx <- if (start_idx <= n_lags) start_idx:n_lags else integer(0)
+  # The positive lags below a min lag are computed too, for the peak rule only (`prior`).
+  first_idx <- if (start_idx > 1) 1 else start_idx
+  lag_idx <- if (start_idx <= n_lags) first_idx:n_lags else integer(0)
+  prior <- c()
   if (is_uniform) {
     for (lag in lag_idx) {
       if (lag >= n) break
       # Lag 0 is 1 by definition, not sum / (n * var) with its rounding.
       if (lag == 0) { corrs <- c(corrs, 1); lags <- c(lags, 0); counts <- c(counts, n); next }
       a <- ydem[seq_len(n - lag)]; b <- ydem[(lag + 1):n]
-      counts <- c(counts, length(a))
       # A lag with no pairs is missing (NaN), not r = 0 (correlogram.js rule 4).
-      corrs <- c(corrs, if (length(a) > 0) sum(a * b) / ((if (biased) n else length(a)) * yvar)
-                        else NaN)
+      c_lag <- if (length(a) > 0) sum(a * b) / ((if (biased) n else length(a)) * yvar) else NaN
+      if (lag < start_idx) { prior <- c(prior, c_lag); next }
+      counts <- c(counts, length(a))
+      corrs <- c(corrs, c_lag)
       lags <- c(lags, lag * dt)
     }
   } else {
@@ -7715,18 +7906,20 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
       }
       # An empty slot is missing (NaN), not r = 0: the slotted estimator is a ratio over the
       # slot's pairs (Rehfeld et al. 2011, NPG 18:389, Eq. 10), undefined with none.
-      corrs <- c(corrs, if (count > 0) s / ((if (biased) n else count) * yvar) else NaN)
+      c_lag <- if (count > 0) s / ((if (biased) n else count) * yvar) else NaN
+      if (li < start_idx) { prior <- c(prior, c_lag); next }
+      corrs <- c(corrs, c_lag)
       lags <- c(lags, target)
       counts <- c(counts, count)
     }
   }
   acf <- list(lags = lags, correlations = corrs, counts = counts, n = n, dt = dt,
               normalization = if (biased) "biased" else "pairs")
-  # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
-  bound <- acf_peak_bound(acf)
-  pk <- find_autocorrelation_peak(lags, corrs, bound)
+  # The peak must clear the family-wise white-noise band at its lag (ACF_PEAK_BAND).
+  bound <- autocorrelation_peak_bound(acf)
+  pk <- find_autocorrelation_peak(lags, corrs, bound, prior)
   ri <- rhythmicity_index(acf$lags, acf$correlations)
-  c(acf, list(peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation,
+  c(acf, list(priorCorrelations = prior, peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation,
               rhythmicityIndex = if (is.null(ri)) NA_real_ else ri$ri,
               rhythmicityIndexLag = if (is.null(ri)) NA_real_ else ri$lag))
 }
@@ -7993,7 +8186,7 @@ tp_rhythmicityanalysis <- function(args, env) {
         node_warning("Rhythmicity Analysis", paste(parts[nzchar(parts)], collapse = " "))
       }
     } else if (identical(analysis, "correlogram") && length(ac$lags)) {
-      # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or none,
+      # compute_autocorrelation's peak: a genuine one above the family-wise white band, or none,
       # which the app says under the series (and leaves the stats blank).
       # Dowse's RI, read whether or not the first peak clears the band.
       st <- list(rhythmicity_index = ac$rhythmicityIndex)
@@ -8169,6 +8362,7 @@ moving_stat_keys <- function(args) {
     r <- compute_npcra(tt, yy, g("npcraEpochHours", 1), P, g("npcraMWindow", 10),
                        g("npcraLWindow", 5), full_days = isTRUE(args$npcraFullDays),
                        day_origin = phase$dayOrigin,
+                       bin_lead = if (is.null(phase$binLead)) 0 else phase$binLead,
                        min_valid_hours = .num_or0(args$npcraMinValidHours),
                        min_valid_days = .num_or0(args$npcraMinValidDays))
     if (!is.null(r) && !isTRUE(r$refused)) {
@@ -8218,7 +8412,7 @@ moving_stat_keys <- function(args) {
                                  min_lag = if (is.numeric(mn) && isTRUE(mn > 0)) mn else 0,
                                  normalization = if (isTRUE(args$corrBiased)) "biased" else "pairs")
     if (length(r$lags)) st$rhythmicity_index <- r$rhythmicityIndex
-    # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
+    # A genuine peak above the family-wise white band, or blank for a window with no rhythm.
     if (length(r$lags) && !is.na(r$peakLag)) {
       st$peak_lag <- r$peakLag; st$peak_correlation <- r$peakCorrelation
     }
@@ -8231,7 +8425,8 @@ moving_stat_keys <- function(args) {
       error = function(e) NULL)
     if (!is.null(r)) {
       pr <- r$parameters
-      st$mesor <- pr$M; st$amplitude <- pr$A; st$period <- r$period
+      # The fitted curve's midline and half range, not the plateau parameters M and A.
+      st$mesor <- r$curve$midline; st$amplitude <- r$curve$amplitude; st$period <- r$period
       fold <- if (fixed) fp else 24
       pk <- if (fixed) r$acrophase
             else wrap_to_period(nearest_phase_instant(r$acrophase, r$period, centre), fold)
@@ -8246,7 +8441,8 @@ moving_stat_keys <- function(args) {
       fixPeriod = periodic && isTRUE(args$useFixedPeriod), fixedPeriod = g("fixedPeriod", 24)))
     if (!is.null(r)) {
       pr <- r$parameters
-      st$mesor <- pr$M; st$amplitude <- pr$A
+      # The fitted curve's lowest level and peak-to-trough height, not M and A.
+      st$mesor <- r$curve$min; st$amplitude <- r$curve$height
       T <- pr$T
       fold <- if (periodic && isTRUE(args$useFixedPeriod)) g("fixedPeriod", 24) else 24
       dlp <- function(tx) {
@@ -8365,7 +8561,10 @@ tp_movinganalysis <- function(args, env) {
   origin <- if (is_time) time_origin_ms(x_col, env$cols, env$raw_data) else NULL
   vx <- vapply(Filter(function(v) !.js_invalid(v), as.list(t_all)), .js_number, numeric(1))
   if (length(vx) < 3) return(FALSE)
-  x_min <- min(vx)
+  # A series of bin centres starts at the start of its first bin (binColumn.js), so its
+  # windows sit where the raw series' do.
+  bin_lead <- bin_series_lead(x_col, env$cols, min(vx))
+  x_min <- min(vx) - bin_lead
   # Rolling NPCRA days on the clock (or a value of x): windows start on the first day boundary
   # at or after the first sample (MovingAnalysis.svelte, utils/npcraDays.js).
   npcra_period <- .num_or0(args$npcraPeriod)
@@ -8382,6 +8581,7 @@ tp_movinganalysis <- function(args, env) {
     if (!is.null(align_origin))
       first_start <- aligned_first_start(x_min, align_origin, step, sampling_step(vx))
   }
+  if (is.null(first_start) && bin_lead > 0) first_start <- x_min
   starts <- moving_window_starts(vx, win, step, first_start)
   if (!length(starts)) return(FALSE)
   lab <- if (is.null(args$binLabel)) "center" else args$binLabel
@@ -8396,7 +8596,7 @@ tp_movinganalysis <- function(args, env) {
                               node = "Moving Analysis")
   phase <- list(recordStart = x_min, ref = ref,
                 windowOffsetHours = if (is_time) window_clock_offsets(ref, starts + win / 2) else NULL,
-                dayOrigin = day_origin)
+                dayOrigin = day_origin, binLead = bin_lead)
   per_y <- compute_moving_windows(t_all, lapply(ids, function(y)
     col_data(env$cols[[as.character(y)]], env$cols, env$raw_data)), starts, win, keys, args, phase)
   names(per_y) <- as.character(ids)
@@ -8404,6 +8604,12 @@ tp_movinganalysis <- function(args, env) {
   if (identical(args$analysis, "periodogram") && identical(args$pgMethod, "Chi-squared"))
     node_warning("Moving Analysis", chi_squared_short_record_warning(
       win, args$periodMax, hours = is_time, per_window = TRUE))
+  # Rectangular-wave windows whose fitted curve does not reach its plateaus (plateauFit.js).
+  if (identical(args$analysis, "rectfit"))
+    for (y in ids)
+      node_warning("Moving Analysis", rolling_rect_wave_plateau_warning(
+        per_y[[as.character(y)]],
+        if (length(ids) > 1) env$cols[[as.character(y)]]$name else ""))
   for (pp in args$preProcesses) {
     nm <- pp$processName
     if (is.null(nm) || !nzchar(nm)) next  # the app skips an empty slot too
@@ -10207,9 +10413,77 @@ run_table_process <- function(name, args, env) {
 # output column is visible to every later one, which is how the Python port behaves and what
 # the dependency-ordered pipeline relies on.
 
+# The bin-column rule (core/binColumn.js, owner decision 2026-12-13): a bin's value is its
+# CENTRE, start + width / 2: not its start, not the mean of the sample times in it. A 'bin'
+# column stores bin STARTS and reads as centres (col_data); a TIME column written by
+# BinnedData stores the centres themselves and says so with bin_anchor.
+BIN_ANCHOR_CENTRE <- "centre"
+
+# binColumn.js binHalfWidth over a vector of starts: half of bin_width, or with custom edges
+# half the distance from each start to the next edge; 0 with neither.
+bin_half_width <- function(starts, bin_width = NULL, cuts_list = NULL) {
+  if (!is.null(bin_width) && length(bin_width) == 1 && is.finite(bin_width))
+    return(rep(bin_width / 2, length(starts)))
+  if (is.null(cuts_list)) return(rep(0, length(starts)))
+  cuts <- as.numeric(unlist(cuts_list, use.names = FALSE))
+  vapply(starts, function(s) {
+    nxt <- cuts[!is.na(s) & cuts > s]
+    if (length(nxt)) (nxt[1] - s) / 2 else 0
+  }, numeric(1))
+}
+
+# The column a reference column reads through to (itself when it is not one).
+.col_base <- function(col, cols) {
+  cur <- col
+  for (i in seq_len(50)) {
+    if (is.null(cur) || !col_is_ref(cur)) break
+    cur <- cols[[as.character(cur$ref_id)]]
+  }
+  cur
+}
+
+# binColumn.js timeBinLeadHours: hours from a bin's start to the value a TIME column holds for
+# it (half the width when it stores centres, else 0).
+time_bin_lead_hours <- function(col, cols) {
+  b <- .col_base(col, cols)
+  if (is.null(b) || !identical(b$type, "time") || !identical(b$bin_anchor, BIN_ANCHOR_CENTRE))
+    return(0)
+  bw <- b$bin_width
+  if (is.numeric(bw) && length(bw) == 1 && is.finite(bw)) bw / 2 else 0
+}
+
+# binColumn.js binSeriesLead: how far before its first value a binned series starts (half the
+# first bin's width when the values are bin centres, else 0). Hours for a time column, x units
+# for a 'bin' column; `first` (the smallest value as read) matters only for custom edges,
+# where the first bin's lower edge is the largest edge below it.
+bin_series_lead <- function(col, cols, first = NA_real_) {
+  b <- .col_base(col, cols)
+  if (is.null(b)) return(0)
+  if (identical(b$type, "time")) return(time_bin_lead_hours(b, cols))
+  if (!identical(b$type, "bin")) return(0)
+  bw <- b$bin_width
+  if (is.numeric(bw) && length(bw) == 1 && is.finite(bw)) return(bw / 2)
+  if (!is.null(b$cuts_list) && length(first) == 1 && is.finite(first)) {
+    cuts <- suppressWarnings(as.numeric(unlist(b$cuts_list, use.names = FALSE)))
+    below <- cuts[is.finite(cuts) & cuts < first]
+    if (length(below)) return(first - max(below))
+  }
+  0
+}
+
+# binColumn.js binSeriesLeadOf: bin_series_lead from the series' analysis values.
+bin_series_lead_of <- function(col, cols, t) {
+  v <- suppressWarnings(as.numeric(unlist(t, use.names = FALSE)))
+  v <- v[is.finite(v)]
+  bin_series_lead(col, cols, if (length(v)) min(v) else NA_real_)
+}
+
 new_column <- function(id, name, type = "number", data = NULL, time_format = NULL,
                        bin_width = 1, compression = NULL, ref_id = NULL,
-                       group_label = NULL, processes = list(), time_zone = NULL) {
+                       group_label = NULL, processes = list(), time_zone = NULL,
+                       cuts_list = NULL, bin_anchor = NULL) {
+  # cuts_list: Column.cutsList, the edges of a custom-edges 'bin' column. bin_anchor:
+  # Column.binAnchor, "centre" on a time column of bin centres.
   # time_zone: Column.timeZone (per-column time zone): NULL / "utc" (as written), a fixed
   # offset ("+05:30") or an IANA name. Only a source column's own zone counts (column_clock).
   # dst_warned: which of this column's daylight-saving warnings this load has printed
@@ -10217,6 +10491,7 @@ new_column <- function(id, name, type = "number", data = NULL, time_format = NUL
   list(id = id, name = name, type = type, data = data, time_format = time_format,
        bin_width = bin_width, compression = compression, ref_id = ref_id,
        group_label = group_label, processes = processes, time_zone = time_zone,
+       cuts_list = cuts_list, bin_anchor = bin_anchor,
        dst_warned = new.env(parent = emptyenv()))
 }
 
@@ -10475,10 +10750,11 @@ col_data <- function(col, cols, raw_data) {
     }
   }
   if (identical(col$type, "bin")) {
-    # getData reports bin CENTRES: start + binWidth / 2. A BinnedData cuts column carries
-    # the app's null binWidth, which its arithmetic reads as 0, so it reports its starts.
-    half <- if (!is.null(col$cuts_list)) 0 else col$bin_width / 2
-    d <- unlist(d, use.names = FALSE) + half
+    # getData reports bin CENTRES (core/binColumn.js): start + binWidth / 2, or for a
+    # BinnedData cuts column (binWidth null) the midpoint of each bin's two edges.
+    d <- unlist(d, use.names = FALSE)
+    d <- d + bin_half_width(d, if (is.null(col$cuts_list)) col$bin_width else NULL,
+                            col$cuts_list)
   }
   for (entry in col$processes) {
     fname <- if (!is.null(entry$funcname)) entry$funcname else entry$name
@@ -10495,7 +10771,10 @@ col_hours <- function(col, cols, raw_data) {
   d <- suppressWarnings(as.numeric(unlist(col_data(col, cols, raw_data), use.names = FALSE)))
   if (!length(d)) return(numeric(0))
   baseline <- min(d, na.rm = TRUE)
-  if (identical(col$type, "time")) (d - baseline) / 3600000 else d - baseline
+  # A time column of bin CENTRES counts from the START of its first bin (binColumn.js).
+  if (identical(col$type, "time"))
+    (d - (baseline - time_bin_lead_hours(col, cols) * 3600000)) / 3600000
+  else d - baseline
 }
 
 # x-axis values for a column: hours-since-start for time columns, raw otherwise.

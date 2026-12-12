@@ -1,6 +1,6 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.84.8",
+  "generatedFromVersion": "β.84.9",
   "count": 64,
   "nodes": [
     {
@@ -206,7 +206,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "Lag of the highest r in the first positive stretch after r first dips below 0 (else the highest r), within the axis limits. In hours; one value per series."
+          "description": "Lag of the first peak after lag 0, within the axis limits: the first stretch of r at or above 0 that clears the family-wise white-noise band. Blank when there is none. In hours; one value per series."
         },
         {
           "name": "peak_correlation",
@@ -1122,7 +1122,7 @@
           "name": "binnedx",
           "kind": "column",
           "cardinality": "one",
-          "description": "Each bin’s centre for a number x (its start with custom edges), or its start as a time for a time x. Points before the first bin, or past the last custom edge, are dropped."
+          "description": "Each bin’s centre, its start plus half its width: a time for a time x, the midpoint of its two edges with custom edges. Points before the first bin, or past the last custom edge, are dropped."
         },
         {
           "name": "binnedy_*",

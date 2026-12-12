@@ -132,9 +132,10 @@
 		// away from lag 0. NOT a plain argmax; see findAutocorrelationPeak in
 		// utils/correlogram.js for why lag 0, the antiphase trough and the long-lag
 		// repeats all have to be ruled out first.
-		// Only a genuine peak counts: a local maximum after the first trough that clears the
-		// white-noise 95% band (computeAutocorrelation's peakLag; ACF_PEAK_BAND), whatever band the
-		// plot draws, so the plot, Rhythmicity Analysis and Moving Analysis agree. None: no rhythm.
+		// Only a genuine peak counts: the top of the first lobe after the first trough that clears
+		// the family-wise white-noise band (computeAutocorrelation's peakLag; ACF_PEAK_BAND),
+		// whatever band the plot draws, so the plot, Rhythmicity Analysis and Moving Analysis
+		// agree. None: no rhythm.
 		peak = $derived.by(() => {
 			const { lags, correlations, peakLag, peakCorrelation } = this.acfData;
 			if (!lags || !correlations || lags.length < 2) return null;
@@ -148,22 +149,26 @@
 			return noAutocorrelationPeakNotice(lags);
 		});
 
-		// The same reading, restricted to the visible x-axis range.
+		// The same reading, restricted to the visible x-axis range. The band stays the one of the
+		// whole correlogram (its family is every lag computed), the conservative choice.
 		visiblePeak = $derived.by(() => {
-			const { lags, correlations, peakBound } = this.acfData;
+			const { lags, correlations, peakBound, priorCorrelations } = this.acfData;
 			if (!lags || !correlations || lags.length < 2) return null;
 			const [xMin, xMax] = this.parentPlot?.laglims ?? [0, Infinity];
 			const visLags = [];
 			const visCorrs = [];
 			const visBound = [];
+			// What the correlogram did before the visible range (the peak rule's `prior`).
+			const before = [...(priorCorrelations ?? [])];
 			for (let i = 0; i < lags.length; i++) {
+				if (lags[i] > 0 && lags[i] < xMin) before.push(correlations[i]);
 				if (lags[i] >= xMin && lags[i] <= xMax) {
 					visLags.push(lags[i]);
 					visCorrs.push(correlations[i]);
 					visBound.push(peakBound?.[i] ?? NaN);
 				}
 			}
-			const p = findAutocorrelationPeak(visLags, visCorrs, visBound);
+			const p = findAutocorrelationPeak(visLags, visCorrs, visBound, before);
 			return p ? { lag: p.lag, correlation: p.correlation } : null;
 		});
 

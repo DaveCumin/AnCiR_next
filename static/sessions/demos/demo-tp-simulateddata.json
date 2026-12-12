@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "0": [
+    "880": [
       "2024-01-01T00:00:00.000Z",
       "2024-01-01T01:00:00.000Z",
       "2024-01-01T02:00:00.000Z",
@@ -50,7 +50,7 @@
       "2024-01-02T22:00:00.000Z",
       "2024-01-02T23:00:00.000Z"
     ],
-    "1": [
+    "881": [
       100,
       100,
       100,
@@ -103,23 +103,23 @@
   },
   "data": [
     {
-      "id": 0,
-      "name": "time_0",
-      "data": 0,
+      "id": 880,
+      "name": "time_87",
+      "data": 880,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "df59057f-ce1d-4672-b2b9-335c78bcd676",
+      "tableProcessGUId": "65e8c456-416f-42a3-9d2c-694049a55da0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1,
-      "name": "values_0",
-      "data": 1,
+      "id": 881,
+      "name": "values_87",
+      "data": 881,
       "type": "number",
-      "tableProcessGUId": "df59057f-ce1d-4672-b2b9-335c78bcd676",
+      "tableProcessGUId": "65e8c456-416f-42a3-9d2c-694049a55da0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -128,7 +128,7 @@
   ],
   "plots": [
     {
-      "id": 0,
+      "id": 144,
       "name": "Simulate Data result",
       "x": 60,
       "y": 255,
@@ -161,8 +161,8 @@
       },
       "plot": {
         "columnRefs": [
-          0,
-          1
+          880,
+          881
         ],
         "showCol": [
           true,
@@ -179,7 +179,7 @@
   ],
   "tableProcesses": [
     {
-      "id": 0,
+      "id": 87,
       "name": "SimulatedData",
       "displayName": "Simulate Data",
       "args": {
@@ -197,8 +197,8 @@
         ],
         "samplingPeriod_hours": 1,
         "out": {
-          "time": 0,
-          "values": 1
+          "time": 880,
+          "values": 881
         }
       },
       "refTPId": null
@@ -209,7 +209,7 @@
   "nodeNotes": {},
   "notes": [
     {
-      "id": "note_1",
+      "id": "note_79",
       "text": "Generates a synthetic time series from one or more sections, each with its own waveform, period, phase and peak value, at a chosen sampling interval. The waveform is a square wave (active, then rest; the active fraction sets how much of each cycle is active: 0.5 is an even split, 1/3 at 24 h a short day of 8 h, 2/3 a long day) or a sine wave. Both run between 1 at the trough and the amplitude at the peak, so a sine wave has a MESOR of (amplitude + 1) / 2 and a cosinor amplitude of (amplitude - 1) / 2.\n\nNoise and artefacts are added as a list, applied from top to bottom, so realistic mixtures can be built: white noise (Gaussian or uniform, added or multiplied), red noise (autocorrelated, AR(1), with a correlation time), pink 1/f noise, a random-walk baseline drift, a linear trend, Poisson counting noise, spikes (outliers) and gaps of missing data. An empty list gives the clean waveform. The seed makes a simulation reproducible. Use it to create test data with a known ground truth for learning, demonstrating, or validating the analysis nodes.",
       "x": 40,
       "y": 24,
@@ -243,15 +243,15 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "tableprocess_0": {
+    "tableprocess_87": {
       "x": 60,
       "y": 314
     },
-    "plot_0": {
+    "plot_144": {
       "x": 820,
       "y": 314
     },
-    "note_1": {
+    "note_79": {
       "x": 40,
       "y": 24
     }
@@ -316,5 +316,5 @@
       "No"
     ]
   },
-  "version": "β.84.7"
+  "version": "β.84.8"
 }

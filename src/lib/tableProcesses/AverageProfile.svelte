@@ -10,6 +10,7 @@
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import { averageDailyProfile, firstValidTime } from '$lib/utils/averageProfile.js';
+	import { binSeriesLead } from '$lib/core/binColumn.js';
 	import { relabelFoldedProfile, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
@@ -93,7 +94,9 @@
 			// 2026-12-03), and folding from the earliest series' first sample made a series'
 			// profile change with the OTHER series wired beside it (guard.multi-input-independence).
 			const ys = yINs.map((yId) => (yId >= 0 ? getColumnById(yId)?.getData() : null));
-			const origin = firstValidTime(t, t);
+			// (A series of bin centres starts at the start of its first bin: core/binColumn.js.)
+			const firstT = firstValidTime(t, t);
+			const origin = firstT - binSeriesLead(xCol, firstT);
 			for (let i = 0; i < yINs.length; i++) {
 				const yId = yINs[i];
 				const y = ys[i];

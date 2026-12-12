@@ -303,9 +303,10 @@ describe('Bin Data start field', () => {
 			Object.values(tp.args.out).find((id) => getColumnById(id)?.type === 'time')
 		);
 		expect(xOut).toBeTruthy();
-		// The binned time is each bin's start: the first is local midnight 4 Apr (+05:30).
-		expect(xOut.getData()[0]).toBe(Date.UTC(2024, 3, 3, 18, 30));
-		expect(formatClockInput(xOut.getData()[1], t)).toBe('2024-04-05T00:00:00');
+		// The first bin STARTS at local midnight 4 Apr (+05:30). The binned time is each bin's
+		// CENTRE (core/binColumn.js; it was the bin's start until 2026-12-13): local noon.
+		expect(xOut.getData()[0]).toBe(Date.UTC(2024, 3, 3, 18, 30) + 12 * H);
+		expect(formatClockInput(xOut.getData()[1], t)).toBe('2024-04-05T12:00:00');
 	});
 });
 

@@ -88,6 +88,8 @@ def main():
             time_format=meta.get("timeFormat"),
             time_zone=meta.get("timeZone"),
             bin_width=meta.get("binWidth"),
+            cuts_list=meta.get("cutsList"),
+            bin_anchor=meta.get("binAnchor"),
             origin_time_ms=meta.get("originTime_ms"),
             compression=meta.get("compression"),
             ref_id=meta.get("refId"),

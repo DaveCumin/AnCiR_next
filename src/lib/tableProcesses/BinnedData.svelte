@@ -5,11 +5,10 @@
 	import { nodeMemo } from '$lib/core/computeMemo.js';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
-	import {
-		min as arrayMin,
-		max as arrayMax
-	} from '$lib/components/plotbits/helpers/wrangleData.js';
+	import { max as arrayMax } from '$lib/components/plotbits/helpers/wrangleData.js';
+	import { timeOriginMs } from '$lib/utils/phaseReference.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
+	import { BIN_ANCHOR_CENTRE, binHalfWidth } from '$lib/core/binColumn.js';
 	const displayName = 'Bin Data';
 	const defaults = new Map([
 		['xIN', { val: -1 }],
@@ -246,16 +245,24 @@
 				xOutCol.cutsList = null;
 			}
 			xOutCol.aggFunction = aggFunction;
+			// The x output is each bin's CENTRE, start + width / 2, for both x types
+			// (core/binColumn.js): a 'bin' column stores the starts and reads as centres (with
+			// custom edges, the midpoint of each pair of edges); a time column stores the
+			// centres and says so with binAnchor. It used to hold bin STARTS for a time x, so
+			// a rhythm binned on a time x read half a bin early.
 			if (xInCol.type === 'time') {
-				// Anchor to min(raw) — the same baseline hoursSinceStart uses for
-				// computing bins; xRawData[0] would drift if data isn't sorted or
-				// the first row was filtered to null.
-				const baseline = arrayMin(xInCol.getData());
+				xOutCol.binAnchor = BIN_ANCHOR_CENTRE;
+				// Anchor to the baseline hoursSinceStart uses for computing bins (the minimum
+				// time; for an x that is itself a column of bin centres, the start of its first
+				// bin); xRawData[0] would drift if data isn't sorted or the first row was
+				// filtered to null.
+				const baseline = timeOriginMs(xInCol);
 				const origin = baseline ?? 0;
+				const half = binSize / 2;
 				// Store ms timestamps so the column reads as real time data.
 				writeOutputColumn(
 					xOUT,
-					result.bins.map((h) => origin + h * 3600000),
+					result.bins.map((h) => origin + (h + half) * 3600000),
 					{
 						type: 'time',
 						timeFormat: null,
@@ -265,6 +272,7 @@
 					}
 				);
 			} else {
+				xOutCol.binAnchor = null;
 				writeOutputColumn(xOUT, result.bins, {
 					type: 'bin',
 					originTime_ms: null,
@@ -337,9 +345,9 @@
 	// Reactivity — mirrors original pattern
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
 	let xIsTime = $derived(xIN_col?.type === 'time');
-	// Zero-point (ms) for binStart when x is time — must match the baseline that
-	// hoursSinceStart uses (min of raw), not getData()[0].
-	let xStartTime_ms = $derived(xIsTime ? (arrayMin(xIN_col?.getData() ?? []) ?? null) : null);
+	// Zero-point (ms) for binStart when x is time: the baseline that hoursSinceStart uses
+	// (utils/phaseReference.js timeOriginMs), not getData()[0].
+	let xStartTime_ms = $derived(xIsTime ? timeOriginMs(xIN_col) : null);
 
 	// The bin start is a CLOCK time of the x column (per-column time zone, phase 2): shown and
 	// typed in that column's zone (as written for zone-less text), never "Show times in", so
@@ -426,6 +434,18 @@
 	function onYSelectionChange() {
 		if (syncYColumns()) getBinnedData();
 	}
+
+	// What the preview needs to centre a number-x bin: the bin size, or the sorted custom edges.
+	let previewBinShape = $derived(
+		p.args.binMode === 'cuts'
+			? {
+					cutsList: (p.args.cuts ?? [])
+						.filter((/** @type {any} */ c) => !isInvalidValue(c))
+						.map(Number)
+						.sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)
+				}
+			: { binWidth: p.args.binSize }
+	);
 
 	function getBinnedData() {
 		previewStart = 1;
@@ -696,7 +716,7 @@
 					</p>
 					<Table
 						headers={[
-							xIsTime ? 'binned x' : 'binned x (center)',
+							'binned x (centre)',
 							...yIds.map((id) => 'binned y (' + displayNameById(Number(id), id) + ')')
 						]}
 						data={[
@@ -710,10 +730,11 @@
 										isTime: true
 									};
 								}
-								const center = (x + p.args.binSize / 2).toFixed(4);
+								// Half of the bin size, or with custom edges half of this bin's own width.
+								const half = binHalfWidth(x, previewBinShape);
 								return {
-									raw: center,
-									computed: `±${(p.args.binSize / 2).toFixed(2)}`,
+									raw: (x + half).toFixed(4),
+									computed: `±${half.toFixed(2)}`,
 									isTime: true
 								};
 							}),

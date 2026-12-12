@@ -158,6 +158,7 @@
 	import ProcessShell from '$lib/core/ProcessShell.svelte';
 	import { core } from '$lib/core/core.svelte.js';
 	import { getUNIXDate } from '$lib/utils/time/TimeUtils.js';
+	import { binCentresFromStarts } from '$lib/core/binColumn.js';
 
 	let { p = $bindable() } = $props();
 
@@ -202,7 +203,7 @@
 				}
 
 				if (col.type === 'bin') {
-					data = data.map((x) => x + col.binWidth / 2);
+					data = binCentresFromStarts(data, col);
 				}
 			}
 

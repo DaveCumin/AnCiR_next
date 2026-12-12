@@ -167,7 +167,7 @@
       "name": "x",
       "data": 653,
       "type": "number",
-      "tableProcessGUId": "20aacae4-721a-46f2-89a3-116b4572974f",
+      "tableProcessGUId": "5c168a6c-c4f9-4fcf-95ef-0a482d978f3c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -190,7 +190,7 @@
       "data": 655,
       "type": "bin",
       "binWidth": 2,
-      "tableProcessGUId": "26e1c8c3-6c83-40b4-8c23-f58b5af1d1bf",
+      "tableProcessGUId": "1c8b6269-6aa8-4758-94ef-0733c797f539",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -201,7 +201,7 @@
       "name": "binnedy_654_52",
       "data": 656,
       "type": "number",
-      "tableProcessGUId": "26e1c8c3-6c83-40b4-8c23-f58b5af1d1bf",
+      "tableProcessGUId": "1c8b6269-6aa8-4758-94ef-0733c797f539",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -477,7 +477,7 @@
   "notes": [
     {
       "id": "note_50",
-      "text": "Aggregates time-series values into regular time bins (e.g. 15 min counts into hourly means or sums), choosing the aggregation function per bin. Use it to downsample high-resolution activity or to put irregular samples onto a regular grid before analysis.",
+      "text": "Aggregates time-series values into regular time bins (e.g. 15 min counts into hourly means or sums), choosing the aggregation function per bin. Use it to downsample high-resolution activity or to put irregular samples onto a regular grid before analysis. Each bin is labelled with its centre, its start plus half its width (with custom edges, the midpoint of its two edges), whether x is a time or a number; not with its start, and not with the mean time of the samples in it, so the label is the same for uneven sampling and for a bin with missing points. A phase read from binned data is therefore on the same clock as the raw data to within half a sampling interval: 15 min samples averaged into 1 h bins put a 06:00 peak at 06:07.5, because the four samples of a bin are centred 7.5 min before the bin centre. A binned series starts at the start of its first bin, so a phase in hours since the first sample means the same for the binned series as for the raw one when the bins begin at the first sample. A session saved before bins on a time x were labelled by their centre (they were labelled by their start) shows them half a bin later once the node recomputes.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -595,5 +595,5 @@
       "No"
     ]
   },
-  "version": "β.84.6"
+  "version": "β.84.8"
 }

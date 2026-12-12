@@ -320,7 +320,14 @@
 				Tick <strong>Different step size</strong> and set a smaller <strong>Step size (h)</strong> for
 				a sliding-window (overlapping) average.
 			</li>
-			<li>The node outputs new binned x and y columns to wire into plots or further processes.</li>
+			<li>
+				The node outputs new binned x and y columns to wire into plots or further processes. The
+				binned x is each bin&rsquo;s <strong>centre</strong>, its start plus half the bin size,
+				whether x is a time or a number; an actogram still draws each bin&rsquo;s bar from the
+				bin&rsquo;s start to its end. The binned series starts at the start of its first bin, so
+				&ldquo;hours since the first sample&rdquo; means the same for the binned series as for the
+				raw one when the bins begin at the first sample.
+			</li>
 		</ol>
 		<DemoLink
 			session="sessions/demos/demo-tp-binneddata.json"

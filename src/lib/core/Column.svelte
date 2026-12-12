@@ -16,6 +16,7 @@
 	import { auditTimeColumnParse } from '$lib/utils/time/timeParseAudit.js';
 	import { min } from '$lib/components/plotbits/helpers/wrangleData';
 	import { isInvalidValue } from '$lib/utils/stats.js';
+	import { binCentresFromStarts, timeBinLeadHours } from '$lib/core/binColumn.js';
 	import { displayNameOf } from '$lib/core/columnLabels.js';
 	import { remapSeriesRefs, seriesHasData } from '$lib/core/seriesChannelRefs.js';
 	import { resolveTimeFrame, parseZoneOf, noteWallClockCounts } from '$lib/core/columnTimeZone.js';
@@ -336,8 +337,18 @@
 		producerArtifactKind = $state(null);
 		data = null; //if it has raw data, store the id here
 		compression = $state(null); //if any compression is used, store the info here
+		// A binned column reads as bin CENTRES; see core/binColumn.js for the one rule and how
+		// each kind of column stores its bins. binWidth: the bin's full width. cutsList: the
+		// edges of a custom-edges 'bin' column (binWidth null). binAnchor: 'centre' on a TIME
+		// column whose stored values are bin centres (Bin Data on a time x).
 		binWidth = $derived.by(() => {
 			if (this.isReferencial()) return this.refColumn?.binWidth;
+		});
+		cutsList = $derived.by(() => {
+			if (this.isReferencial()) return this.refColumn?.cutsList;
+		});
+		binAnchor = $derived.by(() => {
+			if (this.isReferencial()) return this.refColumn?.binAnchor;
 		});
 		originTime_ms = $derived.by(() => {
 			if (this.isReferencial()) return this.refColumn?.originTime_ms;
@@ -463,8 +474,12 @@
 			const thedata = this.getData();
 			// Use the minimum valid value as the baseline; thedata[0] may be null
 			// after a filter process, which would coerce to 0 and yield huge offsets.
-			const baseline = min(thedata);
+			let baseline = min(thedata);
 			if (baseline == null) return [];
+			// A time column of bin CENTRES counts from the START of its first bin, so its
+			// first value is half a width and it shares hour 0 with the raw series it was
+			// binned from (core/binColumn.js; utils/phaseReference.js timeOriginMs agrees).
+			if (this.type == 'time') baseline -= timeBinLeadHours(this) * 3600000;
 			// Preserve null/NaN so downstream null-checks still catch filtered rows;
 			// without this, (null - baseline) coerces to -baseline and leaks through.
 			// The house rule, not `v == null || isNaN(v)`: isNaN('') is false, so a blank
@@ -550,6 +565,8 @@
 			this.timeFormat;
 			this.timeZone;
 			this.binWidth;
+			this.cutsList;
+			this.binAnchor;
 			this.tableProcessGUId;
 			this.rawDataVersion;
 			this.producerNodeId;
@@ -681,7 +698,8 @@
 			}
 
 			if (this.type === 'bin') {
-				out = out.map((x) => (x != null && Number.isFinite(x) ? x + this.binWidth / 2 : x));
+				// Stored bin starts, read as centres (core/binColumn.js).
+				out = binCentresFromStarts(out, this);
 			}
 
 			if (out == []) return [];
@@ -714,6 +732,13 @@
 			}
 			if (this.type == 'bin') {
 				jsonOut.binWidth = this.binWidth;
+				// Custom edges: without them a reloaded column could not find its centres.
+				if (Array.isArray(this.cutsList)) jsonOut.cutsList = [...this.cutsList];
+			} else if (this.type == 'time' && this.binAnchor != null && this.refId == null) {
+				// A time column of bin centres (Bin Data on a time x) says so, with its width;
+				// one saved without the marker holds bin starts (core/binColumn.js).
+				jsonOut.binAnchor = this.binAnchor;
+				if (this.binWidth != null) jsonOut.binWidth = this.binWidth;
 			}
 			if (this.originTime_ms != null) {
 				jsonOut.originTime_ms = this.originTime_ms;
@@ -761,6 +786,8 @@
 				timeFormat,
 				timeZone,
 				binWidth,
+				cutsList,
+				binAnchor,
 				originTime_ms,
 				tableProcessGUId,
 				producerNodeId,
@@ -794,6 +821,8 @@
 			if (groupLabel != null) columnData.groupLabel = groupLabel;
 			if (typeof timeZone === 'string' && timeZone !== '') columnData.timeZone = timeZone;
 			if (binWidth != null) columnData.binWidth = binWidth;
+			if (Array.isArray(cutsList)) columnData.cutsList = cutsList;
+			if (typeof binAnchor === 'string' && binAnchor !== '') columnData.binAnchor = binAnchor;
 			if (originTime_ms != null) columnData.originTime_ms = originTime_ms;
 			if (provenance != null) columnData.provenance = provenance;
 			let column = new Column(columnData, id);

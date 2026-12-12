@@ -44,14 +44,19 @@ import {
  * on a bound or a fit that ran out of iterations (doubleLogisticFitWarnings). Unbounded,
  * a trend with noise and no rhythm fitted a 111 h "period" with R squared 0.965.
  *
- *   M:  mesor (baseline)
- *   A:  amplitude (scale)
+ *   M:  the rest PLATEAU (the level at pulse = 0)
+ *   A:  the step height between the plateaus. The fitted curve only reaches M and M + A when
+ *       the edges are steep; its own levels are `curve` (doubleLogisticCurve), and those are
+ *       what the nodes report as the baseline (`mesor` key) and the amplitude
  *   k1: rise rate (steepness; optionally fixed)
  *   t1: time of rise inflection (always free)
  *   k2: fall rate (optionally fixed)
  *   t2: time of fall inflection (always free; t2 > t1)
  *   T:  period in hours (periodic only; optionally fixed)
  */
+
+/** The optimiser's lower bound on the rise and fall rates. */
+const RATE_MIN = 1e-4;
 
 function sigmoid(x) {
 	return 1 / (1 + pexp(-x));
@@ -79,6 +84,71 @@ function computeJRange(tArr, t1, t2, T) {
 	const jMin = Math.floor((tMin - Math.max(t1, t2)) / T) - 1;
 	const jMax = Math.ceil((tMax - Math.min(t1, t2)) / T) + 1;
 	return [jMin, jMax];
+}
+
+/**
+ * WHAT THE FITTED CURVE DOES, AS OPPOSED TO WHAT THE MODEL'S LEVELS ARE (2026-12-13).
+ *
+ * The model is f(t) = M + A * pulse(t), where pulse is the (tiled) difference of two logistic
+ * steps. M is the level the curve rests at when pulse = 0 and M + A the level it holds when
+ * pulse = 1: the PLATEAUS. With gradual slopes the rise is not finished before the fall begins
+ * (and, in a periodic fit, the fall not finished before the next rise), so pulse stays inside
+ * some narrower range [pMin, pMax] and the curve never reaches either level. Only the products
+ * A * (pMax - pMin) and M + A * pMin are then determined by the data: a noise-free sine between
+ * 1 and 11 fitted M = -26.35, A = 64.69 with R squared 1 (pulse between 0.42 and 0.58). The
+ * same fault as the rectangular wave's A (rectwave.js rectWaveCurve).
+ *
+ * This reads the curve itself: its extremes over one period at the centre of the fitted x
+ * range (periodic; the whole range when it is shorter than a period), or over the fitted x
+ * range (single pulse), on DL_CURVE_GRID evenly spaced points, evaluated exactly as the fitted
+ * values are (the same tiles). No closed form exists: the extremes solve a transcendental
+ * equation in k1, k2 and the duration.
+ *
+ * `min` and `height` (max - min) are the curve's rest level and step height, what M and A
+ * are for a fit that reaches its plateaus; `amplitude` (half the height) and `midline` are the
+ * same numbers in the rectangular wave's convention. `plateauHigh` = pMax and `plateauLow` =
+ * 1 - pMin say how far the curve gets towards each plateau (1 = reached); `plateauReach` is
+ * the smaller, and `plateauFraction` = pMax - pMin is the curve's height over A, the number
+ * plateauFit.js tests.
+ *
+ * @param {{M:number, A:number, k1:number, t1:number, k2:number, t2:number, T:number|null}} parameters
+ * @param {boolean} periodic
+ * @param {[number, number]} tRange  the smallest and largest fitted x
+ */
+export const DL_CURVE_GRID = 2000;
+export function doubleLogisticCurve(parameters, periodic, tRange) {
+	const { M, A, k1, t1, k2, t2, T } = parameters;
+	const [tMin, tMax] = tRange;
+	let from = tMin;
+	let to = tMax;
+	if (periodic && T > 0 && tMax - tMin > T) {
+		from = (tMin + tMax) / 2 - T / 2;
+		to = from + T;
+	}
+	const params = periodic ? [M, A, k1, t1, k2, t2, T] : [M, A, k1, t1, k2, t2];
+	const jRange = periodic ? computeJRange([tMin, tMax], t1, t2, T) : null;
+	let hi = -Infinity;
+	let lo = Infinity;
+	for (let i = 0; i <= DL_CURVE_GRID; i++) {
+		const t = from + ((to - from) * i) / DL_CURVE_GRID;
+		const v = periodic ? evalP(t, params, jRange) : evalNP(t, params);
+		if (v > hi) hi = v;
+		if (v < lo) lo = v;
+	}
+	// pulse = (f - M) / A; for A = 0 (a flat fit) there is no pulse to place.
+	const pMax = A !== 0 ? ((A > 0 ? hi : lo) - M) / A : NaN;
+	const pMin = A !== 0 ? ((A > 0 ? lo : hi) - M) / A : NaN;
+	return {
+		max: hi,
+		min: lo,
+		height: hi - lo,
+		amplitude: (hi - lo) / 2,
+		midline: (hi + lo) / 2,
+		plateauHigh: pMax,
+		plateauLow: 1 - pMin,
+		plateauReach: Math.min(pMax, 1 - pMin),
+		plateauFraction: pMax - pMin
+	};
 }
 
 // ─── Normal equations ─────────────────────────────────────────────────────────
@@ -270,8 +340,8 @@ function fitWithLM(
 		}
 
 		// Clamp: rates must be positive; the period stays in its range
-		newP[2] = Math.max(1e-4, newP[2]); // k1 > 0
-		newP[4] = Math.max(1e-4, newP[4]); // k2 > 0
+		newP[2] = Math.max(RATE_MIN, newP[2]); // k1 > 0
+		newP[4] = Math.max(RATE_MIN, newP[4]); // k2 > 0
 		if (periodic) {
 			newP[6] = Math.min(tHi, Math.max(tLo, newP[6]));
 			newP[5] = Math.min(U_LIMIT, Math.max(-U_LIMIT, newP[5]));
@@ -336,8 +406,11 @@ function fitWithLM(
 	const offsetPhase = periodic ? ((t2 % T) + T) % T : null;
 	const dutyCycle = periodic ? duration / T : null;
 
+	const parameters = { M, A, k1, t1, k2, t2, T };
 	return {
-		parameters: { M, A, k1, t1, k2, t2, T },
+		parameters,
+		// The fitted curve's own levels and plateau reach (doubleLogisticCurve).
+		curve: doubleLogisticCurve(parameters, periodic, [min(tArr), max(tArr)]),
 		duration,
 		onsetPhase,
 		offsetPhase,
@@ -467,9 +540,9 @@ function generateInitialGuessP(
  * @param {number}  options.numStarts     - Number of multi-starts (default 5)
  * @param {number}  options.minPeriod     - Free periodic T only: shortest period (default 1 h)
  * @param {number}  options.maxPeriod     - Free periodic T only: longest period (default 48 h)
- * @returns {Object|null} with `diagnostics` = { converged, iterations, atBound: [side],
- *   periodRange: [min, max] | null }; null when the free period's range is empty or every
- *   start failed.
+ * @returns {Object|null} with `curve` (doubleLogisticCurve) and `diagnostics` = { converged,
+ *   iterations, atBound: [side] (the period), periodRange: [min, max] | null, paramsAtBound:
+ *   ('k1'|'k2')[] }; null when the free period's range is empty or every start failed.
  */
 export function fitDoubleLogistic(t, x, options = {}) {
 	if (t.length !== x.length) throw new Error('Arrays t and x must have the same length');
@@ -544,8 +617,14 @@ export function fitDoubleLogistic(t, x, options = {}) {
 		}
 	}
 
-	if (bestResult)
+	if (bestResult) {
 		bestResult.diagnostics.periodRange = range ? [range.minPeriod, range.maxPeriod] : null;
+		// Free rates that finished on their lower bound (`atBound` is the period's side).
+		const at = [];
+		if (!fixK1 && bestResult.parameters.k1 <= RATE_MIN * (1 + 1e-6)) at.push('k1');
+		if (!fixK2 && bestResult.parameters.k2 <= RATE_MIN * (1 + 1e-6)) at.push('k2');
+		bestResult.diagnostics.paramsAtBound = at;
+	}
 	return bestResult;
 }
 

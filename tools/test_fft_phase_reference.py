@@ -36,7 +36,10 @@ def test_phases_equal_numpy_fft(n):
         k = i + 1
         assert r['frequencies'][i] == pytest.approx(k / n, abs=1e-12)
         assert ph == pytest.approx(float(np.angle(X[k])), abs=1e-10)
-        assert r['magnitudes'][i] == pytest.approx(2 * abs(X[k]) / n, abs=1e-12)
+        # One-sided amplitude: 2|X_k| / N, except the Nyquist bin of an even record, which has
+        # no mirror image and is |X_{N/2}| / N (compute_fft's `nyquistIndex`, as fft.js).
+        scale = 1 if 2 * k == n else 2
+        assert r['magnitudes'][i] == pytest.approx(scale * abs(X[k]) / n, abs=1e-12)
 
 
 def test_known_cosine_phase_on_and_off_bin():

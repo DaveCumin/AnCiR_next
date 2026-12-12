@@ -27,9 +27,15 @@
  * may now be longer, with the lags it shared unchanged.
  *
  * Since 2026-12-07 a peak must be genuine (findAutocorrelationPeak: a local maximum after the
- * first trough, above the white-noise 95% band); a series with no rhythm reports none instead of
+ * first trough, above a white-noise band); a series with no rhythm reports none instead of
  * falling back to its largest non-zero-lag correlation. That is the third permitted
  * difference: a peak may vanish (NaN), never move. The calls that lost theirs are listed.
+ *
+ * Since 2026-12-13 the lobe is the first non-negative run that clears the family-wise band
+ * (ACF_PEAK_BAND), not the first run whatever its size. Checked against this golden: no call
+ * gained a peak, none moved, and the calls without one are in the same two sessions as before
+ * (Rhythmicity Analysis of demo-workflow-arrhythmic and demo-workflow-noise-peak re-run as a
+ * correlogram, 13 calls where the flat 1.96 / sqrt(N) band left 11).
  *
  * The golden file stores each call's exact inputs and the outputs the code gave BEFORE the
  * change (v78.0 plus the items-1/2 fixes). Regenerate it only on purpose:

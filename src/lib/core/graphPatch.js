@@ -256,7 +256,15 @@ const COLUMN_FIELDS = [
 ];
 const COLUMN_DEFAULTS = { tableProcessGUId: '' };
 // Fields a referencing column DERIVES from what it points at; they follow refId by themselves.
-const DERIVED_FIELDS = new Set(['name', 'type', 'binWidth', 'originTime_ms', 'timeFormat']);
+const DERIVED_FIELDS = new Set([
+	'name',
+	'type',
+	'binWidth',
+	'cutsList',
+	'binAnchor',
+	'originTime_ms',
+	'timeFormat'
+]);
 
 function updateColumn(index, value) {
 	const col = core.data[index];

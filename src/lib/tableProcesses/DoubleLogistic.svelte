@@ -36,6 +36,7 @@
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 	import { doubleLogisticReliabilityWarnings } from '$lib/utils/doublelogisticReliability.js';
+	import { plateauWarnings, doubleLogisticReported } from '$lib/utils/plateauFit.js';
 
 	const displayName = 'Double Logistic';
 	const defaults = new Map([
@@ -326,6 +327,17 @@
 									unit: periodUnitForColumn(tCol)
 								})
 							]),
+					// The fitted curve does not reach its plateaus (smooth data): A and M are not
+					// identifiable (decision 2026-12-13, utils/plateauFit.js).
+					...plateauWarnings(
+						yINs
+							.filter((yId) => y_results[yId])
+							.map((yId) => ({
+								label: `"${nameOf(getColumnById(yId))}"`,
+								result: y_results[yId].fitResult
+							})),
+						{ model: 'doublelogistic' }
+					),
 					// Shallow edges or a weak rhythm: the duty cycle, onset and offset are not
 					// pinned down (decision 2026-11-01). Words only; the fit is unchanged.
 					...doubleLogisticReliabilityWarnings(
@@ -651,6 +663,12 @@
 			'r2',
 			...(withPerm ? ['perm_p_value'] : []),
 			'period',
+			// The fitted curve's peak-to-trough height and lowest level, and its height as a
+			// fraction of A; then the model's plateau parameters M and A, which equal them only
+			// when that fraction is 1.
+			'height',
+			'baseline',
+			'plateau_fraction',
 			'M',
 			'A',
 			'k1',
@@ -669,6 +687,9 @@
 				fr.rSquared,
 				...(withPerm ? [r.pValue ?? null] : []),
 				fr.parameters?.T,
+				doubleLogisticReported(fr).height,
+				doubleLogisticReported(fr).baseline,
+				fr.curve?.plateauFraction ?? null,
 				fr.parameters?.M,
 				fr.parameters?.A,
 				fr.parameters?.k1,
@@ -911,22 +932,46 @@
 						source="Double Logistic"
 					/>
 				</p>
+				<!-- The amplitude and baseline are the FITTED CURVE's (its peak-to-trough height and
+				     its lowest level). They equal the model's A and M only when the curve reaches
+				     its plateaus; with gradual edges A and M are unbounded (utils/plateauFit.js).
+				     The stored-value names are the ones A and M had. -->
 				<p>
-					Amplitude (A): {fmt(p_.A)}
+					Amplitude (peak-to-trough height of the fitted curve): {fmt(
+						doubleLogisticReported(fr).height
+					)}
 					<StoreValueButton
 						label="Amplitude"
-						getter={() => yResult?.fitResult?.parameters?.A}
+						getter={() => doubleLogisticReported(yResult?.fitResult).height}
 						{...storedValueNames('dlog_amplitude', yId)}
 						source="Double Logistic"
 					/>
 				</p>
-				<!-- M is the rest (baseline) level of the canonical A >= 0 fit (review FIT-2), not
-				     a MESOR (the time-averaged mean); the store label is kept for saved values. -->
 				<p>
-					Baseline (M, rest level): {fmt(p_.M)}
+					Model plateau step (A): {fmt(p_.A)}
+					<StoreValueButton
+						label="Plateau step (model A)"
+						getter={() => yResult?.fitResult?.parameters?.A}
+						{...storedValueNames('dlog_plateau_A', yId)}
+						source="Double Logistic"
+					/>
+				</p>
+				<p>
+					Model rest plateau (M): {fmt(p_.M)}
+					<StoreValueButton
+						label="Rest plateau (model M)"
+						getter={() => yResult?.fitResult?.parameters?.M}
+						{...storedValueNames('dlog_plateau_M', yId)}
+						source="Double Logistic"
+					/>
+				</p>
+				<!-- The baseline is a rest level, not a MESOR (the time-averaged mean; review FIT-2);
+				     the store label is kept for saved values. -->
+				<p>
+					Baseline (lowest level of the fitted curve): {fmt(doubleLogisticReported(fr).baseline)}
 					<StoreValueButton
 						label="Mesor"
-						getter={() => yResult?.fitResult?.parameters?.M}
+						getter={() => doubleLogisticReported(yResult?.fitResult).baseline}
 						{...storedValueNames('dlog_mesor', yId)}
 						source="Double Logistic"
 					/>

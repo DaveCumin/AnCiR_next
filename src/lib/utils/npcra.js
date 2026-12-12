@@ -49,6 +49,8 @@ export function epochFinerThanSampling(epochHours, samplingInterval) {
  *   sample, as nparACT's fulldays = TRUE (see FULL DAYS below)
  * @param {number|null} [opts.dayOrigin=null] a day boundary, in the hours of `t` (see DAYS
  *   below); null = days start at the first sample (every session saved before the option)
+ * @param {number} [opts.binLead=0] for a series of bin centres, half the first bin's width:
+ *   the record (the first day and epoch, `t0`) then starts that far before the first sample
  * @param {number} [opts.minValidHours=0] drop days with fewer valid hours (0 = keep every day)
  * @param {number} [opts.minValidDays=0] refuse when fewer days are kept (0 = no minimum)
  * @returns {{IS:number,IV:number,RA:number,M10:number,L5:number,M10onset:number,
@@ -168,7 +170,9 @@ export function computeNPCRA(t, y, opts = {}) {
 	}
 	if (!pairs.length) return null;
 	pairs.sort((a, b) => a[0] - b[0]);
-	const t0 = pairs[0][0];
+	// The record starts at its first sample; a series of bin centres starts at the start of
+	// its first bin, `binLead` earlier (core/binColumn.js binSeriesLead).
+	const t0 = pairs[0][0] - (opts.binLead > 0 ? opts.binLead : 0);
 	const tEnd = pairs[pairs.length - 1][0];
 
 	// 2. Resample into equal epochs (epoch value = mean of samples in the bin;

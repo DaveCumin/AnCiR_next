@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
 	computeAutocorrelation,
 	findAutocorrelationPeak,
-	noAutocorrelationPeakNotice
+	noAutocorrelationPeakNotice,
+	acfPeakZ
 } from './correlogram.js';
 
 // Uniformly-sampled cosine.
@@ -272,9 +273,11 @@ describe('findAutocorrelationPeak', () => {
 				'No autocorrelation peak found: no rhythm detected in the searched lag range (1 to 119 h).'
 			);
 		}
-		// The bound is the white-noise 95% band, 1.96 / sqrt(N), at every lag.
+		// The bound is the family-wise white band at each lag, z_fw / sqrt(pairs at the lag)
+		// (ACF_PEAK_BAND; until 2026-12-13 the flat per-lag 1.96 / sqrt(N), which this asserted).
 		const r = computeAutocorrelation(t, noise);
-		expect(r.peakBound.every((b) => b === 1.96 / Math.sqrt(240))).toBe(true);
+		const z = acfPeakZ(119);
+		expect(r.peakBound.every((b, i) => Math.abs(b - z / Math.sqrt(240 - i)) < 1e-15)).toBe(true);
 	});
 
 	it('returns null when there is no non-zero lag to read', () => {

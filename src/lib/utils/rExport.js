@@ -91,6 +91,8 @@ main <- function() {
       time_format = meta$timeFormat,
       time_zone = meta$timeZone,
       bin_width = if (is.null(meta$binWidth)) 1 else meta$binWidth,
+      cuts_list = meta$cutsList,
+      bin_anchor = meta$binAnchor,
       compression = meta$compression,
       ref_id = meta$refId,
       group_label = meta$groupLabel,
@@ -290,6 +292,10 @@ function colMetaForColumn(col) {
 		// Column.timeZone: a zone-less text column's zone (absent = 'utc', as written).
 		timeZone: col.timeZone ?? null,
 		binWidth: col.binWidth ?? 1.0,
+		// A binned column reads as bin centres (core/binColumn.js): the edges of a
+		// custom-edges 'bin' column, and the marker of a time column that stores centres.
+		cutsList: Array.isArray(col.cutsList) ? [...col.cutsList] : null,
+		binAnchor: col.binAnchor ?? null,
 		refId: col.refId ?? null,
 		groupLabel: col.groupLabel ?? null,
 		processes: (col.processes ?? []).map((p) => ({

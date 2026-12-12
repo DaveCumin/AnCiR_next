@@ -3,9 +3,13 @@
 An autocorrelogram reports a period only for a GENUINE peak (correlogram.js
 findAutocorrelationPeak since 2026-12-07): the highest point of the first lobe after the first
 trough (or, when the correlogram never dips, after its first minimum), a local maximum that the
-correlogram comes down from again, above the white-noise 95% band 1.96 / sqrt(N). Before, a
+correlogram comes down from again, above a white-noise band. Before, a
 series with no lobe fell back to its largest non-zero-lag correlation, so white noise and a
-trend still reported a "period". The Python and R ports read the same peak, and the
+trend still reported a "period". Since 2026-12-13 the lobe is the first non-negative run that
+clears the band (a run inside it is passed over), the band is family-wise and per lag
+(z_fw / sqrt(pairs at the lag)), and a correlogram that never dips must also rise from the
+lowest correlation at any earlier lag by more than the band (the lags below a min lag count:
+parity fixture util-autocorrelation-peak-min-lag-prior). The Python and R ports read the same peak, and the
 Rhythmicity Analysis node says "No autocorrelation peak found: no rhythm detected in the
 searched lag range (a to b h)." when there is none. The app's side is pinned in
 src/lib/utils/correlogram.test.js. Synthetic data only; R through Rscript when installed.
@@ -62,6 +66,16 @@ PEAK_CASES = [
     ('still rising at the end', [0, 1, 2, 3, 4], [1, 0.2, -0.3, 0.1, 0.4], None, None),
     ('lobe peak', [0, 1, 2, 3, 4, 5], [1, -0.05, 0.02, 0.09, 0.01, -0.04], None, 3),
     ('below the band', [0, 1, 2, 3, 4, 5], [1, -0.05, 0.02, 0.09, 0.01, -0.04], 0.13, None),
+    ('no band: the first run is the lobe', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+     [1, 0.3, -0.4, 0.02, -0.3, 0.2, 0.7, 0.4, -0.1, 0.9], None, 3),
+    ('a run inside the band is passed over', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+     [1, 0.3, -0.4, 0.02, -0.3, 0.2, 0.7, 0.4, -0.1, 0.9], 0.15, 6),
+    ('the run above the band is still rising at the end', [0, 1, 2, 3, 4, 5],
+     [1, -0.2, 0.01, -0.3, 0.2, 0.5], 0.1, None),
+    ('never dips: rises from the minimum by more than the band', [20, 21, 22, 23, 24, 25, 26],
+     [0.4, 0.3, 0.5, 0.7, 0.9, 0.7, 0.5], 0.2, 24),
+    ('never dips: a wiggle on a slow decay', [20, 21, 22, 23, 24, 25, 26],
+     [0.8, 0.76, 0.79, 0.74, 0.7, 0.66, 0.6], 0.2, None),
 ]
 
 
@@ -78,7 +92,15 @@ def test_python_find_peak(label, lags, r, bound, want):
 def test_python_compute_autocorrelation_peak(name):
     y, want = SERIES[name]
     ac = rt.compute_autocorrelation(T, y)
-    assert ac['peakBound'] == [1.96 / math.sqrt(240)] * len(ac['lags'])
+    # The family-wise white band: z_fw / sqrt(pairs at the lag), m = 119 searched lags.
+    z = rt.acf_peak_z(119)
+    assert z == pytest.approx(3.3321149733, abs=1e-9)
+    assert ac['peakBound'] == pytest.approx([z / math.sqrt(240 - k) for k in range(120)],
+                                            abs=1e-15)
+    biased = rt.compute_autocorrelation(T, y, None, None, 0, 'biased')
+    assert biased['peakBound'] == pytest.approx(
+        [z * math.sqrt(240 - k) / 240 for k in range(120)], abs=1e-15)
+    assert (math.isnan(biased['peakLag']) if want is None else biased['peakLag'] == want)
     if want is None:
         assert math.isnan(ac['peakLag'])
         assert rt.no_autocorrelation_peak_notice(ac['lags']) == NOTICE

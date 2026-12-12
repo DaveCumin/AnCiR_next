@@ -21,6 +21,7 @@
  */
 import { core } from '$lib/core/core.svelte.js';
 import { getUNIXDate } from '$lib/utils/time/TimeUtils.js';
+import { binCentresFromStarts } from '$lib/core/binColumn.js';
 
 export function dataEnteringProcess(p) {
 	const col = p?.parentCol;
@@ -56,7 +57,7 @@ export function dataEnteringProcess(p) {
 				/* ignore */
 			}
 		}
-		if (col.type === 'bin') data = data.map((v) => v + col.binWidth / 2);
+		if (col.type === 'bin') data = binCentresFromStarts(data, col);
 	}
 	for (let i = 0; i < processIndex; i++) data = col.processes[i].doProcess(data);
 	return data;

@@ -90,6 +90,8 @@ def main():
             time_format=meta.get("timeFormat"),
             time_zone=meta.get("timeZone"),
             bin_width=meta.get("binWidth"),
+            cuts_list=meta.get("cutsList"),
+            bin_anchor=meta.get("binAnchor"),
             origin_time_ms=meta.get("originTime_ms"),
             compression=meta.get("compression"),
             ref_id=meta.get("refId"),
@@ -219,6 +221,10 @@ function colMetaForColumn(col) {
 		// Only columns that carry bins have a binWidth (the app reads it for truthiness: the
 		// actogram's bar width), so a missing one stays missing rather than becoming 1.
 		binWidth: col.binWidth ?? null,
+		// A binned column reads as bin centres (core/binColumn.js): the edges of a
+		// custom-edges 'bin' column, and the marker of a time column that stores centres.
+		cutsList: Array.isArray(col.cutsList) ? [...col.cutsList] : null,
+		binAnchor: col.binAnchor ?? null,
 		originTime_ms: col.originTime_ms ?? null,
 		refId: col.refId ?? null,
 		groupLabel: col.groupLabel ?? null,

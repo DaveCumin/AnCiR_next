@@ -272,10 +272,14 @@ Binned x columns (4 more cases, plus `actogram-rule-bin-origin` for the marker k
 `tp-binneddata-*` table-process cases, all in both ports where the port computes them). With
 `binned` (BinnedData args) the emitter runs a real BinnedData node and plots its outputs, and
 the Python leg runs `tp_binneddata` itself, so the bars come from the metadata each port's
-node writes. The app's rules: BinnedData stores bin STARTS; on a time input its x output is a
-time column of epoch ms (origin + start hours) with `binWidth` = binSize and `originTime_ms` =
-the input's earliest sample, otherwise a `bin` column whose getData is the centres. The
-actogram draws a column's bars `binWidth` wide when it has one, and folds a `bin` column at
+node writes. The app's rules (since 2026-12-13 a bin's value is its CENTRE for every x type,
+`core/binColumn.js`): on a time input BinnedData's x output is a time column of epoch ms
+holding the bin centres (origin + (start + binSize / 2) hours) with `binWidth` = binSize,
+`binAnchor` = "centre" and `originTime_ms` = the input's earliest sample (it held the bin
+STARTS, with no marker, before); otherwise a `bin` column that stores the starts and whose
+getData is the centres. The actogram draws a column's bars `binWidth` wide when it has one,
+from the bin's start (half a width before the value of a time column marked `binAnchor`), so
+the bars did not move, and folds a `bin` column at
 `-rawBinStart0 + (startTime - (originTime_ms ?? startTime)) / 3.6e6`. Both ports' BinnedData
 wrote bin-centre HOURS into a column of the input's type (so a time input read back as
 milliseconds after 1970), read `aggFunc` instead of the saved `aggFunction`, and always
@@ -505,8 +509,10 @@ pin, all from the app:
 - every bin is `[a, b)` except the last, which is `[a, b]`; values outside the edges are
   dropped; a value within 1e-10 BELOW an edge belongs to the next bin (the same tolerance the
   uniform bins use);
-- the x output is a `bin` column of the bin STARTS with `binWidth` null (the Python and R
-  columns record `cuts_list` instead), so it reads back its starts, not centres;
+- the x output is a `bin` column that stores the bin STARTS with `binWidth` null and the
+  edges in `cutsList` (`cuts_list` in the ports), and reads back each bin's CENTRE, the
+  midpoint of its two edges (since 2026-12-13; it read back the starts before, and NaN after
+  a session reload, because `binWidth` null was not restored);
 - the aggregates are the app's: `stddev` is the SAMPLE deviation and NaN for fewer than two
   points (it was 0 until STAT-14), `count` counts pairs (0 when empty), `min`/`max` of an empty bin are null, `mean`
   and `median` of one are NaN. The ports had the POPULATION deviation and no `count` at all
@@ -1275,6 +1281,42 @@ groups-default, groups-fisher, goodness-categorical, goodness-counts, paired-no-
   difference in how the JS and Python Lomb–Scargle implementations normalise the
   peak **power** magnitude; more data doesn't remove it. Tightening it to bit-exact
   would mean reconciling the two power normalisations (a separate, minor item).
+
+### The 2026-12-13 changes (correlogram peak, plateau fits, bin centres)
+
+Three app rules changed together, and both ports follow them:
+
+- **Correlogram peak** (`correlogram.js findAutocorrelationPeak`, `autocorrelationPeakBound`):
+  the peak is the highest value of the FIRST run of r >= 0, after r first dips below 0, that
+  clears a family-wise (Sidak over the positive lags) one-sided white-noise band at its own
+  lag, `acf_peak_z(m) / sqrt(pairs)`; a run that does not clear it is passed over instead of
+  ending the search. `peakBound` is that band. Pinned by
+  `util-autocorrelation-peak-{harmonic-touch,blip-15min,blip-15min-biased}` and
+  `util-autocorrelation-no-peak-trend-wiggle` (tolerance 1e-8: the ports take the normal
+  quantile from scipy and R, the app from Acklam's approximation). A correlogram that never
+  dips below zero must also rise from the lowest correlation at any earlier lag by more than
+  the band, and the lags below a min lag count: `compute_autocorrelation` returns them as
+  `priorCorrelations` and `find_autocorrelation_peak` takes them as `prior` (pinned by
+  `util-autocorrelation-peak-min-lag-prior`).
+- **Rectangular wave and double logistic** (`rectwave.js rectWaveCurve`,
+  `doublelogistic.js doubleLogisticCurve`, `plateauFit.js`): the `mesor` and `amplitude` that
+  Fit Function and Moving Analysis write are the FITTED CURVE's (rectangular: midline and half
+  peak-to-trough range; double logistic: lowest level and peak-to-trough height), not the
+  plateau parameters M and A, and a fit whose curve covers less than 0.9 of the distance
+  between its plateaus prints the app's warning (`plateau_warnings` / `plateau_warning`).
+  Pinned by `tp-fitfunction-{rect,dl}-sine-curve` and `util-movingwindows-rectfit-sine-curve`.
+  Of the fixtures that existed, two moved: `tp-movinganalysis-rectfit-fixed-kappa-duty`
+  (amplitude by 9e-5, a fixed kappa that does not quite saturate) and
+  `tp-movinganalysis-doublelogistic-fixed-k` (fixed shallow rates: the mesor of one window
+  went from -1.36, below the data, to 1.13).
+- **Bin centres** (`core/binColumn.js`): BinnedData's x output on a time x holds bin centres
+  (`bin_anchor` "centre"), and a custom-edges `bin` column reads as edge midpoints. The
+  `binnedx` of `tp-binneddata-time-input` and of the eight `tp-binneddata-*cuts*` fixtures,
+  and the `binX` of all 39 `tz-*` fixtures, moved by half a bin; no actogram bar moved.
+  A binned series starts at the START of its first bin (`bin_series_lead`): hours since start
+  of a centre-anchored time column and `time_origin_ms` count from there, and Average
+  Profile's fold origin, the first day and epoch of `compute_npcra` (`bin_lead`) and Moving
+  Analysis's first window do the same for a time or a `bin` x.
 
 ### Session → standalone Python script
 

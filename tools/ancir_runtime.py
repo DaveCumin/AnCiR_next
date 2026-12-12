@@ -2099,7 +2099,7 @@ def regrid_uniform_summary(times, values):
 _ACF_PEAK_TIE = 1e-12
 
 
-def find_autocorrelation_peak(lags, correlations, bound=None):
+def find_autocorrelation_peak(lags, correlations, bound=None, prior=None):
     """The peak of an autocorrelogram: the DOMINANT PERIOD of the series.
 
     Deliberately NOT the cross-correlogram's convention (largest |r|, see
@@ -2112,18 +2112,30 @@ def find_autocorrelation_peak(lags, correlations, bound=None):
     (values over 1 are routine at lag 3P). A plain maximum over non-zero lags
     therefore reports 2P, 3P or the last lag in the window.
 
-    So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values; find where the
-    correlogram first goes negative and then returns to non-negative: that first positive
-    lobe holds the peak. If it dips and never comes back up (a trend) there is no peak. If it
-    never dips, the lobe is everything after the first minimum (where the correlogram stops
-    falling); one that only decays has none and so no peak. The peak is the largest
-    correlation in the lobe, ties within 1e-12 going to the smaller lag, and it must be a
-    genuine local maximum (some later lag falls below it) and, with `bound` (the upper band
-    at each lag, or one number), lie above the band. compute_autocorrelation passes the
-    white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND). Before 2026-12-07 a missing lobe fell back to the
-    largest non-zero-lag correlation, so a series with no rhythm still reported a period.
-    This is the standard reading of a circadian autocorrelogram (Levine et al. 2002, BMC
-    Neuroscience 3:1).
+    So (findAutocorrelationPeak's steps): drop lag 0 and non-finite values (an empty lag
+    slot is skipped); find where the correlogram first goes negative. After that dip every
+    contiguous run of non-negative correlations is a candidate lobe, whose peak is its largest
+    correlation, ties within 1e-12 going to the smaller lag. With `bound` (the upper band at
+    each lag, or one number) THE lobe is the first run whose peak lies above the band at its
+    lag: a run inside the band (noise recrossing zero, a second harmonic touching zero at half
+    the period) is passed over, and with no run above the band there is no peak. Without
+    `bound` the first run is the lobe. If it dips and never comes back up (a trend) there is
+    no peak. If it never dips, the lobe is everything after the first minimum (where the
+    correlogram stops falling); one that only decays has none and so no peak, and with
+    `bound` the peak must lie above the band and stand above the LOWEST correlation at any
+    earlier lag by more than the band (the rise condition; a noise wiggle on a trend's slow
+    decay is otherwise always a "peak"). "Any earlier lag" includes `prior`, the correlations
+    at the positive lags before the first of `lags` (compute_autocorrelation's
+    `priorCorrelations` under a min lag): a min lag hides the trough at half a period. When
+    `prior` already went negative the dip has happened and the window is read as runs, except
+    that a run falling from the window's first lag with a higher correlation just before the
+    window (the far side of a lobe that peaked before it) is passed over.
+    The peak must be a genuine local maximum (some later lag falls below it).
+    compute_autocorrelation passes autocorrelation_peak_bound, the family-wise white-noise
+    band (ACF_PEAK_BAND). Before 2026-12-07 a missing lobe fell back to the largest
+    non-zero-lag correlation; until 2026-12-13 the lobe was the first non-negative run
+    whatever its size, against a flat 1.96 / sqrt(N). This is the standard reading of a
+    circadian autocorrelogram (Levine et al. 2002, BMC Neuroscience 3:1).
 
     Mirrors findAutocorrelationPeak in src/lib/utils/correlogram.js.
     Returns (lag, correlation), or (nan, nan) when there is no genuine peak.
@@ -2131,46 +2143,103 @@ def find_autocorrelation_peak(lags, correlations, bound=None):
     nan = float('nan')
     cand = [i for i in range(min(len(lags), len(correlations)))
             if lags[i] > 0 and math.isfinite(correlations[i])]
-    if not cand:
+    m = len(cand)
+    if not m:
         return nan, nan
-    dip = next((k for k in range(len(cand)) if correlations[cand[k]] < 0), None)
-    if dip is not None:
-        start = next((k for k in range(dip + 1, len(cand))
-                      if correlations[cand[k]] >= 0), None)
-        if start is None:
-            return nan, nan
-        end = start
-        while end + 1 < len(cand) and correlations[cand[end + 1]] >= 0:
-            end += 1
-        window = cand[start:end + 1]
-    else:
+
+    def r(k):
+        return correlations[cand[k]]
+
+    def bound_at(k):
+        return bound if isinstance(bound, (int, float)) else bound[cand[k]]
+
+    def falls_after(k):
+        return any(r(j) < r(k) - _ACF_PEAK_TIE for j in range(k + 1, m))
+
+    prior_vals = [v for v in (prior or []) if _finite(v)]
+    prior_min = min(prior_vals) if prior_vals else float('inf')
+    prior_last = prior_vals[-1] if prior_vals else nan
+
+    k = 0
+    if not (prior_min < 0):
+        while k < m and not (r(k) < 0):
+            k += 1
+    if k >= m:
+        # Never dips: the first minimum, where the correlogram stops falling.
         low = 0
-        while (low + 1 < len(cand) and
-               correlations[cand[low + 1]] <= correlations[cand[low]] + _ACF_PEAK_TIE):
+        while low + 1 < m and r(low + 1) <= r(low) + _ACF_PEAK_TIE:
             low += 1
-        window = cand[low + 1:]
-        if not window:
+        if low + 1 >= m:
             return nan, nan
-    best = window[0]
-    for i in window:
-        if correlations[i] > correlations[best] + _ACF_PEAK_TIE:
-            best = i
-    r = correlations[best]
-    pos = cand.index(best)
-    if not any(correlations[cand[k]] < r - _ACF_PEAK_TIE for k in range(pos + 1, len(cand))):
-        return nan, nan
-    if bound is not None:
-        b = bound if isinstance(bound, (int, float)) else bound[best]
-        if not (r > b):
+        best = low + 1
+        for j in range(low + 2, m):
+            if r(j) > r(best) + _ACF_PEAK_TIE:
+                best = j
+        if not falls_after(best):
             return nan, nan
-    return lags[best], r
+        if bound is not None:
+            b = bound_at(best)
+            lowest = min([prior_min] + [r(j) for j in range(best)])
+            if not (r(best) > b) or not (r(best) - lowest > b):
+                return nan, nan
+        return lags[cand[best]], r(best)
+    # The runs of non-negative r after the first dip, in order.
+    while k < m:
+        if r(k) < 0:
+            k += 1
+            continue
+        best = end = k
+        while end < m and r(end) >= 0:
+            if r(end) > r(best) + _ACF_PEAK_TIE:
+                best = end
+            end += 1
+        # The falling flank of a lobe that peaked before the window: not a peak.
+        if best == 0 and prior_last > r(0) + _ACF_PEAK_TIE:
+            k = end
+            continue
+        if bound is None or r(best) > bound_at(best):
+            return (lags[cand[best]], r(best)) if falls_after(best) else (nan, nan)
+        k = end
+    return nan, nan
 
 
-# correlogram.js ACF_PEAK_BAND: the band an autocorrelation peak must clear, the white-noise
-# 95% band 1.96 / sqrt(N) (not Bartlett's, whose null at lag k lets a strong rhythm's own
-# first period widen the band at its period), fixed so a series has one peak wherever it is
-# read.
-ACF_PEAK_BAND = {'method': 'white', 'level': 0.95}
+# correlogram.js ACF_PEAK_BAND: the band an autocorrelation peak must clear, a family-wise,
+# one-sided white-noise band at each lag (not Bartlett's, whose null at lag k lets a strong
+# rhythm's own first period widen the band at its period), fixed so a series has one peak
+# wherever it is read. See autocorrelation_peak_bound.
+ACF_PEAK_BAND = {'level': 0.95, 'familywise': True, 'sided': 'upper'}
+
+
+def acf_peak_z(m, level=ACF_PEAK_BAND['level']):
+    """correlogram.js acfPeakZ: the one-sided normal quantile at which m independent lags all
+    stay below the band with probability `level` (Sidak), the upper quantile of the per-lag
+    tail 1 - level^(1/m). NaN without a lag to search."""
+    if not (m >= 1):
+        return float('nan')
+    return float(sp_stats.norm.isf(-math.expm1(math.log(level) / m)))
+
+
+def autocorrelation_peak_bound(acf):
+    """correlogram.js autocorrelationPeakBound: z_fw / sqrt(c_k) at each lag for the 'pairs'
+    normalisation and z_fw * sqrt(c_k) / N for 'biased' (the same test), with c_k the pairs
+    behind the lag, N the valid samples and m, the family, the positive lags that have an
+    estimate. NaN at a lag with no pairs."""
+    lags = acf.get('lags') or []
+    corrs = acf.get('correlations') or []
+    counts = acf.get('counts') or []
+    n = acf.get('n') or 0
+    m = sum(1 for i in range(min(len(lags), len(corrs)))
+            if lags[i] > 0 and math.isfinite(corrs[i]))
+    z = acf_peak_z(m)
+    biased = acf.get('normalization') == 'biased'
+    out = []
+    for i in range(len(lags)):
+        c = counts[i] if i < len(counts) else 0
+        if not (c > 0) or not (n > 0):
+            out.append(float('nan'))
+        else:
+            out.append(z * math.sqrt(c) / n if biased else z / math.sqrt(c))
+    return out
 
 
 def _fmt_lag(h):
@@ -2266,11 +2335,14 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     # `counts`: the pairs behind each lag (n at lag 0), from which correlogram_band builds
     # the (N - k) and Bartlett bands, as the app's computeAutocorrelation returns them.
     lags, corrs, counts = [], [], []
+    # The correlations at the positive lags below a min lag: read only by the peak rule.
+    prior = []
+    first_idx = 1 if start_idx > 1 else start_idx
     if is_uniform:
         # A shift of n samples or more has no pairs.
         n_lags = min(n_lags, n - 1)
         ydem = y - ymean
-        for lag in range(start_idx, n_lags + 1):
+        for lag in range(first_idx, n_lags + 1):
             if lag == 0:
                 # Lag 0 is 1 by definition, not sum / (n * var) with its rounding.
                 corrs.append(1.0)
@@ -2281,12 +2353,16 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
             b = ydem[lag:]
             count = a.size
             # A lag with no pairs is missing (NaN), not r = 0 (correlogram.js rule 4).
-            corrs.append(float((a * b).sum() / ((n if biased else count) * yvar))
-                         if count > 0 else float('nan'))
+            c_lag = (float((a * b).sum() / ((n if biased else count) * yvar))
+                     if count > 0 else float('nan'))
+            if lag < start_idx:
+                prior.append(c_lag)
+                continue
+            corrs.append(c_lag)
             lags.append(lag * dt)
             counts.append(int(count))
     else:
-        for li in range(start_idx, n_lags + 1):
+        for li in range(first_idx, n_lags + 1):
             target = li * dt
             if li == 0:
                 corrs.append(1.0)
@@ -2307,16 +2383,20 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
                         break
             # An empty slot is missing (NaN), not r = 0: the slotted estimator is a ratio over
             # the slot's pairs (Rehfeld et al. 2011, NPG 18:389, Eq. 10), undefined with none.
-            corrs.append(sum_ / ((n if biased else count) * yvar) if count > 0 else float('nan'))
+            c_lag = sum_ / ((n if biased else count) * yvar) if count > 0 else float('nan')
+            if li < start_idx:
+                prior.append(c_lag)
+                continue
+            corrs.append(c_lag)
             lags.append(target)
             counts.append(count)
     acf = {'lags': lags, 'correlations': corrs, 'counts': counts, 'n': int(n), 'dt': dt,
            'normalization': 'biased' if biased else 'pairs'}
-    # The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
-    bound = correlogram_band(acf, ACF_PEAK_BAND['method'], ACF_PEAK_BAND['level'])
-    peak_lag, peak_r = find_autocorrelation_peak(lags, corrs, bound)
+    # The peak must clear the family-wise white-noise band at its lag (ACF_PEAK_BAND).
+    bound = autocorrelation_peak_bound(acf)
+    peak_lag, peak_r = find_autocorrelation_peak(lags, corrs, bound, prior)
     ri = rhythmicity_index(lags, corrs)
-    return {**acf, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r,
+    return {**acf, 'priorCorrelations': prior, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r,
             'rhythmicityIndex': ri[0] if ri else float('nan'),
             'rhythmicityIndexLag': ri[1] if ri else float('nan')}
 
@@ -2650,10 +2730,32 @@ def _rw_fit_lm(t, x, params, free, max_iter, tol, w_lo, w_hi):
     all_finite = all(math.isfinite(v) for v in p) and math.isfinite(rss_cur)
     return {'parameters': {'M': M, 'A': A, 'kappa': k, 'omega': w, 'phi': phi,
                            'dutyCycle': d},
+            'curve': rect_wave_curve({'M': M, 'A': A, 'kappa': k, 'dutyCycle': d}),
             'period': period, 'acrophase': acro, 'fitted': fitted, 'rmse': rmse,
             'rSquared': r2, 'rss': rss_cur,
             'diagnostics': {'converged': converged and all_finite, 'iterations': iterations,
                             'atBound': [side]}}
+
+
+_RW_KAPPA_MIN, _RW_DUTY_MIN, _RW_DUTY_MAX = 0.01, 0.01, 0.99
+
+
+def rect_wave_curve(parameters):
+    """rectwave.js rectWaveCurve: the fitted curve's own extremes, in closed form. The model's
+    A and M are its PLATEAU levels, which the curve only reaches when tanh saturates; on smooth
+    data kappa runs to its lower bound and A is unbounded. plateauHigh / plateauLow are the
+    fractions of each plateau reached, plateauFraction their mean (the curve's peak-to-trough
+    range over 2A, the number plateau_warnings tests)."""
+    M, A, k, d = (parameters['M'], parameters['A'], parameters['kappa'],
+                  parameters['dutyCycle'])
+    c = math.cos(math.pi * d)
+    ph = math.tanh(k * (1 - c))
+    pl = math.tanh(k * (1 + c))
+    a, b = M + A * ph, M - A * pl
+    hi, lo = max(a, b), min(a, b)
+    return {'max': hi, 'min': lo, 'amplitude': (hi - lo) / 2, 'midline': (hi + lo) / 2,
+            'plateauHigh': ph, 'plateauLow': pl, 'plateauReach': min(ph, pl),
+            'plateauFraction': (ph + pl) / 2}
 
 
 def fit_rectangular_wave(t, x, options=None):
@@ -2734,6 +2836,15 @@ def fit_rectangular_wave(t, x, options=None):
                                               if rng else None)
         if fix_omega:
             best['diagnostics']['atBound'] = [None]
+        # rectwave.js paramsAtBound: free kappa on KAPPA_MIN, a free duty cycle on a bound.
+        bp = best['parameters']
+        at = []
+        if not fix_kappa and bp['kappa'] <= _RW_KAPPA_MIN * (1 + 1e-6):
+            at.append('kappa')
+        if not fix_d and (bp['dutyCycle'] <= _RW_DUTY_MIN + 1e-9
+                          or bp['dutyCycle'] >= _RW_DUTY_MAX - 1e-9):
+            at.append('dutyCycle')
+        best['diagnostics']['paramsAtBound'] = at
     return best
 
 
@@ -2784,6 +2895,121 @@ def _dl_eval_p(t, p, jr):
     for j in range(jr[0], jr[1] + 1):
         out += A * (_sig_js(k1 * (t - t1 - j * T)) - _sig_js(k2 * (t - t2 - j * T)))
     return out
+
+
+_DL_CURVE_GRID = 2000
+_DL_RATE_MIN = 1e-4
+
+
+def double_logistic_curve(parameters, periodic, t_range):
+    """doublelogistic.js doubleLogisticCurve: the fitted curve's own extremes, by dense
+    evaluation (DL_CURVE_GRID steps) over one period centred on the fitted x range (periodic,
+    range longer than T), else over the range. M and A are the PLATEAU levels, which the curve
+    only reaches when the edges are steep. height = max - min; plateauFraction = height / |A|,
+    the number plateau_warnings tests."""
+    pr = parameters
+    M, A = pr['M'], pr['A']
+    t_min, t_max = float(t_range[0]), float(t_range[1])
+    lo_t, hi_t = t_min, t_max
+    T = pr.get('T')
+    if periodic and T is not None and T > 0 and t_max - t_min > T:
+        lo_t = (t_min + t_max) / 2 - T / 2
+        hi_t = lo_t + T
+    i = np.arange(_DL_CURVE_GRID + 1, dtype=float)
+    ta = lo_t + ((hi_t - lo_t) * i) / _DL_CURVE_GRID
+    if periodic:
+        jr = _dl_jrange([t_min, t_max], pr['t1'], pr['t2'], T)
+        acc = np.full(ta.size, float(M))
+        for j in range(jr[0], jr[1] + 1):
+            acc += A * (_np_sig_js(pr['k1'] * (ta - pr['t1'] - j * T))
+                        - _np_sig_js(pr['k2'] * (ta - pr['t2'] - j * T)))
+    else:
+        acc = M + A * (_np_sig_js(pr['k1'] * (ta - pr['t1']))
+                       - _np_sig_js(pr['k2'] * (ta - pr['t2'])))
+    hi, lo = float(np.max(acc)), float(np.min(acc))
+    if A != 0:
+        p_max = ((hi if A > 0 else lo) - M) / A
+        p_min = ((lo if A > 0 else hi) - M) / A
+    else:
+        p_max = p_min = math.nan
+    return {'max': hi, 'min': lo, 'height': hi - lo, 'amplitude': (hi - lo) / 2,
+            'midline': (hi + lo) / 2, 'plateauHigh': p_max, 'plateauLow': 1 - p_min,
+            'plateauReach': (min(p_max, 1 - p_min) if A != 0 else math.nan),
+            'plateauFraction': p_max - p_min}
+
+
+# --- Plateau models on data without plateaus (utils/plateauFit.js, 2026-12-13) -----------
+# The amplitude and level the nodes REPORT are the fitted curve's own, not A and M: the
+# rectangular wave its half peak-to-trough range and midline, the double logistic its
+# peak-to-trough height and lowest level. A fit whose curve covers less than
+# PLATEAU_MIN_FRACTION of the distance between its plateaus warns.
+PLATEAU_MIN_FRACTION = 0.9
+_PLATEAU_BOUND_WORDS = {
+    'kappa': 'the sharpness κ is at its lower bound',
+    'dutyCycle': 'the duty cycle is at a bound',
+    'k1': 'the rise rate k1 is at its lower bound',
+    'k2': 'the fall rate k2 is at its lower bound',
+}
+
+
+def rect_wave_plateau_fraction(kappa, duty_cycle):
+    c = math.cos(math.pi * duty_cycle)
+    return (math.tanh(kappa * (1 - c)) + math.tanh(kappa * (1 + c))) / 2
+
+
+def plateau_warnings(entries, model):
+    """plateauFit.js plateauWarnings: one sentence per (label, fit result) whose fitted curve
+    does not reach its plateaus."""
+    out = []
+    for label, res in entries:
+        curve = (res or {}).get('curve')
+        f = curve.get('plateauFraction') if curve else None
+        if f is None or not math.isfinite(f) or f >= PLATEAU_MIN_FRACTION:
+            continue
+        bounds = [_PLATEAU_BOUND_WORDS[k]
+                  for k in (res.get('diagnostics') or {}).get('paramsAtBound', [])
+                  if k in _PLATEAU_BOUND_WORDS]
+        pct = max(0, math.floor(f * 100 + 0.5))
+        why = '; '.join([f'its peak-to-trough range is {pct}% of the distance between them']
+                        + bounds)
+
+        def f3(v):
+            return f'{v:.3f}' if math.isfinite(v) else 'n/a'
+        if model == 'rectangular':
+            tail = ('so the data are not rectangular. The plateau parameters (A, M), the '
+                    'sharpness and the duty cycle, and so the onset and offset, are not '
+                    'identifiable; read the amplitude and midline of the fitted curve '
+                    f"({f3(curve['amplitude'])} and {f3(curve['midline'])}).")
+        else:
+            tail = ('so the data are not plateau-shaped. The plateau parameters (A, M), the '
+                    'duty cycle and the onset and offset are not identifiable; read the height '
+                    'and baseline of the fitted curve '
+                    f"({f3(curve['height'])} and {f3(curve['min'])}).")
+        out.append(f'{label}: the fitted curve does not reach its plateaus ({why}), {tail}')
+    return out
+
+
+def rolling_rect_wave_plateau_warning(stats, label=''):
+    """plateauFit.js rollingRectWavePlateauWarning: counts the Moving Analysis windows whose
+    rectangular-wave curve does not reach its plateaus; None when there is none."""
+    r2 = stats.get('r2') or []
+    kap = stats.get('kappa') or []
+    dc = stats.get('duty_cycle') or []
+    fitted = missed = 0
+    for w in range(len(r2)):
+        k = kap[w] if w < len(kap) else math.nan
+        d = dc[w] if w < len(dc) else math.nan
+        if not (_finite(r2[w]) and _finite(k) and _finite(d)):
+            continue
+        fitted += 1
+        if rect_wave_plateau_fraction(k, d) < PLATEAU_MIN_FRACTION:
+            missed += 1
+    if not missed:
+        return None
+    return (f"{label + ': ' if label else ''}in {missed} of {fitted} fitted windows the fitted "
+            'curve does not reach its plateaus, so the data there are not rectangular; the duty '
+            'cycle and sharpness of those windows are not identifiable. The amplitude and '
+            'midline are those of the fitted curve in every window.')
 
 
 def _dl_to_model(q):
@@ -2934,7 +3160,9 @@ def _dl_fit_lm(t, x, params, free, periodic, max_iter, tol, t_lo=0.1, t_hi=math.
     M, A, k1, t1, k2, t2 = m[:6]
     T = m[6] if periodic else None
     dur = t2 - t1
-    return {'parameters': {'M': M, 'A': A, 'k1': k1, 't1': t1, 'k2': k2, 't2': t2, 'T': T},
+    pars = {'M': M, 'A': A, 'k1': k1, 't1': t1, 'k2': k2, 't2': t2, 'T': T}
+    return {'parameters': pars,
+            'curve': double_logistic_curve(pars, periodic, [min(t), max(t)]),
             'duration': dur,
             'onsetPhase': math.fmod(math.fmod(t1, T) + T, T) if periodic else None,
             'offsetPhase': math.fmod(math.fmod(t2, T) + T, T) if periodic else None,
@@ -3063,6 +3291,13 @@ def fit_double_logistic(t, x, options=None):
     if best is not None:
         best['diagnostics']['periodRange'] = ([rng['minPeriod'], rng['maxPeriod']]
                                               if rng else None)
+        # doublelogistic.js paramsAtBound: free rates on their lower bound.
+        at = []
+        if not fix_k1 and best['parameters']['k1'] <= _DL_RATE_MIN * (1 + 1e-6):
+            at.append('k1')
+        if not fix_k2 and best['parameters']['k2'] <= _DL_RATE_MIN * (1 + 1e-6):
+            at.append('k2')
+        best['diagnostics']['paramsAtBound'] = at
     return best
 
 
@@ -4126,6 +4361,65 @@ def non_numeric_text_warning(values):
             f'(e.g. "{bad[0]}"), so {"it is" if one else "they are"} read as missing.')
 
 
+
+# --- The bin-column rule (core/binColumn.js, owner decision 2026-12-13) --------------------
+# A bin's value is its CENTRE, start + width / 2: not its start, not the mean of the sample
+# times in it. A 'bin' column stores bin STARTS and reads as centres (get_data); a TIME column
+# written by BinnedData stores the centres themselves and says so with bin_anchor.
+BIN_ANCHOR_CENTRE = 'centre'
+
+
+def bin_half_width(start, bin_width=None, cuts_list=None):
+    """binColumn.js binHalfWidth: half of binWidth, or with custom edges half the distance
+    from `start` to the next edge; 0 with neither."""
+    if _finite(bin_width):
+        return bin_width / 2
+    if cuts_list is not None:
+        for c in cuts_list:
+            if c > start:
+                return (c - start) / 2
+    return 0.0
+
+
+def time_bin_lead_hours(col):
+    """binColumn.js timeBinLeadHours: hours from a bin's start to the value a TIME column
+    holds for it (half the width when it stores centres, else 0)."""
+    if col is None or col.type != 'time' or col.eff_bin_anchor != BIN_ANCHOR_CENTRE:
+        return 0.0
+    bw = col.eff_bin_width
+    return bw / 2 if _finite(bw) else 0.0
+
+
+def bin_series_lead(col, first=float('nan')):
+    """binColumn.js binSeriesLead: how far before its first value a binned series starts (half
+    the first bin's width when the values are bin centres, else 0). Hours for a time column,
+    x units for a 'bin' column; `first` (the smallest value as read) matters only for custom
+    edges, where the first bin's lower edge is the largest edge below it."""
+    if col is None:
+        return 0.0
+    if col.type == 'time':
+        return time_bin_lead_hours(col)
+    if col.type != 'bin':
+        return 0.0
+    bw = col.eff_bin_width
+    if _finite(bw):
+        return bw / 2
+    cuts = col.cuts_list
+    if cuts is not None and _finite(first):
+        below = [c for c in cuts if _finite(c) and c < first]
+        if below:
+            return first - max(below)
+    return 0.0
+
+
+def bin_series_lead_of(col, t):
+    """binColumn.js binSeriesLeadOf: bin_series_lead from the series' analysis values."""
+    if col is None or col.type not in ('time', 'bin'):
+        return 0.0
+    vals = [v for v in (t or []) if _finite(v)]
+    return bin_series_lead(col, min(vals) if vals else float('nan'))
+
+
 @dataclass
 class Column:
     id: int
@@ -4147,8 +4441,12 @@ class Column:
     # (BinnedData on a time input, an imported bin column such as the Enspire wells).
     origin_time_ms: float | None = None
     # Column.cutsList: the edges of a BinnedData x output in cuts mode. Such a column has
-    # binWidth null in the app, so its getData adds null / 2 = 0 and reads the bin starts.
+    # binWidth null, and reads each bin as the midpoint of its two edges (bin_half_width).
     cuts_list: list | None = None
+    # Column.binAnchor: 'centre' on a TIME column whose stored values are bin centres
+    # (BinnedData on a time x; core/binColumn.js). None on one that holds bin starts (a
+    # session saved before the marker) or no bins.
+    bin_anchor: str | None = None
     # The name the app SHOWS for this column (a node output's label, "Residuals: y" for
     # `resid_191_15`), when the exporter supplied one; plot legends use it. `name` stays the
     # stored identity (columns.csv headers, references). See _display_name.
@@ -4172,6 +4470,14 @@ class Column:
 
     def _ref(self):
         return self.columns_index.get(self.ref_id) if self.is_referencial() else None
+
+    @property
+    def eff_bin_anchor(self):
+        """Column.binAnchor: a referencial column reads its source's."""
+        if self.is_referencial():
+            ref = self._ref()
+            return ref.eff_bin_anchor if ref else None
+        return self.bin_anchor
 
     @property
     def eff_bin_width(self):
@@ -4294,15 +4600,15 @@ class Column:
                             for w in dst_count_warnings(self.wall_clock_counts):
                                 node_warning(f'Column "{self.name}"', w)
         if self.type == 'bin':
-            # getData reports bin CENTRES: start + binWidth / 2. A uniform bin column always
-            # carries binWidth in the app; 1.0 stands in for one saved without it (the ports'
-            # old default). A cuts column's binWidth is null, which the app's arithmetic
-            # reads as 0, so it reports its starts.
-            if self.cuts_list is not None:
-                half = 0.0
-            else:
-                half = (self.bin_width if self.bin_width is not None else 1.0) / 2
-            data = [v + half if isinstance(v, (int, float)) and math.isfinite(v) else v
+            # getData reports bin CENTRES (core/binColumn.js): start + binWidth / 2, or for a
+            # cuts column (binWidth null) the midpoint of each bin's two edges. A uniform bin
+            # column always carries binWidth in the app; 1.0 stands in for one saved without
+            # it (the ports' old default).
+            shape = (None if self.cuts_list is not None
+                     else (self.bin_width if self.bin_width is not None else 1.0))
+            data = [v + bin_half_width(v, shape, self.cuts_list)
+                    if isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and math.isfinite(v) else v
                     for v in data]
         # Apply column processes (entries are dicts with funcname/name + args)
         for entry in self.processes:
@@ -4321,6 +4627,8 @@ class Column:
         arr = np.array([np.nan if v is None else v for v in d], dtype=float)
         baseline = float(np.nanmin(arr))
         if self.type == 'time':
+            # A column of bin CENTRES counts from the START of its first bin (binColumn.js).
+            baseline -= time_bin_lead_hours(self) * 3600000.0
             return ((arr - baseline) / 3600000.0).tolist()
         return (arr - baseline).tolist()
 
@@ -5386,20 +5694,24 @@ def tp_binneddata(args, cols, raw_data, _sv):
         y_results[y_id] = apply_output_pre_processes(y_results[y_id], args, cols)
     if x_out == -1:
         return True  # valid, but the app writes nothing without an x output
-    # As BinnedData.svelte writes it: the x output stores bin STARTS. A time input gives a
-    # time column of epoch ms (origin + start hours, origin = the input's earliest sample,
-    # the baseline hoursSinceStart used); anything else gives a 'bin' column, whose getData
-    # then adds half the bin width. Uniform bins carry binWidth = binSize (the actogram
-    # draws its bars with it); cut bins carry binWidth null and the edge list, so a cuts
-    # column reads back its starts unchanged.
+    # As BinnedData.svelte writes it: the x output is each bin's CENTRE, start + width / 2,
+    # for both x types (core/binColumn.js). A time input gives a time column of epoch ms
+    # holding the centres (origin + (start + binSize / 2) hours, origin = the input's
+    # earliest sample, the baseline hoursSinceStart used), marked bin_anchor 'centre';
+    # anything else gives a 'bin' column, which stores the starts and whose getData adds
+    # half the bin width. Uniform bins carry binWidth = binSize (the actogram draws its bars
+    # with it); cut bins carry binWidth null and the edge list, and read as the midpoint of
+    # each pair of edges.
     if x_col.type == 'time':
-        origin = _js_min(x_col.get_data())
+        origin = time_origin_ms(x_col)
         base = origin if origin is not None else 0
-        _set_col(raw_data, cols, x_out, [base + h * 3600000 for h in bins_x], type_='time')
-        meta = {'time_format': None, 'origin_time_ms': origin}
+        half = bin_size / 2
+        _set_col(raw_data, cols, x_out, [base + (h + half) * 3600000 for h in bins_x],
+                 type_='time')
+        meta = {'time_format': None, 'origin_time_ms': origin, 'bin_anchor': BIN_ANCHOR_CENTRE}
     else:
         _set_col(raw_data, cols, x_out, bins_x, type_='bin')
-        meta = {'origin_time_ms': None}
+        meta = {'origin_time_ms': None, 'bin_anchor': None}
     out_col = cols.get(x_out)
     if out_col is not None:
         if bin_mode == 'cuts':
@@ -5424,7 +5736,8 @@ def _js_round(v):
 
 
 def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.0,
-                  full_days=False, day_origin=None, min_valid_hours=0, min_valid_days=0):
+                  full_days=False, day_origin=None, min_valid_hours=0, min_valid_days=0,
+                  bin_lead=0):
     """Port of src/lib/utils/npcra.js — IS, IV, RA, M10/L5 + onsets on the
     average 24 h profile. Van Someren et al. 1999, Chronobiol Int 16(4):505-518.
 
@@ -5470,7 +5783,8 @@ def compute_npcra(t, y, epoch_hours=1.0, period=24.0, m_window=10.0, l_window=5.
     if not pairs:
         return None
     pairs.sort(key=lambda p: p[0])
-    t0 = pairs[0][0]
+    # A series of bin centres starts at the start of its first bin, `bin_lead` earlier.
+    t0 = pairs[0][0] - (bin_lead if bin_lead and bin_lead > 0 else 0)
     t_end = pairs[-1][0]
     e = epoch_hours
     dt = sampling_step([pr[0] for pr in pairs])
@@ -5805,7 +6119,8 @@ def tp_npcra(args, cols, raw_data, _sv):
         res = compute_npcra(x_data, cols[y_id].get_data(), epoch, period, m_window, l_window,
                             full_days=full_days, day_origin=day_origin,
                             min_valid_hours=mvh,
-                            min_valid_days=npcra_refuse_below_days(mvh, mvd))
+                            min_valid_days=npcra_refuse_below_days(mvh, mvd),
+                            bin_lead=bin_series_lead_of(cols[x_in], x_data))
         if res is None:
             continue
         node_warning('Nonparametric RA', valid_days_refusal(cols[y_id].name, res, mvh, mvd))
@@ -7072,6 +7387,8 @@ def tp_doublelogistic(args, cols, raw_data, _sv):
         res = fit_double_logistic(tt, yy, opts)
         if res is None:
             continue
+        for w in plateau_warnings([(f'"{cols[y_id].name}"', res)], 'doublelogistic'):
+            node_warning('Double Logistic', w)
         ys = evaluate_dl_at_points(res['parameters'], curve_x, True)
         y_out = _out_id(args, f'dlogy_{y_id}')
         if y_out == -1:
@@ -7880,7 +8197,10 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     valid_x = [_js_number(v) for v in t_all if not _js_invalid(v)]
     if len(valid_x) < 3:
         return False
-    x_min = min(valid_x)
+    # A series of bin centres starts at the start of its first bin (binColumn.js), so its
+    # windows sit where the raw series' do.
+    bin_lead = bin_series_lead(x_col, min(valid_x))
+    x_min = min(valid_x) - bin_lead
     # Rolling NPCRA days on the clock (or a value of x): windows start on the first day
     # boundary at or after the first sample (MovingAnalysis.svelte, utils/npcraDays.js).
     npcra_period = _js_number(args.get('npcraPeriod', 24))
@@ -7898,6 +8218,8 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
         align_origin = node_day_origin('midnight', '00:00', x_col)
         if align_origin is not None:
             first_start = aligned_first_start(x_min, align_origin, step, sampling_step(valid_x))
+    if first_start is None and bin_lead > 0:
+        first_start = x_min
     starts = moving_window_starts(valid_x, win, step, first_start)
     if not starts:
         return False
@@ -7914,7 +8236,7 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     phase = {'recordStart': x_min, 'ref': phase_ref,
              'windowOffsetHours': (window_clock_offsets(phase_ref, [v + win / 2 for v in starts])
                                    if is_time else None),
-             'dayOrigin': day_origin}
+             'dayOrigin': day_origin, 'binLead': bin_lead}
     per_y = compute_moving_windows(t_all, [e[1] for e in entries], starts, win, keys, args,
                                    phase)
     results = {e[0]: per_y[i] for i, e in enumerate(entries)}
@@ -7922,6 +8244,11 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     if args.get('analysis') == 'periodogram' and args.get('pgMethod') == 'Chi-squared':
         node_warning('Moving Analysis', chi_squared_short_record_warning(
             win, args.get('periodMax'), hours=is_time, per_window=True))
+    # Rectangular-wave windows whose fitted curve does not reach its plateaus (plateauFit.js).
+    if args.get('analysis') == 'rectfit':
+        for y in results:
+            node_warning('Moving Analysis', rolling_rect_wave_plateau_warning(
+                results[y], cols[y].name if len(results) > 1 else ''))
     for pp in args.get('preProcesses') or []:
         name = (pp or {}).get('processName')
         if not name:
@@ -8032,6 +8359,8 @@ def tp_rectangularwave(args, cols, raw_data, _sv):
         res = fit_rectangular_wave(tt, yy, opts)
         if res is None:
             continue
+        for w in plateau_warnings([(f'"{cols[y_id].name}"', res)], 'rectangular'):
+            node_warning('Rectangular Wave', w)
         xs_out = curve_x
         ys = evaluate_rectwave_at_points(res['parameters'], curve_x)
         # preProcesses on the fitted curve only (RectangularWave.svelte).
@@ -8281,7 +8610,7 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                 node_warning('Rhythmicity Analysis',
                              ' '.join(x for x in [notice, *extra] if x))
         elif analysis == 'correlogram' and ac['lags']:
-            # compute_autocorrelation's peak: a genuine one above the white-noise 95% band, or
+            # compute_autocorrelation's peak: a genuine one above the family-wise white band, or
             # none, which the app says under the series (and leaves the stats blank).
             lag, r_ = ac['peakLag'], ac['peakCorrelation']
             # Dowse's RI, read whether or not the first peak clears the band.
@@ -9961,6 +10290,7 @@ def _ff_fit_curve_model(tt, yy, model, args):
         if res is None:
             return None
         return {'model': 'rectangular', 'parameters': res['parameters'],
+                'curve': res['curve'], 'diagnostics': res['diagnostics'],
                 'fitted': res['fitted'], 'rSquared': res['rSquared'], 'rmse': res['rmse'],
                 'period': res['period'], 'acrophase': res['acrophase']}
     if model == 'doublelogistic':
@@ -9978,7 +10308,8 @@ def _ff_fit_curve_model(tt, yy, model, args):
         if res is None:
             return None
         return {'model': 'doublelogistic', 'periodic': periodic,
-                'parameters': res['parameters'], 'fitted': res['fitted'],
+                'parameters': res['parameters'], 'curve': res['curve'],
+                'diagnostics': res['diagnostics'], 'fitted': res['fitted'],
                 'rSquared': res['rSquared'], 'rmse': res['rmse'],
                 'onsetPhase': res.get('onsetPhase'), 'offsetPhase': res.get('offsetPhase'),
                 'dutyCycle': res.get('dutyCycle')}
@@ -10102,7 +10433,10 @@ def _ff_raw_metric(key, model, fr):
         return nan
     if model == 'rectangular':
         return {'period': fr.get('period', nan), 'acrophase': fr.get('acrophase', nan),
-                'mesor': p_.get('M', nan), 'amplitude': p_.get('A', nan),
+                # The fitted curve's midline and half peak-to-trough range, not the plateau
+                # parameters M and A (utils/plateauFit.js rectWaveReported).
+                'mesor': (fr.get('curve') or {}).get('midline', p_.get('M', nan)),
+                'amplitude': (fr.get('curve') or {}).get('amplitude', p_.get('A', nan)),
                 'duty_cycle': p_.get('dutyCycle', nan),
                 'kappa': p_.get('kappa', nan)}.get(key, nan)
     if model == 'doublelogistic':
@@ -10111,8 +10445,11 @@ def _ff_raw_metric(key, model, fr):
                 if v is not None:
                     return v
             return nan
-        return {'period': first(p_.get('T')), 'mesor': first(p_.get('M')),
-                'amplitude': first(p_.get('A')),
+        # The fitted curve's lowest level and peak-to-trough height, not M and A
+        # (utils/plateauFit.js doubleLogisticReported).
+        cv = fr.get('curve') or {}
+        return {'period': first(p_.get('T')), 'mesor': first(cv.get('min'), p_.get('M')),
+                'amplitude': first(cv.get('height'), p_.get('A')),
                 'onset': first(fr.get('onsetPhase'), p_.get('t1')),
                 'offset': first(fr.get('offsetPhase'), p_.get('t2')),
                 'k1': first(p_.get('k1')), 'k2': first(p_.get('k2')),
@@ -10214,6 +10551,9 @@ def tp_fitfunction(args, cols, raw_data, _sv):
         fit_result = _ff_fit_curve_model(tt, yy, model, args)   # JS computeSingleFit
         if fit_result is None:
             continue
+        if model in ('rectangular', 'doublelogistic'):
+            for w in plateau_warnings([(f'"{cols[y_id].name}"', fit_result)], model):
+                node_warning('Fit Function', w)
         # The optional permutation test (attachFitPermutation), run only when one of its
         # ports is written (the x output and perm_pvalue or this y's permstats wired), since
         # the refits can be slow.
@@ -10590,7 +10930,8 @@ def tp_averageprofile(args, cols, raw_data, _sv):
     # column (AverageProfile.svelte; study 47, guard.multi-input-independence).
     # (the earliest t valid paired with itself, as the JS's firstValidTime(t, t))
     t0x = compute_average_profile(x_data, x_data, period, n_bins)['t0']
-    origin = t0x if math.isfinite(t0x) else None
+    # (A series of bin centres starts at the start of its first bin: binColumn.js.)
+    origin = t0x - bin_series_lead(cols[x_in], t0x) if math.isfinite(t0x) else None
     for y_id in y_ins:
         if y_id not in cols:
             continue
@@ -11323,7 +11664,8 @@ def time_origin_ms(col):
         return None
     vals = [_js_number(v) for v in (col.get_data() or []) if not _js_invalid(v)]
     vals = [v for v in vals if math.isfinite(v)]
-    return min(vals) if vals else None
+    # (for a column of bin centres, the start of its first bin: binColumn.js)
+    return min(vals) - time_bin_lead_hours(col) * 3600000 if vals else None
 
 
 def fit_time_frame(t_col, output_x_col=None):
@@ -11551,7 +11893,8 @@ def tp_circadianfunctionindex(args, cols, raw_data, _sv):
             continue
         res = compute_npcra(t, y, epoch, period, m_window, l_window, full_days=full_days,
                             day_origin=day_origin, min_valid_hours=mvh,
-                            min_valid_days=npcra_refuse_below_days(mvh, mvd))
+                            min_valid_days=npcra_refuse_below_days(mvh, mvd),
+                            bin_lead=bin_series_lead_of(cols[x_in], t))
         if not res:
             continue
         node_warning('Circadian Function Index',
@@ -12304,7 +12647,7 @@ def tp_interpolate(args, cols, raw_data, _sv):
     x_raw = list(x_col.get_data() or [])
     x_interp = x_col.hours_since_start if is_time else x_raw
     present = [v for v in x_raw if not _js_invalid(v)]
-    baseline = min(_js_number(v) for v in present) if (is_time and present) else 0.0
+    baseline = (time_origin_ms(x_col) or 0.0) if (is_time and present) else 0.0
 
     if mode == 'resample':
         finite = [v for v in x_interp if _finite(v)]
@@ -19115,7 +19458,8 @@ def _actogram_series(plot, columns_index, zone=None):
         frame = actogram_series_frame(sd['x'], sd['y'], sd['xType'], start, period_hrs,
                                       sd['rawBinStart0'], sd['originTime_ms'])
         out.append({'d': d, 'series': series, 'x_col': x_col, 'y_col': y_col, 'frame': frame,
-                    'bins': actogram_bins_by_period(frame, period_hrs, x_col.eff_bin_width)})
+                    'bins': actogram_bins_by_period(frame, period_hrs, x_col.eff_bin_width,
+                                               time_bin_lead_hours(x_col))})
     # Actogram rowsNeeded: the highest row any series' samples fall in, + 1.
     max_period = -1
     for e in out:
@@ -21161,7 +21505,7 @@ def correlogram_download_data(plot, columns_index):
     return headers, rows
 
 
-def actogram_bins_by_period(frame, period_hrs, bin_width=None):
+def actogram_bins_by_period(frame, period_hrs, bin_width=None, lead=0.0):
     """ActogramDataclass.allBins + binsByPeriod (Actogram.svelte) over one series already
     folded at the plot's startTime (actogram_series_frame): a left-edge bar per valid sample
     in offset-corrected hours, `bin_width` wide when the column carries one and the scanned
@@ -21174,7 +21518,11 @@ def actogram_bins_by_period(frame, period_hrs, bin_width=None):
         ty = y[i] if i < len(y) else None
         if tx is None or tx != tx or ty is None or _js_invalid(ty):
             continue
-        bin_start, bin_end = tx - offset, tx + width - offset
+        # `lead`: a time column of bin CENTRES is half a width past its bin's start
+        # (time_bin_lead_hours), so the bar still covers [start, start + width).
+        # (Same order of operations as the app: the width is added before the offset comes off.)
+        raw_start = tx - lead if bin_width else tx
+        bin_start, bin_end = raw_start - offset, raw_start + width - offset
         start_period = math.floor(bin_start / period_hrs)
         end_period = math.floor(bin_end / period_hrs)
         if end_period < 0:
@@ -21220,7 +21568,8 @@ def actogram_download_data(plot, columns_index, zone=None):
         frame = actogram_series_frame(s['x'], s['y'], s['xType'], start, period_hrs,
                                       s['rawBinStart0'], s['originTime_ms'])
         # `if (this.x.binWidth)`: the column's own bin width when it carries one.
-        bins = actogram_bins_by_period(frame, period_hrs, x_col.eff_bin_width)
+        bins = actogram_bins_by_period(frame, period_hrs, x_col.eff_bin_width,
+                                               time_bin_lead_hours(x_col))
         for per in sorted(bins.keys()):
             for b in bins[per]:
                 rows.append([d, per + 1, b['xStart'], b['xEnd'], b['y']])
@@ -22362,6 +22711,7 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
                           l_window=_a(args, 'npcraLWindow', 5),
                           full_days=args.get('npcraFullDays') is True,
                           day_origin=(phase or {}).get('dayOrigin'),
+                          bin_lead=(phase or {}).get('binLead') or 0,
                           min_valid_hours=_js_number(_a(args, 'npcraMinValidHours', 0)) or 0,
                           min_valid_days=_js_number(_a(args, 'npcraMinValidDays', 0)) or 0)
         if not r or r.get('refused'):
@@ -22417,7 +22767,7 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
         if not r['lags']:
             return st
         st['rhythmicity_index'] = r['rhythmicityIndex']
-        # A genuine peak above the white-noise 95% band, or blank for a window with no rhythm.
+        # A genuine peak above the family-wise white band, or blank for a window with no rhythm.
         lag, cr = r['peakLag'], r['peakCorrelation']
         if not math.isnan(lag):
             st['peak_lag'], st['peak_correlation'] = lag, cr
@@ -22436,7 +22786,9 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
         if not r:
             return st
         pr = r['parameters']
-        st['mesor'], st['amplitude'], st['period'] = pr['M'], pr['A'], r['period']
+        # The fitted curve's midline and half range, not the plateau parameters M and A.
+        st['mesor'], st['amplitude'] = r['curve']['midline'], r['curve']['amplitude']
+        st['period'] = r['period']
         fold = fp if fixed else _FREE_PHASE_FOLD_HOURS
         peak = r['acrophase'] if fixed else wrap_to_period(
             nearest_phase_instant(r['acrophase'], r['period'], centre), fold)
@@ -22455,7 +22807,8 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
         if not r:
             return st
         pr = r['parameters']
-        st['mesor'], st['amplitude'] = pr['M'], pr['A']
+        # The fitted curve's lowest level and peak-to-trough height, not M and A.
+        st['mesor'], st['amplitude'] = r['curve']['min'], r['curve']['height']
         T = pr.get('T')
         fold = (_a(args, 'fixedPeriod', 24) if (periodic and args.get('useFixedPeriod'))
                 else _FREE_PHASE_FOLD_HOURS)

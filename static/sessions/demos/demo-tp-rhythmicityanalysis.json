@@ -791,7 +791,7 @@
       "name": "x",
       "data": 857,
       "type": "number",
-      "tableProcessGUId": "3040afdf-2c55-42e2-a472-b6cf34994e33",
+      "tableProcessGUId": "057d0316-37e5-487b-97c5-a155cdd72da6",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -813,7 +813,7 @@
       "name": "858_period_84",
       "data": 859,
       "type": "number",
-      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
+      "tableProcessGUId": "478dd4da-091a-4f48-8587-391f3e914504",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -824,7 +824,7 @@
       "name": "858_power_84",
       "data": 860,
       "type": "number",
-      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
+      "tableProcessGUId": "478dd4da-091a-4f48-8587-391f3e914504",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -835,7 +835,7 @@
       "name": "rhythmicityy_858_84",
       "data": 861,
       "type": "number",
-      "tableProcessGUId": "7ace4d91-1bc9-4794-b61f-aa68c5ccd138",
+      "tableProcessGUId": "478dd4da-091a-4f48-8587-391f3e914504",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1274,5 +1274,5 @@
       "No"
     ]
   },
-  "version": "β.84.6"
+  "version": "β.84.8"
 }

@@ -2,6 +2,7 @@
 import { mean } from '$lib/components/plotbits/helpers/wrangleData.js';
 import { validPairs } from './validPairs.js';
 import { samplingStep } from './samplingInterval.js';
+import { normalQuantile } from './qq.js';
 
 /**
  * How each lag's sum of products is normalised (the `normalization` option of
@@ -86,9 +87,10 @@ export const ACF_NORMALIZATIONS = ['pairs', 'biased'];
  *
  * `peakLag` / `peakCorrelation` are the dominant period, via findAutocorrelationPeak
  * below (one implementation, reachable either from here or directly).
- * `counts` holds the pairs behind each lag (n at lag 0) and `n` the valid samples; the
- * significance band is built from them (correlogramBand).
- * @returns {{ lags: number[], correlations: number[], counts: number[], n: number, dt: number, peakLag: number, peakCorrelation: number }}
+ * `counts` holds the pairs behind each lag (n at lag 0) and `n` the valid samples; the plot's
+ * significance band (correlogramBand) and the band a peak must clear (`peakBound`,
+ * autocorrelationPeakBound) are built from them.
+ * @returns {{ lags: number[], correlations: number[], counts: number[], n: number, dt: number, peakBound: number[], peakLag: number, peakCorrelation: number }}
  */
 export function computeAutocorrelation(
 	times,
@@ -179,6 +181,11 @@ export function computeAutocorrelation(
 	// The pairs behind each lag's estimate (n at lag 0): the (N - k) band and the Bartlett
 	// band's N-normalised correlations (correlogramBand below) are built from them.
 	const counts = [];
+	// The correlations at the positive lags BELOW a min lag: not part of the correlogram, read
+	// only by the peak rule (findAutocorrelationPeak `prior`), which needs to know what the
+	// correlogram did before the window opened.
+	const priorCorrelations = [];
+	const firstLagIdx = startLagIdx > 1 ? 1 : startLagIdx;
 
 	const isUniform = (diffs) => {
 		if (!diffs || diffs.length === 0) return false;
@@ -195,7 +202,7 @@ export function computeAutocorrelation(
 		// Rule 5: a shift of n samples or more has no pairs (reachable when a near-uniform
 		// spacing makes span / dt exceed n - 1).
 		nLags = Math.min(nLags, n - 1);
-		for (let lag = startLagIdx; lag <= nLags; lag++) {
+		for (let lag = firstLagIdx; lag <= nLags; lag++) {
 			// Rule 1: lag 0 is 1 by definition, not sum / (n * var) with its rounding.
 			if (lag === 0) {
 				lags.push(0);
@@ -214,12 +221,16 @@ export function computeAutocorrelation(
 			}
 			// Rule 4 (unreachable here, as lag <= n - 1 always leaves a pair; kept for symmetry).
 			const correlation = count > 0 ? sum / ((biased ? n : count) * yVariance) : NaN;
+			if (lag < startLagIdx) {
+				priorCorrelations.push(correlation);
+				continue;
+			}
 			lags.push(lag * dt);
 			correlations.push(correlation);
 			counts.push(count);
 		}
 	} else {
-		for (let lagIdx = startLagIdx; lagIdx <= nLags; lagIdx++) {
+		for (let lagIdx = firstLagIdx; lagIdx <= nLags; lagIdx++) {
 			const targetLag = lagIdx * dt;
 			// Rule 1: lag 0 is 1 by definition; the near-zero, non-self pairs are not used.
 			if (lagIdx === 0) {
@@ -249,6 +260,10 @@ export function computeAutocorrelation(
 			}
 			// Rule 4: an empty slot is missing, not r = 0.
 			const correlation = count > 0 ? sum / ((biased ? n : count) * yVariance) : NaN;
+			if (lagIdx < startLagIdx) {
+				priorCorrelations.push(correlation);
+				continue;
+			}
 			lags.push(targetLag);
 			correlations.push(correlation);
 			counts.push(count);
@@ -256,12 +271,13 @@ export function computeAutocorrelation(
 	}
 
 	const acf = { lags, correlations, counts, n, dt, normalization: biased ? 'biased' : 'pairs' };
-	// The peak must clear the white-noise 95% band, 1.96 / sqrt(N) (ACF_PEAK_BAND).
-	const peakBound = correlogramBand(acf, ACF_PEAK_BAND).upper;
-	const peak = findAutocorrelationPeak(lags, correlations, peakBound);
+	// The peak must clear the family-wise white-noise band at its lag (ACF_PEAK_BAND).
+	const peakBound = autocorrelationPeakBound(acf);
+	const peak = findAutocorrelationPeak(lags, correlations, peakBound, priorCorrelations);
 	const ri = rhythmicityIndex(lags, correlations);
 	return {
 		...acf,
+		priorCorrelations,
 		peakBound,
 		peakLag: peak?.lag ?? NaN,
 		peakCorrelation: peak?.correlation ?? NaN,
@@ -316,19 +332,87 @@ export function rhythmicityIndex(lags, correlations) {
 }
 
 /**
- * The band an autocorrelation peak must clear to count as a rhythm: the white-noise 95% band,
- * +/- 1.96 / sqrt(N) with N the valid samples (the 'white' band; Levine et al.'s RS divides by
- * the same 2 / sqrt(N) line, see findAutocorrelationPeak). Its null is "no correlation at
- * all", which is the question "is there a rhythm". Bartlett's band (a new plot's default) is
- * the wrong test here: its null at lag k is "correlated up to lag k - 1 only", so a strong
- * rhythm's own correlation over its first period widens the band at its period (a clean
- * 24 h cosine over 4 days, standard ACF: r = 0.72 at 23 h, Bartlett 0.79, white 0.20; in
- * 200 simulated 4-day records of a 24 h cosine of amplitude 2 in unit white noise, standard
- * ACF, Bartlett kept 3 peaks and the white band all 200).
+ * The band an autocorrelation peak must clear to count as a rhythm (autocorrelationPeakBound
+ * builds it): a FAMILY-WISE, one-sided white-noise band at each lag,
+ *
+ *     'pairs'  normalisation:  z_fw / sqrt(c_k)
+ *     'biased' normalisation:  z_fw * sqrt(c_k) / N
+ *     z_fw = the upper normal quantile of 1 - level^(1/m)        (acfPeakZ)
+ *
+ * with c_k the pairs behind lag k (N - k on evenly spaced data; the pairs in the slot on uneven
+ * data), N the valid samples and m the number of lags searched (the correlogram's positive lags
+ * that have an estimate).
+ *
+ * Why each part:
+ *  - Its null is white noise, "no correlation at all", which is the question "is there a
+ *    rhythm". Bartlett's band (a new plot's default) is the wrong test here: its null at lag k
+ *    is "correlated up to lag k - 1 only", so a strong rhythm's own correlation over its first
+ *    period widens the band at its period (a clean 24 h cosine over 4 days, standard ACF:
+ *    r = 0.72 at 23 h, Bartlett 0.79; in 200 simulated 4-day records of a 24 h cosine of
+ *    amplitude 2 in unit white noise, Bartlett kept 3 peaks).
+ *  - Per lag, because under that null the variance of r_k is about 1 / c_k for the 'pairs'
+ *    estimate (the mean of c_k products over the variance) and c_k / N^2 for the 'biased' one
+ *    (the same sum over N). The flat 1 / sqrt(N) used until 2026-12-13 is too narrow at long
+ *    lags of the default 'pairs' estimate (half the pairs at the last default lag, so a band
+ *    1.41 times too narrow there). The two forms are one test: 'biased' r is 'pairs' r times
+ *    c_k / N, and so is its band, so a series has the same peak under either normalisation.
+ *  - Family-wise, because the search looks at every lag: with a per-lag 95% band, white noise
+ *    crossed it somewhere in the window in most series, and the old rule reported a peak in 8
+ *    to 12% of white-noise series (7 days hourly 0.120, 15 min 0.105, 3 days 0.090, 14 days
+ *    0.077; 400 series each). The correction is Sidak's over the m lags, which are close to
+ *    independent under the null; one-sided, because only a positive peak is a period.
+ *    Measured on the same series with this band: 0.028, 0.050, 0.018, 0.052.
+ *
+ * Its limits, which are those of any white-noise null: red noise (an AR(1) process, a random
+ * walk) is correlated with itself and still gives peaks (AR(1) with a 3 h time constant, 7 days:
+ * a peak in 0.26 of hourly and 0.84 of 15 min series, 0.36 and 0.60 under the old rule), and short records lose power (a sine at
+ * SNR 1 over 3 days of hourly data: found in 0.50, against 0.61 under the old band; over 7
+ * days 1.00 against 0.87).
+ *
  * Fixed, not the plot's chosen band, so a series has one peak wherever it is read (the plot,
  * Rhythmicity Analysis, Moving Analysis, the Python and R ports).
  */
-export const ACF_PEAK_BAND = Object.freeze({ method: 'white', level: 0.95 });
+export const ACF_PEAK_BAND = Object.freeze({ level: 0.95, familywise: true, sided: 'upper' });
+
+/**
+ * z_fw of ACF_PEAK_BAND: the one-sided normal quantile at which m independent lags all stay
+ * below the band with probability `level` (Sidak), i.e. the upper quantile of the per-lag tail
+ * 1 - level^(1/m). 1.645 for one lag, 3.02 for 40, 3.33 for 119, 3.61 for 336. The tail is
+ * taken with expm1 so it keeps its digits when m is large. NaN without a lag to search.
+ * @param {number} m  the lags searched
+ * @param {number} [level]
+ */
+export function acfPeakZ(m, level = ACF_PEAK_BAND.level) {
+	if (!(m >= 1)) return NaN;
+	return -normalQuantile(-Math.expm1(Math.log(level) / m));
+}
+
+/**
+ * The band of ACF_PEAK_BAND at each lag of `acf` (a computeAutocorrelation result, or its
+ * { lags, correlations, counts, n, normalization }), aligned with `acf.lags`. A lag with no
+ * pairs has no band (NaN), like its correlation. The family is the correlogram AS COMPUTED: a
+ * reader that then looks at only some of its lags (the plot's visible range) keeps these
+ * values, which is the conservative choice.
+ * @param {{lags:number[], correlations:number[], counts?:number[], n?:number, normalization?:string}} acf
+ * @returns {number[]}
+ */
+export function autocorrelationPeakBound(acf) {
+	const lags = acf?.lags ?? [];
+	const correlations = acf?.correlations ?? [];
+	const counts = acf?.counts ?? [];
+	const n = acf?.n ?? 0;
+	let m = 0;
+	for (let i = 0; i < lags.length; i++) {
+		if (lags[i] > 0 && Number.isFinite(correlations[i])) m++;
+	}
+	const z = acfPeakZ(m);
+	const biased = acf?.normalization === 'biased';
+	return lags.map((_, i) => {
+		const c = counts[i];
+		if (!(c > 0) || !(n > 0)) return NaN;
+		return biased ? (z * Math.sqrt(c)) / n : z / Math.sqrt(c);
+	});
+}
 
 const fmtLag = (h) => (Math.abs(h) >= 10 ? h.toFixed(0) : Number(h.toPrecision(3)).toString());
 
@@ -387,97 +471,153 @@ const TIE = 1e-12;
  * moving with both choices (every local maximum versus one peak per lobe).
  * Steps:
  *
- *   1. drop lag 0 and any non-finite correlation;
+ *   1. drop lag 0 and any non-finite correlation (an empty lag slot is skipped,
+ *      it neither ends a lobe nor starts one);
  *   2. find where the correlogram first goes NEGATIVE (the trough at half a
- *      period) and then returns to non-negative: that contiguous positive run is
- *      the first lobe. If it never comes back up (a trend: the correlogram falls
- *      through zero and stays down) there is no lobe and NO PEAK;
- *   3. if it never dips negative (a window narrowed by a min lag that starts on
+ *      period). After it, every contiguous run of non-negative correlations is
+ *      a candidate lobe, and the peak of a run is its largest correlation, ties
+ *      within 1e-12 going to the smaller lag (the fundamental, never its echo).
+ *      If the correlogram never comes back up (a trend: it falls through zero
+ *      and stays down) there is no lobe and NO PEAK;
+ *   3. with `bound` (computeAutocorrelation passes autocorrelationPeakBound, the
+ *      family-wise white-noise band of ACF_PEAK_BAND), THE lobe is the first run
+ *      whose peak lies above the band at its lag. A run that stays inside the
+ *      band is passed over: noise recrosses zero near a zero crossing, and a
+ *      second harmonic brings the correlogram back to zero at half the period,
+ *      so a small non-negative run often comes before the lobe proper. No run
+ *      above the band: NO PEAK (white noise dips and recovers at random, with
+ *      runs that top out at r ~ 0.1). Without `bound` the first run is the lobe;
+ *   4. if it never dips negative (a window narrowed by a min lag that starts on
  *      the rising flank, or a rhythm riding a trend), the lobe is everything
- *      after the LOWEST correlation in the window: the first minimum the window
- *      shows. A correlogram that only decays (a trend, red noise) has its lowest
- *      value at the end and so NO PEAK;
- *   4. the peak is the largest correlation inside that lobe, ties within 1e-12
- *      going to the smaller lag (the fundamental, never its echo);
+ *      after the first minimum the window shows (where the correlogram stops
+ *      falling). A correlogram that only decays (a trend, red noise) has no
+ *      minimum before the end and so NO PEAK. With `bound` the peak must lie
+ *      above the band AND stand above the LOWEST correlation at any earlier lag
+ *      by more than the band at the peak's lag (the rise condition): such a
+ *      correlogram is far above a white-noise band at every lag, so height alone
+ *      says nothing, and a noise wiggle on a slow decay (a trend plus white
+ *      noise, read out to 48 h) would otherwise always be a "peak". "Any earlier
+ *      lag" includes the lags BEFORE the window (`prior`): a min lag hides the
+ *      trough at half a period, and judged on the window alone a 24 h rhythm
+ *      read from 20 to 28 h rises by only half its correlation. For the same
+ *      reason, when the correlogram already went negative before the window,
+ *      step 2 has happened and the window is read as runs (steps 2 and 3), except
+ *      that a run falling from the window's first lag, with a higher correlation
+ *      at the lag before the window, is the far side of a lobe that peaked
+ *      before the window and is passed over;
  *   5. it must be a genuine local maximum: some later lag in the window falls
  *      below it. A lobe still rising at the window's end has not peaked (the
- *      period, if any, lies beyond the searched range): NO PEAK;
- *   6. with `bound` (computeAutocorrelation passes the white-noise 95% band,
- *      1.96 / sqrt(N), ACF_PEAK_BAND), the peak must lie above it at its lag. White noise dips
- *      and recovers at random, so its "first lobe" peaks somewhere at r ~ 0.1,
- *      inside the band: NO PEAK.
+ *      period, if any, lies beyond the searched range): NO PEAK. The run need
+ *      not return below zero inside the window (a 24 h peak read out to 30 h
+ *      counts).
  *
- * Until 2026-12-07 steps 2, 3 and 5 fell back to the largest correlation over the
- * non-zero lags and there was no step 6, so a series with no rhythm still
- * reported a period (lag 1 for a trend, a few hours for white noise).
+ * History. Until 2026-12-07 steps 2, 4 and 5 fell back to the largest correlation
+ * over the non-zero lags and there was no band, so a series with no rhythm still
+ * reported a period (lag 1 for a trend, a few hours for white noise). From then
+ * until 2026-12-13 the lobe was the FIRST non-negative run whatever its size,
+ * tested against a flat 1.96 / sqrt(N): a blip before the true lobe was taken as
+ * the lobe, failed the band, and the real peak was never examined. A noise-free
+ * cos(x) + cos(2x) reported a peak at 5 of 16 phase shifts, and a sine in white
+ * noise at SNR 1 over 7 days in 0.87 of hourly series but 0.53 of 15 min series
+ * (more lags near the crossing); now 16 of 16, 1.00 and 1.00.
  *
  * @param {number[]} lags
  * @param {number[]} correlations
+ * THE RISE CONDITION, in numbers (400 series per cell, 7 days, a sine of amplitude 1 in white
+ * noise of SD 1 / SNR; ComparativeStudy harness, STUDY_RUN=risecrit). Without it a trend of
+ * 0.05 per hour plus white noise reported a peak in 1.00 of series read out to 48 h and 0.89
+ * read from 20 to 28 h; with it, 0.00 of both. Measured from the first minimum INSIDE the
+ * window (2026-12-13, first version) it cost half the detections in a narrow window: a sine
+ * at SNR 1 read from 20 to 28 h was found in 0.55 of hourly series (0.99 without the
+ * condition) and from 18 to 30 h in 0.72. Measured from the lowest earlier lag, the window's
+ * or not, those are 1.00 and 1.00, and the trend rate stays 0.00. What it costs: a trend
+ * strong enough to keep the whole correlogram positive hides a rhythm riding on it (a sine
+ * at SNR 2 on 0.05 per hour: no peak, in any window; remove the trend first), and red noise
+ * read in a narrow window reports a peak more often than under the first version (AR(1),
+ * time constant 3 h, 20 to 28 h: 0.07 of hourly and 0.20 of 15 min series, against 0.02 and
+ * 0.10; the rule before 2026-12-13 gave 0.09 and 0.22). The band is a white-noise band.
+ *
  * @param {number[]|number|null} [bound] the upper band at each lag (aligned with `lags`), or
- *   one value for every lag; null = no significance test (steps 1 to 5 only)
+ *   one value for every lag; null = no significance test (the first run is the lobe)
+ * @param {number[]|null} [prior] the correlations at the positive lags before the first of
+ *   `lags` (computeAutocorrelation's `priorCorrelations` under a min lag; the hidden part of
+ *   a correlogram cut by axis limits); null or empty = the window starts the correlogram
  * @returns {{lag:number, correlation:number, index:number}|null} null when there is no genuine
  *   peak (no rhythm detected in the lag range)
  */
-export function findAutocorrelationPeak(lags, correlations, bound = null) {
+export function findAutocorrelationPeak(lags, correlations, bound = null, prior = null) {
 	if (!lags?.length || !correlations?.length) return null;
 	const candidates = [];
 	const n = Math.min(lags.length, correlations.length);
 	for (let i = 0; i < n; i++) {
 		if (lags[i] > 0 && Number.isFinite(correlations[i])) candidates.push(i);
 	}
-	if (!candidates.length) return null;
+	const m = candidates.length;
+	if (!m) return null;
+	const r = (k) => correlations[candidates[k]];
+	const boundAt = (k) => (typeof bound === 'number' ? bound : bound[candidates[k]]);
+	// Step 5: the correlogram comes down again after candidate k.
+	const fallsAfter = (k) => {
+		for (let j = k + 1; j < m; j++) if (r(j) < r(k) - TIE) return true;
+		return false;
+	};
+	const found = (k) => {
+		const i = candidates[k];
+		return { lag: lags[i], correlation: correlations[i], index: i };
+	};
 
-	let window;
-	let dip = -1;
-	for (let k = 0; k < candidates.length; k++) {
-		if (correlations[candidates[k]] < 0) {
-			dip = k;
-			break;
-		}
+	// The lowest correlation at the lags before the window (Infinity when there are none).
+	// and the last one (the lag just before the window; NaN when there are none).
+	let priorMin = Infinity;
+	let priorLast = NaN;
+	for (const v of prior ?? []) {
+		if (!Number.isFinite(v)) continue;
+		if (v < priorMin) priorMin = v;
+		priorLast = v;
 	}
-	if (dip >= 0) {
-		let start = -1;
-		for (let k = dip + 1; k < candidates.length; k++) {
-			if (correlations[candidates[k]] >= 0) {
-				start = k;
-				break;
-			}
-		}
-		if (start < 0) return null; // falls through zero and stays down: a trend, no lobe
-		let end = start;
-		while (end + 1 < candidates.length && correlations[candidates[end + 1]] >= 0) end++;
-		window = candidates.slice(start, end + 1);
-	} else {
-		// The first minimum: where the correlogram stops falling.
+
+	let k = 0;
+	// Step 2: the first dip may lie before the window; the runs are then read from its start.
+	if (!(priorMin < 0)) while (k < m && !(r(k) < 0)) k++;
+	if (k >= m) {
+		// Step 4, never dips: the first minimum, where the correlogram stops falling.
 		let low = 0;
-		while (
-			low + 1 < candidates.length &&
-			correlations[candidates[low + 1]] <= correlations[candidates[low]] + TIE
-		)
-			low++;
-		window = candidates.slice(low + 1);
-		if (!window.length) return null; // only decays: no minimum before the end, no lobe
-	}
-
-	let best = window[0];
-	for (const i of window) {
-		if (correlations[i] > correlations[best] + TIE) best = i;
-	}
-	// A genuine local maximum: the correlogram comes down again after it.
-	const r = correlations[best];
-	let falls = false;
-	for (let k = candidates.indexOf(best) + 1; k < candidates.length; k++) {
-		if (correlations[candidates[k]] < r - TIE) {
-			falls = true;
-			break;
+		while (low + 1 < m && r(low + 1) <= r(low) + TIE) low++;
+		if (low + 1 >= m) return null; // only decays: no minimum before the end, no lobe
+		let best = low + 1;
+		for (let j = low + 2; j < m; j++) if (r(j) > r(best) + TIE) best = j;
+		if (!fallsAfter(best)) return null;
+		if (bound != null) {
+			const b = boundAt(best);
+			// The lowest correlation at any lag before the peak, in the window or before it.
+			let lowest = priorMin;
+			for (let j = 0; j < best; j++) if (r(j) < lowest) lowest = r(j);
+			if (!(r(best) > b) || !(r(best) - lowest > b)) return null;
 		}
+		return found(best);
 	}
-	if (!falls) return null;
-	if (bound != null) {
-		const b = typeof bound === 'number' ? bound : bound[best];
-		if (!(r > b)) return null;
+	// Steps 2 and 3: the runs of non-negative r after the first dip, in order.
+	while (k < m) {
+		if (r(k) < 0) {
+			k++;
+			continue;
+		}
+		let best = k;
+		let end = k;
+		while (end < m && r(end) >= 0) {
+			if (r(end) > r(best) + TIE) best = end;
+			end++;
+		}
+		// A run that tops out at the window's first lag while the lag before the window is
+		// higher is the falling flank of a lobe that peaked before the window: not a peak.
+		if (best === 0 && priorLast > r(0) + TIE) {
+			k = end;
+			continue;
+		}
+		if (bound == null || r(best) > boundAt(best)) return fallsAfter(best) ? found(best) : null;
+		k = end;
 	}
-	return { lag: lags[best], correlation: r, index: best };
+	return null;
 }
 
 /**

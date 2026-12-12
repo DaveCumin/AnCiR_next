@@ -176,7 +176,7 @@
 	 * the reading is lost from an otherwise numeric column.
 	 */
 	/**
-	 * Label for a bin whose start sits `hours` after `first`.
+	 * Label for the time `hours` after `first` (binning passes each bin's centre).
 	 *
 	 * `first` is always a dayjs instance (dayjs.utc), so this must use dayjs's
 	 * API — an earlier version called Luxon's .plus()/.toFormat() here and threw
@@ -3919,14 +3919,19 @@
 		const binPositions = shared.bins; // bin start positions in hours
 		const numBins = binPositions.length;
 
-		// Build result: for time column, reconstruct datetime strings from bin positions
+		// Build result: the time column holds each bin's CENTRE, start + width / 2, as every
+		// binned column does (core/binColumn.js); it used to hold the bin start. Written to
+		// the second, so a bin narrower than 2 s is labelled up to half a second early.
+		const half = binSizeHours / 2;
 		const result = {};
 		result[timeKey] =
 			binZone && Number.isFinite(firstInstant)
 				? binPositions.map((h) =>
-						wallClockDayjs(firstInstant + h * 3_600_000, binZone).format('DD MMM YYYY HH:mm:ss')
+						wallClockDayjs(firstInstant + (h + half) * 3_600_000, binZone).format(
+							'DD MMM YYYY HH:mm:ss'
+						)
 					)
-				: binPositions.map((h) => binTimeLabel(firstDt, h));
+				: binPositions.map((h) => binTimeLabel(firstDt, h + half));
 
 		// For each other column: the shared-grid numeric result, or map category by index
 		for (const k of keys) {
@@ -4273,7 +4278,7 @@
 											{:else}
 												~{estimatedBinnedRows.toLocaleString()} rows after binning, {formatInterval(
 													dataIntervalMin
-												)} intervals detected
+												)} intervals detected. Each bin's time is its centre.
 											{/if}
 										</p>
 									{/if}

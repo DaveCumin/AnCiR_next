@@ -76,17 +76,23 @@ describe('Correlogram peak', () => {
 		expect(series.peak).toMatchObject({ lag: 24 });
 	});
 
-	it('reports no peak when the window shows no rise to one (2026-12-07)', () => {
-		// A window that starts AT the peak only falls: nothing in it shows a trough
-		// and a rise, so it cannot tell a peak from a decay. It used to fall back to
-		// its largest correlation (24 h here, and lag 1 for a plain trend).
+	it('a window that starts at the peak or after it: the lags before the window decide (2026-12-13)', () => {
+		// A window that starts AT the peak only falls. Read alone it cannot tell a peak
+		// from a decay (it reported no peak from 2026-12-07; before that, its largest
+		// correlation, which was lag 1 for a plain trend). The rule now also reads the lags
+		// before the window: they dip and rise to 24 h, so 24 h is the peak.
 		const series = mkPlot().data[0];
 		series.minLag = 24;
 		series.maxLag = 26;
 		expect(series.acfData.lags[0]).toBe(24);
+		expect(series.peak).toMatchObject({ lag: 24 });
+		// One hour later the window opens on the falling flank (r at 24 h is higher): no peak.
+		series.minLag = 25;
+		series.maxLag = 27;
+		expect(series.acfData.lags[0]).toBe(25);
 		expect(series.peak).toBe(null);
 		expect(series.noPeakNotice).toBe(
-			'No autocorrelation peak found: no rhythm detected in the searched lag range (24 to 26 h).'
+			'No autocorrelation peak found: no rhythm detected in the searched lag range (25 to 27 h).'
 		);
 	});
 

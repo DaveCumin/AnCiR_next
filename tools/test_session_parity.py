@@ -100,6 +100,7 @@ def build_columns(session):
             data=c.get("data"), raw_data=raw, time_format=c.get("timeFormat"),
             time_zone=c.get("timeZone"),
             bin_width=c.get("binWidth"), origin_time_ms=c.get("originTime_ms"),
+            cuts_list=c.get("cutsList"), bin_anchor=c.get("binAnchor"),
             compression=c.get("compression"),
             ref_id=c.get("refId"), columns_index=None, processes=c.get("processes", []),
         )
