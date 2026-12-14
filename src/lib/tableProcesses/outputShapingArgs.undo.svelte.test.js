@@ -128,6 +128,8 @@ const CASES = [
 	['FitFunction', 'fitfunction', {}, 'model', 'rectangular'],
 	['FitFunction', 'fitfunction', {}, 'useFixedPeriod', false],
 	['Cosinor', 'cosinor', { useFixedPeriod: false }, 'Ncurves', 2],
+	// Each component has its own five ports.
+	['Prewhitening', 'prewhitening', {}, 'maxComponents', 2],
 	// A column input picked in the panel (its ColumnSelector is bound to the arg): the
 	// per-input ports come and go with it (mutationService treats columnIdFields as shaping).
 	['TrendFit', 'trendfit', {}, 'yIN', []],

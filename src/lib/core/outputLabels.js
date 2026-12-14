@@ -565,6 +565,27 @@ export const NODE_OUTPUT_LABELS = {
 			pvalue: 'Zero-amplitude p-value'
 		}
 	},
+	Prewhitening: {
+		keys: { n_components: 'Components found', mesor: STAT_LABELS.mesor },
+		perInput: [
+			{ prefix: 'prewhitenfit_', label: 'Prewhitening model', autoPrefixes: ['prewhitened_'] },
+			{ prefix: 'resid_', label: 'Residuals' }
+		],
+		// One port set per component (`period_c1`, ...), periods and phases in the fit's x units.
+		special: [
+			{
+				re: /^(period|amplitude|acrophase|power|fap)_c(\d+)$/,
+				label: (m, ctx) =>
+					({
+						period: `C${m[2]} period (${fitUnit(ctx)})`,
+						amplitude: `C${m[2]} amplitude`,
+						acrophase: fitPhaseLabel(`C${m[2]} acrophase`, ctx),
+						power: `C${m[2]} power`,
+						fap: `C${m[2]} p-value`
+					})[m[1]]
+			}
+		]
+	},
 	Random: { keys: { result: 'Random values' } },
 	RayleighTest: {
 		keys: {

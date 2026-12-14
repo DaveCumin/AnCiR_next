@@ -32,7 +32,13 @@
 	import { tooltip } from '$lib/utils/tooltip.js';
 	import { setGroupPortY, clearGroupPortPositions } from './groupPortPositions.svelte.js';
 	import { NODE_ROW_CSS_VARS, nodeRowCentreY } from './nodeRows.js';
-	import { portTooltip, portAriaLabel, portLabel, metricGlyphTitle } from './portLabels.js';
+	import {
+		portTooltip,
+		portAriaLabel,
+		portLabel,
+		metricGlyphTitle,
+		splitTrailingUnit
+	} from './portLabels.js';
 	import { PORT_KEYS_HELP_ID, NODE_KEYS_HELP_ID } from './keyboardWiring.js';
 	import { describeNodePort, portEnv } from '$lib/core/portDescriptions.js';
 	import {
@@ -568,6 +574,7 @@
 											ariaLabel="Rename metric column"
 											title="Double-click to rename"
 											onCommit={(v) => renameOutput(col, v)}
+											display={metricName}
 										/>
 									</div>
 									{#if values.length === 1 && isClockRow(key) && clockHHMM(values[0])}
@@ -702,6 +709,13 @@
 			</div>
 		</div>
 	</ErrorBoundary>
+
+	<!-- A metric name whose unit, when it wraps, moves to the second line whole (portLabels.js
+	     splitTrailingUnit): "C1 period" over "(x units)", never "C1 period (x" over "units)". -->
+	{#snippet metricName(text)}
+		{@const parts = splitTrailingUnit(text)}
+		{#if parts}{parts.head}<span class="metric-unit">{parts.unit}</span>{:else}{text}{/if}
+	{/snippet}
 
 	<!-- Below the rows, so the port rows (and the wires anchored on them) do not move. -->
 	{#if unknownText}
@@ -1010,6 +1024,9 @@
 		line-height: 11px;
 		font-size: var(--font-2xs);
 		min-height: 0;
+	}
+	.metric-unit {
+		white-space: nowrap;
 	}
 	.metric-glyph {
 		display: inline-flex;

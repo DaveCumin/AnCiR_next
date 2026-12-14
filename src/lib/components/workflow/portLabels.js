@@ -116,3 +116,19 @@ export function newSlotHint(port) {
 	if (port?.newOverlay) return { full: '+ Drop a column to add a line', short: '+ New line' };
 	return null;
 }
+
+/**
+ * A metric name split before its trailing unit, so the card can keep the unit on one line:
+ * "C1 period (x units)" wraps as "C1 period" over "(x units)" in a narrow node rather than
+ * breaking inside the unit ("C1 period (x" over "units)"). Only a short parenthetical counts
+ * as a unit (the longest the labels use, "(clock time, h)", is 15 characters); a longer one
+ * ("Significant (1 = yes, Holm-adjusted)") is wider than the name column, so it must stay
+ * free to wrap. Returns null when there is nothing to keep together.
+ * @param {string} label
+ * @returns {{ head: string, unit: string } | null}
+ */
+export function splitTrailingUnit(label) {
+	if (typeof label !== 'string') return null;
+	const m = /^(.*\S)(\s+)(\([^()]{1,14}\))$/.exec(label);
+	return m ? { head: m[1] + m[2], unit: m[3] } : null;
+}

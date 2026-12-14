@@ -366,6 +366,10 @@ p_adjust <- function(pvalues, method = "benjamini-hochberg") {
 FREE_PERIOD_DEFAULTS <- list(minPeriod = 1, maxPeriod = 48)
 .SCAN_OVERSAMPLE <- 4; .SCAN_MIN_FREQS <- 64; .SCAN_MAX_FREQS <- 5000
 .SCAN_MAX_POINTS <- 10000; .SCAN_PEAKS <- 3; .BOUND_RTOL <- 1e-6
+# Global search for N >= 2 (cosinor.js "Global search for N >= 2"): grid cap, screened starts
+# refined, suppression radius (grid steps), and the relative RSS margin a later start must
+# beat (ties go to the earlier start in every port).
+.SCREEN_MAX_FREQS <- 600; .SCREEN_STARTS <- 3; .SCREEN_SUPPRESS <- 2; .START_TIE_RTOL <- 1e-9
 
 # [min, max] period the free fit may use (t units). Missing ends fall back to the Nyquist
 # period (2 x median spacing) and the record span; the short end is never below Nyquist.
@@ -386,14 +390,16 @@ resolve_period_range <- function(t, min_period = NULL, max_period = NULL) {
 
 # Floating-mean least-squares periodogram on a uniform frequency grid; returns up to
 # n_peaks local maxima (range ends included), strongest first, in cycles per t unit.
-scan_periodogram <- function(t, x, min_period, max_period, n_peaks = .SCAN_PEAKS) {
+# Finite (t, x) pairs for a scan; records longer than .SCAN_MAX_POINTS averaged into bins no
+# wider than min_period / 8 (scans only: the fit uses every point). NULL when < 3 points or
+# no span. Mirrors cosinor.js scanSeries.
+.scan_series <- function(t, x, min_period) {
   ok <- is.finite(t) & is.finite(x)
   t <- as.numeric(t)[ok]; x <- as.numeric(x)[ok]
-  if (length(t) < 3) return(numeric(0))
+  if (length(t) < 3) return(NULL)
   t_min <- min(t); span <- max(t) - t_min
-  if (!(span > 0)) return(numeric(0))
+  if (!(span > 0)) return(NULL)
   if (length(t) > .SCAN_MAX_POINTS) {
-    # Long records: average into bins for the scan only (the fit uses every point).
     w <- min(span / .SCAN_MAX_POINTS, min_period / 8)
     nb <- floor(span / w) + 1
     b <- pmin(nb - 1, floor((t - t_min) / w)) + 1
@@ -402,6 +408,13 @@ scan_periodogram <- function(t, x, min_period, max_period, n_peaks = .SCAN_PEAKS
     keep <- cnt[cnt > 0]
     t <- as.vector(st) / keep; x <- as.vector(sx) / keep
   }
+  list(t = t, x = x, t_min = t_min, span = span)
+}
+
+scan_periodogram <- function(t, x, min_period, max_period, n_peaks = .SCAN_PEAKS) {
+  ser <- .scan_series(t, x, min_period)
+  if (is.null(ser)) return(numeric(0))
+  t <- ser$t; x <- ser$x; t_min <- ser$t_min; span <- ser$span
   n <- length(t); y <- x - mean(x); tau <- t - t_min
   f_lo <- 1 / max_period; f_hi <- 1 / min_period
   nf <- min(.SCAN_MAX_FREQS,
@@ -422,6 +435,142 @@ scan_periodogram <- function(t, x, min_period, max_period, n_peaks = .SCAN_PEAKS
   pk <- which(power >= left & power > right)
   pk <- pk[order(-power[pk], pk)]
   freqs[utils::head(pk, n_peaks)]
+}
+
+# Global-search starting frequency sets (cycles per t unit) for an N-cosine fit, N >= 2.
+# Mirrors cosinor.js screenStarts (its "Global search for N >= 2" comment): a grid of nf
+# frequencies over [1/max_period, 1/min_period] (step 1/(4 span), nf in [.SCAN_MIN_FREQS,
+# .SCREEN_MAX_FREQS]); every pair's explained variance from per-frequency sums by the
+# product-to-sum identities (2x2 Schur blocks); the .SCREEN_STARTS best pairs at least
+# .SCREEN_SUPPRESS steps apart; for N >= 3 a greedy extension; sets within
+# min(.SCREEN_SUPPRESS steps, 1/(2 span)) of a seed set (sorted, every component) dropped.
+.screen_starts <- function(t, x, n_curves, min_period, max_period, seeds = list()) {
+  ser <- .scan_series(t, x, min_period)
+  if (is.null(ser)) return(list())
+  n <- length(ser$t); y <- ser$x - mean(ser$x); tau <- ser$t - ser$t_min; span <- ser$span
+  f_lo <- 1 / max_period; f_hi <- 1 / min_period
+  nf <- min(.SCREEN_MAX_FREQS,
+            max(.SCAN_MIN_FREQS, ceiling(.SCAN_OVERSAMPLE * span * (f_hi - f_lo)) + 1))
+  if (nf < n_curves) return(list())
+  df <- (f_hi - f_lo) / (nf - 1)
+  sums <- function(freqs, with_y = FALSE) {
+    out <- matrix(0, length(freqs), 4)
+    chunk <- max(1, floor(2e6 / max(n, 1)))
+    for (a in seq(1, length(freqs), by = chunk)) {
+      ii <- a:min(length(freqs), a + chunk - 1)
+      arg <- 2 * pi * outer(freqs[ii], tau)
+      cm <- cos(arg); sm <- sin(arg)
+      out[ii, 1] <- rowSums(cm); out[ii, 2] <- rowSums(sm)
+      if (with_y) { out[ii, 3] <- as.vector(cm %*% y); out[ii, 4] <- as.vector(sm %*% y) }
+    }
+    out / n
+  }
+  g <- sums(f_lo + (0:(nf - 1)) * df, TRUE)
+  cc <- g[, 1]; s_ <- g[, 2]; yc <- g[, 3]; ys <- g[, 4]
+  dd <- sums((0:(nf - 1)) * df); dc <- dd[, 1]; ds <- dd[, 2]
+  pp <- sums(2 * f_lo + (0:(2 * nf - 2)) * df); pc <- pp[, 1]; ps <- pp[, 2]
+  # 1-based vectors: frequency k (0-based) is element k + 1; dc/ds index m = |i - j| -> m + 1;
+  # pc/ps index q = i + j -> q + 1.
+  k0 <- 0:(nf - 1)
+  A <- 0.5 * (dc[1] + pc[2 * k0 + 1]) - cc * cc
+  Bc <- 0.5 * ps[2 * k0 + 1] - cc * s_
+  D <- 0.5 * (dc[1] - pc[2 * k0 + 1]) - s_ * s_
+  E <- matrix(-Inf, nf, nf)
+  for (i in 0:(nf - 2)) {
+    I <- i + 1
+    a <- A[I]; b <- Bc[I]; d <- D[I]
+    det_a <- a * d - b * b
+    if (!(det_a > 1e-12)) next
+    u0 <- (d * yc[I] - b * ys[I]) / det_a
+    u1 <- (a * ys[I] - b * yc[I]) / det_a
+    p1 <- yc[I] * u0 + ys[I] * u1
+    j <- (i + 1):(nf - 1); J <- j + 1
+    q <- i + j + 1; m <- j - i + 1
+    b00 <- 0.5 * (dc[m] + pc[q]) - cc[I] * cc[J]
+    b01 <- 0.5 * (ps[q] + ds[m]) - cc[I] * s_[J]
+    b10 <- 0.5 * (ps[q] - ds[m]) - cc[J] * s_[I]
+    b11 <- 0.5 * (dc[m] - pc[q]) - s_[I] * s_[J]
+    w00 <- (d * b00 - b * b10) / det_a
+    w01 <- (d * b01 - b * b11) / det_a
+    w10 <- (a * b10 - b * b00) / det_a
+    w11 <- (a * b11 - b * b01) / det_a
+    s00 <- A[J] - (b00 * w00 + b10 * w10)
+    s01 <- Bc[J] - (b00 * w01 + b10 * w11)
+    s11 <- D[J] - (b01 * w01 + b11 * w11)
+    det_s <- s00 * s11 - s01 * s01
+    r0 <- yc[J] - (b00 * u0 + b10 * u1)
+    r1 <- ys[J] - (b01 * u0 + b11 * u1)
+    e <- p1 + (s11 * r0 * r0 - 2 * s01 * r0 * r1 + s00 * r1 * r1) / det_s
+    ok <- !is.na(det_s) & det_s > 1e-12 & is.finite(e)
+    E[I, J] <- ifelse(ok, e, -Inf)
+  }
+  # Distinct starts: the best pair, first in (i, j) order on ties (row-major, as in the JS
+  # scan), then the box of .SCREEN_SUPPRESS steps around it is excluded.
+  chosen <- list()
+  work <- t(E)  # column-major which.max over t(E) = row-major over E
+  while (length(chosen) < .SCREEN_STARTS) {
+    flat <- which.max(work)
+    if (!length(flat) || !(work[flat] > -Inf)) break
+    bj <- (flat - 1) %% nf; bi <- (flat - 1) %/% nf
+    chosen[[length(chosen) + 1]] <- c(bi, bj)
+    r <- .SCREEN_SUPPRESS
+    work[max(0, bj - r):min(nf - 1, bj + r) + 1, max(0, bi - r):min(nf - 1, bi + r) + 1] <- -Inf
+  }
+  cs <- function(i, j) {  # cov(cos_i, sin_j), 0-based
+    dsv <- if (i >= j) ds[i - j + 1] else -ds[j - i + 1]
+    0.5 * (ps[i + j + 1] - dsv) - cc[i + 1] * s_[j + 1]
+  }
+  set_explained <- function(idx) {
+    kk <- length(idx)
+    M <- matrix(0, 2 * kk, 2 * kk); v <- numeric(2 * kk)
+    for (p_ in seq_len(kk)) {
+      i <- idx[p_]
+      v[2 * p_ - 1] <- yc[i + 1]; v[2 * p_] <- ys[i + 1]
+      for (q_ in seq_len(kk)) {
+        j <- idx[q_]; m <- abs(i - j) + 1
+        M[2 * p_ - 1, 2 * q_ - 1] <- 0.5 * (dc[m] + pc[i + j + 1]) - cc[i + 1] * cc[j + 1]
+        M[2 * p_ - 1, 2 * q_] <- cs(i, j)
+        M[2 * p_, 2 * q_ - 1] <- cs(j, i)
+        M[2 * p_, 2 * q_] <- 0.5 * (dc[m] - pc[i + j + 1]) - s_[i + 1] * s_[j + 1]
+      }
+    }
+    sol <- tryCatch(.solve_linear_js(M, v), error = function(e) NULL)
+    if (is.null(sol)) return(NULL)
+    e <- sum(v * sol)
+    if (is.finite(e)) e else NULL
+  }
+  tol <- min(.SCREEN_SUPPRESS * df, 0.5 / span) * (1 + 1e-9)
+  seed_sets <- lapply(seeds, sort)
+  out <- list()
+  for (pair in chosen) {
+    idx <- pair
+    while (length(idx) < n_curves) {
+      best_m <- -1; best_e <- -Inf
+      for (mm in 0:(nf - 1)) {
+        if (mm %in% idx) next
+        e <- set_explained(c(idx, mm))
+        if (!is.null(e) && e > best_e) { best_e <- e; best_m <- mm }
+      }
+      if (best_m < 0) break
+      idx <- c(idx, best_m)
+    }
+    if (length(idx) < n_curves) next
+    ws <- f_lo + idx * df
+    srt <- sort(ws)
+    rep_ <- any(vapply(seed_sets, function(sd) all(abs(sd - srt) <= tol), logical(1)))
+    if (!rep_) out[[length(out) + 1]] <- ws
+  }
+  out
+}
+
+# Components of a start vector by amplitude, largest first (ties to the lower frequency).
+# Mirrors cosinor.js orderByAmplitude.
+.order_by_amplitude <- function(p0, n_curves) {
+  comps <- lapply(seq_len(n_curves), function(i) p0[(3 * i - 2):(3 * i)])
+  amp <- vapply(comps, function(cp) cp[1], numeric(1))
+  fr <- vapply(comps, function(cp) cp[2], numeric(1))
+  o <- order(-amp, fr)
+  c(unlist(comps[o]), p0[3 * n_curves + 1])
 }
 
 # OLS amplitude/phase/offset at fixed frequencies: a cos + b sin = B cos(2 pi w t + o).
@@ -466,12 +615,15 @@ scan_periodogram <- function(t, x, min_period, max_period, n_peaks = .SCAN_PEAKS
   p
 }
 
-# Multi-start free-period cosine fit from the same periodogram-peak starts as the JS and
-# Python; lowest cost wins. Amplitude and phase are SOLVED for at each seed frequency: a
-# phase-0 seed can be anti-correlated with the data, and an optimiser then shrinks the
-# AMPLITUDE toward zero rather than rotating the phase (the Python port once returned
-# amplitude 3.3 against a true 38 that way).
-fit_cosine_curves <- function(t, x, n_curves = 1, min_period = NULL, max_period = NULL) {
+# Multi-start free-period cosine fit from the same starts as the JS and Python: the
+# periodogram-peak starts, then (n_curves >= 2, global_search TRUE) the global-search starts
+# of .screen_starts. Each start is refined and polished; the lowest RSS wins, and a later
+# start must beat it by .START_TIE_RTOL. Amplitude and phase are SOLVED for at each seed
+# frequency: a phase-0 seed can be anti-correlated with the data, and an optimiser then
+# shrinks the AMPLITUDE toward zero rather than rotating the phase (the Python port once
+# returned amplitude 3.3 against a true 38 that way).
+fit_cosine_curves <- function(t, x, n_curves = 1, min_period = NULL, max_period = NULL,
+                              global_search = TRUE) {
   ok <- is.finite(t) & is.finite(x)
   t <- as.numeric(t)[ok]; x <- as.numeric(x)[ok]
   if (length(t) < 4 * n_curves) return(NULL)
@@ -494,21 +646,32 @@ fit_cosine_curves <- function(t, x, n_curves = 1, min_period = NULL, max_period 
   }
   lb <- c(rep(c(-Inf, f_lo, -Inf), n_curves), -Inf)
   ub <- c(rep(c(Inf, f_hi, Inf), n_curves), Inf)
-  best <- NULL
-  for (fs in sets) {
-    p0 <- .cos_linear_init(t, x, fs)
+  p0s <- lapply(sets, function(fs) .cos_linear_init(t, x, fs))
+  if (n_curves >= 2 && isTRUE(global_search)) {
+    for (fs in .screen_starts(t, x, n_curves, rng$minPeriod, rng$maxPeriod, sets)) {
+      p0s[[length(p0s) + 1]] <- .order_by_amplitude(.cos_linear_init(t, x, fs), n_curves)
+    }
+  }
+  best <- NULL; best_p <- NULL; best_rss <- Inf
+  for (p0 in p0s) {
     fit <- tryCatch(
       optim(p0, cost, grad, method = "L-BFGS-B", lower = lb, upper = ub,
             control = list(factr = 1, pgtol = 0, maxit = 5000)),
       error = function(e) NULL)
-    if (!is.null(fit) && (is.null(best) || fit$value < best$value)) best <- fit
+    if (is.null(fit)) next
+    # L-BFGS-B stops ~1e-6 short of the least-squares optimum on this badly scaled problem
+    # (the frequency gradient is ~t times the others); a bounded Gauss-Newton polish from
+    # its answer reaches the optimum the JS (LM) and Python (TRF) find, to ~1e-9. Starts are
+    # compared AFTER the polish, as the JS and Python compare converged fits.
+    pp <- .gn_polish(fit$par, t, x, lb, ub)
+    rss_p <- sum(.cos_resid(pp, t, x)^2)
+    if (!is.finite(rss_p)) next
+    if (is.null(best) || rss_p < best_rss * (1 - .START_TIE_RTOL)) {
+      best <- fit; best_p <- pp; best_rss <- rss_p
+    }
   }
   if (is.null(best)) return(NULL)
-
-  # L-BFGS-B stops ~1e-6 short of the least-squares optimum on this badly scaled problem
-  # (the frequency gradient is ~t times the others); a bounded Gauss-Newton polish from
-  # its answer reaches the optimum the JS (LM) and Python (TRF) find, to ~1e-9.
-  p <- .gn_polish(best$par, t, x, lb, ub)
+  p <- best_p
   # Canonical form: B >= 0, phase in (-pi, pi] (B cos(th) = -B cos(th + pi)).
   for (i in seq_len(n_curves)) {
     ib <- 3 * (i - 1) + 1
@@ -10293,6 +10456,266 @@ tp_joindata <- function(args, env) {
 # Analyses this runtime implements. Kept in step with R_IMPLEMENTED in
 # src/lib/_parity/runtimeCoverage.js by a test, in BOTH directions, so the declared reach and
 # the real reach cannot drift apart the way the Python port's did.
+# --- Prewhitening (utils/prewhitening.js, tableProcesses/Prewhitening.svelte) ---------------
+# Iterative Lomb-Scargle with sinusoid subtraction (Period04's prewhitening: Lenz and Breger
+# 2005, IAU Symp. 224:786). Each step: Lomb-Scargle of the residuals on the app's grid, the
+# highest peak and its Baluev false-alarm probability; stop when it is not below alpha;
+# otherwise fit a sinusoid there with the period free (Levenberg-Marquardt, the same constants
+# and steps as the JS) and, with refitAll, refit every component found so far jointly. The
+# linear algebra is hand-written (not solve()) so the steps are the JS ones.
+PREWHITEN_DEFAULTS <- list(periodMin = 20, periodMax = 28, periodStep = 0.1,
+                           maxComponents = 3, alpha = 0.05, refitAll = TRUE)
+PREWHITEN_MAX_COMPONENTS <- 10
+.PW_FIT_MAX_ITER <- 200
+.PW_LAMBDA0 <- 1e-3
+.PW_LAMBDA_MIN <- 1e-12
+.PW_LAMBDA_MAX <- 1e12
+.PW_REL_TOL <- 1e-12
+.PW_PIVOT_TOL <- 1e-14
+.PW_COMPONENT_METRICS <- c("period", "amplitude", "acrophase", "power", "fap")
+
+# prewhitening.js solveLinear: Gaussian elimination with partial pivoting; NULL if singular.
+.pw_solve <- function(A, b) {
+  n <- length(b)
+  M <- cbind(A, b)
+  scale <- max(abs(diag(A)))
+  if (!(scale > 0) || !is.finite(scale)) return(NULL)
+  for (k in seq_len(n)) {
+    piv <- k
+    if (k < n) for (i in (k + 1):n) if (abs(M[i, k]) > abs(M[piv, k])) piv <- i
+    if (!(abs(M[piv, k]) > .PW_PIVOT_TOL * scale)) return(NULL)
+    if (piv != k) { tmp <- M[k, ]; M[k, ] <- M[piv, ]; M[piv, ] <- tmp }
+    if (k < n) for (i in (k + 1):n) {
+      m <- M[i, k] / M[k, k]
+      if (m == 0) next
+      M[i, k:(n + 1)] <- M[i, k:(n + 1)] - m * M[k, k:(n + 1)]
+    }
+  }
+  x <- numeric(n)
+  for (i in n:1) {
+    s <- M[i, n + 1]
+    if (i < n) for (j in (i + 1):n) s <- s - M[i, j] * x[j]
+    x[i] <- s / M[i, i]
+  }
+  if (all(is.finite(x))) x else NULL
+}
+
+# prewhitening.js sinusoidModelAt over a vector of times.
+.pw_model <- function(theta, t) {
+  v <- rep(theta[1], length(t))
+  p <- length(theta)
+  j <- 2
+  while (j + 2 <= p) {
+    w <- 2 * pi * theta[j + 2] * t
+    v <- v + theta[j] * cos(w) + theta[j + 1] * sin(w)
+    j <- j + 3
+  }
+  v
+}
+
+.pw_rss <- function(theta, t, y) sum((y - .pw_model(theta, t))^2)
+
+# prewhitening.js linearSinusoidFit: c(c, a, b) at a fixed frequency.
+.pw_linear_fit <- function(t, y, f) {
+  w <- 2 * pi * f * t
+  X <- cbind(1, cos(w), sin(w))
+  .pw_solve(crossprod(X), as.numeric(crossprod(X, y)))
+}
+
+# prewhitening.js fitSinusoids: Levenberg-Marquardt on c(c, a1, b1, f1, ...).
+.pw_fit <- function(t, y, start) {
+  p <- length(start)
+  theta <- start
+  rss <- .pw_rss(theta, t, y)
+  lam <- .PW_LAMBDA0
+  for (iter in seq_len(.PW_FIT_MAX_ITER)) {
+    J <- matrix(0, nrow = length(t), ncol = p)
+    J[, 1] <- 1
+    m <- rep(theta[1], length(t))
+    j <- 2
+    while (j + 2 <= p) {
+      w <- 2 * pi * theta[j + 2] * t
+      cw <- cos(w); sw <- sin(w)
+      J[, j] <- cw; J[, j + 1] <- sw
+      J[, j + 2] <- 2 * pi * t * (theta[j + 1] * cw - theta[j] * sw)
+      m <- m + theta[j] * cw + theta[j + 1] * sw
+      j <- j + 3
+    }
+    r <- y - m
+    JtJ <- crossprod(J)
+    Jtr <- as.numeric(crossprod(J, r))
+    accepted <- FALSE
+    gain <- 0
+    while (lam <= .PW_LAMBDA_MAX) {
+      A <- JtJ
+      diag(A) <- diag(JtJ) * (1 + lam)
+      delta <- .pw_solve(A, Jtr)
+      if (!is.null(delta)) {
+        cand <- theta + delta
+        ok <- all(is.finite(cand))
+        if (ok && p >= 4) ok <- all(cand[seq(4, p, by = 3)] > 0)
+        if (ok) {
+          rc <- .pw_rss(cand, t, y)
+          if (rc < rss) {
+            gain <- (rss - rc) / rss
+            theta <- cand; rss <- rc
+            lam <- max(lam / 10, .PW_LAMBDA_MIN)
+            accepted <- TRUE
+            break
+          }
+        }
+      }
+      lam <- lam * 10
+    }
+    if (!accepted || !isTRUE(gain >= .PW_REL_TOL)) break
+  }
+  theta
+}
+
+# prewhitening.js prewhiten: components (discovery order), steps, stop reason, theta.
+prewhiten <- function(times, values, opts = list()) {
+  o <- modifyList(PREWHITEN_DEFAULTS, opts)
+  k_max <- suppressWarnings(trunc(as.numeric(o$maxComponents)))
+  if (!is.finite(k_max)) k_max <- 0
+  k_max <- max(0, min(PREWHITEN_MAX_COMPONENTS, k_max))
+  alpha <- as.numeric(o$alpha)
+  refit_all <- !identical(o$refitAll, FALSE)
+  pr <- .pgram_pairs(times, values)
+  t <- as.numeric(pr$t); y <- as.numeric(pr$y)
+  n <- length(t)
+  mean_y <- if (n) sum(y) / n else NaN
+  theta <- mean_y
+  resid <- y - mean_y
+  meta <- list(); steps <- list()
+  stop_reason <- "max"
+  for (k in seq_len(k_max)) {
+    if (n < max(5, 3 * k + 3)) { stop_reason <- "tooFewPoints"; break }
+    res <- run_periodogram_calculation(list(
+      t = t, y = resid, method = "Lomb-Scargle", minPeriod = o$periodMin,
+      maxPeriod = o$periodMax, stepSize = o$periodStep, background = "white"))
+    idx <- .periodogram_peak_index(res)
+    if (idx < 1) { stop_reason <- "noPeak"; break }
+    fap <- .peak_familywise_p(res, idx)
+    step <- list(gridPeriod = res$x[idx], power = res$y[idx], fap = fap, accepted = FALSE)
+    if (!isTRUE(fap < alpha)) {
+      steps[[length(steps) + 1]] <- step
+      stop_reason <- "alpha"; break
+    }
+    f0 <- 1 / res$x[idx]
+    lin <- .pw_linear_fit(t, resid, f0)
+    if (is.null(lin)) {
+      steps[[length(steps) + 1]] <- step
+      stop_reason <- "noPeak"; break
+    }
+    if (refit_all) {
+      theta <- .pw_fit(t, y, c(theta[1] + lin[1], theta[-1], lin[2], lin[3], f0))
+    } else {
+      one <- .pw_fit(t, resid, c(lin[1], lin[2], lin[3], f0))
+      theta <- c(theta[1] + one[1], theta[-1], one[2], one[3], one[4])
+    }
+    step$accepted <- TRUE
+    steps[[length(steps) + 1]] <- step
+    meta[[length(meta) + 1]] <- list(power = step$power, fap = fap, gridPeriod = step$gridPeriod)
+    resid <- y - .pw_model(theta, t)
+  }
+  comps <- lapply(seq_along(meta), function(j) {
+    a <- theta[2 + 3 * (j - 1)]; b <- theta[3 + 3 * (j - 1)]; f <- theta[4 + 3 * (j - 1)]
+    per <- 1 / f
+    c(list(period = per, frequency = f, amplitude = sqrt(a * a + b * b),
+           acrophase = wrap_to_period(atan2(b, a) / (2 * pi) * per, per)), meta[[j]])
+  })
+  list(components = comps, steps = steps, stopReason = stop_reason, mesor = theta[1],
+       theta = theta, nObs = n)
+}
+
+# Prewhitening.svelte prewhiteningComponentCount: maxComponents clamped to 1..10.
+prewhitening_component_count <- function(args) {
+  n <- suppressWarnings(trunc(as.numeric(if (is.null(args$maxComponents))
+    PREWHITEN_DEFAULTS$maxComponents else args$maxComponents)))
+  if (length(n) != 1 || !is.finite(n)) return(PREWHITEN_DEFAULTS$maxComponents)
+  max(1, min(PREWHITEN_MAX_COMPONENTS, n))
+}
+
+tp_prewhitening <- function(args, env) {
+  x_in <- if (is.null(args$xIN)) -1 else args$xIN
+  y_ins <- id_list(args$yIN)
+  x_col <- env$cols[[as.character(x_in)]]
+  if (x_in == -1 || is.null(x_col) || !length(y_ins)) return(FALSE)
+  num <- function(v, d) as.numeric(if (is.null(v)) d else v)
+  a_raw <- args$alpha
+  a <- if (is.null(a_raw)) PREWHITEN_DEFAULTS$alpha else .js_number(a_raw)
+  bad_alpha <- !is.null(a_raw) && !(is.finite(a) && a > 0 && a <= LS_ALPHA_MAX)
+  if (bad_alpha) node_warning("Prewhitening", paste0("Alpha ", a_raw, " is outside (0, ",
+                                                     LS_ALPHA_MAX, "], so the search uses 0.05."))
+  opts <- list(periodMin = num(args$periodMin, PREWHITEN_DEFAULTS$periodMin),
+               periodMax = num(args$periodMax, PREWHITEN_DEFAULTS$periodMax),
+               periodStep = num(args$periodStep, PREWHITEN_DEFAULTS$periodStep),
+               maxComponents = prewhitening_component_count(args),
+               alpha = if (bad_alpha) PREWHITEN_DEFAULTS$alpha else a,
+               refitAll = !identical(args$refitAll, FALSE))
+  if (!(opts$periodMin > 0 && opts$periodMax > opts$periodMin && opts$periodStep > 0 &&
+        is.finite(opts$periodMax))) return(FALSE)
+  t <- t_for_col(x_col, env$cols, env$raw_data)
+  if (!length(t)) return(FALSE)
+  phase_ref <- node_phase_reference(args, x_col, env$cols, env$raw_data, node = "Prewhitening")
+  tl <- as.list(t)
+  ok <- !vapply(tl, .js_invalid, logical(1))
+  tv <- rep(0, length(tl))
+  tv[ok] <- vapply(tl[ok], .js_number, numeric(1))
+  per_y <- list()
+  for (y_id in y_ins) {
+    yk <- as.character(y_id)
+    if (is.null(env$cols[[yk]])) next
+    y <- col_data(env$cols[[yk]], env$cols, env$raw_data)
+    if (!length(y)) next
+    r <- prewhiten(t, y, opts)
+    if (r$nObs < 5) next
+    r$components <- lapply(r$components, function(cc) {
+      cc$acrophase <- apply_phase_reference(cc$acrophase, phase_ref, cc$period)
+      cc
+    })
+    fitted <- .pw_model(r$theta, tv)
+    fitted[!ok] <- NaN
+    # Blank before the first row with data and after the last, as the app.
+    yl <- as.list(y)
+    rows <- which(ok & !vapply(seq_along(tl), function(i) i > length(yl) || .js_invalid(yl[[i]]),
+                               logical(1)))
+    if (length(rows)) {
+      span <- seq_along(fitted) >= min(rows) & seq_along(fitted) <= max(rows)
+      fitted[!span] <- NaN
+    } else fitted[] <- NaN
+    r$fitted <- fitted
+    r$y <- y
+    per_y[[yk]] <- r
+  }
+  if (!length(per_y)) return(FALSE)
+  val <- function(fn) vapply(y_ins, function(y) {
+    r <- per_y[[as.character(y)]]
+    if (is.null(r)) NaN else as.numeric(fn(r))
+  }, numeric(1))
+  set_col(env, env$cols, out_id(args, "n_components"),
+          val(function(r) length(r$components)), type = "number")
+  set_col(env, env$cols, out_id(args, "mesor"), val(function(r) r$mesor), type = "number")
+  for (k in seq_len(prewhitening_component_count(args))) {
+    for (m in .PW_COMPONENT_METRICS) {
+      set_col(env, env$cols, out_id(args, paste0(m, "_c", k)),
+              val(function(r) if (length(r$components) >= k) r$components[[k]][[m]] else NaN),
+              type = "number")
+    }
+  }
+  for (y_id in y_ins) {
+    r <- per_y[[as.character(y_id)]]
+    set_col(env, env$cols, out_id(args, paste0("prewhitenfit_", y_id)),
+            if (is.null(r)) numeric(0) else r$fitted, type = "number")
+    set_col(env, env$cols, out_id(args, paste0("resid_", y_id)),
+            if (is.null(r)) numeric(0) else
+              .fit_residuals(function(p) .pw_model(r$theta, p), t, r$y),
+            type = "number")
+  }
+  TRUE
+}
+
+
 TABLE_PROCESS_MAP = list(
   averageprofile = tp_averageprofile,
   binneddata = tp_binneddata,
@@ -10309,6 +10732,7 @@ TABLE_PROCESS_MAP = list(
   chisquared = tp_chisquared,
   columnset = tp_columnset,
   circadianfunctionindex = tp_circadianfunctionindex,
+  prewhitening = tp_prewhitening,
   correlation = tp_correlation,
   crosscorrelation = tp_crosscorrelation,
   interpolate = tp_interpolate,

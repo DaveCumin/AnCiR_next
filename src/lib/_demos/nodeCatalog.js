@@ -885,8 +885,63 @@ export const TP_SPECS = [
 			preProcesses: [],
 			out: Object.fromEntries(nonWearOutKeys([y]).map((k) => [k, -1]))
 		})
+	},
+	{
+		// Appended last (the shared id counter, as above). Refinetti, Cornelissen and Halberg
+		// (2007, Biol Rhythm Res 38:275) Table II / Figure 19: "Yi = 100 + 10 cos(2 pi ti/24 - pi)
+		// + 2 cos(2 pi ti/24.8 - pi) + 5 R, where i = 1, ..., 336 (dt = 1 h) and R is uniformly
+		// distributed with zero mean and range = 1". R here is a seeded mulberry32 draw, so the
+		// demo is the same every run. Single-peak periodograms report about 24.0 h; prewhitening
+		// finds 24.0 and 24.8 h.
+		name: 'Prewhitening',
+		isAsync: true,
+		inputs: [
+			T('number', () => seq(336, (i) => i + 1), 'hour'),
+			T('number', () => refinettiTableTwo(20071), 'two rhythms')
+		],
+		args: ([x, y]) => ({
+			xIN: x,
+			yIN: [y],
+			periodMin: 20,
+			periodMax: 28,
+			periodStep: 0.1,
+			maxComponents: 3,
+			alpha: 0.05,
+			refitAll: true,
+			preProcesses: [],
+			out: {
+				n_components: -1,
+				mesor: -1,
+				...Object.fromEntries(
+					[1, 2, 3].flatMap((k) =>
+						['period', 'amplitude', 'acrophase', 'power', 'fap'].map((m) => [`${m}_c${k}`, -1])
+					)
+				)
+			}
+		})
 	}
 ];
+
+/** The Refinetti et al. (2007) Table II series with a seeded uniform R (see the spec). */
+function refinettiTableTwo(seed) {
+	let a = seed;
+	const rng = () => {
+		a |= 0;
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+	return seq(336, (k) => {
+		const i = k + 1;
+		return (
+			100 +
+			10 * Math.cos((2 * Math.PI * i) / 24 - Math.PI) +
+			2 * Math.cos((2 * Math.PI * i) / 24.8 - Math.PI) +
+			5 * (rng() - 0.5)
+		);
+	});
+}
 
 // --- builder -----------------------------------------------------------------
 function mkCol(type, values, name) {

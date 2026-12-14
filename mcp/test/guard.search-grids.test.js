@@ -114,6 +114,8 @@ const TP_CASES = {
 		{ model: 'doublelogistic', periodic: true, fixPeriod: false },
 		(o) => ({ period: first(o, 'period'), r2: first(o, 'r2') })
 	],
+	// The first component: a Lomb-Scargle scan refined by a least-squares fit.
+	Prewhitening: [{ maxComponents: 1 }, (o) => ({ period: first(o, 'period_c1') })],
 	...Object.fromEntries(
 		['Lomb-Scargle', 'Chi-squared', 'Enright'].flatMap((m) => [
 			[

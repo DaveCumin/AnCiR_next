@@ -132,6 +132,22 @@ describe('canonicalNodeViz', () => {
 		expect(spec.series[0]).toMatchObject({ x: 21, y: 22, kind: 'points' });
 	});
 
+	it('Prewhitening → data as points + the multi-component model as a line, on the input x', () => {
+		const node = fitNode('Prewhitening', {
+			xIN: 10,
+			yIN: [20],
+			out: { prewhitenfit_20: 40, resid_20: 41, n_components: 50 }
+		});
+		const spec = canonicalNodeViz(node);
+		expect(spec.type).toBe('scatterplot');
+		expect(spec.title).toBe('Prewhitening: data + model');
+		expect(spec.series[0]).toMatchObject({ x: 10, y: 20, kind: 'points' });
+		expect(spec.series[1]).toMatchObject({ x: 10, y: 40, kind: 'line' });
+		// Not computed yet (no model column): the table of its inputs, not a bare scatter.
+		const empty = canonicalNodeViz(fitNode('Prewhitening', { xIN: -1, yIN: [], out: {} }));
+		expect(empty).toBeNull();
+	});
+
 	it('RayleighTest → circular phase plot: one series per Y, time from timeIN', () => {
 		const node = {
 			id: 'tableprocess_2',

@@ -102,10 +102,13 @@ export function rekeyPerInputOutputs(oldId, newId) {
 		});
 		if (!wired) continue;
 		// The app's one list of per-input families (reconcileOutputs.js), plus the node's own.
+		// A metric family is not one: its ports hold one value per input, keyed by a count
+		// (`period_c2`, a Cosinor curve or a Prewhitening component; `coef_1`), so a key whose
+		// count equals the input id is not that input's (`period_c1` on input 1 lost its column).
 		const prefixes = [
 			...PER_INPUT_PREFIXES,
 			entry?.yOutKeyPrefix,
-			...(entry?.nodeSpec?.outputs ?? []).map((o) => o?.dynamicPrefix)
+			...(entry?.nodeSpec?.outputs ?? []).filter((o) => !o?.metric).map((o) => o?.dynamicPrefix)
 		].filter((pre) => typeof pre === 'string' && pre !== '');
 		for (const key of Object.keys(out)) {
 			const next = rekeyed(key, oldId, newId, prefixes);

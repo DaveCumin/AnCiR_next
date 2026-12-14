@@ -5517,10 +5517,15 @@
 		margin: 0 -8px; /* span the panel's side padding */
 		pointer-events: none;
 	}
+	/* The top edge is a soft shadow, not a card-coloured fade. The panel's top edge is the
+	   node card's bottom edge, so an opaque fade there hid the first line of whatever had
+	   scrolled up to it (a hint under a select) and read as the card's last rows covering
+	   it. The shadow says "scrolled under the card" and leaves that line readable. */
 	.process-editor-panel::before {
+		--panel-fade: 10px;
 		top: -6px; /* the panel's top padding */
 		margin-bottom: calc(-1 * var(--panel-fade));
-		background: linear-gradient(var(--surface-card), transparent);
+		background: linear-gradient(rgba(0, 0, 0, 0.12), transparent);
 	}
 	.process-editor-panel::after {
 		bottom: -6px; /* the panel's bottom padding */

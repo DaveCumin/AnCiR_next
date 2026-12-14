@@ -44,6 +44,18 @@ const SCAN_MAX_POINTS = 10000;
 const SCAN_PEAKS = 3;
 // A fitted period within this relative distance of a bound counts as "on" it.
 const BOUND_RTOL = 1e-6;
+// Global search for N >= 2 (see "Global search" below): at most SCREEN_MAX_FREQS grid
+// frequencies (so at most SCREEN_MAX_FREQS·(SCREEN_MAX_FREQS−1)/2 pairs are screened),
+// SCREEN_STARTS screened start sets refined by the optimiser, and two of them must differ by
+// more than SCREEN_SUPPRESS grid steps in some component.
+const SCREEN_MAX_FREQS = 600;
+const SCREEN_STARTS = 3;
+const SCREEN_SUPPRESS = 2;
+// A later start replaces the best so far only if its RSS is lower by more than this relative
+// margin. Starts that reach the same minimum (possibly with the components in another order)
+// differ by rounding only; the margin makes the earlier start win such ties in every port
+// (JS, Python, R) instead of whichever rounding happens to favour.
+const START_TIE_RTOL = 1e-9;
 
 /**
  * Fits a model comprised of N cosine curves to data.
@@ -59,7 +71,10 @@ const BOUND_RTOL = 1e-6;
  * @param {number[]} options.initialGuess - Optional initial params [B1,w1,o1,...,BN,wN,oN,O]
  * @param {number} options.maxIterations   - Max LM iterations per start (default 10000)
  * @param {number} options.tolerance       - Relative convergence tolerance (default 1e-12)
- * @param {boolean} options.useMultiStart  - Try several periodogram-peak starts (default true)
+ * @param {boolean} options.useMultiStart  - Try several starts (default true); false = the
+ *   strongest-periodogram-peak start only
+ * @param {boolean} options.globalSearch   - N >= 2: add the deterministic grid-screen starts
+ *   (default true; false gives the periodogram-peak starts alone, for comparison)
  * @returns {Object|null} Fitting results, with `diagnostics` = { converged, iterations,
  *   atBound: ('min'|'max'|null)[] per curve, periodRange: [min, max] }; null when the
  *   period range is empty.
@@ -79,6 +94,7 @@ export function fitCosineCurves(t, x, N, options = {}) {
 		// fit if no step can improve it at all.
 		tolerance = 1e-12,
 		useMultiStart = true,
+		globalSearch = true,
 		minPeriod = null,
 		maxPeriod = null
 	} = options ?? {};
@@ -99,13 +115,21 @@ export function fitCosineCurves(t, x, N, options = {}) {
 		const peaks = scanPeriodogram(t, x, range.minPeriod, range.maxPeriod, Math.max(SCAN_PEAKS, N));
 		starts = buildStarts(t, x, N, peaks, wLo, wHi);
 		if (!useMultiStart) starts = starts.slice(0, 1);
+		else if (globalSearch && N >= 2) {
+			const seeds = starts.map((p) => Array.from({ length: N }, (_, i) => p[3 * i + 1]));
+			for (const ws of screenStarts(t, x, N, range.minPeriod, range.maxPeriod, seeds)) {
+				starts.push(orderByAmplitude(linearInit(t, x, ws), N));
+			}
+		}
 	}
 
+	// Lowest RSS wins; the periodogram-peak starts come first, so the global search can only
+	// lower (or keep) the RSS they reach. See START_TIE_RTOL for ties.
 	let best = null;
 	for (const start of starts) {
 		const result = fitWithInitialGuess(t, x, N, start, maxIterations, tolerance, wLo, wHi);
 		if (!Number.isFinite(result.rss)) continue;
-		if (!best || result.rss < best.rss) best = result;
+		if (!best || result.rss < best.rss * (1 - START_TIE_RTOL)) best = result;
 	}
 	if (!best) {
 		// Every start went non-finite: return the first attempt so the caller's
@@ -247,47 +271,9 @@ export function freePeriodFitWarnings(
  * maxima (range endpoints included), strongest first, as angular frequencies.
  */
 export function scanPeriodogram(t, x, minPeriod, maxPeriod, nPeaks = SCAN_PEAKS) {
-	let ts = [];
-	let xs = [];
-	for (let i = 0; i < t.length; i++) {
-		if (Number.isFinite(t[i]) && Number.isFinite(x[i])) {
-			ts.push(t[i]);
-			xs.push(x[i]);
-		}
-	}
-	if (ts.length < 3) return [];
-	let tMin = Infinity;
-	let tMax = -Infinity;
-	for (const v of ts) {
-		if (v < tMin) tMin = v;
-		if (v > tMax) tMax = v;
-	}
-	const span = tMax - tMin;
-	if (!(span > 0)) return [];
-
-	// Long records: average into bins for the scan only.
-	if (ts.length > SCAN_MAX_POINTS) {
-		const w = Math.min(span / SCAN_MAX_POINTS, minPeriod / 8);
-		const nb = Math.floor(span / w) + 1;
-		const st = new Float64Array(nb);
-		const sx = new Float64Array(nb);
-		const cnt = new Float64Array(nb);
-		for (let i = 0; i < ts.length; i++) {
-			const b = Math.min(nb - 1, Math.floor((ts[i] - tMin) / w));
-			st[b] += ts[i];
-			sx[b] += xs[i];
-			cnt[b] += 1;
-		}
-		ts = [];
-		xs = [];
-		for (let b = 0; b < nb; b++) {
-			if (cnt[b] > 0) {
-				ts.push(st[b] / cnt[b]);
-				xs.push(sx[b] / cnt[b]);
-			}
-		}
-	}
-
+	const series = scanSeries(t, x, minPeriod);
+	if (!series) return [];
+	const { ts, xs, tMin, span } = series;
 	const n = ts.length;
 	let mean = 0;
 	for (const v of xs) mean += v;
@@ -358,6 +344,362 @@ export function scanPeriodogram(t, x, minPeriod, maxPeriod, nPeaks = SCAN_PEAKS)
 		period: 1 / (fLo + k * df),
 		power: power[k]
 	}));
+}
+
+/**
+ * The finite (t, x) pairs a scan uses, with records longer than SCAN_MAX_POINTS averaged into
+ * bins no wider than minPeriod/8 (for scans only: fits always use every point). Null when
+ * fewer than 3 points or no span remain.
+ */
+function scanSeries(t, x, minPeriod) {
+	let ts = [];
+	let xs = [];
+	for (let i = 0; i < t.length; i++) {
+		if (Number.isFinite(t[i]) && Number.isFinite(x[i])) {
+			ts.push(t[i]);
+			xs.push(x[i]);
+		}
+	}
+	if (ts.length < 3) return null;
+	let tMin = Infinity;
+	let tMax = -Infinity;
+	for (const v of ts) {
+		if (v < tMin) tMin = v;
+		if (v > tMax) tMax = v;
+	}
+	const span = tMax - tMin;
+	if (!(span > 0)) return null;
+
+	if (ts.length > SCAN_MAX_POINTS) {
+		const w = Math.min(span / SCAN_MAX_POINTS, minPeriod / 8);
+		const nb = Math.floor(span / w) + 1;
+		const st = new Float64Array(nb);
+		const sx = new Float64Array(nb);
+		const cnt = new Float64Array(nb);
+		for (let i = 0; i < ts.length; i++) {
+			const b = Math.min(nb - 1, Math.floor((ts[i] - tMin) / w));
+			st[b] += ts[i];
+			sx[b] += xs[i];
+			cnt[b] += 1;
+		}
+		ts = [];
+		xs = [];
+		for (let b = 0; b < nb; b++) {
+			if (cnt[b] > 0) {
+				ts.push(st[b] / cnt[b]);
+				xs.push(sx[b] / cnt[b]);
+			}
+		}
+	}
+	return { ts, xs, tMin, span };
+}
+
+// ─── Global search for N >= 2 ────────────────────────────────────────────────
+//
+// WHY THE PERIODOGRAM-PEAK STARTS ARE NOT ENOUGH
+//
+// The N-cosine fit is nonconvex in the periods. Started from the N highest periodogram peaks,
+// it misses any component that has no peak of its own: one closer to a stronger component
+// than the record's frequency resolution (1/span) sits inside that component's main lobe. On
+// the Table II series of Refinetti, Cornelissen and Halberg (2007; 14 days hourly, 24.0 h
+// plus a 24.8 h component at one fifth the amplitude, plus noise) the fit found both
+// components in only 9.6% of 500 series and otherwise returned 24 h plus a spurious ~21 h
+// component, although started at 24.0 and 24.8 h it reached a lower RSS (replication 04 of
+// the comparative study).
+//
+// THE SEARCH (deterministic: no random numbers, so JS, Python and R choose the same starts)
+//
+// 1. Grid. nf frequencies evenly spaced over [1/maxPeriod, 1/minPeriod], step
+//    1/(SCAN_OVERSAMPLE·span) (a quarter of the frequency resolution, i.e. a period step of
+//    P²/(4·span)), with at least SCAN_MIN_FREQS and at most SCREEN_MAX_FREQS points. When the
+//    cap binds (wide ranges on long records) the step is coarser than the resolution, and a
+//    pair closer than about one step cannot be represented: narrow the period range for that.
+// 2. Pair screen. With the frequencies fixed the model is linear in the offset and the
+//    cos/sin coefficients, so the RSS of every grid pair (i < j) is a 5-parameter linear
+//    least-squares fit. All of their normal equations come from per-frequency sums at the
+//    grid, difference (d·df) and sum (2·fLo + m·df) frequencies, by the product-to-sum
+//    identities, so each pair costs O(1) after an O(n·nf) pass; the explained variance is
+//    solved by 2×2 blocks (Schur complement). Pairs are ranked by explained variance (ties
+//    to the lower (i, j)).
+// 3. Distinct starts. The SCREEN_STARTS best pairs, skipping any within SCREEN_SUPPRESS grid
+//    steps (in both components) of one already taken, so the starts are separate basins.
+// 4. N >= 3: each start pair is extended greedily, one component at a time: with the set so
+//    far fixed, the grid frequency whose addition explains the most variance is added (a
+//    linear solve per candidate from the same sums; ties to the lower index).
+// 5. These starts are refined by the same nonlinear optimiser AFTER the periodogram-peak
+//    starts, and the lowest RSS wins (START_TIE_RTOL), so the result can only improve. A
+//    screened start within SCREEN_SUPPRESS steps, and within half the resolution 1/(2·span),
+//    of a periodogram-peak start (every component, sorted) is skipped: it would repeat that
+//    fit.
+// Records longer than SCAN_MAX_POINTS are binned for the screen as for the periodogram.
+
+/**
+ * Starting frequency sets (rad per t unit) for an N-cosine fit from the pair screen, leaving
+ * out any set whose sorted frequencies are each within min(SCREEN_SUPPRESS grid steps, half
+ * the frequency resolution 1/(2·span)) of those of a set in `seeds` (the periodogram-peak
+ * starts: refining it again would only repeat that fit). Each set is ordered by grid index (longest period first). Empty when the record is
+ * too short to screen.
+ */
+function screenStarts(t, x, N, minPeriod, maxPeriod, seeds = []) {
+	const series = scanSeries(t, x, minPeriod);
+	if (!series) return [];
+	const { ts, xs, tMin, span } = series;
+	const n = ts.length;
+	let mean = 0;
+	for (const v of xs) mean += v;
+	mean /= n;
+
+	const fLo = 1 / maxPeriod;
+	const fHi = 1 / minPeriod;
+	const nf = Math.min(
+		SCREEN_MAX_FREQS,
+		Math.max(SCAN_MIN_FREQS, Math.ceil(SCAN_OVERSAMPLE * span * (fHi - fLo)) + 1)
+	);
+	if (nf < N) return [];
+	const df = (fHi - fLo) / (nf - 1);
+	const cov = gridCovariance(gridSums(ts, xs, tMin, mean, fLo, df, nf), n);
+
+	// Pair screen: E[i·nf + j] = variance explained by the pair (i < j), −∞ when singular.
+	const E = pairScreen(cov, nf);
+
+	// Distinct starts: repeatedly the best pair not within SCREEN_SUPPRESS steps of one taken
+	// (a scan in (i, j) order with a strict >, so ties go to the lower (i, j)).
+	const chosen = [];
+	while (chosen.length < SCREEN_STARTS) {
+		let bi = -1;
+		let bj = -1;
+		let be = -Infinity;
+		for (let i = 0; i < nf - 1; i++) {
+			for (let j = i + 1; j < nf; j++) {
+				const e = E[i * nf + j];
+				if (!(e > be)) continue;
+				let near = false;
+				for (const [ci, cj] of chosen) {
+					if (Math.abs(ci - i) <= SCREEN_SUPPRESS && Math.abs(cj - j) <= SCREEN_SUPPRESS) {
+						near = true;
+						break;
+					}
+				}
+				if (near) continue;
+				be = e;
+				bi = i;
+				bj = j;
+			}
+		}
+		if (bi < 0) break;
+		chosen.push([bi, bj]);
+	}
+
+	const out = [];
+	for (const pair of chosen) {
+		const idx = [...pair];
+		while (idx.length < N) {
+			let bestM = -1;
+			let bestE = -Infinity;
+			for (let m = 0; m < nf; m++) {
+				if (idx.includes(m)) continue;
+				const e = setExplained(cov, [...idx, m]);
+				if (e !== null && e > bestE) {
+					bestE = e;
+					bestM = m;
+				}
+			}
+			if (bestM < 0) break;
+			idx.push(bestM);
+		}
+		if (idx.length < N) continue;
+		const ws = idx.map((k) => 2 * Math.PI * (fLo + k * df));
+		const sorted = [...ws].sort((p, q) => p - q);
+		const tol = 2 * Math.PI * Math.min(SCREEN_SUPPRESS * df, 0.5 / span) * (1 + 1e-9);
+		const repeat = seeds.some((seed) => {
+			const ss = [...seed].sort((p, q) => p - q);
+			return ss.every((w, k) => Math.abs(w - sorted[k]) <= tol);
+		});
+		if (!repeat) out.push(ws);
+	}
+	return out;
+}
+
+/**
+ * Sums over the (binned) record at the screen's frequencies, τ = t − tMin, y = x − mean:
+ *   C[k], S[k], YC[k], YS[k]  Σcos, Σsin, Σy·cos, Σy·sin at f_k = fLo + k·df   (k < nf)
+ *   DC[d], DS[d]              Σcos, Σsin at d·df                               (d < nf)
+ *   PC[m], PS[m]              Σcos, Σsin at 2·fLo + m·df                       (m < 2nf−1)
+ * cos/sin are stepped across each grid by rotation, as in scanPeriodogram.
+ */
+function gridSums(ts, xs, tMin, mean, fLo, df, nf) {
+	const C = new Float64Array(nf);
+	const S = new Float64Array(nf);
+	const YC = new Float64Array(nf);
+	const YS = new Float64Array(nf);
+	const DC = new Float64Array(nf);
+	const DS = new Float64Array(nf);
+	const np = 2 * nf - 1;
+	const PC = new Float64Array(np);
+	const PS = new Float64Array(np);
+	for (let i = 0; i < ts.length; i++) {
+		const tau = ts[i] - tMin;
+		const y = xs[i] - mean;
+		const da = 2 * Math.PI * df * tau;
+		const cd = Math.cos(da);
+		const sd = Math.sin(da);
+		let c = Math.cos(2 * Math.PI * fLo * tau);
+		let s = Math.sin(2 * Math.PI * fLo * tau);
+		for (let k = 0; k < nf; k++) {
+			C[k] += c;
+			S[k] += s;
+			YC[k] += y * c;
+			YS[k] += y * s;
+			const cn = c * cd - s * sd;
+			s = s * cd + c * sd;
+			c = cn;
+		}
+		c = 1;
+		s = 0;
+		for (let k = 0; k < nf; k++) {
+			DC[k] += c;
+			DS[k] += s;
+			const cn = c * cd - s * sd;
+			s = s * cd + c * sd;
+			c = cn;
+		}
+		c = Math.cos(4 * Math.PI * fLo * tau);
+		s = Math.sin(4 * Math.PI * fLo * tau);
+		for (let k = 0; k < np; k++) {
+			PC[k] += c;
+			PS[k] += s;
+			const cn = c * cd - s * sd;
+			s = s * cd + c * sd;
+			c = cn;
+		}
+	}
+	return { C, S, YC, YS, DC, DS, PC, PS };
+}
+
+/**
+ * Covariances (÷n) between the grid's cos/sin columns and with y, from gridSums by the
+ * product-to-sum identities (a = 2π·f_i·τ, b = 2π·f_j·τ):
+ *   cos a·cos b = ½[cos(a−b) + cos(a+b)]    sin a·sin b = ½[cos(a−b) − cos(a+b)]
+ *   cos a·sin b = ½[sin(a+b) − sin(a−b)]
+ */
+function gridCovariance({ C, S, YC, YS, DC, DS, PC, PS }, n) {
+	const scale = (arr) => arr.map((v) => v / n);
+	const c = scale(C);
+	const s = scale(S);
+	const dc = scale(DC);
+	const ds = scale(DS);
+	const pc = scale(PC);
+	const ps = scale(PS);
+	const yc = scale(YC);
+	const ys = scale(YS);
+	const dS = (i, j) => (i >= j ? ds[i - j] : -ds[j - i]); // mean sin(2π(i−j)·df·τ)
+	return {
+		c,
+		s,
+		dc,
+		ds,
+		pc,
+		ps,
+		yc,
+		ys,
+		cc: (i, j) => 0.5 * (dc[Math.abs(i - j)] + pc[i + j]) - c[i] * c[j],
+		ss: (i, j) => 0.5 * (dc[Math.abs(i - j)] - pc[i + j]) - s[i] * s[j],
+		// cov(cos_i, sin_j)
+		cs: (i, j) => 0.5 * (ps[i + j] - dS(i, j)) - c[i] * s[j]
+	};
+}
+
+/**
+ * Variance explained by every grid pair (i < j) with an offset, as a flat nf×nf array
+ * (E[i·nf + j]; −∞ when singular or unused). For the pair it is v1ᵀA⁻¹v1 + rᵀS⁻¹r, where
+ * A is i's 2×2 (cos, sin) covariance block, B the i×j cross block, S = D − BᵀA⁻¹B (D = j's
+ * block), v1, v2 the covariances with y, and r = v2 − BᵀA⁻¹v1.
+ */
+function pairScreen(cov, nf) {
+	const { c, s, dc, ds, pc, ps, yc, ys } = cov;
+	const E = new Float64Array(nf * nf).fill(-Infinity);
+	// Each frequency's own block: A = [[a, b], [b, d]].
+	const A = new Float64Array(nf);
+	const Bc = new Float64Array(nf);
+	const D = new Float64Array(nf);
+	for (let k = 0; k < nf; k++) {
+		A[k] = 0.5 * (dc[0] + pc[2 * k]) - c[k] * c[k];
+		Bc[k] = 0.5 * ps[2 * k] - c[k] * s[k];
+		D[k] = 0.5 * (dc[0] - pc[2 * k]) - s[k] * s[k];
+	}
+	for (let i = 0; i < nf - 1; i++) {
+		const a = A[i];
+		const b = Bc[i];
+		const d = D[i];
+		const detA = a * d - b * b;
+		if (!(detA > 1e-12)) continue;
+		const u0 = (d * yc[i] - b * ys[i]) / detA;
+		const u1 = (a * ys[i] - b * yc[i]) / detA;
+		const p1 = yc[i] * u0 + ys[i] * u1;
+		for (let j = i + 1; j < nf; j++) {
+			const q = i + j;
+			const m = j - i;
+			// B = [[cov(c_i,c_j), cov(c_i,s_j)], [cov(s_i,c_j), cov(s_i,s_j)]]; i < j, so
+			// mean sin(a_i − a_j) = −ds[m].
+			const b00 = 0.5 * (dc[m] + pc[q]) - c[i] * c[j];
+			const b01 = 0.5 * (ps[q] + ds[m]) - c[i] * s[j];
+			const b10 = 0.5 * (ps[q] - ds[m]) - c[j] * s[i];
+			const b11 = 0.5 * (dc[m] - pc[q]) - s[i] * s[j];
+			const w00 = (d * b00 - b * b10) / detA;
+			const w01 = (d * b01 - b * b11) / detA;
+			const w10 = (a * b10 - b * b00) / detA;
+			const w11 = (a * b11 - b * b01) / detA;
+			const s00 = A[j] - (b00 * w00 + b10 * w10);
+			const s01 = Bc[j] - (b00 * w01 + b10 * w11);
+			const s11 = D[j] - (b01 * w01 + b11 * w11);
+			const detS = s00 * s11 - s01 * s01;
+			if (!(detS > 1e-12)) continue;
+			const r0 = yc[j] - (b00 * u0 + b10 * u1);
+			const r1 = ys[j] - (b01 * u0 + b11 * u1);
+			E[i * nf + j] = p1 + (s11 * r0 * r0 - 2 * s01 * r0 * r1 + s00 * r1 * r1) / detS;
+		}
+	}
+	return E;
+}
+
+/** Variance explained by a set of grid frequencies with an offset; null when singular. */
+function setExplained(cov, idx) {
+	const k = idx.length;
+	const M = Array.from({ length: 2 * k }, () => new Array(2 * k).fill(0));
+	const v = new Array(2 * k);
+	for (let p = 0; p < k; p++) {
+		const i = idx[p];
+		v[2 * p] = cov.yc[i];
+		v[2 * p + 1] = cov.ys[i];
+		for (let q = 0; q < k; q++) {
+			const j = idx[q];
+			M[2 * p][2 * q] = cov.cc(i, j);
+			M[2 * p][2 * q + 1] = cov.cs(i, j);
+			M[2 * p + 1][2 * q] = cov.cs(j, i);
+			M[2 * p + 1][2 * q + 1] = cov.ss(i, j);
+		}
+	}
+	let sol;
+	try {
+		sol = solveLinearSystem(M, v);
+	} catch {
+		return null;
+	}
+	let e = 0;
+	for (let p = 0; p < 2 * k; p++) e += v[p] * sol[p];
+	return Number.isFinite(e) ? e : null;
+}
+
+/**
+ * Reorders a start vector's components by amplitude, largest first (ties to the lower
+ * frequency), so a screened start lists its components as the periodogram starts do
+ * (strongest first).
+ */
+function orderByAmplitude(params, N) {
+	const comps = [];
+	for (let i = 0; i < N; i++) comps.push(params.slice(3 * i, 3 * i + 3));
+	comps.sort((p, q) => q[0] - p[0] || p[1] - q[1]);
+	return [...comps.flat(), params[3 * N]];
 }
 
 /**

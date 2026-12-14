@@ -115,6 +115,7 @@ export const R_IMPLEMENTED = [
 	'nonparametricra',
 	'normalitytest',
 	'populationcosinor',
+	'prewhitening',
 	'rayleightest',
 	'rectangularwave',
 	'rhythmicityanalysis',

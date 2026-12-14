@@ -8,6 +8,9 @@
 	//                     dependent views update immediately.
 	//   - onCommit(value) fires on blur / Enter — normalise here (trim, restore
 	//                     defaults for empty input).
+	//   - display         optional snippet that renders the idle text (it gets the text
+	//                     shown), for markup inside it such as an unbreakable unit; the
+	//                     text itself, the edit buffer and the accessible name are unchanged.
 	//   - Escape          reverts live edits (re-fires onInput with the original)
 	//                     and does not commit.
 	// Ported from flowtest's Editable.svelte.
@@ -20,7 +23,8 @@
 		ariaLabel = '',
 		title = '',
 		onCommit = null,
-		onInput = null
+		onInput = null,
+		display = null
 	} = $props();
 
 	// Deliberately $state + a post-render $effect rather than a writable $derived: the
@@ -149,7 +153,7 @@
 			}
 		}}
 	>
-		{shownText}
+		{#if display}{@render display(shownText)}{:else}{shownText}{/if}
 	</span>
 {/if}
 

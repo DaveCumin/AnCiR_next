@@ -65,6 +65,29 @@ function tpViz(tp) {
 		return foldedProfileViz(tp, entry, out, yINs) ?? tableFallback(tp, yINs);
 	}
 
+	// Prewhitening: each series as points with its multi-component model as a line, both on the
+	// input x (the model column is the model at every input row, so it shares the input's x).
+	if (tp.name === 'Prewhitening') {
+		const series = [];
+		for (const yId of yINs) {
+			if (!isRef(yId) || !isRef(xRaw)) continue;
+			series.push({ x: xRaw, y: yId, label: colName(yId), kind: 'points', colour: RAW_COLOUR });
+			const fit = out['prewhitenfit_' + yId];
+			if (isRef(fit)) {
+				series.push({
+					x: xRaw,
+					y: fit,
+					label: `${colName(yId)} model`,
+					kind: 'line',
+					colour: OUT_COLOUR
+				});
+			}
+		}
+		if (series.length)
+			return { type: 'scatterplot', title: `${nodeTitle(tp)}: data + model`, series };
+		return tableFallback(tp, yINs);
+	}
+
 	// FIT: the node declares a fitted-curve output (xOutKey + yOutKeyPrefix) on the INPUT's own
 	// x axis, so raw points and the fitted line belong on one plot.
 	if (entry?.xOutKey && entry?.yOutKeyPrefix && isRef(xRaw)) {

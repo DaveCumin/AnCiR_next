@@ -52,6 +52,7 @@ const EXCLUDED = {
 	'tableProcess.MovingAnalysis.npcraLWindow': 'hours of epochs, not of samples',
 	'tableProcess.MovingAnalysis.periodStep': 'a step between trial PERIODS, not along x',
 	'tableProcess.RhythmicityAnalysis.periodStep': 'a step between trial PERIODS, not along x',
+	'tableProcess.Prewhitening.periodStep': 'a step between trial PERIODS, not along x',
 	'tableProcess.MovingAnalysis.fftFreqStep': 'a step in frequency, not along x',
 	'tableProcess.RhythmicityAnalysis.fftFreqStep': 'a step in frequency, not along x'
 };

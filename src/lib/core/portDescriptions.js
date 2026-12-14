@@ -645,6 +645,38 @@ export const NODE_PORT_DESCRIPTIONS = {
 			RA: perY(`${STAT_DESCRIPTIONS.RA} Not clamped.`)
 		}
 	},
+	Prewhitening: {
+		inputs: {
+			xIN: `${X_TIME_OR_NUMBERS} ${NEED_X}`,
+			yIN: Y_NUMBERS_MANY
+		},
+		outputs: {
+			'prewhitenfit_*':
+				'The fitted model (the constant plus every component found) at every input row, in y units. Same length as the input; blank where x is blank.',
+			'resid_*': `${RESIDUALS} The fitted model is all the components found.`,
+			n_components: perY(
+				'How many components were found (0 when the first peak is not significant).'
+			),
+			mesor: perY('The constant of the fitted model, in y units.'),
+			'period_c*': perY(
+				(ctx) =>
+					`Period of component k (in the order found), refined by least squares, in ${xUnit(ctx)}. Blank when fewer than k were found.`
+			),
+			'amplitude_c*': perY(
+				'Amplitude of component k (half its peak-to-trough range), in y units. Blank when fewer than k were found.'
+			),
+			'acrophase_c*': perY(
+				(ctx) =>
+					`Peak time of component k, ${phaseFrame(ctx)}, folded onto its own period. Blank when fewer than k were found.`
+			),
+			'power_c*': perY(
+				'Normalised Lomb-Scargle power of the residual peak at which component k was found (no units).'
+			),
+			'fap_c*': perY(
+				'False-alarm probability (Baluev 2008) of that residual peak: the stopping rule. Optimistic after the first component.'
+			)
+		}
+	},
 	RayleighTest: {
 		inputs: {
 			timeIN:

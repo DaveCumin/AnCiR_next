@@ -466,6 +466,16 @@
 				>https://doi.org/10.1016/j.dendro.2008.01.002</a
 			>
 		</li>
+		<li id="ref-76">
+			Lenz P, Breger M. Period04: a software package to extract multiple frequencies from real data.
+			In: Zverko J, Žižňovský J, Adelman SJ, Weiss WW, editors. <em
+				>The A-Star Puzzle (Proceedings IAU Symposium No. 224).</em
+			>
+			Cambridge University Press; 2004. p. 786&ndash;790.
+			<a href="https://doi.org/10.1017/S1743921305009750"
+				>https://doi.org/10.1017/S1743921305009750</a
+			>
+		</li>
 	</ol>
 </ChapterSection>
 

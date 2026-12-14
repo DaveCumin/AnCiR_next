@@ -79,6 +79,7 @@ export const PER_INPUT_PREFIXES = [
 	'joined_',
 	'npcray_',
 	'permstats_',
+	'prewhitenfit_',
 	'rectwavey_',
 	'resid_',
 	'smoothedy_',

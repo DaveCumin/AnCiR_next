@@ -398,6 +398,13 @@ _SCAN_MAX_FREQS = 5000
 _SCAN_MAX_POINTS = 10000
 _SCAN_PEAKS = 3
 _BOUND_RTOL = 1e-6
+# Global search for N >= 2 (cosinor.js "Global search for N >= 2"): grid cap, screened
+# starts refined, suppression radius (grid steps), and the relative RSS margin a later start
+# must beat (ties go to the earlier start in every port).
+_SCREEN_MAX_FREQS = 600
+_SCREEN_STARTS = 3
+_SCREEN_SUPPRESS = 2
+_START_TIE_RTOL = 1e-9
 
 
 def resolve_period_range(t, min_period=None, max_period=None):
@@ -428,21 +435,20 @@ def resolve_period_range(t, min_period=None, max_period=None):
     return {'minPeriod': lo, 'maxPeriod': hi, 'nyquist': nyquist, 'span': span}
 
 
-def scan_periodogram(t, x, min_period, max_period, n_peaks=_SCAN_PEAKS):
-    """Floating-mean least-squares periodogram on a uniform frequency grid inside
-    [min_period, max_period]; returns up to n_peaks local maxima (range ends
-    included), strongest first, as cycles-per-unit frequencies. Mirrors
-    scanPeriodogram (same grid, same scan-only binning of long records)."""
+def _scan_series(t, x, min_period):
+    """Finite (t, x) pairs for a scan, records longer than _SCAN_MAX_POINTS averaged into
+    bins no wider than min_period/8 (scans only; fits use every point). Returns
+    (t, x, t_min, span) or None. Mirrors cosinor.js scanSeries."""
     t = _to_float_arr(t)
     x = _to_float_arr(x)
     m = np.isfinite(t) & np.isfinite(x)
     t, x = t[m], x[m]
     if t.size < 3:
-        return []
+        return None
     t_min, t_max = float(t.min()), float(t.max())
     span = t_max - t_min
     if not span > 0:
-        return []
+        return None
     if t.size > _SCAN_MAX_POINTS:
         w = min(span / _SCAN_MAX_POINTS, min_period / 8)
         nb = int(math.floor(span / w)) + 1
@@ -453,6 +459,18 @@ def scan_periodogram(t, x, min_period, max_period, n_peaks=_SCAN_PEAKS):
         keep = cnt > 0
         t = st[keep] / cnt[keep]
         x = sx[keep] / cnt[keep]
+    return t, x, t_min, span
+
+
+def scan_periodogram(t, x, min_period, max_period, n_peaks=_SCAN_PEAKS):
+    """Floating-mean least-squares periodogram on a uniform frequency grid inside
+    [min_period, max_period]; returns up to n_peaks local maxima (range ends
+    included), strongest first, as cycles-per-unit frequencies. Mirrors
+    scanPeriodogram (same grid, same scan-only binning of long records)."""
+    series = _scan_series(t, x, min_period)
+    if series is None:
+        return []
+    t, x, t_min, span = series
     n = t.size
     y = x - x.mean()
     tau = t - t_min
@@ -488,6 +506,156 @@ def scan_periodogram(t, x, min_period, max_period, n_peaks=_SCAN_PEAKS):
     return [float(freqs[k]) for k in peaks[:n_peaks]]
 
 
+def _screen_starts(t, x, n_curves, min_period, max_period, seeds=()):
+    """Global-search starting frequency sets (cycles per t unit) for an N-cosine fit, N >= 2.
+    Mirrors cosinor.js screenStarts (see its "Global search for N >= 2" comment): a grid of
+    nf frequencies over [1/max_period, 1/min_period] (step 1/(4 span), nf in
+    [_SCAN_MIN_FREQS, _SCREEN_MAX_FREQS]); every pair's explained variance from per-frequency
+    sums by the product-to-sum identities (2x2 Schur blocks); the _SCREEN_STARTS best pairs
+    at least _SCREEN_SUPPRESS steps apart; for N >= 3 a greedy extension; sets within
+    min(_SCREEN_SUPPRESS steps, 1/(2 span)) of a seed set (sorted, every component) dropped."""
+    series = _scan_series(t, x, min_period)
+    if series is None:
+        return []
+    ts, xs, t_min, span = series
+    n = ts.size
+    y = xs - xs.mean()
+    tau = ts - t_min
+    f_lo, f_hi = 1.0 / max_period, 1.0 / min_period
+    nf = min(_SCREEN_MAX_FREQS,
+             max(_SCAN_MIN_FREQS, int(math.ceil(_SCAN_OVERSAMPLE * span * (f_hi - f_lo))) + 1))
+    if nf < n_curves:
+        return []
+    df = (f_hi - f_lo) / (nf - 1)
+    k = np.arange(nf)
+    grid = f_lo + k * df
+    diff = k * df
+    summ = 2 * f_lo + np.arange(2 * nf - 1) * df
+
+    def sums(freqs, with_y=False):
+        out_c = np.zeros(freqs.size)
+        out_s = np.zeros(freqs.size)
+        out_yc = np.zeros(freqs.size)
+        out_ys = np.zeros(freqs.size)
+        chunk = max(1, 2_000_000 // max(n, 1))
+        for a in range(0, freqs.size, chunk):
+            arg = 2 * math.pi * np.outer(freqs[a:a + chunk], tau)
+            cm = np.cos(arg)
+            sm = np.sin(arg)
+            out_c[a:a + chunk] = cm.sum(1)
+            out_s[a:a + chunk] = sm.sum(1)
+            if with_y:
+                out_yc[a:a + chunk] = cm @ y
+                out_ys[a:a + chunk] = sm @ y
+        return out_c / n, out_s / n, out_yc / n, out_ys / n
+
+    c, s_, yc, ys = sums(grid, True)
+    dc, ds, _, _ = sums(diff)
+    pc, ps, _, _ = sums(summ)
+
+    A = 0.5 * (dc[0] + pc[2 * k]) - c * c
+    Bc = 0.5 * ps[2 * k] - c * s_
+    D = 0.5 * (dc[0] - pc[2 * k]) - s_ * s_
+    E = np.full((nf, nf), -np.inf)
+    with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+        for i in range(nf - 1):
+            a, b, d = A[i], Bc[i], D[i]
+            det_a = a * d - b * b
+            if not det_a > 1e-12:
+                continue
+            u0 = (d * yc[i] - b * ys[i]) / det_a
+            u1 = (a * ys[i] - b * yc[i]) / det_a
+            p1 = yc[i] * u0 + ys[i] * u1
+            j = np.arange(i + 1, nf)
+            q = i + j
+            m = j - i
+            b00 = 0.5 * (dc[m] + pc[q]) - c[i] * c[j]
+            b01 = 0.5 * (ps[q] + ds[m]) - c[i] * s_[j]
+            b10 = 0.5 * (ps[q] - ds[m]) - c[j] * s_[i]
+            b11 = 0.5 * (dc[m] - pc[q]) - s_[i] * s_[j]
+            w00 = (d * b00 - b * b10) / det_a
+            w01 = (d * b01 - b * b11) / det_a
+            w10 = (a * b10 - b * b00) / det_a
+            w11 = (a * b11 - b * b01) / det_a
+            s00 = A[j] - (b00 * w00 + b10 * w10)
+            s01 = Bc[j] - (b00 * w01 + b10 * w11)
+            s11 = D[j] - (b01 * w01 + b11 * w11)
+            det_s = s00 * s11 - s01 * s01
+            r0 = yc[j] - (b00 * u0 + b10 * u1)
+            r1 = ys[j] - (b01 * u0 + b11 * u1)
+            e = p1 + (s11 * r0 * r0 - 2 * s01 * r0 * r1 + s00 * r1 * r1) / det_s
+            ok = (det_s > 1e-12) & np.isfinite(e)
+            E[i, j] = np.where(ok, e, -np.inf)
+
+    chosen = []
+    work = E.copy()
+    while len(chosen) < _SCREEN_STARTS:
+        flat = int(np.argmax(work))  # first maximum in (i, j) order
+        bi, bj = divmod(flat, nf)
+        if not work[bi, bj] > -np.inf:
+            break
+        chosen.append((bi, bj))
+        r = _SCREEN_SUPPRESS
+        work[max(0, bi - r):bi + r + 1, max(0, bj - r):bj + r + 1] = -np.inf
+
+    def cs(i, j):  # cov(cos_i, sin_j)
+        dsv = ds[i - j] if i >= j else -ds[j - i]
+        return 0.5 * (ps[i + j] - dsv) - c[i] * s_[j]
+
+    def set_explained(idx):
+        kk = len(idx)
+        M = [[0.0] * (2 * kk) for _ in range(2 * kk)]
+        v = [0.0] * (2 * kk)
+        for p_, i in enumerate(idx):
+            v[2 * p_] = float(yc[i])
+            v[2 * p_ + 1] = float(ys[i])
+            for q_, j in enumerate(idx):
+                dd = abs(i - j)
+                M[2 * p_][2 * q_] = float(0.5 * (dc[dd] + pc[i + j]) - c[i] * c[j])
+                M[2 * p_][2 * q_ + 1] = float(cs(i, j))
+                M[2 * p_ + 1][2 * q_] = float(cs(j, i))
+                M[2 * p_ + 1][2 * q_ + 1] = float(0.5 * (dc[dd] - pc[i + j]) - s_[i] * s_[j])
+        try:
+            sol = _solve_linear_js(M, v)
+        except ValueError:
+            return None
+        e = sum(v[p_] * sol[p_] for p_ in range(2 * kk))
+        return e if math.isfinite(e) else None
+
+    tol = min(_SCREEN_SUPPRESS * df, 0.5 / span) * (1 + 1e-9)
+    seed_sets = [sorted(sd) for sd in seeds]
+    out = []
+    for pair in chosen:
+        idx = list(pair)
+        while len(idx) < n_curves:
+            best_m, best_e = -1, -math.inf
+            for mm in range(nf):
+                if mm in idx:
+                    continue
+                e = set_explained(idx + [mm])
+                if e is not None and e > best_e:
+                    best_e, best_m = e, mm
+            if best_m < 0:
+                break
+            idx.append(best_m)
+        if len(idx) < n_curves:
+            continue
+        ws = [float(f_lo + kk * df) for kk in idx]
+        srt = sorted(ws)
+        if any(all(abs(a - b) <= tol for a, b in zip(sd, srt)) for sd in seed_sets):
+            continue
+        out.append(ws)
+    return out
+
+
+def _order_by_amplitude(p0, n_curves):
+    """Components of a start vector by amplitude, largest first (ties to the lower
+    frequency). Mirrors cosinor.js orderByAmplitude."""
+    comps = [p0[3 * i:3 * i + 3] for i in range(n_curves)]
+    comps.sort(key=lambda cp: (-cp[0], cp[1]))
+    return [v for cp in comps for v in cp] + [p0[3 * n_curves]]
+
+
 def _cos_linear_init(t, x, freqs):
     """OLS amplitude/phase/offset at fixed frequencies (cycles/unit):
     a*cos + b*sin = B*cos(2*pi*w*t + o), B = hypot(a, b), o = atan2(-b, a)."""
@@ -516,8 +684,10 @@ def fit_cosine_curves(t, x, n_curves, options=None):
     w in cycles per t unit, every period 1/w kept inside the resolved range.
 
     scipy.optimize.least_squares (Trust Region Reflective, box bounds on w) from
-    the same periodogram-peak starts as the JS Levenberg-Marquardt; the lowest
-    cost wins. Returns `diagnostics` (converged, atBound, periodRange) like the JS.
+    the same starts as the JS Levenberg-Marquardt: the periodogram-peak starts,
+    then (N >= 2, options['globalSearch'] not False) the global-search starts of
+    _screen_starts. The lowest cost wins; a later start must beat it by
+    _START_TIE_RTOL. Returns `diagnostics` (converged, atBound, periodRange) like the JS.
     """
     options = options or {}
     t = _to_float_arr(t)
@@ -575,6 +745,10 @@ def fit_cosine_curves(t, x, n_curves, options=None):
         by_peaks = [top[i] if i < len(top) else clamp(top[0] * (i + 1)) for i in range(n_curves)]
         harmonics = [clamp(top[0] * (i + 1)) for i in range(n_curves)]
         sets = [by_peaks, harmonics]
+    p0s = [_cos_linear_init(t, x, fs) for fs in sets]
+    if n_curves >= 2 and options.get('globalSearch', True) is not False:
+        for fs in _screen_starts(t, x, n_curves, rng['minPeriod'], rng['maxPeriod'], sets):
+            p0s.append(_order_by_amplitude(_cos_linear_init(t, x, fs), n_curves))
     lb, ub = [], []
     for _ in range(n_curves):
         lb += [-np.inf, f_lo, -np.inf]
@@ -582,8 +756,8 @@ def fit_cosine_curves(t, x, n_curves, options=None):
     lb.append(-np.inf)
     ub.append(np.inf)
     best = None
-    for fs in sets:
-        p0 = _cos_linear_init(t, x, fs)
+    for p0 in p0s:
+        p0 = list(p0)
         # least_squares needs a strictly feasible start
         for i in range(n_curves):
             p0[3 * i + 1] = min(f_hi * (1 - 1e-12), max(f_lo * (1 + 1e-12), p0[3 * i + 1]))
@@ -593,7 +767,7 @@ def fit_cosine_curves(t, x, n_curves, options=None):
                                             ftol=1e-12, xtol=1e-12, gtol=1e-12)
         except Exception:
             continue
-        if best is None or res.cost < best.cost:
+        if best is None or res.cost < best.cost * (1 - _START_TIE_RTOL):
             best = res
     if best is None:
         return None
@@ -10681,6 +10855,7 @@ DISPLAY_TO_TP = {
     'NormalityTest': 'normalitytest',
     'Population cosinor': 'populationcosinor',
     'PopulationCosinor': 'populationcosinor',
+    'Prewhitening': 'prewhitening',
     'Random': 'random',
     'Rayleigh test': 'rayleightest',
     'RayleighTest': 'rayleightest',
@@ -13033,6 +13208,268 @@ def tp_joindata(args, cols, raw_data, _sv):
     return res['ok']
 
 
+# --- Prewhitening (utils/prewhitening.js, tableProcesses/Prewhitening.svelte) ---------------
+# Iterative Lomb-Scargle with sinusoid subtraction (Period04's prewhitening: Lenz and Breger
+# 2005, IAU Symp. 224:786). Each step: Lomb-Scargle of the residuals on the app's grid, the
+# highest peak and its Baluev false-alarm probability; stop when it is not below alpha;
+# otherwise fit a sinusoid there with the period free (Levenberg-Marquardt, the same constants
+# and steps as the JS) and, with refitAll, refit every component found so far jointly. The
+# linear algebra is hand-written (not numpy.linalg) so the steps are the JS ones.
+PREWHITEN_DEFAULTS = {'periodMin': 20, 'periodMax': 28, 'periodStep': 0.1,
+                      'maxComponents': 3, 'alpha': 0.05, 'refitAll': True}
+PREWHITEN_MAX_COMPONENTS = 10
+_PW_FIT_MAX_ITER = 200
+_PW_LAMBDA0 = 1e-3
+_PW_LAMBDA_MIN = 1e-12
+_PW_LAMBDA_MAX = 1e12
+_PW_REL_TOL = 1e-12
+_PW_PIVOT_TOL = 1e-14
+_PW_COMPONENT_METRICS = ('period', 'amplitude', 'acrophase', 'power', 'fap')
+
+
+def _pw_solve(A, b):
+    """prewhitening.js solveLinear: Gaussian elimination with partial pivoting; None when
+    singular to working precision."""
+    n = len(b)
+    M = [list(row) + [b[i]] for i, row in enumerate(A)]
+    scale = 0.0
+    for i in range(n):
+        scale = max(scale, abs(M[i][i]))
+    if not (scale > 0) or not math.isfinite(scale):
+        return None
+    for k in range(n):
+        piv = k
+        for i in range(k + 1, n):
+            if abs(M[i][k]) > abs(M[piv][k]):
+                piv = i
+        if not (abs(M[piv][k]) > _PW_PIVOT_TOL * scale):
+            return None
+        if piv != k:
+            M[k], M[piv] = M[piv], M[k]
+        for i in range(k + 1, n):
+            m = M[i][k] / M[k][k]
+            if m == 0:
+                continue
+            for j in range(k, n + 1):
+                M[i][j] -= m * M[k][j]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        s = M[i][n]
+        for j in range(i + 1, n):
+            s -= M[i][j] * x[j]
+        x[i] = s / M[i][i]
+    return x if all(math.isfinite(v) for v in x) else None
+
+
+def _pw_model(theta, t):
+    """prewhitening.js sinusoidModelAt, vectorised over t (numpy array)."""
+    v = np.full(len(t), theta[0], dtype=float)
+    for j in range(1, len(theta) - 2, 3):
+        w = 2 * math.pi * theta[j + 2] * t
+        v = v + theta[j] * np.cos(w) + theta[j + 1] * np.sin(w)
+    return v
+
+
+def _pw_rss(theta, t, y):
+    r = y - _pw_model(theta, t)
+    return float(np.sum(r * r))
+
+
+def _pw_linear_fit(t, y, f):
+    """prewhitening.js linearSinusoidFit: [c, a, b] at a fixed frequency."""
+    w = 2 * math.pi * f * t
+    rows = [np.ones(len(t)), np.cos(w), np.sin(w)]
+    A = [[float(np.sum(rows[p] * rows[q])) for q in range(3)] for p in range(3)]
+    g = [float(np.sum(rows[p] * y)) for p in range(3)]
+    return _pw_solve(A, g)
+
+
+def _pw_fit(t, y, start):
+    """prewhitening.js fitSinusoids: Levenberg-Marquardt on [c, a1, b1, f1, ...]."""
+    p = len(start)
+    theta = list(start)
+    rss = _pw_rss(theta, t, y)
+    lam = _PW_LAMBDA0
+    for _ in range(_PW_FIT_MAX_ITER):
+        cols = [np.ones(len(t))]
+        m = np.full(len(t), theta[0], dtype=float)
+        for j in range(1, p - 2, 3):
+            w = 2 * math.pi * theta[j + 2] * t
+            c, s = np.cos(w), np.sin(w)
+            cols += [c, s, 2 * math.pi * t * (theta[j + 1] * c - theta[j] * s)]
+            m = m + theta[j] * c + theta[j + 1] * s
+        r = y - m
+        JtJ = [[float(np.sum(cols[a] * cols[b])) for b in range(p)] for a in range(p)]
+        Jtr = [float(np.sum(cols[a] * r)) for a in range(p)]
+        accepted = False
+        gain = 0.0
+        while lam <= _PW_LAMBDA_MAX:
+            A = [[v * (1 + lam) if a == b else v for b, v in enumerate(row)]
+                 for a, row in enumerate(JtJ)]
+            delta = _pw_solve(A, Jtr)
+            if delta is not None:
+                cand = [v + delta[k] for k, v in enumerate(theta)]
+                ok = all(math.isfinite(v) for v in cand) and all(
+                    cand[j] > 0 for j in range(3, p, 3))
+                if ok:
+                    rc = _pw_rss(cand, t, y)
+                    if rc < rss:
+                        gain = (rss - rc) / rss
+                        theta, rss = cand, rc
+                        lam = max(lam / 10, _PW_LAMBDA_MIN)
+                        accepted = True
+                        break
+            lam *= 10
+        if not accepted or not (gain >= _PW_REL_TOL):
+            break
+    return theta
+
+
+def prewhiten(times, values, opts=None):
+    """prewhitening.js prewhiten: components (discovery order), steps, stop reason, theta."""
+    o = {**PREWHITEN_DEFAULTS, **(opts or {})}
+    try:
+        k_max = int(float(o['maxComponents']))
+    except (TypeError, ValueError):
+        k_max = 0
+    k_max = max(0, min(PREWHITEN_MAX_COMPONENTS, k_max))
+    alpha = float(o['alpha'])
+    refit_all = o.get('refitAll') is not False
+    tt, yy = _pgram_pairs(list(times or []), list(values or []))
+    t = np.asarray(tt, dtype=float)
+    y = np.asarray(yy, dtype=float)
+    n = len(t)
+    mean = float(sum(yy) / n) if n else float('nan')
+    theta = [mean]
+    resid = y - mean
+    meta, steps = [], []
+    stop = 'max'
+    for k in range(k_max):
+        if n < max(5, 3 * (k + 1) + 3):
+            stop = 'tooFewPoints'
+            break
+        res = run_periodogram_calculation({
+            't': list(t), 'y': list(resid), 'method': 'Lomb-Scargle',
+            'minPeriod': o['periodMin'], 'maxPeriod': o['periodMax'],
+            'stepSize': o['periodStep'], 'background': 'white'})
+        idx = periodogram_peak_index(res)
+        if idx < 0:
+            stop = 'noPeak'
+            break
+        fap = peak_familywise_p(res, idx)
+        step = {'gridPeriod': res['x'][idx], 'power': res['y'][idx], 'fap': fap,
+                'accepted': False}
+        steps.append(step)
+        if not (fap < alpha):
+            stop = 'alpha'
+            break
+        f0 = 1 / res['x'][idx]
+        lin = _pw_linear_fit(t, resid, f0)
+        if lin is None:
+            stop = 'noPeak'
+            break
+        if refit_all:
+            theta = _pw_fit(t, y, [theta[0] + lin[0], *theta[1:], lin[1], lin[2], f0])
+        else:
+            one = _pw_fit(t, resid, [lin[0], lin[1], lin[2], f0])
+            theta = [theta[0] + one[0], *theta[1:], one[1], one[2], one[3]]
+        step['accepted'] = True
+        meta.append({'power': step['power'], 'fap': fap, 'gridPeriod': step['gridPeriod']})
+        resid = y - _pw_model(theta, t)
+    comps = []
+    for j, mt in enumerate(meta):
+        a, b, f = theta[1 + 3 * j], theta[2 + 3 * j], theta[3 + 3 * j]
+        per = 1 / f
+        comps.append({'period': per, 'frequency': f, 'amplitude': math.hypot(a, b),
+                      'acrophase': wrap_to_period(math.atan2(b, a) / (2 * math.pi) * per, per),
+                      **mt})
+    return {'components': comps, 'steps': steps, 'stopReason': stop, 'mesor': theta[0],
+            'theta': theta, 'nObs': n}
+
+
+def prewhitening_component_count(args):
+    """Prewhitening.svelte prewhiteningComponentCount: maxComponents clamped to 1..10."""
+    try:
+        n = int(float(args.get('maxComponents', PREWHITEN_DEFAULTS['maxComponents'])))
+    except (TypeError, ValueError):
+        return PREWHITEN_DEFAULTS['maxComponents']
+    return max(1, min(PREWHITEN_MAX_COMPONENTS, n))
+
+
+def tp_prewhitening(args, cols, raw_data, _sv):
+    """Prewhitening.svelte prewhitening: per y the component metrics, the fitted model at every
+    input row and the residuals."""
+    x_in = args.get('xIN', -1)
+    y_ins = _id_list(args.get('yIN'))
+    if x_in == -1 or x_in not in cols or not y_ins:
+        return False
+    a_raw = args.get('alpha')
+    a = _js_number(a_raw) if a_raw is not None else PREWHITEN_DEFAULTS['alpha']
+    bad_alpha = a_raw is not None and not (_finite(a) and 0 < a <= LS_ALPHA_MAX)
+    if bad_alpha:
+        node_warning('Prewhitening', f'Alpha {a_raw} is outside (0, {LS_ALPHA_MAX}], so the search uses 0.05.')
+    opts = {
+        'periodMin': float(args.get('periodMin', PREWHITEN_DEFAULTS['periodMin'])),
+        'periodMax': float(args.get('periodMax', PREWHITEN_DEFAULTS['periodMax'])),
+        'periodStep': float(args.get('periodStep', PREWHITEN_DEFAULTS['periodStep'])),
+        'maxComponents': prewhitening_component_count(args),
+        'alpha': PREWHITEN_DEFAULTS['alpha'] if bad_alpha else float(a),
+        'refitAll': args.get('refitAll') is not False,
+    }
+    if not (opts['periodMin'] > 0 and opts['periodMax'] > opts['periodMin']
+            and opts['periodStep'] > 0 and math.isfinite(opts['periodMax'])):
+        return False
+    x_col = cols[x_in]
+    t = _t_for_col(x_col)
+    if not t:
+        return False
+    phase_ref = node_phase_reference(args, x_col, node='Prewhitening')
+    per_y = {}
+    for y_id in y_ins:
+        if y_id not in cols:
+            continue
+        y = cols[y_id].get_data()
+        if not y:
+            continue
+        r = prewhiten(t, y, opts)
+        if r['nObs'] < 5:
+            continue
+        for c in r['components']:
+            c['acrophase'] = apply_phase_reference(c['acrophase'], phase_ref, c['period'])
+        ok = [not _js_invalid(v) for v in t]
+        tv = np.asarray([_js_number(v) if g else 0.0 for v, g in zip(t, ok)], dtype=float)
+        model = _pw_model(r['theta'], tv)
+        # Blank before the first row with data and after the last, as the app.
+        rows = [i for i in range(len(t)) if ok[i] and i < len(y) and not _js_invalid(y[i])]
+        first, last = (rows[0], rows[-1]) if rows else (len(t), -1)
+        fitted = [float(model[i]) if g and first <= i <= last else float('nan')
+                  for i, g in enumerate(ok)]
+        per_y[y_id] = {**r, 'fitted': fitted, 'y': y}
+    if not per_y:
+        return False
+
+    def val(y_id, fn):
+        r = per_y.get(y_id)
+        return fn(r) if r is not None else _NAN
+
+    _set_col(raw_data, cols, _out_id(args, 'n_components'),
+             [val(y, lambda r: len(r['components'])) for y in y_ins], type_='number')
+    _set_col(raw_data, cols, _out_id(args, 'mesor'),
+             [val(y, lambda r: r['mesor']) for y in y_ins], type_='number')
+    for k in range(1, prewhitening_component_count(args) + 1):
+        for m in _PW_COMPONENT_METRICS:
+            arr = [val(y, lambda r, k=k, m=m: r['components'][k - 1][m]
+                       if len(r['components']) >= k else _NAN) for y in y_ins]
+            _set_col(raw_data, cols, _out_id(args, f'{m}_c{k}'), arr, type_='number')
+    for y_id in y_ins:
+        r = per_y.get(y_id)
+        _set_col(raw_data, cols, _out_id(args, f'prewhitenfit_{y_id}'),
+                 r['fitted'] if r else [], type_='number')
+        _set_col(raw_data, cols, _out_id(args, f'resid_{y_id}'),
+                 _residual_column(r['fitted'], r['y'], t) if r else [], type_='number')
+    return True
+
+
 TABLE_PROCESS_MAP = {
     'describedata': tp_describedata,
     'normalitytest': tp_normalitytest,
@@ -13045,6 +13482,7 @@ TABLE_PROCESS_MAP = {
     'joindata': tp_joindata,
     'averageprofile': tp_averageprofile,
     'circadianfunctionindex': tp_circadianfunctionindex,
+    'prewhitening': tp_prewhitening,
     'rayleightest': tp_rayleightest,
     'populationcosinor': tp_populationcosinor,
     'binneddata': tp_binneddata,

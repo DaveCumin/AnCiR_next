@@ -436,6 +436,44 @@
 			0.000001601
 		]
 	},
+	"demo-tp-prewhitening.json": {
+		"Prewhitening.acrophase_c1": [
+			11.867923602
+		],
+		"Prewhitening.acrophase_c2": [
+			12.792460945
+		],
+		"Prewhitening.amplitude_c1": [
+			10.067583471
+		],
+		"Prewhitening.amplitude_c2": [
+			1.895143249
+		],
+		"Prewhitening.fap_c1": [
+			0
+		],
+		"Prewhitening.fap_c2": [
+			0
+		],
+		"Prewhitening.mesor": [
+			99.915697556
+		],
+		"Prewhitening.n_components": [
+			2
+		],
+		"Prewhitening.period_c1": [
+			24.024275663
+		],
+		"Prewhitening.period_c2": [
+			24.862249845
+		],
+		"Prewhitening.power_c1": [
+			157.97116347
+		],
+		"Prewhitening.power_c2": [
+			43.460859824
+		]
+	},
 	"demo-tp-rayleightest.json": {
 		"RayleighTest.F": [
 			453.736666941

@@ -6,7 +6,8 @@ import {
 	portLabel,
 	portTooltip,
 	portAriaLabel,
-	newSlotHint
+	newSlotHint,
+	splitTrailingUnit
 } from './portLabels.js';
 
 // What a port says about itself: the label on the row, the hover/focus tooltip and the
@@ -162,5 +163,35 @@ describe('a metric port that holds one value for the node (Population cosinor, C
 		expect(metricGlyphTitle(NODE_LEVEL)).toBe('Metric output');
 		expect(metricGlyphTitle(null)).toBe(`Metric output: ${METRIC_FALLBACK_NOTE}`);
 		expect(metricGlyphTitle('')).toBe(`Metric output: ${METRIC_FALLBACK_NOTE}`);
+	});
+});
+
+describe('splitTrailingUnit', () => {
+	it('splits a short trailing unit off the name, keeping the text whole', () => {
+		for (const label of [
+			'C1 period (x units)',
+			'C2 acrophase (h after start)',
+			'Acrophase (clock time, h)',
+			'Rate (1/x unit)',
+			'Period (h)'
+		]) {
+			const s = splitTrailingUnit(label);
+			expect(s).not.toBeNull();
+			expect(s.head + s.unit).toBe(label);
+			expect(s.unit).toMatch(/^\(.*\)$/);
+			expect(s.head).toMatch(/\s$/);
+		}
+		expect(splitTrailingUnit('C1 period (x units)')).toEqual({
+			head: 'C1 period ',
+			unit: '(x units)'
+		});
+	});
+	it('leaves names with no unit, a long parenthetical or only a unit alone', () => {
+		expect(splitTrailingUnit('C1 amplitude')).toBeNull();
+		expect(splitTrailingUnit('Significant (1 = yes, Holm-adjusted)')).toBeNull();
+		expect(splitTrailingUnit('(x units)')).toBeNull();
+		expect(splitTrailingUnit('Peak (x) of fit')).toBeNull();
+		expect(splitTrailingUnit(null)).toBeNull();
+		expect(splitTrailingUnit('')).toBeNull();
 	});
 });

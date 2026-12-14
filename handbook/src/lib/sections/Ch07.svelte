@@ -211,6 +211,19 @@
 		an estimate. Inside the range the fit is the best single cosine, which on a short, noisy record
 		can still be a noise peak; narrow the range around the period you expect when you have one.
 	</p>
+	<p>
+		With <strong>N cosine curves</strong> above 1, periodogram peaks are not enough to start from: a weaker
+		component whose period is close to a stronger one (closer than the record can resolve, roughly one
+		cycle of difference over the whole record) has no peak of its own. A 14-day record of a 24 h rhythm
+		plus a 24.8 h rhythm at one fifth the amplitude is an example; started from peaks alone the fit usually
+		returned 24 h plus a spurious period near 21 h. AnCiR therefore also screens every pair of periods
+		on a fine grid across the range (each pair's fit with the periods held fixed is a quick linear least-squares
+		fit), refines the best few separate pairs, adds any further components one at a time to the best pair,
+		and keeps whichever start ends with the lowest residual sum of squares. The search uses no random
+		numbers, so the same data always give the same fit, in the app and in the exported Python and R scripts.
+		On long records with a wide range the grid is capped at 600 periods, which can be coarser than the
+		record's resolution; narrow the range around the components you expect to resolve a close pair there.
+	</p>
 
 	<h3 class="section-head" id="ch7-population">Population-Mean Cosinor</h3>
 	<p>

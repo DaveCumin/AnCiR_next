@@ -358,6 +358,66 @@
 		<strong>Surrogate Test</strong> node (see <em>Surrogate Testing</em> below).
 	</p>
 
+	<h4 class="sub-head" id="ch6-prewhitening">Two rhythms in one record: prewhitening</h4>
+	<p>
+		A periodogram reports one peak where two rhythms lie closer in frequency than about one over the
+		record length. Refinetti, Cornelissen and Halberg<sup class="cite"><a href="#ref-1">[1]</a></sup
+		>
+		built 14 days of hourly data from a 24.0 h rhythm and a 24.8 h rhythm with a fifth of its amplitude,
+		plus noise (their Table II). Their Fourier, Lomb-Scargle, Enright and linear cosinor analyses each
+		report one period near 24.0 h; a <em>recursive</em> Lomb-Scargle periodogram found 24.8 h as well,
+		but the paper does not describe it closely enough to repeat.
+	</p>
+	<p>
+		The <strong>Prewhitening</strong> node does the same job with a defined procedure from
+		asteroseismology, where stars pulsate at many close frequencies. It is the approach of the
+		Period04 package<sup class="cite"><a href="#ref-76">[76]</a></sup>, which combines
+		single-frequency scans of the data and of its residuals with a least-squares fit of all
+		frequencies together:
+	</p>
+	<ol>
+		<li>
+			Compute the Lomb-Scargle periodogram over the period range and take the highest peak, with its
+			false-alarm probability (Baluev<sup class="cite"><a href="#ref-42">[42]</a></sup>, as above).
+		</li>
+		<li>
+			Stop if that probability is not below alpha, or the maximum number of components is reached.
+		</li>
+		<li>
+			Otherwise fit a sinusoid there by least squares, with its period free to move off the grid.
+			With
+			<em>Refit all components</em> on (the default) every component found so far is refitted together,
+			all periods free.
+		</li>
+		<li>
+			Subtract the fitted model from the original data and repeat from step 1 on the residuals.
+		</li>
+	</ol>
+	<p>
+		The joint refit matters for close periods. Fitted alone, the first sinusoid absorbs part of the
+		weak rhythm and lands slightly off 24.0 h, so the residuals hold a distorted remnant. On 50
+		simulated Table II series the node found both 24.0 and 24.8 h in all 50 with the joint refit,
+		and in none without it: the sequential version reported about 25.4 h and then a spurious third
+		period. It reports, per component, the period, amplitude and acrophase, and the power and
+		probability of the peak it was found at, plus the fitted model and the residuals, so the
+		residual periodogram can be checked by eye.
+	</p>
+	<WarnBox title="The stopping p is optimistic">
+		Each probability treats the residuals as if they were the data. It ignores that the earlier
+		components were chosen as the highest peaks and then fitted, and it is not corrected across
+		steps. It is a rule for when to stop, not a test of the weak component. Confirm a weak component
+		another way: the <strong>Surrogate Test</strong> node (below), a longer record, or a replicate.
+	</WarnBox>
+	<AnCiRBox
+		title="Prewhitening in AnCiR"
+		tip="Wire a time column and one or more series, set the period range, and read the components table. Quick-plot shows the data with the fitted model."
+	>
+		<DemoLink
+			session="sessions/demos/demo-tp-prewhitening.json"
+			label="Open the Prewhitening example in AnCiR"
+		/>
+	</AnCiRBox>
+
 	<h3 class="section-head">Enright Periodogram</h3>
 	<p>
 		The <a class="gloss" href="#gloss-enright-periodogram">Enright periodogram</a><sup class="cite"

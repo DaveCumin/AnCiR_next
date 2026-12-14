@@ -335,6 +335,25 @@ const meta = new Map([
 		}
 	],
 	[
+		'Prewhitening',
+		{
+			family: 'Analysis',
+			keywords: [
+				'prewhiten',
+				'multiple periods',
+				'two rhythms',
+				'beat',
+				'lomb-scargle',
+				'recursive',
+				'period04',
+				'periodogram'
+			], // search-only synonyms; never rendered
+			nodeIcon: 'node-periodogram',
+			description:
+				'Find several periodic components in one series: take the highest Lomb-Scargle peak, fit a sinusoid there, subtract it and search the residuals again, refitting every component found so far together. It finds a weak rhythm beside a strong one that a single periodogram reports as one peak. Stops when the residual peak is not significant; that p is optimistic, so confirm a weak component with the Surrogate Test node.'
+		}
+	],
+	[
 		'MovingAnalysis',
 		{
 			family: 'Analysis',

@@ -1,7 +1,7 @@
 {
   "_comment": "Auto-generated from the live registry by generateNodeManifest.svelte.test.js (GEN_MANIFEST=1) / `pnpm manifest:gen`. Do not hand-edit. Consumed by the Chronobiology Handbook Node Reference.",
-  "generatedFromVersion": "β.84.9",
-  "count": 64,
+  "generatedFromVersion": "β.84.10",
+  "count": 65,
   "nodes": [
     {
       "id": "actogram",
@@ -3810,6 +3810,142 @@
         }
       ],
       "demo": "sessions/demos/demo-tp-populationcosinor.json"
+    },
+    {
+      "id": "Prewhitening",
+      "displayName": "Prewhitening",
+      "kind": "tableProcess",
+      "family": "Analysis",
+      "description": "Find several periodic components in one series: take the highest Lomb-Scargle peak, fit a sinusoid there, subtract it and search the residuals again, refitting every component found so far together. It finds a weak rhythm beside a strong one that a single periodogram reports as one peak. Stops when the residual peak is not significant; that p is optimistic, so confirm a weak component with the Surrogate Test node.",
+      "keywords": [
+        "prewhiten",
+        "multiple periods",
+        "two rhythms",
+        "beat",
+        "lomb-scargle",
+        "recursive",
+        "period04",
+        "periodogram"
+      ],
+      "hideFromPalette": false,
+      "inputs": [
+        {
+          "name": "xIN",
+          "display": "x",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "One time column (as hours from the first sample) or number column. Required; nothing runs until it is wired."
+        },
+        {
+          "name": "yIN",
+          "display": "y",
+          "kind": "column",
+          "cardinality": "many",
+          "description": "Number columns, one or more; each is analysed on its own."
+        }
+      ],
+      "params": [
+        {
+          "name": "periodMin",
+          "default": 20
+        },
+        {
+          "name": "periodMax",
+          "default": 28
+        },
+        {
+          "name": "periodStep",
+          "default": 0.1
+        },
+        {
+          "name": "maxComponents",
+          "default": 3
+        },
+        {
+          "name": "alpha",
+          "default": 0.05
+        },
+        {
+          "name": "refitAll",
+          "default": true
+        },
+        {
+          "name": "phaseReference",
+          "default": "start",
+          "follows": "\"clock\" on a time x, \"start\" on a number x"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prewhitenfit_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "prewhitenfit_",
+          "description": "The fitted model (the constant plus every component found) at every input row, in y units. Same length as the input; blank where x is blank."
+        },
+        {
+          "name": "resid_*",
+          "kind": "column",
+          "cardinality": "many",
+          "dynamicPrefix": "resid_",
+          "description": "Observed y minus the fitted value at every input row, in y units. Same length as the input; blank where x or y is blank. The fitted model is all the components found."
+        },
+        {
+          "name": "n_components",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "How many components were found (0 when the first peak is not significant). One value per wired y column."
+        },
+        {
+          "name": "mesor",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "The constant of the fitted model, in y units. One value per wired y column."
+        },
+        {
+          "name": "period_c*",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicPrefix": "period_c",
+          "description": "Period of component k (in the order found), refined by least squares, in hours (x units for a number x). Blank when fewer than k were found. One value per wired y column."
+        },
+        {
+          "name": "amplitude_c*",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicPrefix": "amplitude_c",
+          "description": "Amplitude of component k (half its peak-to-trough range), in y units. Blank when fewer than k were found. One value per wired y column."
+        },
+        {
+          "name": "acrophase_c*",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicPrefix": "acrophase_c",
+          "description": "Peak time of component k, in hours after the first sample (x units from 0 for a number x), folded onto its own period. Blank when fewer than k were found. One value per wired y column."
+        },
+        {
+          "name": "power_c*",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicPrefix": "power_c",
+          "description": "Normalised Lomb-Scargle power of the residual peak at which component k was found (no units). One value per wired y column."
+        },
+        {
+          "name": "fap_c*",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicPrefix": "fap_c",
+          "description": "False-alarm probability (Baluev 2008) of that residual peak: the stopping rule. Optimistic after the first component. One value per wired y column."
+        }
+      ],
+      "demo": "sessions/demos/demo-tp-prewhitening.json"
     },
     {
       "id": "Random",
