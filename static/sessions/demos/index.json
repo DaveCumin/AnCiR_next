@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 122,
+  "count": 123,
   "sessions": [
     {
       "id": "workflow-rest-activity",
@@ -1335,6 +1335,19 @@
         "PopulationCosinor"
       ],
       "keywords": "population cosinor population-mean cosinor: one rhythm for a population from one cosinor per individual. wire columns with one row per individual (the mesor, amplitude and acrophase outputs of a cosinor node fitted at one fixed period). reports the population mesor, amplitude and acrophase with confidence limits and the zero-amplitude f test (bingham et al. 1982). nothing is refitted. analysis populationcosinor"
+    },
+    {
+      "id": "tp-prewhitening",
+      "name": "Prewhitening",
+      "family": "Analysis",
+      "description": "Find several periodic components in one series: take the highest Lomb-Scargle peak, fit a sinusoid there, subtract it and search the residuals again, refitting every component found so far together. It finds a weak rhythm beside a strong one that a single periodogram reports as one peak. Stops when the residual peak is not significant; that p is optimistic, so confirm a weak component with the Surrogate Test node.",
+      "summary": "Find several periodic components in one series: take the highest Lomb-Scargle peak, fit a sinusoid there, subtract it and search the residuals again, refitting every component found so far together.",
+      "url": "sessions/demos/demo-tp-prewhitening.json",
+      "kind": "tableProcess",
+      "showcases": [
+        "Prewhitening"
+      ],
+      "keywords": "prewhitening find several periodic components in one series: take the highest lomb-scargle peak, fit a sinusoid there, subtract it and search the residuals again, refitting every component found so far together. it finds a weak rhythm beside a strong one that a single periodogram reports as one peak. stops when the residual peak is not significant; that p is optimistic, so confirm a weak component with the surrogate test node. analysis prewhitening"
     },
     {
       "id": "process-editvalue",

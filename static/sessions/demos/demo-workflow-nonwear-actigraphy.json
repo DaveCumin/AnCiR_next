@@ -1,6 +1,6 @@
 {
   "rawData": {
-    "1012": [
+    "1032": [
       "2025-03-03T00:00:00.000Z",
       "2025-03-03T00:10:00.000Z",
       "2025-03-03T00:20:00.000Z",
@@ -2018,7 +2018,7 @@
       "2025-03-16T23:40:00.000Z",
       "2025-03-16T23:50:00.000Z"
     ],
-    "1013": [
+    "1033": [
       11,
       0,
       9,
@@ -4036,7 +4036,7 @@
       12,
       18
     ],
-    "1014": [
+    "1034": [
       1740960000000,
       1741046400000,
       1741132800000,
@@ -4052,7 +4052,7 @@
       1741996800000,
       1742083200000
     ],
-    "1015": [
+    "1035": [
       11,
       0,
       9,
@@ -6070,7 +6070,7 @@
       12,
       18
     ],
-    "1016": [
+    "1036": [
       1,
       1,
       1,
@@ -8088,7 +8088,7 @@
       1,
       1
     ],
-    "1017": [
+    "1037": [
       24,
       24,
       24,
@@ -8104,7 +8104,7 @@
       24,
       24
     ],
-    "1018": [
+    "1038": [
       24,
       24,
       24,
@@ -8120,7 +8120,7 @@
       18,
       24
     ],
-    "1019": [
+    "1039": [
       0,
       0,
       0,
@@ -8136,7 +8136,7 @@
       6,
       0
     ],
-    "1020": [
+    "1040": [
       100,
       100,
       100,
@@ -8152,22 +8152,22 @@
       75,
       100
     ],
-    "1021": [
+    "1041": [
       0.7537171031581821
     ],
-    "1022": [
+    "1042": [
       0.25691479603672746
     ],
-    "1023": [
+    "1043": [
       0.9423870400432899
     ],
-    "1024": [
+    "1044": [
       273.4880952380953
     ],
-    "1025": [
+    "1045": [
       8.111904761904762
     ],
-    "1026": [
+    "1046": [
       8.738095238095239,
       8.571428571428571,
       7.214285714285714,
@@ -8193,22 +8193,22 @@
       159.57142857142858,
       7.9642857142857135
     ],
-    "1027": [
+    "1047": [
       0.9786988140904594
     ],
-    "1028": [
+    "1048": [
       0.2432726609239785
     ],
-    "1029": [
+    "1049": [
       0.9396299269365892
     ],
-    "1030": [
+    "1050": [
       304.06526251526253
     ],
-    "1031": [
+    "1051": [
       9.463888888888889
     ],
-    "1032": [
+    "1052": [
       10.194444444444445,
       10,
       8.416666666666666,
@@ -8237,9 +8237,9 @@
   },
   "data": [
     {
-      "id": 1012,
+      "id": 1032,
       "name": "time",
-      "data": 1012,
+      "data": 1032,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
       "tableProcessGUId": "",
@@ -8249,9 +8249,9 @@
       "processes": []
     },
     {
-      "id": 1013,
+      "id": 1033,
       "name": "activity",
-      "data": 1013,
+      "data": 1033,
       "type": "number",
       "tableProcessGUId": "",
       "producerNodeId": null,
@@ -8260,210 +8260,210 @@
       "processes": []
     },
     {
-      "id": 1014,
-      "name": "nwday_105",
-      "data": 1014,
+      "id": 1034,
+      "name": "nwday_106",
+      "data": 1034,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1015,
+      "id": 1035,
       "name": "activity without non-wear",
-      "data": 1015,
+      "data": 1035,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1016,
-      "name": "nwwear_1013_105",
-      "data": 1016,
+      "id": 1036,
+      "name": "nwwear_1033_106",
+      "data": 1036,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1017,
-      "name": "nwdata_1013_105",
-      "data": 1017,
+      "id": 1037,
+      "name": "nwdata_1033_106",
+      "data": 1037,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1018,
-      "name": "nwworn_1013_105",
-      "data": 1018,
+      "id": 1038,
+      "name": "nwworn_1033_106",
+      "data": 1038,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1019,
-      "name": "nwoff_1013_105",
-      "data": 1019,
+      "id": 1039,
+      "name": "nwoff_1033_106",
+      "data": 1039,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1020,
-      "name": "nwpct_1013_105",
-      "data": 1020,
+      "id": 1040,
+      "name": "nwpct_1033_106",
+      "data": 1040,
       "type": "number",
-      "tableProcessGUId": "ec939c10-40c0-4652-bd26-415354bf145e",
+      "tableProcessGUId": "07d1cec9-4354-43dd-8bce-bb63b80444b0",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1021,
+      "id": 1041,
       "name": "IS (raw)",
-      "data": 1021,
+      "data": 1041,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1022,
+      "id": 1042,
       "name": "IV (raw)",
-      "data": 1022,
+      "data": 1042,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1023,
+      "id": 1043,
       "name": "RA (raw)",
-      "data": 1023,
+      "data": 1043,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1024,
+      "id": 1044,
       "name": "M10 (raw)",
-      "data": 1024,
+      "data": 1044,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1025,
+      "id": 1045,
       "name": "L5 (raw)",
-      "data": 1025,
+      "data": 1045,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1026,
-      "name": "npcray_1013_106",
-      "data": 1026,
+      "id": 1046,
+      "name": "npcray_1033_107",
+      "data": 1046,
       "type": "number",
-      "tableProcessGUId": "f4e9508e-44b2-4860-8d85-b0b32bd090cb",
+      "tableProcessGUId": "2848157a-df13-4541-85eb-93b0fc9d5ec2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1027,
+      "id": 1047,
       "name": "IS (non-wear removed)",
-      "data": 1027,
+      "data": 1047,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1028,
+      "id": 1048,
       "name": "IV (non-wear removed)",
-      "data": 1028,
+      "data": 1048,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1029,
+      "id": 1049,
       "name": "RA (non-wear removed)",
-      "data": 1029,
+      "data": 1049,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1030,
+      "id": 1050,
       "name": "M10 (non-wear removed)",
-      "data": 1030,
+      "data": 1050,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1031,
+      "id": 1051,
       "name": "L5 (non-wear removed)",
-      "data": 1031,
+      "data": 1051,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
       "processes": []
     },
     {
-      "id": 1032,
-      "name": "npcray_1015_107",
-      "data": 1032,
+      "id": 1052,
+      "name": "npcray_1035_108",
+      "data": 1052,
       "type": "number",
-      "tableProcessGUId": "973e12d1-ae4c-460b-b083-c36a62643a1f",
+      "tableProcessGUId": "3bdd33d3-fedf-42a4-9d83-8c374d9c2cd5",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -8472,7 +8472,7 @@
   ],
   "plots": [
     {
-      "id": 161,
+      "id": 162,
       "name": "Activity as recorded and with non-wear removed",
       "x": 60,
       "y": 255,
@@ -8547,9 +8547,9 @@
         "data": [
           {
             "x": {
-              "id": 1033,
+              "id": 1053,
               "name": "time",
-              "refId": 1012,
+              "refId": 1032,
               "type": "time",
               "timeFormat": "",
               "tableProcessGUId": "",
@@ -8559,9 +8559,9 @@
               "processes": []
             },
             "y": {
-              "id": 1034,
+              "id": 1054,
               "name": "activity",
-              "refId": 1013,
+              "refId": 1033,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -8587,9 +8587,9 @@
           },
           {
             "x": {
-              "id": 1035,
+              "id": 1055,
               "name": "time",
-              "refId": 1012,
+              "refId": 1032,
               "type": "time",
               "timeFormat": "",
               "tableProcessGUId": "",
@@ -8599,9 +8599,9 @@
               "processes": []
             },
             "y": {
-              "id": 1036,
+              "id": 1056,
               "name": "activity without non-wear",
-              "refId": 1015,
+              "refId": 1035,
               "type": "number",
               "tableProcessGUId": "",
               "producerNodeId": null,
@@ -8643,7 +8643,7 @@
       }
     },
     {
-      "id": 162,
+      "id": 163,
       "name": "IS, IV and RA: raw and with non-wear removed",
       "x": 630,
       "y": 255,
@@ -8676,16 +8676,16 @@
       },
       "plot": {
         "columnRefs": [
-          1021,
-          1027,
-          1022,
-          1028,
-          1023,
-          1029,
-          1024,
-          1030,
-          1025,
-          1031
+          1041,
+          1047,
+          1042,
+          1048,
+          1043,
+          1049,
+          1044,
+          1050,
+          1045,
+          1051
         ],
         "showCol": [
           true,
@@ -8708,7 +8708,7 @@
       }
     },
     {
-      "id": 163,
+      "id": 164,
       "name": "Wear per day",
       "x": 630,
       "y": 595,
@@ -8741,11 +8741,11 @@
       },
       "plot": {
         "columnRefs": [
-          1014,
-          1017,
-          1018,
-          1019,
-          1020
+          1034,
+          1037,
+          1038,
+          1039,
+          1040
         ],
         "showCol": [
           true,
@@ -8765,13 +8765,13 @@
   ],
   "tableProcesses": [
     {
-      "id": 105,
+      "id": 106,
       "name": "MarkNonWear",
       "displayName": "Mark Non-wear",
       "args": {
-        "xIN": 1012,
+        "xIN": 1032,
         "yIN": [
-          1013
+          1033
         ],
         "threshold": 0,
         "minRunMinutes": 60,
@@ -8779,38 +8779,13 @@
         "spikeWindowMinutes": 0,
         "preProcesses": [],
         "out": {
-          "nwday": 1014,
-          "nwclean_1013": 1015,
-          "nwwear_1013": 1016,
-          "nwdata_1013": 1017,
-          "nwworn_1013": 1018,
-          "nwoff_1013": 1019,
-          "nwpct_1013": 1020
-        }
-      },
-      "refTPId": null
-    },
-    {
-      "id": 106,
-      "name": "NonparametricRA",
-      "displayName": "Nonparametric RA: raw",
-      "args": {
-        "xIN": 1012,
-        "yIN": [
-          1013
-        ],
-        "epochHours": 1,
-        "period": 24,
-        "mWindow": 10,
-        "lWindow": 5,
-        "fullDays": true,
-        "out": {
-          "IS": 1021,
-          "IV": 1022,
-          "RA": 1023,
-          "M10": 1024,
-          "L5": 1025,
-          "npcray_1013": 1026
+          "nwday": 1034,
+          "nwclean_1033": 1035,
+          "nwwear_1033": 1036,
+          "nwdata_1033": 1037,
+          "nwworn_1033": 1038,
+          "nwoff_1033": 1039,
+          "nwpct_1033": 1040
         }
       },
       "refTPId": null
@@ -8818,11 +8793,11 @@
     {
       "id": 107,
       "name": "NonparametricRA",
-      "displayName": "Nonparametric RA: non-wear removed",
+      "displayName": "Nonparametric RA: raw",
       "args": {
-        "xIN": 1012,
+        "xIN": 1032,
         "yIN": [
-          1015
+          1033
         ],
         "epochHours": 1,
         "period": 24,
@@ -8830,12 +8805,37 @@
         "lWindow": 5,
         "fullDays": true,
         "out": {
-          "IS": 1027,
-          "IV": 1028,
-          "RA": 1029,
-          "M10": 1030,
-          "L5": 1031,
-          "npcray_1015": 1032
+          "IS": 1041,
+          "IV": 1042,
+          "RA": 1043,
+          "M10": 1044,
+          "L5": 1045,
+          "npcray_1033": 1046
+        }
+      },
+      "refTPId": null
+    },
+    {
+      "id": 108,
+      "name": "NonparametricRA",
+      "displayName": "Nonparametric RA: non-wear removed",
+      "args": {
+        "xIN": 1032,
+        "yIN": [
+          1035
+        ],
+        "epochHours": 1,
+        "period": 24,
+        "mWindow": 10,
+        "lWindow": 5,
+        "fullDays": true,
+        "out": {
+          "IS": 1047,
+          "IV": 1048,
+          "RA": 1049,
+          "M10": 1050,
+          "L5": 1051,
+          "npcray_1035": 1052
         }
       },
       "refTPId": null
@@ -8846,7 +8846,7 @@
   "nodeNotes": {},
   "notes": [
     {
-      "id": "note_92",
+      "id": "note_93",
       "text": "WORKFLOW: non-wear in actigraphy. Fourteen days of 10-minute wrist activity; the device was taken off three times and recorded zeros: for 8 h on day 4, for 20 h from 13:00 on day 9, and overnight from 22:00 on day 12 to 06:00 on day 13 (taken off at bedtime). Mark Non-wear sets every run of at least 60 min at or below 0 to missing; the three 30 min quiet spells at night are too short and stay as data. Its wear table shows 16 h worn on day 4, 13 h and 15 h on days 9 and 10, and 22 h and 18 h on days 12 and 13. The two Nonparametric RA nodes run on the raw and the cleaned activity. With the zeros counted as rest, IS is 0.75; with them removed, 0.98, because the off-wrist days no longer look unlike the others. Unmarked zeros at night read as deep rest: L5 falls from 9.5 to 8.1 counts, which pushes RA up. Unmarked zeros in the day lower M10 from 304 to 273 counts, which pushes RA down. Here the night wins and RA is inflated from 0.940 to 0.942: a small change, because RA near 1 moves little when L5 is small beside M10. IV falls a little (0.257 to 0.243). There is no agreed standard for non-wear (Tonon et al. 2026, Chronobiol Int): report the rule (the node gives a method line) and re-run at two or three other minimum run lengths to check that your conclusions hold. Synthetic data.",
       "x": 40,
       "y": 24,
@@ -8880,39 +8880,39 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_1012": {
+    "data_1032": {
       "x": 60,
       "y": 314
     },
-    "data_1013": {
+    "data_1033": {
       "x": 60,
       "y": 814
-    },
-    "tableprocess_105": {
-      "x": 440,
-      "y": 314
     },
     "tableprocess_106": {
       "x": 440,
-      "y": 814
+      "y": 314
     },
     "tableprocess_107": {
       "x": 440,
+      "y": 814
+    },
+    "tableprocess_108": {
+      "x": 440,
       "y": 1314
     },
-    "note_92": {
+    "note_93": {
       "x": 40,
       "y": 24
     },
-    "plot_161": {
+    "plot_162": {
       "x": 820,
       "y": 314
     },
-    "plot_162": {
+    "plot_163": {
       "x": 820,
       "y": 814
     },
-    "plot_163": {
+    "plot_164": {
       "x": 820,
       "y": 1314
     }
@@ -8977,5 +8977,5 @@
       "No"
     ]
   },
-  "version": "β.84.8"
+  "version": "β.84.10"
 }
