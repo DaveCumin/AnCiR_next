@@ -7,6 +7,8 @@
 	import Formula from '$lib/components/Formula.svelte';
 	import MethodTable from '$lib/components/MethodTable.svelte';
 	import DetrendAnim from '$lib/animations/DetrendAnim.svelte';
+	import BinningAnim from '$lib/animations/BinningAnim.svelte';
+	import SmoothingAnim from '$lib/animations/SmoothingAnim.svelte';
 	import InterpolationAnim from '$lib/animations/InterpolationAnim.svelte';
 
 	const contextEntries = [
@@ -295,6 +297,16 @@
 		any periodogram result.
 	</p>
 
+	<p>
+		The animation shows one simulated day of one-minute activity counts with the bin means drawn on
+		top. Narrow bins remove the scatter between single minutes; wide bins start to flatten the
+		activity bouts as well, which are about three hours apart here.
+	</p>
+
+	<div class="anim-anchor" id="anim-binning">
+		<BinningAnim height="500px" />
+	</div>
+
 	<AnCiRBox title="Binning Data in AnCiR">
 		<ol>
 			<li>
@@ -448,6 +460,22 @@
 		trace against the raw data before trusting it, and never smooth more than the analysis requires.
 	</p>
 
+	<p>
+		The cost can be calculated. A moving average of width w keeps a fraction sin(πw/τ)/(πw/τ) of the
+		amplitude of a rhythm of period τ: a 3 h window keeps 97% of a 24 h rhythm, a 12 h window 64%,
+		and a window as wide as the period removes it. Faster rhythms lose far more. A <strong
+			>centred</strong
+		>
+		window leaves the timing alone; a
+		<strong>trailing</strong> window (one that averages only past values) delays every feature by half
+		its width. The animation fits a cosinor to the raw and the smoothed series so you can watch both numbers
+		move.
+	</p>
+
+	<div class="anim-anchor" id="anim-smoothing">
+		<SmoothingAnim height="640px" />
+	</div>
+
 	<AnCiRBox title="Smoothing Data in AnCiR">
 		<ol>
 			<li>
@@ -507,9 +535,12 @@
 	<Formula tex={_tex3} />
 
 	<p>
-		The animation below fits an ordinary-least-squares line through a drifting seven-day recording
-		and reveals the residuals: once the trend is subtracted, the daily rhythm sits on a flat
-		baseline instead of climbing across the record.
+		The animation below removes a trend from a seven-day recording and reveals the residuals. Choose
+		the shape of the trend (a straight line, a curve, or an exponential decay like a luciferase
+		baseline as the substrate runs out) and the way to remove it (a polynomial, an exponential
+		decay, or a moving average). The readout shows how much of the rhythm's amplitude survives and
+		how much drift is left: a straight line leaves a curved trend behind, and a moving average
+		narrower than the period takes part of the rhythm with it.
 	</p>
 
 	<div class="anim-anchor" id="anim-detrend">

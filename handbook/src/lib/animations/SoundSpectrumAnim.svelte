@@ -233,12 +233,14 @@
 			ctx.fillText((i * 0.25).toFixed(2), PAD_L - 4, y + 3);
 		}
 
-		/* Frequency axis: seven evenly spaced labels, 0 to the maximum shown. */
+		/* Frequency axis: round frequencies (the bars are at k·hzPerBin, so a
+		   label sits under its own tone), at most eight steps across. */
 		const maxFreq = nBins * hzPerBin;
-		for (let i = 0; i <= 6; i++) {
-			const x = PAD_L + (i / 6) * pW;
-			ctx.textAlign = i === 0 ? 'left' : i === 6 ? 'right' : 'center';
-			ctx.fillText(fmtHz(Math.round((i / 6) * maxFreq)), x, PAD_T + pH + 14);
+		const step = [100, 200, 250, 500, 1000, 2000].find((d) => maxFreq / d <= 8) ?? 5000;
+		for (let f = 0; f <= maxFreq + 1e-9; f += step) {
+			const x = PAD_L + (f / maxFreq) * pW;
+			ctx.textAlign = f === 0 ? 'left' : x > PAD_L + pW - 20 ? 'right' : 'center';
+			ctx.fillText(fmtHz(f), x, PAD_T + pH + 14);
 		}
 	}
 
@@ -415,6 +417,67 @@
 	}
 
 	/* ------------------------------------------------------------------
+	   SOUND (demo mode only; muted until the reader turns it on)
+	   Three oscillators at the demo's frequencies, each with a gain node
+	   that follows that tone's amplitude envelope at the playback cursor.
+	   Pitch is therefore right at any speed (a time-stretched buffer would
+	   shift it), and the sound stops when playback pauses or ends. The
+	   AudioContext is created by the click that turns the sound on, as
+	   browsers require; nothing plays on load. Live mode never plays its
+	   input back (it would feed back into the microphone).
+	------------------------------------------------------------------ */
+	const SOUND_LEVEL = 0.12; // the sum of the three envelopes peaks near 2.6
+	let soundOn = $state(false);
+	let audioCtx = null;
+	let toneGains = [];
+
+	function ensureAudio() {
+		if (audioCtx) return;
+		const Ctx = window.AudioContext || window.webkitAudioContext;
+		if (!Ctx) return;
+		audioCtx = new Ctx();
+		const master = audioCtx.createGain();
+		master.gain.value = SOUND_LEVEL;
+		master.connect(audioCtx.destination);
+		toneGains = COMPONENTS.map((comp) => {
+			const osc = audioCtx.createOscillator();
+			osc.type = 'sine';
+			osc.frequency.value = comp.freq;
+			const g = audioCtx.createGain();
+			g.gain.value = 0;
+			osc.connect(g).connect(master);
+			osc.start();
+			return g;
+		});
+	}
+
+	/* Set each tone to its envelope at the cursor, or to silence. */
+	function updateSound() {
+		if (!audioCtx) return;
+		const audible = soundOn && demoPlaying && mode === 'demo';
+		const t = demoCursor / TOTAL_SAMPLES;
+		const now = audioCtx.currentTime;
+		toneGains.forEach((g, i) => {
+			g.gain.setTargetAtTime(audible ? COMPONENTS[i].amp(t) : 0, now, 0.03);
+		});
+	}
+
+	function toggleSound() {
+		soundOn = !soundOn;
+		if (soundOn) {
+			ensureAudio();
+			audioCtx?.resume();
+		}
+		updateSound();
+	}
+
+	function closeSound() {
+		audioCtx?.close();
+		audioCtx = null;
+		toneGains = [];
+	}
+
+	/* ------------------------------------------------------------------
 	   DEMO MODE
 	------------------------------------------------------------------ */
 	let demoCursor = 0;
@@ -451,12 +514,14 @@
 			cancelAnimationFrame(demoRaf);
 			demoRaf = null;
 			setPlayLabel();
+			updateSound();
 			progFill.style.width = '100%';
 		}
 	}
 
 	function showDemo(slice, mag) {
 		render(slice, mag, MAX_BIN_DEMO, FS / NFFT);
+		updateSound();
 		setNoteInfo(peakFreqLabel(mag, MAX_BIN_DEMO));
 		progFill.style.width = ((demoCursor / DEMO_END) * 100).toFixed(1) + '%';
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
@@ -467,6 +532,7 @@
 		if (demoCursor >= DEMO_END) demoReset();
 		demoPlaying = !demoPlaying;
 		setPlayLabel();
+		updateSound();
 		if (demoPlaying) {
 			lastTs = null;
 			demoRaf = requestAnimationFrame(demoFrame);
@@ -483,6 +549,7 @@
 			demoRaf = null;
 		}
 		setPlayLabel();
+		updateSound();
 	}
 
 	function demoReset() {
@@ -635,6 +702,7 @@
 			stopResize();
 			demoStop();
 			stopLive();
+			closeSound();
 		};
 	});
 </script>
@@ -703,6 +771,13 @@
 				}}
 			/>
 		</div>
+		<button
+			class={['btn', 'secondary', soundOn && 'anim-on']}
+			aria-pressed={soundOn}
+			aria-label="Sound"
+			title={soundOn ? 'Mute the tones' : 'Hear the tones while it plays'}
+			onclick={toggleSound}>{soundOn ? '🔊 Sound on' : '🔇 Muted'}</button
+		>
 		<div class="step-indicator" bind:this={stepInd}>t = 0 s</div>
 	</div>
 

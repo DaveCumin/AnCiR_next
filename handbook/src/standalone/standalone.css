@@ -182,6 +182,18 @@ body.anim-calibrating .anim-embed * {
 	font-size: 0.78rem;
 }
 
+/* The shared option rows (app.css: .anim-slider, .anim-seg, .anim-readout). */
+.anim-standalone .anim-readout {
+	font-size: 0.85rem;
+	line-height: 1.5;
+	margin: 0.4rem 0 0;
+	padding: 0.4rem 0.9rem;
+}
+.anim-standalone .anim-slider,
+.anim-standalone .anim-seg-label {
+	font-size: 0.78rem;
+}
+
 /* The folding periodogram's statistic box is a list of label/value rows;
    two columns halve its height on a landscape page. */
 @media (min-aspect-ratio: 4/3) {

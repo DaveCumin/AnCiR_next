@@ -17,6 +17,9 @@
 		"chi-squared",
 		"permutation",
 		"fdr",
-		"sound"
+		"sound",
+		"resolution",
+		"binning",
+		"smoothing"
 	]
 }

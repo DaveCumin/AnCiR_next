@@ -63,14 +63,26 @@ export const ANIMATIONS = [
 		props: { height: '600px' },
 		title: 'Sampling and aliasing (Nyquist)',
 		where: 'Chapter 2: Data Collection',
-		blurb: 'A 24 h rhythm sampled ever more sparsely, and the false period that appears.',
+		blurb:
+			'A 24 h rhythm sampled ever more sparsely, and the false period that appears. A start-phase control shows that sampling every 12 h catches the peaks or only the zero crossings, depending on when sampling begins.',
 		embedded: true,
 		book: [
 			{
 				chapter: 'ch:data-collection',
-				places: ['sec:aliasing', 'fig:aliasing', 'fig:alias-periodogram']
+				places: ['sec:aliasing', 'fig:aliasing', 'fig:alias-periodogram', 'fig:nyquist-phase']
 			}
 		]
+	},
+	{
+		slug: 'resolution',
+		component: 'ResolutionAnim',
+		props: { height: '580px' },
+		title: 'Record length and resolution',
+		where: 'Chapter 2: Data Collection',
+		blurb:
+			'Two rhythms, 24.0 h and 24.8 h, in one record: lengthen the record or move the second period and watch the periodogram split one merged peak into two once the separation passes τ²/T.',
+		embedded: true,
+		book: [{ chapter: 'ch:data-collection', places: ['sec:duration', 'fig:two-components'] }]
 	},
 	{
 		slug: 'interpolation',
@@ -88,9 +100,35 @@ export const ANIMATIONS = [
 		props: {},
 		title: 'Detrending',
 		where: 'Chapter 4: Preprocessing',
-		blurb: 'Fitting and removing a slow trend so the rhythm stands out.',
+		blurb:
+			'Linear, quadratic and exponential (luciferase-like) trends, removed by a polynomial, an exponential fit or a moving average, with the share of the rhythm each method keeps.',
 		embedded: true,
 		book: [{ chapter: 'ch:preprocessing', places: ['sec:detrending'] }]
+	},
+	{
+		slug: 'binning',
+		component: 'BinningAnim',
+		props: { height: '500px' },
+		title: 'Binning',
+		where: 'Chapter 4: Preprocessing',
+		blurb:
+			'One day of one-minute activity counts with the bin means drawn on top: widen the bins and watch the scatter go, then the bouts.',
+		embedded: true,
+		book: [{ chapter: 'ch:preprocessing', places: ['sec:binning', 'fig:ch04-binning'] }]
+	},
+	{
+		slug: 'smoothing',
+		component: 'SmoothingAnim',
+		props: { height: '640px' },
+		title: 'Smoothing and the moving-average gain',
+		where: 'Chapter 4: Preprocessing',
+		blurb:
+			'A noisy record with its moving average on top. Change the window, centred or trailing, and read the amplitude kept, sin(πw/τ)/(πw/τ), and the cosinor amplitude and acrophase of the smoothed series.',
+		embedded: true,
+		book: [
+			{ chapter: 'ch:preprocessing', places: ['sec:smoothing', 'fig:ch04-gain'] },
+			{ chapter: 'ch:stats', places: ['sec:ch06-smoothing'] }
+		]
 	},
 	{
 		slug: 'actogram',
@@ -208,7 +246,8 @@ export const ANIMATIONS = [
 		props: { height: '520px' },
 		title: 'Permutation test',
 		where: 'Statistical Foundations',
-		blurb: 'Relabelling the data at random to build the null distribution.',
+		blurb:
+			'Shuffling the values between the two groups at random (each keeps the colour of its own group) to build the null distribution.',
 		embedded: true,
 		book: [{ chapter: 'ch:stats', places: ['sec:permutation', 'sec:surrogates'] }]
 	},
@@ -232,7 +271,7 @@ export const ANIMATIONS = [
 		title: 'Sound spectrum and spectrogram',
 		where: 'Standalone extra (not in a chapter)',
 		blurb:
-			'Three tones as a waveform, an FFT bar graph and a spectrogram, or your microphone live.',
+			'Three tones as a waveform, an FFT bar graph and a spectrogram (listen with the sound button; it starts muted), or your microphone live.',
 		embedded: false,
 		book: [{ chapter: 'ch:fourier', places: [] }]
 	}

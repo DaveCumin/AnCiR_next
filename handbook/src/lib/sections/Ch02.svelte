@@ -6,6 +6,7 @@
 	import AnCiRBox from '$lib/components/AnCiRBox.svelte';
 	import DemoLink from '$lib/components/DemoLink.svelte';
 	import NyquistAnim from '../animations/NyquistAnim.svelte';
+	import ResolutionAnim from '../animations/ResolutionAnim.svelte';
 </script>
 
 <ChapterSection id="ch2" num="Chapter 2" title="Data Collection">
@@ -76,6 +77,26 @@
 
 	<div class="anim-anchor" id="anim-nyquist">
 		<NyquistAnim height="600px" />
+	</div>
+
+	<p>
+		Use the <strong>First sample at</strong> control with T<sub>s</sub> = 12 h to see the failure case:
+		starting at a peak, the samples alternate between the peak and the trough and keep the full amplitude;
+		starting 6 h later, every sample lands on a zero crossing and the record looks flat. The two records
+		differ only in when sampling began.
+	</p>
+
+	<p>
+		Sampling rate is not the only limit. How finely a periodogram can tell two nearby periods apart
+		is set by the <strong>length of the record</strong>, T: two periods near τ separate only once
+		their difference is at least about τ²/T. To separate 24.0 h from 24.8 h takes about 24²/0.8 =
+		720 h, 30 days. The same number is the time the two rhythms take to drift a whole cycle apart
+		(their beat), so a record shorter than one beat cannot show two peaks, however often it is
+		sampled.
+	</p>
+
+	<div class="anim-anchor" id="anim-resolution">
+		<ResolutionAnim height="580px" />
 	</div>
 
 	<WarnBox title="Sparse Sampling">

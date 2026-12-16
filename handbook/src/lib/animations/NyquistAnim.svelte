@@ -9,6 +9,7 @@
 		canvasSize,
 		observeResize
 	} from '$lib/animUtils.js';
+	import { aliasCurve } from '$lib/animMath.js';
 
 	let { height = '500px' } = $props();
 
@@ -21,6 +22,10 @@
 	const NYQUIST_PCT = (((NYQUIST_LIMIT - MIN_IV) / (MAX_IV - MIN_IV)) * 100).toFixed(2);
 
 	let sampleInterval = $state(4);
+	// When the first sample is taken. At exactly two samples per cycle (Ts =
+	// 12 h) this alone decides whether the samples catch the peaks or only the
+	// zero crossings (book fig:nyquist-phase).
+	let startPhase = $state(0);
 	let playing = false;
 	let raf = null;
 	let lastTime = null;
@@ -38,21 +43,10 @@
 
 	function getSamples(T_s) {
 		const pts = [];
-		for (let t = 0; t <= DURATION + 1e-6; t += T_s) {
+		for (let t = startPhase; t <= DURATION + 1e-6; t += T_s) {
 			pts.push({ t, y: trueSignal(t) });
 		}
 		return pts;
-	}
-
-	// At or past the Nyquist interval the samples are matched exactly by a slower
-	// cosine, y_alias(t) = cos(2π f t), with f = 1/τ − k/T_s and k the whole number
-	// nearest T_s/τ (the book's f_alias = |f − k f_s|). Check: at t = n·T_s,
-	// cos(2πn·T_s/τ − 2πnk) = cos(2πn·T_s/τ), the true value. Returns the signed f
-	// (0 when every sample falls at the same phase), or null below the limit.
-	function aliasFrequency(T_s) {
-		if (T_s < NYQUIST_LIMIT) return null;
-		const k = Math.round(T_s / TRUE_PERIOD);
-		return 1 / TRUE_PERIOD - k / T_s;
 	}
 
 	// A right-aligned status label on a background patch, so the curve passing
@@ -193,27 +187,31 @@
 				ctx.stroke();
 			}
 
-			// ── Aliased cosine (red dashed) at or past the Nyquist interval ──
-			const fAlias = aliasFrequency(T_s);
-			if (fAlias !== null) {
+			// ── Apparent (aliased) cosine, red dashed, at or past the Nyquist interval ──
+			// The slowest cosine through every sample (animMath.js aliasCurve).
+			const alias = aliasCurve(T_s, startPhase, TRUE_PERIOD);
+			if (alias !== null) {
 				ctx.strokeStyle = C.red;
 				ctx.lineWidth = 2;
 				ctx.setLineDash([6, 4]);
 				ctx.beginPath();
 				for (let i = 0; i <= pW; i++) {
 					const t = (i / pW) * DURATION;
-					const y = Math.cos(2 * Math.PI * fAlias * t);
+					const y = alias.at(t);
 					i === 0 ? ctx.moveTo(padL + i, toY(y)) : ctx.lineTo(padL + i, toY(y));
 				}
 				ctx.stroke();
 				ctx.setLineDash([]);
 
 				ctx.fillStyle = C.red;
+				const atLimit = Math.abs(T_s - NYQUIST_LIMIT) < 1e-9;
 				badge(
 					ctx,
-					Math.abs(fAlias) < 1e-9
-						? 'Apparent rhythm: none (every sample at the same phase)'
-						: `Apparent period \u2248 ${(1 / Math.abs(fAlias)).toFixed(1)} h`,
+					atLimit
+						? `Two samples per cycle: ${Math.round(alias.amplitude * 100)}% of the amplitude seen`
+						: alias.amplitude === 0
+							? 'Apparent rhythm: none (every sample at the same phase)'
+							: `Apparent period \u2248 ${(1 / alias.frequency).toFixed(1)} h`,
 					padL + pW - 5,
 					padT + 13
 				);
@@ -280,9 +278,29 @@
 		cancelAnimationFrame(raf);
 		prog = (4 - MIN_IV) / (MAX_IV - MIN_IV);
 		sampleInterval = 4;
+		startPhase = 0;
 		lastTime = null;
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
 		btnPlay.textContent = '▶ Play';
+		drawAll();
+	}
+
+	function phaseInput(e) {
+		startPhase = +e.target.value;
+		drawAll();
+	}
+
+	// The book's two cases: Ts = 12 h starting at a peak, or 6 h later.
+	function preset(t0) {
+		if (playing) {
+			playing = false;
+			cancelAnimationFrame(raf);
+			// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
+			btnPlay.textContent = '▶ Play';
+		}
+		sampleInterval = NYQUIST_LIMIT;
+		prog = (NYQUIST_LIMIT - MIN_IV) / (MAX_IV - MIN_IV);
+		startPhase = t0;
 		drawAll();
 	}
 
@@ -310,14 +328,18 @@
 </script>
 
 <div class="anim-embed" style:--anim-h={height}>
-	<div class="viz-row one-col">
+	<div class="viz-row one-col nyq-row">
 		<div class="chart-panel">
-			<h3>True 24 h Rhythm, Sampled Every {sampleInterval.toFixed(1)} h</h3>
+			<h3>
+				True 24 h Rhythm, Sampled Every {sampleInterval.toFixed(1)} h from t = {startPhase.toFixed(
+					1
+				)} h
+			</h3>
 			<canvas bind:this={cTop}></canvas>
 		</div>
 	</div>
 
-	<div class="viz-row one-col">
+	<div class="viz-row one-col nyq-row">
 		<div class="chart-panel">
 			<h3>Reconstruction from Samples Only</h3>
 			<canvas bind:this={cBot}></canvas>
@@ -368,4 +390,52 @@
 			{sampleInterval < NYQUIST_LIMIT ? '✓ Nyquist OK' : '✗ Aliasing'}
 		</div>
 	</div>
+
+	<div class="controls">
+		<label class="anim-slider">
+			<span>First sample at</span>
+			<input
+				type="range"
+				aria-label="First sample at"
+				min="0"
+				max="12"
+				step="0.5"
+				value={startPhase}
+				oninput={phaseInput}
+				aria-valuetext={`${startPhase.toFixed(1)} h`}
+			/>
+			<span class="anim-val">{startPhase.toFixed(1)} h</span>
+		</label>
+		<div class="anim-group">
+			<span class="anim-seg-label">Every 12 h, starting</span>
+			<div class="anim-seg" role="group" aria-label="Sample every 12 hours, starting">
+				<button
+					class={[
+						'btn',
+						'secondary',
+						sampleInterval === NYQUIST_LIMIT && startPhase === 0 && 'anim-on'
+					]}
+					aria-pressed={sampleInterval === NYQUIST_LIMIT && startPhase === 0}
+					onclick={() => preset(0)}>at the peak</button
+				>
+				<button
+					class={[
+						'btn',
+						'secondary',
+						sampleInterval === NYQUIST_LIMIT && startPhase === 6 && 'anim-on'
+					]}
+					aria-pressed={sampleInterval === NYQUIST_LIMIT && startPhase === 6}
+					onclick={() => preset(6)}>6 h later</button
+				>
+			</div>
+		</div>
+	</div>
 </div>
+
+<style>
+	/* In the handbook (the standalone pages size the rows to the window) the
+	   figures keep a working height when the controls wrap, as on a phone. */
+	:global(#content) .nyq-row canvas {
+		min-height: 140px;
+	}
+</style>
