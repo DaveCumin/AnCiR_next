@@ -240,3 +240,67 @@ describe('fitLine: R squared in the time-of-day frame (FIT-4)', () => {
 		expect(r.rmse).toBeCloseTo(0, 9);
 	});
 });
+
+// The standard error and 95% confidence interval of tau (the slope). Reference values from
+// scipy.stats.linregress / t.ppf (tools/.venv): the analysis book's Ch 5 worked example
+// (chapters/ch05-exploratory-visualisation.tex, "A worked example with a confidence
+// interval"), whose onsets on days 1 to 8 give tau 24.31 h, 95% CI 24.22 to 24.41 h.
+describe('fitLine: the standard error and 95% CI of tau', () => {
+	const ONSETS = [18.13, 17.85, 18.55, 19.12, 19.01, 19.51, 20.02, 19.92];
+	const xs = ONSETS.map((_, i) => i + 1);
+	const ys = ONSETS.map((h, i) => h + (i + 1) * P);
+
+	it('both free: the ordinary least-squares slope interval on n - 2 df (the book example)', () => {
+		const r = fitLine(xs, ys, { periodHrs: P });
+		expect(r.slope).toBeCloseTo(24.311309523809523, 10);
+		expect(r.tauDf).toBe(6);
+		expect(r.tauSE).toBeCloseTo(0.038391026780716236, 10);
+		expect(r.tauLo).toBeCloseTo(24.217370065402164, 9);
+		expect(r.tauHi).toBeCloseTo(24.405248982216882, 9);
+		// As the book rounds it.
+		expect(r.tauLo.toFixed(2)).toBe('24.22');
+		expect(r.tauHi.toFixed(2)).toBe('24.41');
+		// The fan pivots on the centroid of the markers.
+		expect(r.pivotX).toBeCloseTo(4.5, 12);
+	});
+
+	it('theta fixed: the slope through the anchor, on n - 1 df', () => {
+		const r = fitLine(xs, ys, { theta: 18, refDay: 1, periodHrs: P });
+		expect(r.slope).toBeCloseTo(24.29614285714286, 10);
+		expect(r.tauDf).toBe(7);
+		expect(r.tauSE).toBeCloseTo(0.019826212880960425, 10);
+		expect(r.tauLo).toBeCloseTo(24.2492613133473, 9);
+		expect(r.tauHi).toBeCloseTo(24.343024400938422, 9);
+		expect(r.pivotX).toBe(1);
+	});
+
+	it('tau fixed: no interval (tau is the user value, not an estimate)', () => {
+		for (const theta of [null, 18]) {
+			const r = fitLine(xs, ys, { tau: 24.2, theta, periodHrs: P });
+			expect(r.tauSE).toBeNull();
+			expect(r.tauLo).toBeNull();
+			expect(r.tauHi).toBeNull();
+			expect(r.tauDf).toBeNull();
+		}
+	});
+
+	it('no residual degrees of freedom: no interval', () => {
+		// Two markers, both free: the line goes through both, df = 0.
+		const two = fitLine([1, 2], [42, 66.5], { periodHrs: P });
+		expect(two.slope).toBeCloseTo(24.5, 12);
+		expect(two.tauSE).toBeNull();
+		expect(two.tauLo).toBeNull();
+		// One marker, theta fixed: df = 0 as well.
+		const one = fitLine([3], [3 * P + 18.5], { theta: 18, refDay: 1, periodHrs: P });
+		expect(Number.isFinite(one.slope)).toBe(true);
+		expect(one.tauSE).toBeNull();
+	});
+
+	it('markers exactly on a line: SE 0 and a zero-width interval', () => {
+		const { xs: ex, ys: ey } = exactMarkers(23.5, 6);
+		const r = fitLine(ex, ey, { periodHrs: P });
+		expect(r.tauSE).toBeCloseTo(0, 9);
+		expect(r.tauLo).toBeCloseTo(23.5, 9);
+		expect(r.tauHi).toBeCloseTo(23.5, 9);
+	});
+});

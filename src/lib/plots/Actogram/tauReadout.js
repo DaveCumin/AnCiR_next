@@ -8,6 +8,11 @@ import { pEquals } from '$lib/utils/formatNumber.js';
 /** @type {Record<string, string>} */
 const PICK_WORDS = { 'τ/2': 'half the slope', '2τ': 'twice the slope' };
 
+// What the τ interval is and how far to trust it (lineFit.js slopeInterval; the analysis
+// book, Ch 5, "How far to trust that interval").
+export const TAU_CI_HELP =
+	"95% confidence interval of τ from the line fit: the t interval of the regression slope of marker time on day (n − 2 degrees of freedom, n − 1 with φ fixed; none when τ is fixed). It assumes each marker scatters independently about the line; when the clock's own cycle-to-cycle variation carries from one onset to the next, the interval is too narrow.";
+
 /** @param {number|undefined} p */
 const fmtP = (p) => (typeof p !== 'number' || !Number.isFinite(p) ? 'n/a' : pEquals(p));
 
@@ -18,6 +23,8 @@ const fmtP = (p) => (typeof p !== 'number' || !Number.isFinite(p) ? 'n/a' : pEqu
  *   slope  the fitted slope of the line as drawn (NaN when there is no line);
  *   pick   the winning candidate's label ('τ', 'τ/2', '2τ'), or null when no check ran;
  *   disagree  true when the check picked τ/2 or 2τ, i.e. tau and slope differ;
+ *   se, lo, hi  τ's standard error and 95% CI, as the rule's ports report them (NaN when
+ *          τ is fixed or there is no line);
  *   note   a tooltip line: why the check moved away from the slope (disagree), or why it
  *          kept the slope although another candidate had more periodogram power (the
  *          margin of harmonicCheck.js, review findings SPEC-5 / FIT-10); else ''.
@@ -29,7 +36,8 @@ const fmtP = (p) => (typeof p !== 'number' || !Number.isFinite(p) ? 'n/a' : pEqu
  * @param {any} block  a PhaseMarkerClass (an own block, a rule instance or a detached copy)
  */
 export function tauReadout(block) {
-	const tau = ruleOutputValues(block).tau;
+	const out = ruleOutputValues(block);
+	const tau = out.tau;
 	const s = block?.fittedSlope;
 	const slope = Number.isFinite(s) ? s : NaN;
 	const hc = block?.harmonicCheck;
@@ -64,5 +72,5 @@ export function tauReadout(block) {
 			`The periodogram has more power at ${alt.peakPeriod.toFixed(2)} h (${alt.label}) than at the line's slope, ` +
 			`but the harmonic check keeps the slope: it switches only when the data support it, and here ${why}.`;
 	}
-	return { tau, slope, pick, disagree, note };
+	return { tau, slope, pick, disagree, note, se: out.tau_se, lo: out.tau_lo, hi: out.tau_hi };
 }

@@ -37,6 +37,10 @@
 
 import { linearRegression } from '$lib/components/plotbits/helpers/wrangleData';
 import { KahanSum } from '$lib/utils/numerics.js';
+import tQuantile from '@stdlib/stats-base-dists-t-quantile';
+
+/** The confidence level of the tau interval. */
+export const TAU_CI_LEVEL = 0.95;
 
 /**
  * @param {number[]} xs 1-indexed day numbers of the selected markers.
@@ -46,7 +50,13 @@ import { KahanSum } from '$lib/utils/numerics.js';
  * @param {number|null} [opts.theta] Fixed time-of-day at `refDay`, or null to fit it.
  * @param {number} [opts.refDay] 1-indexed day `theta` is anchored to.
  * @param {number} [opts.periodHrs] The actogram's plotted period.
- * @returns {{slope: number, intercept: number, rSquared: number|null, rmse: number|null, n: number}}
+ * @returns {{slope: number, intercept: number, rSquared: number|null, rmse: number|null, n: number,
+ *   tauSE: number|null, tauLo: number|null, tauHi: number|null, tauDf: number|null,
+ *   pivotX: number|null}}
+ *   tauSE / tauLo / tauHi / tauDf: the standard error of the fitted slope and its 95%
+ *   confidence interval on tauDf residual degrees of freedom (see `slopeInterval`); null when
+ *   tau is fixed or there are no residual degrees of freedom. pivotX is the day the CI fan
+ *   pivots on: the markers' mean day (both free) or the reference day (theta fixed).
  */
 export function fitLine(xs, ys, { tau = null, theta = null, refDay = 1, periodHrs = 24 } = {}) {
 	if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length !== ys.length) {
@@ -101,7 +111,58 @@ export function fitLine(xs, ys, { tau = null, theta = null, refDay = 1, periodHr
 		intercept = y0 - slope * x0;
 	}
 
-	return { slope, intercept, ...residuals(xs, ys, slope, intercept, periodHrs), n };
+	return {
+		slope,
+		intercept,
+		...residuals(xs, ys, slope, intercept, periodHrs),
+		n,
+		...slopeInterval(xs, ys, slope, intercept, tauFixed ? null : thetaFixed ? x0 : 'mean')
+	};
+}
+
+/**
+ * The standard error and 95% confidence interval of a FITTED slope (tau), the textbook
+ * interval of the regression slope (the analysis book, Ch 5, "A worked example with a
+ * confidence interval"):
+ *   both free:   SE = s / sqrt(sum (x - mean x)^2),  s^2 = SS_res / (n - 2),  df = n - 2
+ *   theta fixed: the line pivots on the anchor x0, so
+ *                SE = s / sqrt(sum (x - x0)^2),      s^2 = SS_res / (n - 1),  df = n - 1
+ * and CI = slope +- t(0.975, df) * SE. The interval assumes each marker scatters
+ * independently about the line; when the clock's own cycle-to-cycle variation carries from
+ * one onset to the next it is too narrow (the book quotes about 53% coverage for eight
+ * onsets), which the readout's tooltip says.
+ *
+ * @param {number[]} xs
+ * @param {number[]} ys
+ * @param {number} slope
+ * @param {number} intercept
+ * @param {null|'mean'|number} pivot null = tau fixed (no interval); 'mean' = both free;
+ *   a number = the anchor day of a fixed theta.
+ */
+function slopeInterval(xs, ys, slope, intercept, pivot) {
+	const none = { tauSE: null, tauLo: null, tauHi: null, tauDf: null, pivotX: null };
+	const n = xs.length;
+	if (pivot == null || !Number.isFinite(slope) || !Number.isFinite(intercept)) return none;
+	let x0;
+	if (pivot === 'mean') {
+		const kx = new KahanSum();
+		for (let i = 0; i < n; i++) kx.add(xs[i]);
+		x0 = kx.value / n;
+	} else {
+		x0 = pivot;
+	}
+	const df = n - (pivot === 'mean' ? 2 : 1);
+	if (!(df >= 1)) return { ...none, pivotX: Number.isFinite(x0) ? x0 : null };
+	const kSxx = new KahanSum();
+	const kRes = new KahanSum();
+	for (let i = 0; i < n; i++) {
+		kSxx.add((xs[i] - x0) ** 2);
+		kRes.add((ys[i] - (slope * xs[i] + intercept)) ** 2);
+	}
+	if (!(kSxx.value > 0)) return { ...none, pivotX: x0 };
+	const se = Math.sqrt(kRes.value / df / kSxx.value);
+	const half = tQuantile(1 - (1 - TAU_CI_LEVEL) / 2, df) * se;
+	return { tauSE: se, tauLo: slope - half, tauHi: slope + half, tauDf: df, pivotX: x0 };
 }
 
 /**

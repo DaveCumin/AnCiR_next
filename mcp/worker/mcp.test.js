@@ -393,7 +393,7 @@ test("describe_session names an actogram's marker rules and their output keys", 
 	assert.equal(body.result.isError, undefined);
 	assert.match(
 		body.result.content[0].text,
-		/actogram "Activity"; marker rules: "Onsets" \(onset\) -> r2_tau, r2_phi, r2_r2, r2_rmse, r2_n/
+		/actogram "Activity"; marker rules: "Onsets" \(onset, template\) -> r2_tau, r2_tau_se, r2_tau_lo, r2_tau_hi, r2_phi, r2_r2, r2_rmse, r2_n/
 	);
 	assert.deepEqual(body.result.structuredContent.plots, [
 		{
@@ -404,7 +404,17 @@ test("describe_session names an actogram's marker rules and their output keys", 
 					id: 'r2',
 					name: 'Onsets',
 					type: 'onset',
-					outputs: ['r2_tau', 'r2_phi', 'r2_r2', 'r2_rmse', 'r2_n']
+					detection: 'template',
+					outputs: [
+						'r2_tau',
+						'r2_tau_se',
+						'r2_tau_lo',
+						'r2_tau_hi',
+						'r2_phi',
+						'r2_r2',
+						'r2_rmse',
+						'r2_n'
+					]
 				}
 			]
 		},

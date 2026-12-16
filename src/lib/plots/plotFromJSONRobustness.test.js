@@ -346,7 +346,9 @@ describe('an actogram inner with wrong-shaped marker-rule fields', () => {
 		expect(act.markerRules.map((r) => r.id)).toEqual(ruleIds);
 		const keys = plotMetricKeys({ type: 'actogram', id: 0, plot: act });
 		expect(keys).toEqual(
-			ruleIds.flatMap((id) => ['tau', 'phi', 'r2', 'rmse', 'n'].map((s) => `${id}_${s}`))
+			ruleIds.flatMap((id) =>
+				['tau', 'tau_se', 'tau_lo', 'tau_hi', 'phi', 'r2', 'rmse', 'n'].map((s) => `${id}_${s}`)
+			)
 		);
 		for (const d of act.data) {
 			expect(d.ruleData).toEqual({});

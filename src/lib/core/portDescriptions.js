@@ -1178,6 +1178,12 @@ export const PLOT_PORT_DESCRIPTIONS = {
 		outputs: {
 			'r*_tau':
 				'Period of this marker rule’s line, from its harmonic check, in hours. One value per series.',
+			'r*_tau_se':
+				'Standard error of the rule’s τ, in hours: the slope’s, from the regression of marker time on day (blank when τ is fixed). One value per series.',
+			'r*_tau_lo':
+				'Lower end of the 95% confidence interval of the rule’s τ, in hours (t interval of the regression slope; blank when τ is fixed). One value per series.',
+			'r*_tau_hi':
+				'Upper end of the 95% confidence interval of the rule’s τ, in hours (t interval of the regression slope; blank when τ is fixed). One value per series.',
 			'r*_phi':
 				'Phase of the rule’s line, in hours after the row start on the reference day. One value per series.',
 			'r*_r2': 'R² of the rule’s line against its fitted markers. One value per series.',
@@ -1406,7 +1412,7 @@ export function plotOutputDescription(plotType, key) {
 	const outs = PLOT_PORT_DESCRIPTIONS[plotType]?.outputs;
 	if (!outs || typeof key !== 'string') return null;
 	if (Object.hasOwn(outs, key)) return outs[key];
-	const rule = /^r\d+_(tau|phi|r2|rmse|n)$/.exec(key);
+	const rule = /^r\d+_(tau_se|tau_lo|tau_hi|tau|phi|r2|rmse|n)$/.exec(key);
 	if (rule && outs[`r*_${rule[1]}`]) return outs[`r*_${rule[1]}`];
 	return outs['*'] ?? null;
 }

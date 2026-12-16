@@ -22,3 +22,31 @@
 // So the note says "as in ClockLab" for the idea and cites the paper as an example of its use.
 export const TEMPLATE_METHOD_NOTE =
 	'Method: template matching, the approach of ClockLab (Actimetrics); see Fernandez et al. (2017, Sleep Med 33:134) for its use with 5 h windows. Here activity is scored above or below the % percentile, and the marker goes where N h below then M h above fits best (the reverse for offsets).';
+
+// The notes for the other two onset rules (onsetUnwrap.js matchRunMarkers), after the
+// analysis book's Ch 5 "Detection rules". The threshold rule is the N-of-M rule with N = M = 1.
+export const THRESHOLD_METHOD_NOTE =
+	'Method: threshold crossing. The marker goes on the first bin of the row that rises above the threshold from a quiet bin (for offsets, the quiet bin after the last fall). Simple, but one burst of activity before the true onset moves the marker to it.';
+export const NOFM_METHOD_NOTE =
+	'Method: N of M bins. As threshold crossing, but the rising bin must start a run of M bins of which at least N are above the threshold (for offsets, end one), so a single burst does not count. The run may continue into the next row.';
+
+// How a bin is scored, when it is not the template's default percentile (which its note names).
+export const COUNT_SCORING_NOTE =
+	'A bin is active when its value is above the count you set, the same on every row.';
+export const CENTILE_SCORING_NOTE =
+	'A bin is active when it is above the % percentile of the non-zero activity in its row and the next.';
+
+/**
+ * The method note for a block's detection settings: the rule's note, then how bins are
+ * scored unless that is already in it (the template note names its percentile).
+ * @param {string} detection 'template' | 'threshold' | 'nofm'
+ * @param {string} thresholdMode 'centile' | 'value'
+ */
+export function methodNote(detection, thresholdMode) {
+	const scoring = thresholdMode === 'value' ? COUNT_SCORING_NOTE : CENTILE_SCORING_NOTE;
+	if (detection === 'threshold') return `${THRESHOLD_METHOD_NOTE} ${scoring}`;
+	if (detection === 'nofm') return `${NOFM_METHOD_NOTE} ${scoring}`;
+	return thresholdMode === 'value'
+		? `${TEMPLATE_METHOD_NOTE} Here the threshold is a count instead: ${COUNT_SCORING_NOTE.toLowerCase()}`
+		: TEMPLATE_METHOD_NOTE;
+}

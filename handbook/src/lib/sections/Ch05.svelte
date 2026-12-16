@@ -175,9 +175,9 @@
 			<li>
 				<strong>Onset/offset markers:</strong> on the <strong>Data</strong> tab, under each series,
 				click <strong>+ Add markers and line</strong> (in <strong>Markers and lines</strong>) to
-				draw a marker at activity onset or offset each day. The detector is a template match with
-				three controls (<strong>N</strong>, hours before; <strong>M</strong>, hours after; and a
-				<strong>%</strong>
+				draw a marker at activity onset or offset each day. <strong>Detection</strong> picks the
+				rule. The default is a template match with three controls (<strong>N (h)</strong>, hours
+				before; <strong>M (h)</strong>, hours after; and a <strong>%</strong>
 				percentile threshold), not a mean + SD cutoff. Template matching is the approach ClockLab (Actimetrics)
 				uses; Fernandez et al., for example, used ClockLab to find each onset as 5 h of relative immobility
 				followed by 5 h of vigorous movement, and offsets with the reverse<sup class="cite"
@@ -192,14 +192,21 @@
 				such data gets its real onsets and offsets. Other data is unchanged: when no bin is above
 				the threshold (a 100% threshold on ordinary counts, say) that row gets no marker, rather
 				than one placed N hours in, and so does a row whose window has no activity at all or one
-				level throughout.
+				level throughout. The other two rules are <strong>Threshold crossing</strong>, the first bin
+				of the row that rises above the threshold from a quiet bin, and
+				<strong>N of M bins</strong>, the first such bin that also starts a run of M bins with at
+				least N above the threshold (<strong>N (bins)</strong> and <strong>M (bins)</strong>, 4 of 6
+				by default), so that one stray burst does not count. For offsets each looks for the last
+				fall instead. <strong>Active above</strong> sets how every rule scores a bin: above the
+				percentile, as above, or above a fixed <strong>Count</strong>. Try a second rule on a few
+				records: one burst before the true onset can move a threshold onset by an hour.
 			</li>
 			<li>
 				<strong>Marker rules:</strong> with several animals on one actogram, click
 				<strong>+ Add rule</strong> under <strong>Marker rules</strong> in the
 				<strong>Overlays</strong> tab instead of one block per series. A rule applies the same
-				markers and line to every series (every panel when faceted) and lists each series' fitted τ,
-				φ, R², RMSE and marker count. Its
+				markers and line to every series (every panel when faceted) and lists each series' fitted τ
+				with its 95% CI, φ, R², RMSE and marker count. Its
 				<strong>Min day</strong> and <strong>Max day</strong> set which days are fitted on every
 				series, and each series can still untick its own days. φ is reported in hours after the row
 				start, at the range's first day unless you set a φ day. Each series shows the rule under its
@@ -211,19 +218,27 @@
 				block turns it into a rule for all series.
 			</li>
 			<li>
-				<strong>Wiring the results:</strong> each rule adds five <strong>output ports</strong> to
+				<strong>Wiring the results:</strong> each rule adds eight <strong>output ports</strong> to
 				the actogram node, named after the rule (for a rule called Onsets: <em>Onsets τ (h)</em>,
+				<em>Onsets τ SE (h)</em>, <em>Onsets τ 95% CI low (h)</em>,
+				<em>Onsets τ 95% CI high (h)</em>,
 				<em>Onsets φ (h)</em>, <em>Onsets R²</em>, <em>Onsets RMSE (h)</em> and <em>Onsets n</em>),
 				each a column with one value per series. Wire τ into <strong>Describe Data</strong> for the
 				mean period across animals, or φ into a <strong>Rayleigh test</strong>. τ is the harmonic
 				check's pick: the fitted slope, unless the data clearly support half or twice it (half only
 				when the two halves of each cycle look alike, so two unequal daily bouts or one short bout
-				keep the slope; twice only when alternate cycles differ). R² is the share of the spread in
-				onset time of day that the line's drift explains, so an entrained animal with no drift
-				scores near 0 however tight its onsets are; read RMSE for that. Renaming the rule relabels
-				the ports and keeps the wires; deleting it removes them, and undo brings them back. Marker
-				blocks no longer publish stored values: in an older session, a formula that used one keeps
-				its saved number, and <strong>Make rule</strong> on that block makes it live again.
+				keep the slope; twice only when alternate cycles differ). The SE and 95% CI are those of the
+				regression slope of marker time on day (n − 2 degrees of freedom), halved or doubled with τ
+				when the check picks half or twice the slope, and blank when τ is fixed; tick
+				<strong>Show τ 95% CI</strong> to draw the interval as a fan about the line. The interval
+				assumes each onset scatters independently about the line; when the clock's own
+				cycle-to-cycle variation carries from one onset to the next it is too narrow. R² is the
+				share of the spread in onset time of day that the line's drift explains, so an entrained
+				animal with no drift scores near 0 however tight its onsets are; read RMSE for that.
+				Renaming the rule relabels the ports and keeps the wires; deleting it removes them, and undo
+				brings them back. Marker blocks no longer publish stored values: in an older session, a
+				formula that used one keeps its saved number, and <strong>Make rule</strong> on that block makes
+				it live again.
 			</li>
 			<li>
 				Resize the plot by dragging its bottom-right corner. To export it, click the disk icon (<em

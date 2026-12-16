@@ -43,6 +43,33 @@
           "description": "Period of this marker rule’s line, from its harmonic check, in hours. One value per series."
         },
         {
+          "name": "r*_tau_se",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicSuffix": "_tau_se",
+          "per": "marker rule",
+          "description": "Standard error of the rule’s τ, in hours: the slope’s, from the regression of marker time on day (blank when τ is fixed). One value per series."
+        },
+        {
+          "name": "r*_tau_lo",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicSuffix": "_tau_lo",
+          "per": "marker rule",
+          "description": "Lower end of the 95% confidence interval of the rule’s τ, in hours (t interval of the regression slope; blank when τ is fixed). One value per series."
+        },
+        {
+          "name": "r*_tau_hi",
+          "kind": "column",
+          "cardinality": "many",
+          "metric": true,
+          "dynamicSuffix": "_tau_hi",
+          "per": "marker rule",
+          "description": "Upper end of the 95% confidence interval of the rule’s τ, in hours (t interval of the regression slope; blank when τ is fixed). One value per series."
+        },
+        {
           "name": "r*_phi",
           "kind": "column",
           "cardinality": "many",

@@ -250,7 +250,16 @@ describe.each(Object.keys(VIEWS))('faceted actogram marker-rule outputs (%s view
 		await settle();
 		expect(panelsFor(gen)).toHaveLength(2);
 		const keys = plotMetricKeys(gen);
-		expect(keys).toEqual(['r1_tau', 'r1_phi', 'r1_r2', 'r1_rmse', 'r1_n']);
+		expect(keys).toEqual([
+			'r1_tau',
+			'r1_tau_se',
+			'r1_tau_lo',
+			'r1_tau_hi',
+			'r1_phi',
+			'r1_r2',
+			'r1_rmse',
+			'r1_n'
+		]);
 		for (const k of keys) expect(getColumnById(gen.metricOut[k]), k).toBeTruthy();
 		expect(colValues(gen, 'r1_phi')[0]).toBeCloseTo(7.357, 3);
 		expect(colValues(gen, 'r1_phi')[1]).toBeCloseTo(6.18, 3);

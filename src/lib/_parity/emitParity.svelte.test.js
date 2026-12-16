@@ -1053,7 +1053,12 @@ function blockRecord(block, source) {
 						intercept: reg.intercept,
 						rSquared: reg.rSquared,
 						rmse: reg.rmse,
-						n: reg.n
+						n: reg.n,
+						tauSE: reg.tauSE,
+						tauLo: reg.tauLo,
+						tauHi: reg.tauHi,
+						tauDf: reg.tauDf,
+						pivotX: reg.pivotX
 					}
 				: null,
 		phase: block.estimatedPhase?.phase ?? null,

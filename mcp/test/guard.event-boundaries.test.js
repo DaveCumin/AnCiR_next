@@ -16,13 +16,13 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appConsts } from '$lib/core/core.svelte.js';
-import { matchTemplateMarkers } from '$lib/plots/Actogram/onsetUnwrap.js';
+import { detectMarkers, DETECTION_METHODS } from '$lib/plots/Actogram/onsetUnwrap.js';
 import { ensureRegistry, runSeries } from './seriesGuardSupport.js';
 
 await ensureRegistry();
 
 const EVENT_OUTPUT = /cross|breach|binary|onset|offset|^nw/i;
-const PLOT_EVENT_SOURCE = /matchTemplateMarkers/;
+const PLOT_EVENT_SOURCE = /matchTemplateMarkers|detectMarkers/;
 
 /** Event-named outputs that are not events found in the data, with why. */
 const EXCLUDED = {
@@ -114,7 +114,8 @@ const TP_CASES = {
 
 /**
  * Plots that detect events, each run on its detector with the plot's own inputs: rows of a
- * 24 h actogram, hourly bins, a 3 h before and 3 h after template, at the 50th centile.
+ * 24 h actogram, hourly bins, at the 50th centile, under every onset rule (a 3 h before and
+ * 3 h after template, the threshold crossing, and 4 of 6 bins).
  */
 const PLOT_CASES = {
 	Actogram: () => {
@@ -157,20 +158,22 @@ const PLOT_CASES = {
 				noneAfter: 48
 			}
 		};
-		for (const [label, c] of Object.entries(cases)) {
-			const { times } = matchTemplateMarkers(c.xBy, c.yBy, { ...opts, type: c.type });
-			const want = c.type === 'onset' ? 8 : 20;
-			times.forEach((t, row) => {
-				if (!Number.isFinite(t)) return;
-				const early = c.noneBefore !== undefined && t < c.noneBefore;
-				const late = c.noneAfter !== undefined && t >= c.noneAfter;
-				const off = ((t % 24) + 24) % 24 !== want;
-				if (early || late || off)
-					problems.push(
-						`${label}: row ${row} ${c.type} at ${t} h (the real ones are at ${want} h of a day)`
-					);
-			});
-		}
+		for (const detection of DETECTION_METHODS)
+			for (const [name, c] of Object.entries(cases)) {
+				const label = `${detection}: ${name}`;
+				const { times } = detectMarkers(c.xBy, c.yBy, { ...opts, detection, type: c.type });
+				const want = c.type === 'onset' ? 8 : 20;
+				times.forEach((t, row) => {
+					if (!Number.isFinite(t)) return;
+					const early = c.noneBefore !== undefined && t < c.noneBefore;
+					const late = c.noneAfter !== undefined && t >= c.noneAfter;
+					const off = ((t % 24) + 24) % 24 !== want;
+					if (early || late || off)
+						problems.push(
+							`${label}: row ${row} ${c.type} at ${t} h (the real ones are at ${want} h of a day)`
+						);
+				});
+			}
 		return problems;
 	}
 };
