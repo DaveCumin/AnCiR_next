@@ -45184,6 +45184,44 @@
 				}
 			},
 			"compareOutputs": ["observed", "pvalue"]
+		},
+		{
+			"kind": "tableProcess",
+			"jsName": "SurrogateTest",
+			"pyFunc": "surrogatetest",
+			"rFunc": "surrogatetest",
+			"id": "tp-surrogate-question-rhythm",
+			"note": "The explicit \"rhythm\" question (the default; a saved node without `question` reads as rhythm): the same block bootstrap as tp-surrogate-block12-pvalue, and must equal it.",
+			"generate": {
+				"type": "rhythm",
+				"n": 336,
+				"period": 24,
+				"amp": 0.4,
+				"mesor": 50,
+				"phase": 0,
+				"noise": 8,
+				"seed": 77,
+				"refs": {
+					"x": "t",
+					"y": "y"
+				}
+			},
+			"args": {
+				"question": "rhythm",
+				"xIN": "@t",
+				"yIN": "@y",
+				"method": "block",
+				"nSurrogates": 99,
+				"seed": 12345,
+				"blockLengthHours": 12,
+				"periodMin": 20,
+				"periodMax": 28,
+				"out": {
+					"pvalue": -1,
+					"observed": -1
+				}
+			},
+			"compareOutputs": ["observed", "pvalue"]
 		}
 	]
 }
