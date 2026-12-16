@@ -122,6 +122,11 @@ const PEAK_POWER = (ctx) => {
 // Moving window folds each window's phase onto the fixed period, else 24 h (movinganalysis.js).
 const FOLD = 'folded onto the fixed period (24 h for a free period)';
 
+// Fit trend's exponential + offset model has no a, b or c when the data show no curvature
+// (utils/trendfit.js _fitExponentialOffset reduces the fit to a straight line).
+const EXP_OFFSET_LINE =
+	'Blank when the data show no curvature and the fit reduced to a straight line.';
+
 export const STAT_DESCRIPTIONS = {
 	pvalue: 'p-value of the test; not corrected for multiple tests.',
 	perm_pvalue: PERM_P,
@@ -157,8 +162,15 @@ export const STAT_DESCRIPTIONS = {
 	k2: (ctx) => `Steepness of the fall, ${perXUnit(ctx)}.`,
 	slope: (ctx) => `Slope of the linear trend, in y units ${perXUnit(ctx)}.`,
 	intercept: 'Value of the linear trend at x = 0 (the first sample for a time x), in y units.',
-	a: 'Coefficient a: the scale of y = a·e^(b·x) (exponential) or the offset of y = a + b·ln(x) (logarithmic).',
-	b: 'Coefficient b: the growth rate of y = a·e^(b·x) (exponential) or the slope on ln(x) of y = a + b·ln(x) (logarithmic).',
+	a: (ctx) =>
+		ctx?.args?.model === 'exponentialOffset'
+			? `Coefficient a of y = c + a·e^(b·x) (exponential + offset): the trend's distance from its asymptote c at x = 0 (the first sample for a time x), in y units. ${EXP_OFFSET_LINE}`
+			: 'Coefficient a: the scale of y = a·e^(b·x) (exponential), the distance from the asymptote at x = 0 of y = c + a·e^(b·x) (exponential + offset), or the offset of y = a + b·ln(x) (logarithmic).',
+	b: (ctx) =>
+		ctx?.args?.model === 'exponentialOffset'
+			? `Coefficient b of y = c + a·e^(b·x) (exponential + offset): the rate, ${perXUnit(ctx)}. Negative decays towards c; the time constant is -1/b. ${EXP_OFFSET_LINE}`
+			: 'Coefficient b: the growth rate of y = a·e^(b·x) or y = c + a·e^(b·x) (exponential, exponential + offset) or the slope on ln(x) of y = a + b·ln(x) (logarithmic).',
+	c: `Coefficient c of y = c + a·e^(b·x) (exponential + offset): the asymptote the trend levels off at, in y units. ${EXP_OFFSET_LINE}`,
 	IS: 'Interdaily stability, 0 to 1: how alike the days are. Higher is more stable.',
 	IV: 'Intradaily variability, 0 to about 4 (about 2 for random noise): how fragmented the rhythm is within a day. Higher is more fragmented.',
 	RA: 'Relative amplitude, (M10 - L5) / (M10 + L5): 0 to 1 for non-negative data.',
@@ -470,7 +482,7 @@ export const NODE_PORT_DESCRIPTIONS = {
 			),
 			rmse: perY(RMSE_N),
 			'coef_*':
-				'A trend coefficient, one value per wired y column: slope and intercept, a and b, or c0 to cN, by model.'
+				'A trend coefficient, one value per wired y column: slope and intercept, a and b, a, b and c (exponential + offset), or c0 to cN, by model.'
 		},
 		special: [
 			{
@@ -1141,7 +1153,7 @@ export const PROCESS_PORT_DESCRIPTIONS = {
 		inputs: { input: 'A number column; a time column is refused.' },
 		outputs: {
 			output:
-				'The input with outliers (by z-score or IQR fences) blanked. Same length; with fewer than 4 values it passes through.'
+				'The input with outliers (by z-score, IQR fences, or median and MAD, Sn or Qn) blanked. Same length; with fewer than 4 values it passes through.'
 		}
 	},
 	RemoveTrend: {

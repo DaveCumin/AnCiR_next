@@ -12,7 +12,9 @@ import {
 	shouldRefuse,
 	issueMessages,
 	checkFitOutputFinite,
-	checkFitResultsFinite
+	checkFitResultsFinite,
+	checkExponentialOffsetPoints,
+	checkTrendFitResult
 } from './fitDomain.js';
 import { fitTrendSync } from './trendfit.js';
 
@@ -188,7 +190,13 @@ describe('checkTrendFitDomain — model routing', () => {
 	});
 
 	it('applies the constant-x check to every model', () => {
-		for (const model of ['linear', 'exponential', 'logarithmic', 'polynomial']) {
+		for (const model of [
+			'linear',
+			'exponential',
+			'logarithmic',
+			'polynomial',
+			'exponentialOffset'
+		]) {
 			const codes = checkTrendFitDomain([2, 2, 2], [1, 2, 3], model, 1).map((i) => i.code);
 			expect(codes, model).toContain('x-constant');
 		}
@@ -205,9 +213,82 @@ describe('checkTrendFitDomain — model routing', () => {
 	it('is silent on clean data for every model', () => {
 		const x = [1, 2, 3, 4, 5, 6];
 		const yy = [1, 2, 3, 4, 5, 6];
-		for (const model of ['linear', 'exponential', 'logarithmic', 'polynomial']) {
+		for (const model of [
+			'linear',
+			'exponential',
+			'logarithmic',
+			'polynomial',
+			'exponentialOffset'
+		]) {
 			expect(checkTrendFitDomain(x, yy, model, 2), model).toEqual([]);
 		}
+	});
+});
+
+describe("the 'exponentialOffset' model (y = c + a·e^(b·x))", () => {
+	it('refuses fewer than 4 usable points: three parameters need more points than that', () => {
+		const issue = checkExponentialOffsetPoints(3);
+		expect(issue.tier).toBe(REFUSE);
+		expect(issue.code).toBe('expoffset-points');
+		expect(issue.message).toContain('3 usable points');
+		expect(checkExponentialOffsetPoints(4)).toBeNull();
+		expect(
+			checkTrendFitDomain([1, 2, 3], [5, 3, 2], 'exponentialOffset').map((i) => i.code)
+		).toEqual(['expoffset-points']);
+	});
+
+	it('takes zero and negative y (no log is taken), and x of any sign', () => {
+		expect(checkTrendFitDomain([-2, 0, 1, 2, 3], [-1, 0, 2, 5, 9], 'exponentialOffset')).toEqual(
+			[]
+		);
+	});
+
+	it('still refuses a constant x', () => {
+		const codes = checkTrendFitDomain([2, 2, 2, 2], [1, 2, 3, 4], 'exponentialOffset').map(
+			(i) => i.code
+		);
+		expect(codes).toContain('x-constant');
+	});
+
+	it('warns (does not refuse) when the fit reduced to a straight line', () => {
+		const x = [0, 1, 2, 3, 4, 5, 6];
+		const r = fitTrendSync(
+			x,
+			x.map((v) => 2 * v + 1),
+			'exponentialOffset'
+		);
+		const issue = checkTrendFitResult(r, 'exponentialOffset', { yLabel: '"signal"' });
+		expect(issue.tier).toBe(WARN);
+		expect(issue.code).toBe('expoffset-line');
+		expect(issue.message).toContain('"signal"');
+		expect(issue.message).toContain('straight line');
+		expect(issue.message).not.toContain('\u2014');
+	});
+
+	it('warns when the curvature is weak: the time constant is much longer than the record', () => {
+		// A gentle bend over the record: tau = 200 on a span of 40, so |b|·span = 0.2. The fit is
+		// still the least-squares curve, but a and c trade off against each other.
+		const x = Array.from({ length: 41 }, (_, i) => i);
+		const y = x.map((v) => 5 + 100 * Math.exp(-v / 200));
+		const r = fitTrendSync(x, y, 'exponentialOffset');
+		expect(r.parameters.reducedToLine).toBeFalsy();
+		const issue = checkTrendFitResult(r, 'exponentialOffset', { yLabel: '"signal"' }, x);
+		expect(issue.tier).toBe(WARN);
+		expect(issue.code).toBe('expoffset-weak');
+		expect(issue.message).toContain('"signal"');
+		expect(issue.message).toContain('200');
+		// Without x the span is unknown, so no claim is made.
+		expect(checkTrendFitResult(r, 'exponentialOffset', {})).toBe(null);
+	});
+
+	it('says nothing about a curved fit, or about other models', () => {
+		const x = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+		const y = x.map((v) => 3 + 10 * Math.exp(-0.4 * v));
+		expect(
+			checkTrendFitResult(fitTrendSync(x, y, 'exponentialOffset'), 'exponentialOffset', {}, x)
+		).toBe(null);
+		expect(checkTrendFitResult(fitTrendSync(x, y, 'linear'), 'linear')).toBe(null);
+		expect(checkTrendFitResult(null, 'exponentialOffset')).toBe(null);
 	});
 });
 

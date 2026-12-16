@@ -378,8 +378,8 @@
 				once: the fastest way to spot a relationship that is driven entirely by one outlier.
 			</li>
 			<li>
-				<strong>Fit trend</strong> (Fitting) fits linear, polynomial, exponential or logarithmic
-				models and returns <strong>trendy_*</strong>,
+				<strong>Fit trend</strong> (Fitting) fits linear, polynomial, exponential, exponential +
+				offset or logarithmic models and returns <strong>trendy_*</strong>,
 				<strong>r2</strong>, <strong>rmse</strong>, coefficients, and crucially
 				<strong>resid_*</strong>.
 			</li>

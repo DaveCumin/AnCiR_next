@@ -85,6 +85,8 @@ function idByName(json, name) {
 const CASES = [
 	['TrendFit', 'trendfit', {}, 'model', 'polynomial'],
 	['TrendFit', 'trendfit', { model: 'polynomial' }, 'polyDegree', 3],
+	// Two coefficient ports become three (coef_a, coef_b, coef_c).
+	['TrendFit', 'trendfit', {}, 'model', 'exponentialOffset'],
 	['MovingAnalysis', 'movinganalysis', {}, 'analysis', 'cosinor'],
 	['MovingAnalysis', 'movinganalysis', {}, 'pgMethod', 'Enright'],
 	['MovingAnalysis', 'movinganalysis', { analysis: 'cosinor' }, 'useFixedPeriod', false],

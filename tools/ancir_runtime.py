@@ -3629,6 +3629,81 @@ def smooth_arrays(x_vals, y_vals, smoother_type, options=None):
 # Trend fit
 # ----------------------------------------------------------------------
 
+# trendfit.js _fitExponentialOffset: y = c + a*exp(b*x) by nonlinear least squares on the
+# original scale. a is the distance from the asymptote c at x = 0, b the rate per x unit.
+# Internally u = (x - x0) / span and s = b*span, with the exponential anchored where it is
+# largest (ua = 0 for s < 0, 1 for s > 0). The start is the same profile grid as the app
+# (|s| = 10^(k/10), k = -20..20, both signs, (A, c) solved linearly for each s); from there
+# scipy.optimize.curve_fit (Levenberg-Marquardt) does the fit, so parity checks the app's
+# bespoke golden-section + LM solver against an independent reference. Same no-curvature rule
+# as the app: best grid point at the smallest |s|, a constant y, or a fit no better than the
+# least-squares line, and the fit REDUCES TO THAT LINE (a, b, c NaN, reducedToLine True).
+_EXPO_GRID_K = 20
+
+
+def _expo_project(u, y, s):
+    ua = 1.0 if s > 0 else 0.0
+    g = np.exp(s * (u - ua))
+    dg = g - g.mean()
+    sgg = float((dg * dg).sum())
+    a_ = float((dg * (y - y.mean())).sum()) / sgg if sgg > 0 else 0.0
+    c_ = float(y.mean()) - a_ * float(g.mean())
+    r = y - c_ - a_ * g
+    return a_, c_, float((r * r).sum())
+
+
+def _fit_exponential_offset(xa, ya):
+    nan = float('nan')
+
+    def line():
+        reg = kahan_linear_regression(xa.tolist(), ya.tolist())
+        fitted = [reg['slope'] * xi + reg['intercept'] for xi in xa.tolist()]
+        return {'a': nan, 'b': nan, 'c': nan, 'slope': reg['slope'],
+                'intercept': reg['intercept'], 'reducedToLine': True}, fitted
+
+    n = xa.size
+    if n < 3:
+        return line()
+    x0 = float(xa.min()); span = float(xa.max()) - x0
+    if not span > 0 or not float(ya.max()) > float(ya.min()):
+        return line()
+    u = (xa - x0) / span
+    best = None
+    for sign in (-1, 1):
+        for k in range(-_EXPO_GRID_K, _EXPO_GRID_K + 1):
+            sv = sign * 10 ** (k / 10)
+            a_, c_, sse = _expo_project(u, ya, sv)
+            if math.isfinite(sse) and (best is None or sse < best[3]):
+                best = (sign, k, sv, sse, a_, c_)
+    if best is None or best[1] == -_EXPO_GRID_K:
+        return line()
+    sign, _k, s0, _sse0, a0, c0 = best
+    ua = 1.0 if s0 > 0 else 0.0
+
+    def f(uu, a_, s_, c_):
+        return c_ + a_ * np.exp(s_ * (uu - ua))
+
+    try:
+        with _warnings.catch_warnings():
+            _warnings.simplefilter('ignore')
+            popt, _ = sp_optimize.curve_fit(f, u, ya, p0=[a0, s0, c0], method='lm',
+                                            xtol=1e-14, ftol=1e-14, gtol=1e-14,
+                                            maxfev=20000)
+        a_, s_, c_ = (float(v) for v in popt)
+    except (RuntimeError, ValueError, sp_optimize.OptimizeWarning):
+        a_, s_, c_ = a0, s0, c0
+    fitted = f(u, a_, s_, c_)
+    sse = float(((ya - fitted) ** 2).sum())
+    lp, lf = line()
+    sse_line = float(((ya - np.asarray(lf)) ** 2).sum())
+    if not (math.isfinite(sse) and sse < sse_line):
+        return lp, lf
+    b = s_ / span
+    e = -s_ * ua - b * x0  # a is the value at x = 0, which may lie far outside the data
+    a = a_ * math.exp(e) if e < 709.0 else a_ * float('inf')  # JS: overflows to Infinity
+    return {'a': a, 'b': b, 'c': c_}, fitted.tolist()
+
+
 def fit_trend(x, y, model='linear', poly_degree=2):
     """trendfit.js _fitTrendInternal. The linear, exponential and logarithmic models go
     through the app's own regression (wrangleData.js linearRegression, raw compensated
@@ -3662,6 +3737,10 @@ def fit_trend(x, y, model='linear', poly_degree=2):
             fitted = (a * np.exp(b * xa)).tolist()
         return {'parameters': {'a': a, 'b': b}, 'fitted': fitted,
                 'rmse': _rmse(fitted), 'rSquared': _r2(fitted)}
+    if model == 'exponentialOffset':
+        params, fitted = _fit_exponential_offset(xa, ya)
+        return {'parameters': params, 'fitted': fitted,
+                'rmse': _rmse(fitted), 'rSquared': _r2(fitted)}
     if model == 'logarithmic':
         reg = kahan_linear_regression(np.log(xa).tolist(), ya.tolist())
         a = reg['intercept']; b = reg['slope']
@@ -3685,6 +3764,11 @@ def evaluate_trend_at_points(parameters, model, x_points):
         return (parameters['slope'] * xa + parameters['intercept']).tolist()
     if model == 'exponential':
         return (parameters['a'] * np.exp(parameters['b'] * xa)).tolist()
+    if model == 'exponentialOffset':
+        if parameters.get('reducedToLine'):
+            return (parameters['slope'] * xa + parameters['intercept']).tolist()
+        with np.errstate(over='ignore', invalid='ignore'):
+            return (parameters['c'] + parameters['a'] * np.exp(parameters['b'] * xa)).tolist()
     if model == 'logarithmic':
         return (parameters['a'] + parameters['b'] * np.log(xa)).tolist()
     if model == 'polynomial':
@@ -4969,17 +5053,129 @@ def _quantile_type7(arr, q):
     return srt[lo] + (srt[min(lo + 1, n - 1)] - srt[lo]) * (pos - lo)
 
 
+def _median_of_sorted(s):
+    n = len(s)
+    if not n:
+        return float('nan')
+    m = n // 2
+    return s[m] if n % 2 else (s[m - 1] + s[m]) / 2
+
+
+def mad_scale(x):
+    """utils/robustScale.js madScale: 1.4826 * median |x - median(x)| (numpy.median's
+    convention for even n). NaN for no values; 0 when more than half are identical."""
+    if not len(x):
+        return float('nan')
+    med = _median_of_sorted(sorted(x))
+    return 1.4826 * _median_of_sorted(sorted(abs(v - med) for v in x))
+
+
+def sn_scale(x):
+    """utils/robustScale.js snScale: Rousseeuw and Croux (1993) Sn = 1.1926 * lomed_i
+    himed_j |x_i - x_j| (j over all n values, including i), the large-sample constant with
+    no small-sample factor. Exact in O(n log n): on the sorted data row i is two ascending
+    runs, and its high median is found by binary search over how many come from each."""
+    n = len(x)
+    if not n:
+        return float('nan')
+    s = sorted(x)
+    rank = n // 2
+    inner = []
+    for i in range(n):
+        len_l, len_r = i + 1, n - 1 - i
+        lo, hi = max(0, rank + 1 - len_r), min(rank + 1, len_l)
+        while lo < hi:
+            ca = (lo + hi) // 2
+            cb = rank + 1 - ca
+            if s[i] - s[i - ca] < s[i + cb] - s[i]:
+                lo = ca + 1
+            else:
+                hi = ca
+        ca = lo
+        cb = rank + 1 - ca
+        a = s[i] - s[i - (ca - 1)] if ca > 0 else -math.inf
+        b = s[i + cb] - s[i] if cb > 0 else -math.inf
+        inner.append(max(a, b))
+    inner.sort()
+    return 1.1926 * inner[(n + 1) // 2 - 1]
+
+
+def qn_scale(x):
+    """utils/robustScale.js qnScale: Rousseeuw and Croux (1993) Qn = 2.2219 * the k-th
+    smallest of the n(n - 1)/2 distances |x_i - x_j|, i < j, k = C(h, 2), h = n // 2 + 1;
+    large-sample constant, no small-sample factor. Exact selection in O(n log n) expected
+    (no n x n matrix): per-row candidate windows on the sorted data, a pivot drawn from the
+    candidates, counts below / at or below it by two pointers, windows cut to the side that
+    holds rank k. The pivot choice only affects speed; the answer is always a real distance."""
+    n = len(x)
+    if n < 2:
+        return float('nan')
+    s = sorted(x)
+    h = n // 2 + 1
+    k = h * (h - 1) // 2
+    lo = [i + 1 for i in range(n)]
+    hi = [n - 1] * n
+    first_ge = [0] * n
+    first_gt = [0] * n
+    import random  # pylint: disable=import-outside-toplevel
+    rng = random.Random(0x9E3779B9)
+    while True:
+        total = sum(hi[i] - lo[i] + 1 for i in range(n - 1) if hi[i] >= lo[i])
+        r = rng.randrange(total)
+        pivot = math.nan
+        for i in range(n - 1):
+            if hi[i] < lo[i]:
+                continue
+            w = hi[i] - lo[i] + 1
+            if r < w:
+                pivot = s[lo[i] + r] - s[i]
+                break
+            r -= w
+        below = at_or_below = 0
+        ja = jb = 1
+        for i in range(n - 1):
+            ja = max(ja, i + 1)
+            while ja < n and s[ja] - s[i] < pivot:
+                ja += 1
+            jb = max(jb, i + 1)
+            while jb < n and s[jb] - s[i] <= pivot:
+                jb += 1
+            first_ge[i], first_gt[i] = ja, jb
+            below += ja - (i + 1)
+            at_or_below += jb - (i + 1)
+        if k <= below:
+            for i in range(n - 1):
+                hi[i] = min(hi[i], first_ge[i] - 1)
+        elif k > at_or_below:
+            for i in range(n - 1):
+                lo[i] = max(lo[i], first_gt[i])
+        else:
+            return 2.2219 * pivot
+
+
+_ROBUST_SCALES = {'mad': mad_scale, 'sn': sn_scale, 'qn': qn_scale}
+
+
 def _proc_outlierremoval(x, args, _cols):
     """OutlierRemoval.svelte: present values by the house rule (Number()), fewer than 4 ->
     unchanged. 'zscore' flags |z| > zThreshold (population SD; no flags when the SD is 0);
-    anything else is the IQR rule on TYPE-7 quartiles (Tukey fences q1 - k IQR, q3 + k IQR,
-    k = iqrMultiplier). A flagged value becomes None; missing cells are left as they are."""
+    'mad' / 'sn' / 'qn' flag |x - median| / S > robustThreshold (default 2.5), S the scaled
+    MAD or the Rousseeuw-Croux Sn or Qn (no flags when S is 0); anything else is the IQR
+    rule on TYPE-7 quartiles (Tukey fences q1 - k IQR, q3 + k IQR, k = iqrMultiplier). A
+    flagged value becomes None; missing cells are left as they are."""
     method = args.get('method')
     idx = [i for i, v in enumerate(x) if not _js_invalid(v)]
     vals = [_js_number(x[i]) for i in idx]
     if len(vals) < 4:
         return list(x)
-    if method == 'zscore':
+    if method in _ROBUST_SCALES:
+        thr = args.get('robustThreshold')
+        thr = 2.5 if thr is None else thr
+        med = _median_of_sorted(sorted(vals))
+        scale = _ROBUST_SCALES[method](vals)
+        mask = ([abs(v - med) / scale > thr for v in vals] if scale > 0
+                else [False] * len(vals))
+    elif method == 'zscore':
         thr = args.get('zThreshold')
         thr = 3 if thr is None else thr
         mu = kahan_mean(vals)
@@ -5012,6 +5208,9 @@ def _trend_domain_refused(tt, yy, model, degree):
     if model == 'exponential' and any(v <= 0 for v in yy):
         return True
     if model == 'polynomial' and len(tt) <= degree:
+        return True
+    # Exponential + offset: 3 parameters need at least 4 points (checkExponentialOffsetPoints).
+    if model == 'exponentialOffset' and len(tt) < 4:
         return True
     # Constant x: the slope is estimated against the spread of x, so it is
     # undefined whatever the model.
@@ -9171,6 +9370,8 @@ def _trend_coef_keys(args):
         return ['coef_slope', 'coef_intercept']
     if model in ('exponential', 'logarithmic'):
         return ['coef_a', 'coef_b']
+    if model == 'exponentialOffset':
+        return ['coef_a', 'coef_b', 'coef_c']
     if model == 'polynomial':
         deg = args.get('polyDegree')
         deg = deg if isinstance(deg, (int, float)) and not isinstance(deg, bool) \
@@ -9188,6 +9389,8 @@ def _trend_coef_value(key, model, parameters):
         v = parameters.get('slope') if key == 'coef_slope' else parameters.get('intercept')
     elif model in ('exponential', 'logarithmic'):
         v = parameters.get('a') if key == 'coef_a' else parameters.get('b')
+    elif model == 'exponentialOffset':
+        v = parameters.get(key[len('coef_'):])
     elif model == 'polynomial':
         i = int(key[len('coef_c'):])
         cs = parameters.get('coeffs') or []

@@ -189,7 +189,7 @@ describe('4. option values and input field names are validated', () => {
 	it('a column transform select is checked too', () => {
 		const s = fresh();
 		expect(() => s.addColumnProcess('a', 'OutlierRemoval', { method: 'IQR' })).toThrow(
-			/"method" must be one of "iqr", "zscore"; got "IQR"/
+			/"method" must be one of "iqr", "zscore", "mad", "sn", "qn"; got "IQR"/
 		);
 	});
 

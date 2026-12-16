@@ -11,7 +11,12 @@
 	// Domain checks shared with the fit nodes (TrendFit et al). House rule:
 	// REFUSE-and-pass-through — a fit outside its model's domain must not
 	// silently emit an all-NaN column under the user's column name.
-	import { checkTrendFitDomain, shouldRefuse, issueMessages } from '$lib/utils/fitDomain.js';
+	import {
+		checkTrendFitDomain,
+		checkTrendFitResult,
+		shouldRefuse,
+		issueMessages
+	} from '$lib/utils/fitDomain.js';
 	import { dataEnteringProcess } from '$lib/core/processInput.js';
 	import { validPairs } from '$lib/utils/validPairs.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
@@ -81,17 +86,28 @@
 	/**
 	 * Domain issues for this process's fit, given the data entering it. Pure
 	 * (data in → issue objects out) so it is unit-testable without a session.
-	 * All the trend checks are REFUSE-tier: when any fires, removetrend passes
-	 * the input through unchanged instead of detrending.
+	 * The domain checks are REFUSE-tier: when any fires, removetrend passes
+	 * the input through unchanged instead of detrending. A fit that ran can add
+	 * a WARN-tier issue (checkTrendFitResult: the exponential + offset model
+	 * reduced to a straight line), which detrends as usual.
 	 */
 	export function removetrendIssues(x, args) {
 		const { validIndices, tt, yy } = trendPairs(x, args);
 		if (validIndices.length < 2) return [];
 		const xCol = args.xColId != -1 ? getColumnById(args.xColId) : null;
-		return checkTrendFitDomain(tt, yy, args.model, args.polyDegree, {
+		const labels = {
 			xLabel: displayNameOf(xCol) || 'the row index',
 			yLabel: 'the input column'
-		});
+		};
+		const issues = checkTrendFitDomain(tt, yy, args.model, args.polyDegree, labels);
+		if (shouldRefuse(issues) || args.model !== 'exponentialOffset') return issues;
+		const fitIssue = checkTrendFitResult(
+			fitTrendSync(tt, yy, args.model, args.polyDegree),
+			args.model,
+			labels,
+			tt
+		);
+		return fitIssue ? [...issues, fitIssue] : issues;
 	}
 
 	export function removetrend(x, args) {
@@ -100,7 +116,8 @@
 		if (validIndices.length < 2) return [...x];
 
 		// REFUSE-and-pass-through (fitDomain): a logarithmic model over x <= 0 (or
-		// exponential over y <= 0, an underdetermined polynomial, a constant x)
+		// exponential over y <= 0, an underdetermined polynomial, fewer than 4 points
+		// for the exponential + offset, a constant x)
 		// used to write an ALL-NaN output column with no explanation. The fit
 		// cannot mean anything, so the data passes through UNCHANGED and the node
 		// surfaces the reason (removetrendIssues → definition.getWarnings).
@@ -152,6 +169,7 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import ProcessShell from '$lib/core/ProcessShell.svelte';
+	import { formatNumber } from '$lib/utils/formatNumber.js';
 
 	let { p = $bindable() } = $props();
 
@@ -160,17 +178,16 @@
 	// core/processInput.js, so the stats and the warnings see identical data.
 	let enteringData = $derived.by(() => dataEnteringProcess(p));
 
-	// Domain refusals for the CURRENT model over the current data. When any is
-	// present the process passes data through unchanged, so the stats display
-	// below is suppressed in favour of the explanation.
-	let domainIssues = $derived.by(() => {
-		if (!enteringData) return [];
-		return issueMessages(removetrendIssues(enteringData, p.args));
-	});
+	// Domain refusals (and fit warnings) for the CURRENT model over the current
+	// data. When a refusal is present the process passes data through unchanged,
+	// so the stats display below is suppressed in favour of the explanation; a
+	// warning (the exponential + offset fit reduced to a line) keeps the stats.
+	let issues = $derived.by(() => (enteringData ? removetrendIssues(enteringData, p.args) : []));
+	let domainIssues = $derived(issueMessages(issues));
 
 	// Reactively compute trend fit stats for display
 	let trendStats = $derived.by(() => {
-		if (!enteringData || domainIssues.length > 0) return null;
+		if (!enteringData || shouldRefuse(issues)) return null;
 		// The same rows the detrend itself fits (trendPairs): this display carried its own copy of
 		// the filter, with the same missing-X-as-0 defect (STAT-4).
 		const { tt, yy } = trendPairs(enteringData, p.args);
@@ -195,8 +212,14 @@
 		<AttributeSelect
 			bind:value={p.args.model}
 			label=""
-			options={['linear', 'exponential', 'logarithmic', 'polynomial']}
-			optionsDisplay={['Linear', 'Exponential', 'Logarithmic', 'Polynomial']}
+			options={['linear', 'exponential', 'exponentialOffset', 'logarithmic', 'polynomial']}
+			optionsDisplay={[
+				'Linear',
+				'Exponential',
+				'Exponential + offset',
+				'Logarithmic',
+				'Polynomial'
+			]}
 		/>
 	</ControlInput>
 
@@ -238,6 +261,16 @@
 				)}
 			{:else if p.args.model === 'exponential'}
 				{trendStats.parameters?.a?.toFixed(3)}·e^({trendStats.parameters?.b?.toFixed(3)}·x)
+			{:else if p.args.model === 'exponentialOffset'}
+				{#if trendStats.parameters?.reducedToLine}
+					line {trendStats.parameters?.slope?.toFixed(3)}·x + {trendStats.parameters?.intercept?.toFixed(
+						3
+					)}
+				{:else}
+					{formatNumber(trendStats.parameters?.c)} + {formatNumber(
+						trendStats.parameters?.a
+					)}·e^({formatNumber(trendStats.parameters?.b)}·x)
+				{/if}
 			{:else if p.args.model === 'logarithmic'}
 				{trendStats.parameters?.a?.toFixed(3)} + {trendStats.parameters?.b?.toFixed(3)}·ln(x)
 			{:else if p.args.model === 'polynomial'}

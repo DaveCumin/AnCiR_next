@@ -173,9 +173,19 @@ describe('guard: every dynamic statistic key has a description', () => {
 		expect(bad).toEqual([]);
 	});
 	it('Fit trend coef_<name> for every model', () => {
-		for (const c of ['slope', 'intercept', 'a', 'b', 'c0', 'c4']) {
+		for (const c of ['slope', 'intercept', 'a', 'b', 'c', 'c0', 'c4']) {
 			expect(ok(outputDescription('TrendFit', `coef_${c}`, {})), c).toBe(true);
 		}
+	});
+	it('Fit trend exponential + offset coefficients say what a, b and c mean in that model', () => {
+		const ctx = { args: { model: 'exponentialOffset' } };
+		const a = outputDescription('TrendFit', 'coef_a', ctx);
+		const b = outputDescription('TrendFit', 'coef_b', ctx);
+		const c = outputDescription('TrendFit', 'coef_c', ctx);
+		for (const t of [a, b, c]) expect(t).toContain('c + a·e^(b·x)');
+		expect(a).toContain('x = 0');
+		expect(b).toContain('time constant');
+		expect(c).toContain('asymptote');
 	});
 	it('actogram rule outputs for any rule id', () => {
 		for (const s of ['tau', 'phi', 'r2', 'rmse', 'n']) {
