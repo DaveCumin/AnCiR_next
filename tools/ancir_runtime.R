@@ -11915,15 +11915,18 @@ smooth_arrays <- function(x_vals, y_vals, smoother_type, options = list()) {
 
 # ======================================================================================
 # Actogram marker rules (plan docs/plans/2026-09-30-actogram-marker-rules-and-outputs.md,
-# Phase B2). A one-for-one port of the pure JS modules the app computes a rule's five output
+# Phase B2). A one-for-one port of the pure JS modules the app computes a rule's eight output
 # ports from, mirroring the Python port function for function:
 #
-#   plots/Actogram/onsetUnwrap.js      find_centile_value, find_best_match_index,
-#                                      match_template_markers, marker_absolute_times,
+#   plots/Actogram/onsetUnwrap.js      find_centile_value, find_best_match_index, active_test,
+#                                      match_template_markers, on_bin_grid, match_run_markers,
+#                                      detect_markers, marker_absolute_times,
 #                                      unwrap_onsets, wrap_phase_to_row
+#   plots/Actogram/detectionSettings.js detection_setting
 #   plots/Actogram/markerSelection.js  fit_day_range, is_day_selected, selection_mask,
 #                                      is_outside_fit_range
-#   plots/Actogram/lineFit.js          fit_line (all four lock combinations)
+#   plots/Actogram/lineFit.js          fit_line (all four lock combinations, with the slope's
+#                                      SE and 95% CI, .slope_interval)
 #   plots/Actogram/harmonicCheck.js    harmonic_check (over this runtime's lomb_scargle)
 #   plotbits/helpers/wrangleData.js    kahan_linear_regression (the app's linearRegression)
 #   plots/plotMetricDefs.js            rule_output_values
@@ -12044,10 +12047,34 @@ find_best_match_index <- function(test, template) {
   best_idx
 }
 
+# onsetUnwrap.js DETECTION_DEFAULTS: the onset rule and the bin scoring every rule uses.
+DETECTION_DEFAULTS <- list(detection = "template", templateHrsBefore = 3, templateHrsAfter = 3,
+                           centileThreshold = 50, thresholdMode = "centile", thresholdValue = 0,
+                           minActiveBins = 4, windowBins = 6)
+DETECTION_METHODS <- c("template", "threshold", "nofm")
+THRESHOLD_MODES <- c("centile", "value")
+
+# onsetUnwrap.js activeTest: a vectorised predicate for which bins of a window count as
+# ACTIVE, or NULL when the window has no threshold. 'centile': above the centile of the
+# window's non-zero values, at-or-above for a two-level window with nothing strictly above;
+# 'value': strictly above the count threshold_value. NA/NaN is never active.
+active_test <- function(window, centile = 50, threshold_mode = "centile", threshold_value = 0) {
+  if (identical(threshold_mode, "value")) {
+    thr <- if (.is_fin(threshold_value)) threshold_value else 0
+    return(function(v) !is.na(v) & v > thr)
+  }
+  cv <- find_centile_value(window, centile)
+  if (is.null(cv)) return(NULL)
+  strict <- any(!is.na(window) & window > cv)
+  at_or_above <- !strict && length(unique(window[!is.na(window)])) <= 2
+  if (at_or_above) function(v) !is.na(v) & v >= cv else function(v) !is.na(v) & v > cv
+}
+
 # One detection per actogram row. x_by_period / y_by_period are lists keyed by the 0-based
 # row as a string. Returns list(hours, times), NaN = none.
 match_template_markers <- function(x_by_period, y_by_period, period_hrs, bin_size, hrs_before,
-                                   hrs_after, centile, type) {
+                                   hrs_after, centile, type, threshold_mode = "centile",
+                                   threshold_value = 0) {
   N <- js_round(hrs_before / bin_size)
   M <- js_round(hrs_after / bin_size)
   template <- c(rep(if (identical(type, "onset")) -1 else 1, max(0, N)),
@@ -12070,20 +12097,17 @@ match_template_markers <- function(x_by_period, y_by_period, period_hrs, bin_siz
       xs <- x_by_period[[as.character(i)]]
     }
     # The threshold is this window's own (the borrowed bins below do not move it).
-    cv <- find_centile_value(data, centile)
     # Active = strictly above the threshold. With no bin above it the match would be flat;
     # a TWO-LEVEL window (at most two distinct values: 0 / 1, 1 / 10) then counts
     # at-or-above as active instead, any other window (noisy data at a 100% centile) is
-    # matched as before (onsetUnwrap.js). Still flat (nothing active, e.g. an all-zero
-    # window with no threshold; or one non-zero level throughout): no marker, not a
-    # made-up one.
-    if (is.null(cv)) {
+    # matched as before (onsetUnwrap.js activeTest); a count threshold instead when asked.
+    # Still flat (nothing active, e.g. an all-zero window with no threshold; or one non-zero
+    # level throughout): no marker, not a made-up one.
+    is_active <- active_test(data, centile, threshold_mode, threshold_value)
+    if (is.null(is_active)) {
       hours <- c(hours, NaN); times <- c(times, NaN); next
     }
-    strict <- any(!is.na(data) & data > cv)
-    at_or_above <- !strict && length(unique(data[!is.na(data)])) <= 2
-    is_active <- if (at_or_above) function(v) v >= cv else function(v) v > cv
-    if (!any(!is.na(data) & is_active(data)) || all(!is.na(data) & is_active(data))) {
+    if (!any(is_active(data)) || all(is_active(data))) {
       hours <- c(hours, NaN); times <- c(times, NaN); next
     }
     # No next row to search into (onsetUnwrap.js): borrow up to N bins from the end of the
@@ -12095,9 +12119,7 @@ match_template_markers <- function(x_by_period, y_by_period, period_hrs, bin_siz
       data <- c(tail(yp, lead), data)
       xs <- c(tail(xp, lead), xs)
     }
-    above_below <- vapply(data, function(v) {
-      if (!is.na(v) && is_active(v)) 1 else -1
-    }, numeric(1))
+    above_below <- ifelse(is_active(data), 1, -1)
     # The new state starts at template start + N (onsetUnwrap.js, FIT-6). A window shorter
     # than the template has no match (-1), and so no marker.
     start <- find_best_match_index(above_below, template)
@@ -12115,6 +12137,107 @@ match_template_markers <- function(x_by_period, y_by_period, period_hrs, bin_siz
     }
   }
   list(hours = hours, times = times)
+}
+
+# onsetUnwrap.js onBinGrid: the bins on their grid (slot k at x0 + k * bin_size, k 0-based),
+# a slot no sample fell in a missing (NaN) bin, so a gap left by dropped blanks is not a
+# neighbour. Without a usable bin_size the samples are taken as contiguous. `slot` is the
+# 0-based grid index of each sample.
+on_bin_grid <- function(x, y, bin_size) {
+  if (!(.is_fin(bin_size) && bin_size > 0) || !length(x)) {
+    return(list(x = x, y = y, slot = seq_along(x) - 1))
+  }
+  x0 <- x[1]
+  slot <- vapply(x, function(v) js_round((v - x0) / bin_size), numeric(1))
+  n <- max(slot) + 1
+  gy <- rep(NaN, n)
+  gx <- x0 + (seq_len(n) - 1) * bin_size
+  taken <- rep(FALSE, n)
+  for (k in seq_along(slot)) {
+    g <- slot[k]
+    if (g < 0 || taken[g + 1]) next # out of order or a duplicate: the first sample wins
+    taken[g + 1] <- TRUE
+    gy[g + 1] <- y[k]
+    gx[g + 1] <- x[k]
+  }
+  list(x = gx, y = gy, slot = slot)
+}
+
+# onsetUnwrap.js matchRunMarkers: the threshold-crossing (N = M = 1) and N-of-M rules.
+# Onset: the FIRST active bin of the row that follows a quiet bin and starts a run of M bins
+# (on into the next row; cut short only by the record) holding at least N active. Offset:
+# the LAST active bin followed by a quiet bin that ends such a run (back into the row
+# before); the marker is the quiet bin after it. A missing value (or a bin dropped as blank,
+# on_bin_grid) is neither active nor quiet. The threshold is this row's and the next's.
+# Indices k below are 0-based, as in JS.
+match_run_markers <- function(x_by_period, y_by_period, period_hrs, type, min_active_bins = 1,
+                              window_bins = 1, centile = 50, threshold_mode = "centile",
+                              threshold_value = 0, bin_size = NULL) {
+  M <- max(1, js_round(if (.is_fin(window_bins)) window_bins else 1))
+  N <- min(M, max(1, js_round(if (.is_fin(min_active_bins)) min_active_bins else 1)))
+  keys <- as.numeric(names(x_by_period))
+  if (!length(keys)) return(list(hours = numeric(0), times = numeric(0)))
+  hours <- numeric(0); times <- numeric(0)
+  row <- function(lst, i) { v <- lst[[as.character(i)]]; if (is.null(v)) numeric(0) else v }
+  for (i in 0:max(keys)) {
+    own <- row(y_by_period, i)
+    if (!length(own)) { hours <- c(hours, NaN); times <- c(times, NaN); next }
+    prev_y <- row(y_by_period, i - 1)
+    prev_x <- if (length(prev_y)) row(x_by_period, i - 1) else numeric(0)
+    next_y <- row(y_by_period, i + 1)
+    next_x <- if (length(next_y)) row(x_by_period, i + 1) else numeric(0)
+    is_active <- active_test(c(own, next_y), centile, threshold_mode, threshold_value)
+    if (is.null(is_active)) { hours <- c(hours, NaN); times <- c(times, NaN); next }
+    g <- on_bin_grid(c(prev_x, row(x_by_period, i), next_x), c(prev_y, own, next_y), bin_size)
+    x <- g$x; y <- g$y
+    lo <- g$slot[length(prev_y) + 1]
+    hi <- g$slot[length(prev_y) + length(own)] + 1
+    act <- is_active(y)
+    quiet <- function(k) k >= 0 && k < length(y) && !is.na(y[k + 1]) && !act[k + 1]
+    active_in <- function(a, b) {
+      a <- max(0, a); b <- min(length(y), b)
+      if (b <= a) 0 else sum(act[(a + 1):b])
+    }
+    found <- -1
+    if (identical(type, "offset")) {
+      for (k in seq(hi - 1, lo, by = -1)) {
+        if (act[k + 1] && quiet(k + 1) && active_in(k - M + 1, k + 1) >= N) {
+          found <- k + 1
+          break
+        }
+      }
+    } else {
+      for (k in seq(lo, hi - 1)) {
+        if (act[k + 1] && quiet(k - 1) && active_in(k, k + M) >= N) {
+          found <- k
+          break
+        }
+      }
+    }
+    if (found < 0) { hours <- c(hours, NaN); times <- c(times, NaN); next }
+    t <- x[found + 1]
+    raw <- t - i * period_hrs
+    hours <- c(hours, .js_mod(.js_mod(raw, period_hrs) + period_hrs, period_hrs))
+    times <- c(times, t)
+  }
+  list(hours = hours, times = times)
+}
+
+# onsetUnwrap.js detectMarkers: one detection per row by the block's rule.
+detect_markers <- function(x_by_period, y_by_period, period_hrs, bin_size, type,
+                           detection = "template", hrs_before = 3, hrs_after = 3, centile = 50,
+                           threshold_mode = "centile", threshold_value = 0, min_active_bins = 4,
+                           window_bins = 6) {
+  if (identical(detection, "threshold")) {
+    return(match_run_markers(x_by_period, y_by_period, period_hrs, type, 1, 1, centile,
+                             threshold_mode, threshold_value, bin_size))
+  }
+  if (identical(detection, "nofm")) {
+    return(match_run_markers(x_by_period, y_by_period, period_hrs, type, min_active_bins,
+                             window_bins, centile, threshold_mode, threshold_value, bin_size))
+  }
+  match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_before, hrs_after,
+                         centile, type, threshold_mode, threshold_value)
 }
 
 # Absolute time of each row's marker: the detection's own time, else i * P + hour.
@@ -12318,7 +12441,41 @@ fit_line <- function(xs, ys, tau = NULL, theta = NULL, ref_day = 1, period_hrs =
     r2 <- if (kt$value() > 0) 1 - kr$value() / kt$value() else NA_real_
     rmse <- sqrt(kr$value() / n)
   }
-  list(slope = slope, intercept = intercept, rSquared = r2, rmse = rmse, n = n)
+  pivot <- if (tau_fixed) NULL else if (theta_fixed) x0 else "mean"
+  c(list(slope = slope, intercept = intercept, rSquared = r2, rmse = rmse, n = n),
+    .slope_interval(xs, ys, slope, intercept, pivot))
+}
+
+TAU_CI_LEVEL <- 0.95
+
+# lineFit.js slopeInterval: the standard error and 95% CI of a FITTED slope. Both free:
+# SE = s / sqrt(Sxx) about the mean day, s^2 = SS_res / (n - 2); theta fixed: about the
+# anchor day x0, s^2 = SS_res / (n - 1); CI = slope +- t(0.975, df) SE. NA (JSON null) when
+# tau is fixed (pivot NULL) or there are no residual degrees of freedom.
+.slope_interval <- function(xs, ys, slope, intercept, pivot) {
+  none <- list(tauSE = NA_real_, tauLo = NA_real_, tauHi = NA_real_, tauDf = NA_real_,
+               pivotX = NA_real_)
+  n <- length(xs)
+  if (is.null(pivot) || !is.finite(slope) || !is.finite(intercept)) return(none)
+  if (identical(pivot, "mean")) {
+    kx <- .kahan()
+    for (v in xs) kx$add(v)
+    x0 <- kx$value() / n
+  } else x0 <- pivot
+  df <- n - (if (identical(pivot, "mean")) 2 else 1)
+  if (!(df >= 1)) {
+    none$pivotX <- if (.is_fin(x0)) x0 else NA_real_
+    return(none)
+  }
+  ks <- .kahan(); kr <- .kahan()
+  for (i in seq_len(n)) {
+    ks$add((xs[i] - x0)^2)
+    kr$add((ys[i] - (slope * xs[i] + intercept))^2)
+  }
+  if (!(ks$value() > 0)) { none$pivotX <- x0; return(none) }
+  se <- sqrt(kr$value() / df / ks$value())
+  half <- qt(1 - (1 - TAU_CI_LEVEL) / 2, df) * se
+  list(tauSE = se, tauLo = slope - half, tauHi = slope + half, tauDf = df, pivotX = x0)
 }
 
 # --- harmonicCheck.js ---------------------------------------------------------------------
@@ -12507,13 +12664,40 @@ actogram_ndays <- function(frames) {
 
 .num_or_null <- function(v) if (.is_fin(v)) v else NULL
 
+# detectionSettings.js: the onset-rule settings and the tau CI fan, written to JSON only when
+# not the default, read back through these guards.
+OPTIONAL_DETECTION_DEFAULTS <- list(
+  detection = DETECTION_DEFAULTS$detection, thresholdMode = DETECTION_DEFAULTS$thresholdMode,
+  thresholdValue = DETECTION_DEFAULTS$thresholdValue,
+  minActiveBins = DETECTION_DEFAULTS$minActiveBins, windowBins = DETECTION_DEFAULTS$windowBins,
+  showTauCI = FALSE)
+
+# detectionSettings.js detectionSetting: a saved value, or the default when malformed.
+detection_setting <- function(key, v) {
+  d <- OPTIONAL_DETECTION_DEFAULTS[[key]]
+  one_string <- is.character(v) && length(v) == 1 && !is.na(v)
+  switch(key,
+    detection = if (one_string && v %in% DETECTION_METHODS) v else d,
+    thresholdMode = if (one_string && v %in% THRESHOLD_MODES) v else d,
+    thresholdValue = if (.is_fin(v)) v else d,
+    minActiveBins = , windowBins = if (.is_fin(v) && v >= 1) js_round(v) else d,
+    showTauCI = isTRUE(v),
+    v)
+}
+
+.detection_settings <- function(j) {
+  out <- list()
+  for (k in names(OPTIONAL_DETECTION_DEFAULTS)) out[[k]] <- detection_setting(k, j[[k]])
+  out
+}
+
 # MarkerRule's constructor guards on a saved rule (markerRules.svelte.js).
 marker_rule_from_json <- function(j) {
   finite_or <- function(v, d) if (.is_fin(v)) v else d
   positive_or <- function(v, d) if (.is_fin(v) && v > 0) v else d
   day_or_null <- function(v) if (.is_fin(v) && v >= 1) js_round(v) else NULL
   lock_or <- function(v, d) if (!is.null(v) && v %in% c("fit", "fixed")) v else d
-  list(
+  c(list(
     id = j$id,
     type = if (!is.null(j$type) && j$type %in% c("onset", "offset", "manual")) j$type else "onset",
     templateHrsBefore = finite_or(j$templateHrsBefore, 3),
@@ -12526,7 +12710,7 @@ marker_rule_from_json <- function(j) {
     phaseRefDay = day_or_null(j$phaseRefDay),
     lineMinDay = day_or_null(j$lineMinDay),
     lineMaxDay = day_or_null(j$lineMaxDay)
-  )
+  ), .detection_settings(j))
 }
 
 # PhaseMarkerClass's constructor defaults on a saved own block (its `||` defaults differ from
@@ -12534,7 +12718,7 @@ marker_rule_from_json <- function(j) {
 marker_block_from_json <- function(j) {
   legacy <- identical(j$type, "fitline")
   lock_default <- if (legacy) "fixed" else "fit"
-  list(
+  c(list(
     type = if (legacy) "manual" else .js_or(j$type, "onset"),
     centileThreshold = .js_or(j$centileThreshold, 50),
     templateHrsBefore = .js_or(j$templateHrsBefore, 3),
@@ -12544,7 +12728,7 @@ marker_block_from_json <- function(j) {
     lockTheta = if (!is.null(j$lockTheta)) j$lockTheta else lock_default,
     lineMinDay = j$lineMinDay, lineMaxDay = j$lineMaxDay, phaseRefDay = j$phaseRefDay,
     fitWithinRange = isTRUE(j$fitWithinRange)
-  )
+  ), .detection_settings(j))
 }
 
 # PhaseMarkerClass.fitRefDay: phaseRefDay ?? lineMinDay ?? 1, clamped to 1..Ndays.
@@ -12561,7 +12745,7 @@ marker_block_from_json <- function(j) {
 marker_rule_cfg <- function(rule, period_hrs, n_days) {
   r <- marker_rule_from_json(rule)
   cfg <- r[c("type", "templateHrsBefore", "templateHrsAfter", "centileThreshold",
-             "lockTau", "lockTheta")]
+             "lockTau", "lockTheta", names(OPTIONAL_DETECTION_DEFAULTS))]
   cfg$phaseRefDay <- r$phaseRefDay
   cfg$lineMinDay <- r$lineMinDay
   cfg$lineMaxDay <- r$lineMaxDay
@@ -12629,9 +12813,15 @@ marker_block_compute <- function(cfg, store, frame, period_hrs, n_days) {
     markers <- .manual_markers_by_row(store$manualMarkers, P)
     times <- NULL
   } else {
-    tm <- match_template_markers(frame$xByPeriod, frame$yByPeriod, P, frame$binSize,
-                                 cfg$templateHrsBefore, cfg$templateHrsAfter,
-                                 cfg$centileThreshold, cfg$type)
+    or_default <- function(k) if (is.null(cfg[[k]])) DETECTION_DEFAULTS[[k]] else cfg[[k]]
+    tm <- detect_markers(frame$xByPeriod, frame$yByPeriod, P, frame$binSize, cfg$type,
+                         detection = or_default("detection"),
+                         hrs_before = cfg$templateHrsBefore, hrs_after = cfg$templateHrsAfter,
+                         centile = cfg$centileThreshold,
+                         threshold_mode = or_default("thresholdMode"),
+                         threshold_value = or_default("thresholdValue"),
+                         min_active_bins = or_default("minActiveBins"),
+                         window_bins = or_default("windowBins"))
     markers <- tm$hours
     times <- if (cfg$type %in% c("onset", "offset")) tm$times else NULL
   }
@@ -12673,25 +12863,35 @@ marker_block_compute <- function(cfg, store, frame, period_hrs, n_days) {
   )
 }
 
-# plotMetricDefs.js ruleOutputValues: a block's five port values. tau is the harmonic pick;
-# tau/phi/r2/rmse are NaN with no valid line (r2/rmse also with no markers to compare
-# against); n is always the count of fitted markers; no block at all is five NaNs.
+RULE_OUTPUT_SUFFIXES <- c("tau", "tau_se", "tau_lo", "tau_hi", "phi", "r2", "rmse", "n")
+
+# plotMetricDefs.js ruleOutputValues: a block's eight port values. tau is the harmonic pick;
+# tau_se/tau_lo/tau_hi are the line slope's SE and 95% CI scaled by tau / slope (1, 1/2 or
+# 2), NaN when tau is fixed; tau/phi/r2/rmse are NaN with no valid line (r2/rmse also with no
+# markers to compare against); n is always the count of fitted markers; no block at all is
+# eight NaNs.
 rule_output_values <- function(block) {
-  if (is.null(block)) return(list(tau = NaN, phi = NaN, r2 = NaN, rmse = NaN, n = NaN))
+  if (is.null(block)) {
+    return(setNames(as.list(rep(NaN, length(RULE_OUTPUT_SUFFIXES))), RULE_OUTPUT_SUFFIXES))
+  }
   reg <- block$regression
   ok <- !is.null(reg)
-  list(tau = if (ok) block$.harmonicPick else NaN,
+  tau <- if (ok) block$.harmonicPick else NaN
+  k <- if (ok && is.finite(tau) && isTRUE(reg$slope != 0)) tau / reg$slope else NaN
+  scaled <- function(v) if (ok && .is_fin(v)) v * k else NaN
+  list(tau = tau,
+       tau_se = scaled(reg$tauSE), tau_lo = scaled(reg$tauLo), tau_hi = scaled(reg$tauHi),
        phi = if (ok) block$phase else NaN,
        r2 = if (ok) reg$rSquared else NaN,
        rmse = if (ok) reg$rmse else NaN,
        n = length(block$unwrap$xs))
 }
 
-# The five outputs one marker rule gives one series, exactly as the app's `r<id>_*` ports
+# The eight outputs one marker rule gives one series, exactly as the app's `r<id>_*` ports
 # carry them. `rule` is MarkerRule.toJSON's shape; `series` the series' saved JSON (ruleData,
 # detachedRules, phaseMarkers); `frame` that series folded at the plot's startTime
 # (actogram_series_frame). A series detached from the rule reports its own block carrying
-# `fromRule`; a detached series with no such block reports five NaNs. details = TRUE adds
+# `fromRule`; a detached series with no such block reports eight NaNs. details = TRUE adds
 # every intermediate and where the block came from (`source`).
 actogram_marker_rule_outputs <- function(rule, series, frame, period_hrs = 24, n_days = NULL,
                                          details = FALSE) {
@@ -12737,7 +12937,7 @@ actogram_plot_rule_outputs <- function(inner, series_data, zone = "utc") {
   rules <- inner$markerRules
   datas <- inner$data
   columns <- list()
-  for (r in rules) for (sfx in c("tau", "phi", "r2", "rmse", "n")) {
+  for (r in rules) for (sfx in RULE_OUTPUT_SUFFIXES) {
     columns[[paste0(r$id, "_", sfx)]] <- numeric(0)
   }
   out_series <- list()
