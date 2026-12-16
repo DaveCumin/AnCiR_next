@@ -921,7 +921,7 @@
         "method": "block",
         "nSurrogates": 199,
         "seed": 12345,
-        "blockLengthHours": 6,
+        "blockLengthHours": 12,
         "periodMin": 20,
         "periodMax": 28,
         "out": {
@@ -938,7 +938,7 @@
   "notes": [
     {
       "id": "note_4",
-      "text": "From the book, chapter 6, \"Run it in AnCiR: one record, three nulls\".\n\nA 14-day hourly activity record with a nocturnal rhythm, and a Surrogate Test with its defaults: block bootstrap with 6 h blocks, 199 surrogates, the largest spectral amplitude between 20 and 28 h, seed 12345. Note the p-value; with 199 surrogates the smallest possible is 1/200 = 0.005. Change the method to Shuffle and then to AR(1) red noise and compare. Then open \"Workflow: arrhythmic record (negative control)\", add a Surrogate Test to its arrhythmic record, and repeat.",
+      "text": "From the book, chapter 6, \"Run it in AnCiR: one record, three nulls\".\n\nA 14-day hourly activity record with a nocturnal rhythm, and a Surrogate Test with its defaults: block bootstrap with 12 h blocks, 199 surrogates, the largest spectral amplitude between 20 and 28 h, seed 12345. Note the p-value; with 199 surrogates the smallest possible is 1/200 = 0.005. Change the method to Shuffle and then to AR(1) red noise and compare. Then open \"Workflow: arrhythmic record (negative control)\", add a Surrogate Test to its arrhythmic record, and repeat.",
       "x": 40,
       "y": 24,
       "width": 420,
@@ -1056,5 +1056,5 @@
       "No"
     ]
   },
-  "version": "β.84.6"
+  "version": "β.84.10"
 }

@@ -476,6 +476,13 @@
 				>https://doi.org/10.1017/S1743921305009750</a
 			>
 		</li>
+		<li id="ref-77">
+			Ebisuzaki W. A method to estimate the statistical significance of a correlation when the data
+			are serially correlated. <em>J Clim.</em> 1997;10(9):2147&ndash;2153.
+			<a href="https://doi.org/10.1175/1520-0442(1997)010&lt;2147:AMTETS&gt;2.0.CO;2"
+				>https://doi.org/10.1175/1520-0442(1997)010&lt;2147:AMTETS&gt;2.0.CO;2</a
+			>
+		</li>
 	</ol>
 </ChapterSection>
 

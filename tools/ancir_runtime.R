@@ -1960,6 +1960,66 @@ chi_squared_short_record_warning <- function(length, period_max, hours = TRUE, p
          " (at least ", CHI_SQUARED_MIN_CYCLES, " cycles).")
 }
 
+# The binned periodograms' bin notices (periodogram.js fineBinNotice, periodStepNotice,
+# periodogramDataNotices): a bin finer than the sampling interval, else a period step finer
+# than the bin the method folds at (trial periods one fold bin apart are the same fold, so a
+# finer step adds nothing; Analysis book Ch 7 review, 2026-12-16). Same text as the app and
+# the Python port.
+.pg_fmt_num <- function(v) .js_num_str(signif(as.numeric(v), 3))
+fine_bin_notice <- function(bin_size, dt, length, period, method, hours = TRUE) {
+  v <- vapply(list(bin_size, dt, length, period),
+              function(x) if (is.null(x)) NaN else .js_number(x), numeric(1))
+  if (!all(is.finite(v) & v > 0)) return("")
+  b <- v[1]; step <- v[2]; L <- v[3]; P <- v[4]
+  if (!(b < step * (1 - FINE_BIN_TOL))) return("")
+  u <- if (hours) " h" else ""
+  f <- .pg_fmt_num
+  if (identical(method, "Chi-squared"))
+    return(paste0("Bin size ", f(b), u, " is finer than the sampling interval (", f(step), u,
+      "). Chi-squared can only test periods that are a whole number of samples (a fold ",
+      "between them tests a different, longer period), so it folds at the sampling interval ",
+      "and the spectrum is no finer than ", f(step), u, ". Set the bin size to the sampling ",
+      "interval to say so, or use Lomb-Scargle for a finer estimate."))
+  spacing <- step * P / L
+  if (!(b < spacing)) return("")
+  paste0("Bin size ", f(b), u, " is finer than the sampling interval (", f(step), u, "). ",
+    method, " folds each trial period into columns one sampling interval wide, so no column ",
+    "is empty, but periods closer together than about ", f(spacing), u, " (sampling interval ",
+    "x period / record length, at ", f(P), u, ") fold the data identically, so the spectrum ",
+    "is no finer than that. A larger bin size gives the same result with fewer points; for a ",
+    "finer estimate use Lomb-Scargle or a longer record.")
+}
+period_step_notice <- function(period_step, bin_size, dt, method, hours = TRUE) {
+  if (!(identical(method, "Chi-squared") || identical(method, "Enright"))) return("")
+  num <- function(x) if (is.null(x)) NaN else .js_number(x)
+  step <- num(period_step); b <- num(bin_size); s <- num(dt)
+  if (!(is.finite(step) && step > 0 && is.finite(b) && b > 0)) return("")
+  known <- is.finite(s) && s > 0
+  chi_fine <- identical(method, "Chi-squared") && known && b < s * (1 - FINE_BIN_TOL)
+  fold <- if (chi_fine) s else b
+  if (!(step < fold * (1 - FINE_BIN_TOL))) return("")
+  u <- if (hours) " h" else ""
+  f <- .pg_fmt_num
+  lead <- if (chi_fine)
+    paste0("Period step ", f(step), u, " is finer than the bin Chi-squared folds at (", f(fold),
+           u, ", the sampling interval, as the bin size ", f(b), u, " is finer).")
+  else paste0("Period step ", f(step), u, " is finer than the bin size (", f(fold), u, ").")
+  advice <- if (known && fold > s * (1 + FINE_BIN_TOL))
+    paste0("use a smaller bin size (down to the sampling interval, ", f(s), u, ") or Lomb-Scargle")
+  else "use Lomb-Scargle"
+  paste0(lead, " ", method, " folds the data into a whole number of bins per cycle, so trial ",
+    "periods that round to the same number of bins are the same fold: the periodogram has a ",
+    "point only every ", f(fold), u, " (one bin), whatever the step. For a finer estimate ",
+    advice, ".")
+}
+periodogram_bin_notice <- function(method, times, bin_size, length, period, period_step,
+                                   hours = TRUE) {
+  if (!(identical(method, "Chi-squared") || identical(method, "Enright"))) return("")
+  dt <- sampling_step(times)
+  fine <- fine_bin_notice(bin_size, dt, length, period, method, hours)
+  if (nzchar(fine)) fine else period_step_notice(period_step, bin_size, dt, method, hours)
+}
+
 # Input sanity warnings (utils/inputSanityWarnings.js): the same texts the app shows on the
 # Rhythmicity Analysis node (review 2026-11-30). A short record: under 3 cycles of the reported
 # period the period is indicative, under 7 approximate (the thresholds and the simulation
@@ -7369,6 +7429,39 @@ surrogate_test <- function(values, stat_fn, method = "block", n_surrogates = 999
        valid = TRUE, reason = "")
 }
 
+# SurrogateTest.svelte couplingTest (the coupling question; Ebisuzaki 1997): phase or AAFT
+# surrogates of y against y2 kept as it is, |Pearson r| at lag 0. Both series regridded;
+# refused when y2 is missing, has other rows, or the grids differ.
+.surrogate_coupling <- function(args, env, times, values, method, refuse) {
+  if (!(method %in% c("phase", "aaft"))) return(refuse())
+  y2_in <- args$y2IN
+  if (is.list(y2_in)) y2_in <- if (length(y2_in)) y2_in[[1]] else -1
+  if (is.null(y2_in) || y2_in == -1 || is.null(env$cols[[as.character(y2_in)]]))
+    return(refuse())
+  values2 <- col_data(env$cols[[as.character(y2_in)]], env$cols, env$raw_data)
+  if (length(values2) != length(values) || length(values) != length(times)) return(refuse())
+  g1 <- regrid_uniform(times, values)
+  g2 <- regrid_uniform(times, values2)
+  if (!g1$ok || !g2$ok || length(g1$y) != length(g2$y) || g1$t0 != g2$t0 || g1$dt != g2$dt)
+    return(refuse())
+  b <- as.numeric(g2$y); n <- length(b)
+  bc <- b - mean(b); sbb <- sum(bc * bc)
+  stat <- function(a) {
+    if (length(a) != n) return(NaN)
+    ac <- a - mean(a)
+    den <- sqrt(sum(ac * ac) * sbb)
+    if (den > 0) abs(sum(ac * bc) / den) else NaN
+  }
+  num_or <- function(v, d) { x <- if (is.null(v)) NaN else .js_number(v)
+    if (is.finite(x) && x != 0) x else d }
+  res <- surrogate_test(g1$y, stat, method, max(9, floor(num_or(args$nSurrogates, 199))),
+                        num_or(args$seed, 12345))
+  if (!isTRUE(res$valid)) return(refuse())
+  set_col(env, env$cols, out_id(args, "pvalue"), res$pValue, type = "number")
+  set_col(env, env$cols, out_id(args, "observed"), res$observed, type = "number")
+  TRUE
+}
+
 # Port of SurrogateTest.svelte (matching the Python port): regrid first (refused when off a
 # regular grid or gapped), block length round(hours / step), band-limited largest FFT bin,
 # phase/AAFT refused, and the p-value from the reproduced seeded draws.
@@ -7389,6 +7482,8 @@ tp_surrogatetest <- function(args, env) {
     FALSE
   }
   method <- if (is.null(args$method)) "block" else args$method
+  if (identical(args$question, "coupling"))
+    return(.surrogate_coupling(args, env, times, values, method, refuse))
   if (!(method %in% c("block", "ar1", "shuffle"))) return(refuse())
   g <- regrid_uniform(times, values)
   if (!g$ok) return(refuse())
@@ -8280,6 +8375,15 @@ tp_rhythmicityanalysis <- function(args, env) {
     st <- list()
     if (identical(analysis, "periodogram")) {
       i <- .periodogram_peak_index(pg)  # largest Qp - threshold for Chi-squared (SPEC-9)
+      # A bin finer than the data, else a period step finer than the fold bin (the app's
+      # periodogramDataNotices, judged at the peak, or the longest period tested).
+      ok_pg <- !vapply(as.list(t), .js_invalid, logical(1)) &
+               !vapply(as.list(y), .js_invalid, logical(1))
+      node_warning("Rhythmicity Analysis", periodogram_bin_notice(
+        args$pgMethod %||% "Lomb-Scargle", unlist(t[ok_pg]), args$pgBinSize %||% 0.25,
+        chi_squared_record_length(t[ok_pg]), if (i > 0) pg$x[i] else args$periodMax,
+        args$periodStep %||% 0.1,
+        hours = identical(env$cols[[as.character(x_in)]]$type, "time")))
       if (i > 0) {
         st <- list(peak_period = pg$x[i], peak_power = pg$y[i])
         if (!identical(args$pgMethod, "Enright")) st$peak_pvalue <- .peak_familywise_p(pg, i)
@@ -8763,6 +8867,12 @@ tp_movinganalysis <- function(args, env) {
   per_y <- compute_moving_windows(t_all, lapply(ids, function(y)
     col_data(env$cols[[as.character(y)]], env$cols, env$raw_data)), starts, win, keys, args, phase)
   names(per_y) <- as.character(ids)
+  # A bin finer than the data, else a period step finer than the fold bin: one notice for the
+  # node, judged at the longest period tested (MovingAnalysis.svelte periodogramDataNotices).
+  if (identical(args$analysis, "periodogram"))
+    node_warning("Moving Analysis", periodogram_bin_notice(
+      args$pgMethod %||% "Lomb-Scargle", vx, args$pgBinSize %||% 0.25, win, args$periodMax,
+      args$periodStep %||% 0.1, hours = is_time))
   # Every window is windowSize long: one short-record warning for the node (Chi-squared).
   if (identical(args$analysis, "periodogram") && identical(args$pgMethod, "Chi-squared"))
     node_warning("Moving Analysis", chi_squared_short_record_warning(
@@ -9061,18 +9171,185 @@ gc_unique_group_names <- function(names) {
   out
 }
 
+# --- Permutation test of group labels (utils/labelPermutation.js; Python label_permutation_test)
+# Each subject keeps its value; only the labels move. Two groups: the difference in means (first
+# minus second), two-sided on its absolute value; three or more: the one-way F, ranked by the
+# between-group SS. Exact over every labelling when there are no more than nPermutations, else
+# nPermutations seeded Fisher-Yates shuffles (the app's exact draws, seeded_rng) and
+# p = (b + 1) / (m + 1) (Phipson and Smyth 2010). A tie within a relative 1e-9 counts.
+DEFAULT_LABEL_PERMUTATIONS <- 9999
+DEFAULT_LABEL_PERMUTATION_SEED <- 12345
+
+# A permutation setting as the app reads it: missing (NULL, "") is NaN (the default).
+.lp_num <- function(v) {
+  if (is.null(v) || (is.list(v) && !length(v))) return(NaN)
+  if (is.character(v) && length(v) == 1 && !nzchar(v)) return(NaN)
+  .js_number(v)
+}
+
+# labelPermutation.js countLabellings: N! / (n1! n2! ...), rounded from logs as the app.
+count_labellings <- function(sizes) {
+  total <- 0; lc <- 0
+  for (n in sizes) {
+    if (n >= 1) for (i in seq_len(n)) lc <- lc + log(total + i) - log(i)
+    total <- total + n
+  }
+  js_round(exp(lc))
+}
+
+# labelPermutation.js minAttainableP: the smallest p any data can give.
+min_attainable_p <- function(sizes) {
+  swaps <- prod(vapply(as.numeric(table(sizes)), factorial, numeric(1)))
+  min(1, swaps / count_labellings(sizes))
+}
+
+label_permutation_test <- function(groups, n_permutations = DEFAULT_LABEL_PERMUTATIONS,
+                                   seed = DEFAULT_LABEL_PERMUTATION_SEED) {
+  fail <- function(reason) list(valid = FALSE, reason = reason, statistic = NaN,
+                                statisticName = "", pValue = NaN, exact = FALSE,
+                                nLabellings = NaN, nPermutations = 0, minP = NaN)
+  n_perm <- .lp_num(n_permutations)
+  n_perm <- if (is.finite(n_perm) && n_perm != 0) max(1, floor(n_perm))
+            else DEFAULT_LABEL_PERMUTATIONS
+  sd <- .lp_num(seed)
+  if (!is.finite(sd)) sd <- DEFAULT_LABEL_PERMUTATION_SEED
+  gs <- lapply(groups, function(g) vapply(as.list(g), .js_number, numeric(1)))
+  if (length(gs) < 2 || any(vapply(gs, length, numeric(1)) == 0))
+    return(fail("A permutation test needs at least 2 groups, each with at least one value."))
+  if (any(!is.finite(unlist(gs))))
+    return(fail("The permutation test cannot rank a non-finite value; a group contains one."))
+  k <- length(gs)
+  sizes <- vapply(gs, length, numeric(1))
+  pooled <- unlist(gs)
+  N <- length(pooled)
+  seq_sum <- function(xs) { acc <- 0; for (x in xs) acc <- acc + x; acc }
+  total <- seq_sum(pooled)
+  two <- k == 2
+  stat <- function(sums) {
+    if (two) return(sums[1] / sizes[1] - (total - sums[1]) / sizes[2])
+    ssb <- 0
+    for (g in seq_len(k)) ssb <- ssb + sums[g] * sums[g] / sizes[g]
+    ssb - total * total / N
+  }
+  ext <- function(v) if (two) abs(v) else v
+  obs_sums <- vapply(gs, seq_sum, numeric(1))
+  observed <- stat(obs_sums)
+  obs_ext <- ext(observed)
+  at_least <- function(v) {
+    e <- ext(v)
+    e >= obs_ext - 1e-9 * max(abs(obs_ext), abs(e), 1e-300)
+  }
+  reported <- observed
+  if (!two) {
+    ssw <- 0
+    for (i in seq_len(k)) {
+      m <- obs_sums[i] / sizes[i]
+      for (v in gs[[i]]) ssw <- ssw + (v - m) * (v - m)
+    }
+    df_b <- k - 1; df_w <- N - k
+    reported <- if (df_w > 0 && ssw == 0) (if (observed > 0) Inf else 0)
+                else if (df_w > 0) observed / df_b / (ssw / df_w) else NaN
+  }
+  n_lab <- count_labellings(sizes)
+  extreme <- 0; count <- 0
+  exact <- n_lab <= n_perm
+  if (exact) {
+    sums <- numeric(k); used <- logical(N)
+    recurse <- function(g) {
+      if (g == k) {
+        rest <- total
+        if (g > 1) for (h in seq_len(g - 1)) rest <- rest - sums[h]
+        sums[g] <<- rest
+        count <<- count + 1
+        if (at_least(stat(sums))) extreme <<- extreme + 1
+        return(invisible(NULL))
+      }
+      pick <- function(start, left, acc) {
+        if (left == 0) { sums[g] <<- acc; recurse(g + 1); return(invisible(NULL)) }
+        if (start <= N - left + 1) for (i in start:(N - left + 1)) {
+          if (used[i]) next
+          used[i] <<- TRUE
+          pick(i + 1, left - 1, acc + pooled[i])
+          used[i] <<- FALSE
+        }
+      }
+      pick(1, sizes[g], 0)
+    }
+    recurse(1)
+  } else {
+    rng <- seeded_rng(sd)
+    arr <- pooled
+    ends <- cumsum(sizes); starts <- ends - sizes + 1
+    for (r in seq_len(n_perm)) {
+      for (i in (N - 1):1) {
+        j <- floor(rng() * (i + 1))
+        tmp <- arr[i + 1]; arr[i + 1] <- arr[j + 1]; arr[j + 1] <- tmp
+      }
+      sums <- vapply(seq_len(k), function(g) seq_sum(arr[starts[g]:ends[g]]), numeric(1))
+      if (at_least(stat(sums))) extreme <- extreme + 1
+    }
+    count <- n_perm
+  }
+  list(valid = TRUE, reason = "", statistic = reported,
+       statisticName = if (two) "difference in means" else "F",
+       pValue = if (exact) extreme / count else (extreme + 1) / (count + 1),
+       exact = exact, nLabellings = n_lab, nPermutations = count,
+       minP = if (exact) min_attainable_p(sizes) else 1 / (count + 1))
+}
+
+# GroupComparison.svelte permutationComparison (Python _gc_permutation_comparison).
+gc_permutation_comparison <- function(groups, perm, alpha = 0.05, post_hoc_enabled = TRUE) {
+  n_perm <- .lp_num(perm$nPermutations)
+  if (!(is.finite(n_perm) && n_perm != 0)) n_perm <- DEFAULT_LABEL_PERMUTATIONS
+  sd <- .lp_num(perm$seed)
+  if (!is.finite(sd)) sd <- DEFAULT_LABEL_PERMUTATION_SEED
+  r <- label_permutation_test(lapply(groups, function(g) g$values), n_perm, sd)
+  if (!isTRUE(r$valid)) return(list(valid = FALSE, reason = r$reason))
+  out <- list(valid = TRUE, permStatistic = r$statistic, pValue = r$pValue, pExact = r$exact,
+              nLabellings = r$nLabellings, nPermutations = r$nPermutations, permSeed = sd,
+              minP = r$minP)
+  if (length(groups) == 2) {
+    base <- gc_welch_t_test(groups[[1]], groups[[2]], alpha)
+    out$difference <- r$statistic
+    out$cohenD <- if (is.null(base$cohenD)) NaN else base$cohenD
+  } else {
+    base <- gc_one_way_anova(groups)
+    out$etaSquared <- if (is.null(base$etaSquared)) NaN else base$etaSquared
+    if (post_hoc_enabled) {
+      pairs <- list()
+      for (i in seq_len(length(groups) - 1)) for (j in (i + 1):length(groups)) {
+        pr <- label_permutation_test(list(groups[[i]]$values, groups[[j]]$values), n_perm, sd)
+        pairs[[length(pairs) + 1]] <- list(
+          groupA = groups[[i]]$name, groupB = groups[[j]]$name, diff = pr$statistic,
+          statistic = pr$statistic, pValue = pr$pValue,
+          pMethod = if (isTRUE(pr$exact)) "permutation-exact" else "permutation-random")
+      }
+      out$postHoc <- lapply(gc_holm_adjust(pairs),
+                            function(p) { p$significant <- isTRUE(p$pAdjusted < alpha); p })
+    }
+  }
+  out
+}
+
 gc_resolve_method <- function(requested, groups_count) {
   if (identical(requested, "ttest")) return(if (groups_count == 2) "ttest" else NULL)
   if (identical(requested, "anova")) return(if (groups_count >= 2) "anova" else NULL)
   if (identical(requested, "mannwhitney")) return(if (groups_count == 2) "mannwhitney" else NULL)
   if (identical(requested, "kruskal")) return(if (groups_count >= 2) "kruskal" else NULL)
+  if (identical(requested, "permutation")) return(if (groups_count >= 2) "permutation" else NULL)
   if (groups_count == 2) "ttest" else if (groups_count > 2) "anova" else NULL
 }
 
-gc_run_selected <- function(groups, chosen, alpha, post_hoc_enabled = TRUE) {
+gc_run_selected <- function(groups, chosen, alpha, post_hoc_enabled = TRUE, perm = list()) {
   if (is.null(chosen)) {
     return(list(valid = FALSE, groups = groups,
                 reason = "Need at least 2 groups with data for comparison."))
+  }
+  if (identical(chosen, "permutation")) {
+    r <- gc_permutation_comparison(groups, perm, alpha, post_hoc_enabled)
+    return(c(list(test = "Permutation (labels)", groupCount = length(groups),
+                  nTotal = sum(vapply(groups, function(g) g$n, numeric(1))),
+                  groups = list(groups)), r))
   }
   if (identical(chosen, "ttest")) {
     r <- gc_welch_t_test(groups[[1]], groups[[2]], alpha)
@@ -9226,6 +9503,7 @@ compute_group_comparison <- function(args, env) {
   if (length(alpha) != 1 || !is.finite(alpha)) alpha <- 0.05
   # `argsIN.postHocEnabled !== false`: only an explicit false turns the post-hoc off.
   post_hoc <- !identical(args$postHocEnabled, FALSE)
+  perm <- list(nPermutations = args$nPermutations, seed = args$permSeed)
 
   # Paired design: two y columns of matched rows (the group column is not used).
   if (identical(args$design, "paired")) {
@@ -9244,7 +9522,8 @@ compute_group_comparison <- function(args, env) {
     })
     unique_names <- gc_unique_group_names(vapply(groups, function(g) g$name, ""))
     for (i in seq_along(groups)) groups[[i]]$name <- unique_names[i]
-    comp <- gc_run_selected(groups, gc_resolve_method(mode, length(groups)), alpha, post_hoc)
+    comp <- gc_run_selected(groups, gc_resolve_method(mode, length(groups)), alpha, post_hoc,
+                            perm)
     return(list(result = list(multiY = comp), anyValid = isTRUE(comp$valid)))
   }
   if (is.null(group_col) || !length(y_ins)) {
@@ -9258,7 +9537,8 @@ compute_group_comparison <- function(args, env) {
     if (is.null(env$cols[[yk]])) next
     groups <- gc_build_groups(group_data, col_data(env$cols[[yk]], env$cols, env$raw_data))
     groups <- Filter(function(g) g$n > 0, groups)
-    comp <- gc_run_selected(groups, gc_resolve_method(mode, length(groups)), alpha, post_hoc)
+    comp <- gc_run_selected(groups, gc_resolve_method(mode, length(groups)), alpha, post_hoc,
+                            perm)
     nm <- env$cols[[yk]]$name
     out[[yk]] <- c(list(columnName = if (is.null(nm)) yk else nm), comp)
     if (isTRUE(comp$valid)) any_valid <- TRUE
@@ -9274,7 +9554,7 @@ compute_group_comparison <- function(args, env) {
   if (all(ids == -1)) return(invisible(NULL))
   num1 <- function(v) if (is.numeric(v) && length(v) == 1) as.numeric(v) else NULL
   statistic_of <- function(c) {
-    for (k in c("t", "f", "u", "h", "v")) if (!is.null(c[[k]])) return(as.numeric(c[[k]]))
+    for (k in c("t", "f", "u", "h", "v", "permStatistic")) if (!is.null(c[[k]])) return(as.numeric(c[[k]]))
     NaN
   }
   effect_of <- function(c) {

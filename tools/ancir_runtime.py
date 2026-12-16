@@ -7292,6 +7292,8 @@ def fit_permutation_pvalue(tt, yy, model, options, args, label=''):
 
 SURROGATE_METHODS = ('phase', 'aaft', 'block', 'ar1', 'shuffle')
 SURROGATE_NODE_METHODS = ('block', 'ar1', 'shuffle')
+# The coupling question's nulls (SurrogateTest.svelte COUPLING_METHODS).
+SURROGATE_COUPLING_METHODS = ('phase', 'aaft')
 _SURROGATE_TIE = 1e-9
 
 
@@ -7481,6 +7483,8 @@ def tp_surrogatetest(args, cols, raw_data, _sv):
         _set_col(raw_data, cols, _out_id(args, 'observed'), [nan], type_='number')
         return False
     method = args.get('method') or 'block'
+    if args.get('question') == 'coupling':
+        return _surrogate_coupling(args, cols, raw_data, times, values, method, refuse)
     if method not in SURROGATE_NODE_METHODS:
         return refuse()
     g = regrid_uniform(times, values)
@@ -7516,6 +7520,64 @@ def tp_surrogatetest(args, cols, raw_data, _sv):
     _set_col(raw_data, cols, _out_id(args, 'pvalue'), [res['pValue']], type_='number')
     _set_col(raw_data, cols, _out_id(args, 'observed'), [res['observed']], type_='number')
     return res['valid']
+
+
+def _surrogate_coupling(args, cols, raw_data, times, values, method, refuse):
+    """SurrogateTest.svelte couplingTest: phase or AAFT surrogates of y against y2 kept as it
+    is, |Pearson r| at lag 0 (Ebisuzaki 1997). Both series regridded; refused when y2 is
+    missing, has other rows, or the grids differ."""
+    nan = float('nan')
+    if method not in SURROGATE_COUPLING_METHODS:
+        return refuse()
+    y2_in = args.get('y2IN', -1)
+    if isinstance(y2_in, list):
+        y2_in = y2_in[0] if y2_in else -1
+    if y2_in is None or y2_in == -1 or y2_in not in cols:
+        return refuse()
+    values2 = cols[y2_in].get_data() or []
+    if len(values2) != len(values) or len(values) != len(times):
+        return refuse()
+    g1 = regrid_uniform(times, values)
+    g2 = regrid_uniform(times, values2)
+    if not g1['ok'] or not g2['ok'] or len(g1['y']) != len(g2['y']) \
+            or g1['t0'] != g2['t0'] or g1['dt'] != g2['dt']:
+        return refuse()
+    b = list(g2['y'])
+    n = len(b)
+    mb = 0.0
+    for v in b:
+        mb += v
+    mb /= n
+    sbb = 0.0
+    for v in b:
+        sbb += (v - mb) * (v - mb)
+
+    def stat(a):
+        if len(a) != n:
+            return nan
+        ma = 0.0
+        for v in a:
+            ma += v
+        ma /= n
+        sab = saa = 0.0
+        for i in range(n):
+            sab += (a[i] - ma) * (b[i] - mb)
+            saa += (a[i] - ma) * (a[i] - ma)
+        den = math.sqrt(saa * sbb)
+        return abs(sab / den) if den > 0 else nan
+
+    def num_or(v, d):
+        x = _js_number(v)
+        return x if (math.isfinite(x) and x != 0) else d
+    res = surrogate_test(g1['y'], stat, method=method,
+                         n_surrogates=max(9, int(math.floor(num_or(args.get('nSurrogates'),
+                                                                   199)))),
+                         seed=num_or(args.get('seed'), 12345))
+    if not res['valid']:
+        return refuse()
+    _set_col(raw_data, cols, _out_id(args, 'pvalue'), [res['pValue']], type_='number')
+    _set_col(raw_data, cols, _out_id(args, 'observed'), [res['observed']], type_='number')
+    return True
 
 
 # --- DoubleLogistic ---
@@ -8414,6 +8476,13 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
     per_y = compute_moving_windows(t_all, [e[1] for e in entries], starts, win, keys, args,
                                    phase)
     results = {e[0]: per_y[i] for i, e in enumerate(entries)}
+    # A bin finer than the data, else a period step finer than the fold bin: one notice for the
+    # node, judged at the longest period tested (MovingAnalysis.svelte periodogramDataNotices).
+    if args.get('analysis') == 'periodogram':
+        node_warning('Moving Analysis', periodogram_bin_notice(
+            args.get('pgMethod') or 'Lomb-Scargle', valid_x,
+            args.get('pgBinSize', 0.25), win, args.get('periodMax'),
+            args.get('periodStep', 0.1), hours=is_time))
     # Every window is windowSize long: one short-record warning for the node (Chi-squared).
     if args.get('analysis') == 'periodogram' and args.get('pgMethod') == 'Chi-squared':
         node_warning('Moving Analysis', chi_squared_short_record_warning(
@@ -8724,6 +8793,14 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
         if analysis == 'periodogram':
             # Largest Qp - threshold for Chi-squared (SPEC-9); no positive power is no peak.
             i_ = periodogram_peak_index(pg)
+            # A bin finer than the data, else a period step finer than the fold bin (the app's
+            # periodogramDataNotices, judged at the peak, or the longest period tested).
+            pg_tt = [t[i] for i in _js_valid_pairs(t, y)]
+            node_warning('Rhythmicity Analysis', periodogram_bin_notice(
+                args.get('pgMethod') or 'Lomb-Scargle', pg_tt, args.get('pgBinSize', 0.25),
+                chi_squared_record_length(pg_tt),
+                pg['x'][i_] if i_ >= 0 else args.get('periodMax'),
+                args.get('periodStep', 0.1), hours=x_col.type == 'time'))
             if i_ >= 0:
                 st = {'peak_period': pg['x'][i_], 'peak_power': pg['y'][i_]}
                 if (args.get('pgMethod') or 'Lomb-Scargle') != 'Enright':
@@ -10172,6 +10249,200 @@ def _gc_run_paired(y_ins, paired_method, alpha, cols):
             'nTotal': res.get('nPairs'), 'groups': groups}
 
 
+# --- Permutation test of group labels (utils/labelPermutation.js) -------------------------
+# Each subject keeps its value; only the labels move. Two groups: the difference in means
+# (first minus second), two-sided on its absolute value; three or more: the one-way F, ranked by
+# the between-group SS. Exact over every labelling when there are no more than nPermutations
+# (p = share at least as extreme, the observed among them), else nPermutations seeded
+# Fisher-Yates shuffles of the pooled values (the app's exact draws, SeededRNG) and
+# p = (b + 1) / (m + 1). A tie within a relative 1e-9 counts as at least as extreme.
+# tools/test_label_permutation.py checks the exact branch against scipy.stats.permutation_test.
+DEFAULT_LABEL_PERMUTATIONS = 9999
+DEFAULT_LABEL_PERMUTATION_SEED = 12345
+
+
+def _lp_num(v):
+    """A permutation setting as the app reads it: missing (None, '') is NaN (the default)."""
+    return math.nan if v is None or v == '' else _js_number(v)
+
+
+def count_labellings(sizes):
+    """labelPermutation.js countLabellings: N! / (n1! n2! ...), rounded from logs as the app."""
+    total = 0
+    log_count = 0.0
+    for n in sizes:
+        for i in range(1, n + 1):
+            log_count += math.log(total + i) - math.log(i)
+        total += n
+    return _js_round(math.exp(log_count))
+
+
+def min_attainable_p(sizes):
+    """labelPermutation.js minAttainableP: the smallest p any data can give."""
+    same = {}
+    for n in sizes:
+        same[n] = same.get(n, 0) + 1
+    swaps = 1
+    for m in same.values():
+        swaps *= math.factorial(m)
+    return min(1.0, swaps / count_labellings(sizes))
+
+
+def label_permutation_test(groups, n_permutations=DEFAULT_LABEL_PERMUTATIONS,
+                           seed=DEFAULT_LABEL_PERMUTATION_SEED):
+    """labelPermutation.js labelPermutationTest."""
+    nan = float('nan')
+
+    def fail(reason):
+        return {'valid': False, 'reason': reason, 'statistic': nan, 'statisticName': '',
+                'pValue': nan, 'exact': False, 'nLabellings': nan, 'nPermutations': 0,
+                'minP': nan}
+    n_perm = _lp_num(n_permutations)
+    n_perm = max(1, int(math.floor(n_perm))) if (math.isfinite(n_perm) and n_perm != 0) \
+        else DEFAULT_LABEL_PERMUTATIONS
+    sd = _lp_num(seed)
+    sd = sd if math.isfinite(sd) else DEFAULT_LABEL_PERMUTATION_SEED
+    gs = [[_js_number(v) for v in (g or [])] for g in (groups or [])]
+    if len(gs) < 2 or any(len(g) == 0 for g in gs):
+        return fail('A permutation test needs at least 2 groups, each with at least one value.')
+    if any(not math.isfinite(v) for g in gs for v in g):
+        return fail('The permutation test cannot rank a non-finite value; a group contains one.')
+    sizes = [len(g) for g in gs]
+    pooled = [v for g in gs for v in g]
+    N = len(pooled)
+    total = 0.0
+    for v in pooled:
+        total += v
+    two = len(gs) == 2
+
+    def stat(sums):
+        if two:
+            return sums[0] / sizes[0] - (total - sums[0]) / sizes[1]
+        ssb = 0.0
+        for g in range(len(sizes)):
+            ssb += sums[g] * sums[g] / sizes[g]
+        return ssb - total * total / N
+
+    def ext(v):
+        return abs(v) if two else v
+
+    def js_sum(xs):
+        acc = 0
+        for x in xs:
+            acc += x
+        return acc
+    obs_sums = [js_sum(g) for g in gs]
+    observed = stat(obs_sums)
+    obs_ext = ext(observed)
+
+    def at_least(v):
+        e = ext(v)
+        return e >= obs_ext - 1e-9 * max(abs(obs_ext), abs(e), 1e-300)
+    reported = observed
+    if not two:
+        ssw = 0.0
+        for i, g in enumerate(gs):
+            m = obs_sums[i] / len(g)
+            for v in g:
+                ssw += (v - m) * (v - m)
+        df_b, df_w = len(gs) - 1, N - len(gs)
+        if df_w > 0 and ssw == 0:
+            reported = math.inf if observed > 0 else 0.0
+        else:
+            reported = observed / df_b / (ssw / df_w) if df_w > 0 else nan
+    n_lab = count_labellings(sizes)
+    extreme = 0
+    count = 0
+    exact = n_lab <= n_perm
+    if exact:
+        sums = [0.0] * len(gs)
+        used = [False] * N
+
+        def recurse(g):
+            nonlocal extreme, count
+            if g == len(gs) - 1:
+                rest = total
+                for h in range(g):
+                    rest -= sums[h]
+                sums[g] = rest
+                count += 1
+                if at_least(stat(sums)):
+                    extreme += 1
+                return
+
+            def pick(start, left, acc):
+                if left == 0:
+                    sums[g] = acc
+                    recurse(g + 1)
+                    return
+                for i in range(start, N - left + 1):
+                    if used[i]:
+                        continue
+                    used[i] = True
+                    pick(i + 1, left - 1, acc + pooled[i])
+                    used[i] = False
+            pick(0, sizes[g], 0)
+        recurse(0)
+    else:
+        rng = SeededRNG(sd)
+        arr = list(pooled)
+        sums = [0.0] * len(gs)
+        for _ in range(n_perm):
+            for i in range(len(arr) - 1, 0, -1):
+                j = int(math.floor(rng() * (i + 1)))
+                arr[i], arr[j] = arr[j], arr[i]
+            k = 0
+            for g in range(len(gs)):
+                acc = 0
+                for _i in range(sizes[g]):
+                    acc += arr[k]
+                    k += 1
+                sums[g] = acc
+            if at_least(stat(sums)):
+                extreme += 1
+        count = n_perm
+    p = extreme / count if exact else (extreme + 1) / (count + 1)
+    return {'valid': True, 'reason': '', 'statistic': reported,
+            'statisticName': 'difference in means' if two else 'F', 'pValue': p,
+            'exact': exact, 'nLabellings': n_lab, 'nPermutations': count,
+            'minP': min_attainable_p(sizes) if exact else 1 / (count + 1)}
+
+
+def _gc_permutation_comparison(groups, perm, alpha=0.05, post_hoc_enabled=True):
+    """GroupComparison.svelte permutationComparison."""
+    n_perm = _lp_num((perm or {}).get('nPermutations'))
+    n_perm = n_perm if (math.isfinite(n_perm) and n_perm != 0) else DEFAULT_LABEL_PERMUTATIONS
+    sd = _lp_num((perm or {}).get('seed'))
+    sd = sd if math.isfinite(sd) else DEFAULT_LABEL_PERMUTATION_SEED
+    r = label_permutation_test([g['values'] for g in groups], n_perm, sd)
+    if not r['valid']:
+        return {'valid': False, 'reason': r['reason']}
+    out = {'valid': True, 'permStatistic': r['statistic'], 'pValue': r['pValue'],
+           'pExact': r['exact'], 'nLabellings': r['nLabellings'],
+           'nPermutations': r['nPermutations'], 'permSeed': sd, 'minP': r['minP']}
+    if len(groups) == 2:
+        base = _gc_welch_t_test(groups[0], groups[1], alpha)
+        out['difference'] = r['statistic']
+        out['cohenD'] = base.get('cohenD', float('nan'))
+    else:
+        base = _gc_one_way_anova(groups)
+        out['etaSquared'] = base.get('etaSquared', float('nan'))
+        if post_hoc_enabled:
+            pairs = []
+            for i in range(len(groups)):
+                for j in range(i + 1, len(groups)):
+                    pr = label_permutation_test([groups[i]['values'], groups[j]['values']],
+                                                n_perm, sd)
+                    pairs.append({'groupA': groups[i]['name'], 'groupB': groups[j]['name'],
+                                  'diff': pr['statistic'], 'statistic': pr['statistic'],
+                                  'pValue': pr['pValue'],
+                                  'pMethod': ('permutation-exact' if pr['exact']
+                                              else 'permutation-random')})
+            out['postHoc'] = [dict(q, significant=q['pAdjusted'] < alpha)
+                              for q in _gc_holm_adjust(pairs)]
+    return out
+
+
 def _gc_resolve_method(requested, groups_count):         # JS resolveMethod (:482-488)
     if requested == 'ttest':
         return 'ttest' if groups_count == 2 else None
@@ -10181,15 +10452,22 @@ def _gc_resolve_method(requested, groups_count):         # JS resolveMethod (:48
         return 'mannwhitney' if groups_count == 2 else None
     if requested == 'kruskal':
         return 'kruskal' if groups_count >= 2 else None
+    if requested == 'permutation':
+        return 'permutation' if groups_count >= 2 else None
     return 'ttest' if groups_count == 2 else ('anova' if groups_count > 2 else None)
 
 
-def _gc_run_selected(groups, chosen, alpha, post_hoc_enabled):
+def _gc_run_selected(groups, chosen, alpha, post_hoc_enabled, perm=None):
     # JS runSelectedComparison (:490-563) — used by the multi-Y fallback.
     if not chosen:
         return {'valid': False, 'groups': groups, 'warnings': [],
                 'reason': 'Need at least 2 groups with data for comparison.'}
     warnings = []   # getComparisonWarnings is UI-only; result.warnings unused in Python
+    if chosen == 'permutation':
+        p_res = _gc_permutation_comparison(groups, perm, alpha, post_hoc_enabled)
+        return {'test': 'Permutation (labels)', 'groupCount': len(groups),
+                'nTotal': sum(g['n'] for g in groups), 'groups': groups,
+                'warnings': warnings, **p_res}
     if chosen == 'ttest':
         t_res = _gc_welch_t_test(groups[0], groups[1], alpha)
         return {'valid': t_res['valid'], 'test': 'Welch t-test',
@@ -10254,7 +10532,7 @@ def _gc_write_metrics(args, cols, raw_data, result):
 
     def statistic_of(c):
         # JS comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? NaN (null/undefined fall through).
-        for k in ('t', 'f', 'u', 'h', 'v'):
+        for k in ('t', 'f', 'u', 'h', 'v', 'permStatistic'):
             if c and c.get(k) is not None:
                 return c[k]
         return nan
@@ -10298,6 +10576,7 @@ def compute_group_comparison(args, cols):
     alpha = alpha_raw if isinstance(alpha_raw, (int, float)) \
         and math.isfinite(alpha_raw) else 0.05
     post_hoc_enabled = args.get('postHocEnabled') is not False
+    perm = {'nPermutations': args.get('nPermutations'), 'seed': args.get('permSeed')}
 
     # Paired design: two y columns of matched rows (the group column is not used).
     if args.get('design') == 'paired':
@@ -10310,7 +10589,7 @@ def compute_group_comparison(args, cols):
     if (x_in is None or x_in == -1 or group_col is None) and len(y_ins) > 1:
         groups = _gc_build_groups_from_y_columns(y_ins, cols)
         chosen = _gc_resolve_method(mode, len(groups))
-        comp = _gc_run_selected(groups, chosen, alpha, post_hoc_enabled)
+        comp = _gc_run_selected(groups, chosen, alpha, post_hoc_enabled, perm)
         result['comparisons']['multiY'] = {'columnName': 'Selected Y columns', **comp}
         return result, bool(comp['valid'])
 
@@ -10332,6 +10611,11 @@ def compute_group_comparison(args, cols):
                 'reason': ('Selected test requires exactly 2 groups with data.'
                            if mode in ('ttest', 'mannwhitney')
                            else 'Need at least 2 groups with data for comparison.')}
+            continue
+        if chosen == 'permutation':
+            comp = _gc_run_selected(groups, chosen, alpha, post_hoc_enabled, perm)
+            result['comparisons'][y_id] = {'columnName': y_col.name, **comp}
+            any_valid = any_valid or bool(comp['valid'])
             continue
         if chosen == 'ttest':
             t_res = _gc_welch_t_test(groups[0], groups[1], alpha)
@@ -18621,6 +18905,13 @@ def plot_periodogram(plot, columns_index, ax):
                 chi_squared_record_length(t), (p.get('periodlimsIN') or [1, 30])[1],
                 hours=x_col.type == 'time'))
         y = y_col.get_data()
+        # A bin finer than the data, else a period step finer than the fold bin
+        # (PeriodogramDataclass dataWarnings: periodogramDataNotices at the displayed maximum).
+        if method in ('Chi-squared', 'Enright'):
+            node_warning(f'Periodogram "{plot.get("name", "")}"', periodogram_bin_notice(
+                method, [t[i] for i in _js_valid_pairs(t, y)], params['dt'], record_len,
+                (p.get('periodlimsIN') or [1, 30])[1], params['stepSize'],
+                hours=x_col.type == 'time'))
         t, y = _paired_finite(t, y)
         if not t:
             continue
@@ -21532,6 +21823,74 @@ def chi_squared_record_length(times):
     if len(xs) < 2 or not max(xs) > min(xs) or not math.isfinite(dt):
         return math.nan
     return max(xs) - min(xs) + dt
+
+
+def _pg_fmt_num(v):
+    """periodogram.js fmtNum: String(Number(Number(v).toPrecision(3)))."""
+    return _js_string(_js_to_precision_number(float(v), 3))
+
+
+def fine_bin_notice(bin_size, dt, length, period, method, hours=True):
+    """periodogram.js fineBinNotice: a binned method's bin finer than the sampling step, or ''."""
+    b, step, L, P = (_js_number(v) for v in (bin_size, dt, length, period))
+    if not all(math.isfinite(v) and v > 0 for v in (b, step, L, P)):
+        return ''
+    if not b < step * (1 - FINE_BIN_TOL):
+        return ''
+    u = ' h' if hours else ''
+    f = _pg_fmt_num
+    if method == 'Chi-squared':
+        return (f'Bin size {f(b)}{u} is finer than the sampling interval ({f(step)}{u}). '
+                'Chi-squared can only test periods that are a whole number of samples (a fold '
+                'between them tests a different, longer period), so it folds at the sampling '
+                f'interval and the spectrum is no finer than {f(step)}{u}. Set the bin size to '
+                'the sampling interval to say so, or use Lomb-Scargle for a finer estimate.')
+    spacing = step * P / L
+    if not b < spacing:
+        return ''
+    return (f'Bin size {f(b)}{u} is finer than the sampling interval ({f(step)}{u}). {method} '
+            'folds each trial period into columns one sampling interval wide, so no column is '
+            f'empty, but periods closer together than about {f(spacing)}{u} (sampling interval '
+            f'x period / record length, at {f(P)}{u}) fold the data identically, so the spectrum '
+            'is no finer than that. A larger bin size gives the same result with fewer points; '
+            'for a finer estimate use Lomb-Scargle or a longer record.')
+
+
+def period_step_notice(period_step, bin_size, dt, method, hours=True):
+    """periodogram.js periodStepNotice: a binned method's period step finer than the bin it
+    folds at (its trial periods are one fold bin apart whatever the step), or ''."""
+    if method not in ('Chi-squared', 'Enright'):
+        return ''
+    step, b, s = (_js_number(v) for v in (period_step, bin_size, dt))
+    if not (math.isfinite(step) and step > 0 and math.isfinite(b) and b > 0):
+        return ''
+    known = math.isfinite(s) and s > 0
+    chi_fine = method == 'Chi-squared' and known and b < s * (1 - FINE_BIN_TOL)
+    fold = s if chi_fine else b
+    if not step < fold * (1 - FINE_BIN_TOL):
+        return ''
+    u = ' h' if hours else ''
+    f = _pg_fmt_num
+    lead = (f'Period step {f(step)}{u} is finer than the bin Chi-squared folds at ({f(fold)}{u}, '
+            f'the sampling interval, as the bin size {f(b)}{u} is finer).' if chi_fine else
+            f'Period step {f(step)}{u} is finer than the bin size ({f(fold)}{u}).')
+    advice = (f'use a smaller bin size (down to the sampling interval, {f(s)}{u}) or Lomb-Scargle'
+              if known and fold > s * (1 + FINE_BIN_TOL) else 'use Lomb-Scargle')
+    return (f'{lead} {method} folds the data into a whole number of bins per cycle, so trial '
+            'periods that round to the same number of bins are the same fold: the periodogram '
+            f'has a point only every {f(fold)}{u} (one bin), whatever the step. For a finer '
+            f'estimate {advice}.')
+
+
+def periodogram_bin_notice(method, times, bin_size, length, period, period_step, hours=True):
+    """periodogram.js periodogramDataNotices, the binned methods' first notice: a bin finer
+    than the data (fine_bin_notice), else a period step finer than the fold bin
+    (period_step_notice). `times`: the valid paired times. '' for Lomb-Scargle."""
+    if method not in ('Chi-squared', 'Enright'):
+        return ''
+    dt = sampling_step(times)
+    return (fine_bin_notice(bin_size, dt, length, period, method, hours)
+            or period_step_notice(period_step, bin_size, dt, method, hours))
 
 
 def chi_squared_short_record_warning(length, period_max, hours=True, per_window=False):

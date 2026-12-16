@@ -190,8 +190,10 @@ describe('paramNotes: free-period range and permutation scheme on the fit nodes'
 		}
 	});
 
-	it('SurrogateTest no longer offers phase-randomised or AAFT surrogates', () => {
-		expect(PARAM_NOTES.SurrogateTest).not.toMatch(/"phase"|"aaft"/);
-		expect(PARAM_NOTES.SurrogateTest).toMatch(/not offered/);
+	it('SurrogateTest offers phase-randomised and AAFT surrogates only for coupling', () => {
+		// They keep the spectrum, rhythm included, so they cannot test for a rhythm; they are
+		// the null for coupling between two series (Ebisuzaki 1997; decision 2026-12-16).
+		expect(PARAM_NOTES.SurrogateTest).toMatch(/"phase"\/"aaft" are refused here/);
+		expect(PARAM_NOTES.SurrogateTest).toMatch(/COUPLING[^]*"phase"[^]*"aaft"/);
 	});
 });

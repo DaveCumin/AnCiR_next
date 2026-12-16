@@ -174,7 +174,10 @@
 				</tr>
 				<tr>
 					<td class="goal-cell">Do two groups differ?</td>
-					<td>Welch t-test; Mann-Whitney if skewed or outlier-prone</td>
+					<td
+						>Welch t-test; Mann-Whitney if skewed or outlier-prone; a permutation of the subject
+						labels with few subjects</td
+					>
 					<td class="need-cell">Compare groups (stats)</td>
 					<td class="go-cell"><a href="#stats">Stats</a></td>
 				</tr>

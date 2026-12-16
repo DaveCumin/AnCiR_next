@@ -156,6 +156,19 @@
 				more, rank based, with Holm-adjusted<sup class="cite"><a href="#ref-52">[52]</a></sup>
 				pairwise Mann-Whitney tests as the post-hoc.
 			</li>
+			<li>
+				<strong>Permutation of subject labels</strong>: two or more groups. Each subject keeps its
+				value and only the group labels are reassigned, so the test assumes nothing about the
+				distribution, only that subjects are exchangeable under the null. Two groups compare the
+				difference in means (two-sided); three or more, the one-way F, with Holm-adjusted pairwise
+				permutation tests as the post-hoc. When there are no more ways of assigning the labels than
+				<strong>Permutations</strong> (default 9,999) every one is tried and p is exact; otherwise
+				that many are drawn from the <strong>Seed</strong> and p = (b + 1)/(m + 1)<sup class="cite"
+					><a href="#ref-61">[61]</a></sup
+				>. With very small groups the test cannot reach significance at all: two groups of three
+				have only 20 labellings, so no p below 0.1 exists, and the node warns when the smallest
+				attainable p is above alpha.
+			</li>
 		</ul>
 		<p>
 			Alongside the p-value the node reports an <strong>effectSize</strong> and names it: Cohen's d

@@ -21,6 +21,9 @@
  *   two series, phase coupling, nonlinearity. **WRONG for "is there a 24 h
  *   rhythm"**, because the surrogate keeps the very peak being tested. That
  *   circularity is easy to miss; `surrogateAdvice()` below warns about it.
+ *   The Surrogate Test node uses it (and AAFT) for its coupling question only:
+ *   one series phase-randomised, the other kept, |r| compared (Ebisuzaki 1997,
+ *   J. Climate 10:2147-2153).
  *
  * - `aaft` (Amplitude Adjusted Fourier Transform, Theiler et al. 1992)
  *   As `phase`, but also preserves the marginal amplitude distribution. Use
@@ -30,12 +33,16 @@
  * - `block` (moving-block bootstrap, Künsch 1989, Ann. Statist. 17:1217-1241)
  *   Resamples contiguous blocks. Preserves LOCAL structure without pinning the
  *   global spectrum, so it CAN test rhythmicity. Block length is the sensitive
- *   choice. A block of one whole cycle (the node's default until 2026-11) keeps
- *   every cycle intact, so each surrogate is a chain of complete cycles at random
- *   phases and still carries part of the rhythm: the test was very conservative
- *   (size 0.005 at AR(1) phi 0.5) and lost power. A quarter of the period (6 h
- *   for a daily rhythm) held size near 5% (0.043) with the most power measured
- *   (surrogates.blockPower.test.js); new Surrogate Test nodes start there.
+ *   choice, and it fails both ways. A block of one whole cycle keeps every cycle
+ *   intact, so each surrogate is a chain of complete cycles at random phases and
+ *   still carries part of the rhythm: very conservative, power lost. A short block
+ *   cuts the autocorrelation at every join, so the surrogate is whiter than the
+ *   record and wandering noise looks rhythmic: with 6 h blocks (the node's default
+ *   from 2026-11-01) 8% to 11% of rhythm-free AR(1) records (lag-one 0.5 or 0.8)
+ *   were significant at 5%. Half the period (12 h for a daily rhythm) removed most
+ *   of that (at most 5.3% on 10-day hourly records, 6.5% on 20-day ones) for a few
+ *   points of power; new Surrogate Test nodes start there (decision 2026-12-16;
+ *   surrogates.blockPower.test.js has the numbers).
  *
  * - `ar1` (red-noise, Torrence & Compo 1998 §4)
  *   Fits an AR(1) and simulates from it. The standard null for "is this

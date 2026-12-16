@@ -327,7 +327,7 @@ export const TP_SPECS = [
 			// surrogate costs an FFT.
 			nSurrogates: 19,
 			seed: 12345,
-			blockLengthHours: 6, // a new node's default (SurrogateTest NEW_NODE_BLOCK_HOURS)
+			blockLengthHours: 12, // a new node's default (SurrogateTest NEW_NODE_BLOCK_HOURS)
 			periodMin: 20,
 			periodMax: 28,
 			out: { pvalue: -1, observed: -1 }

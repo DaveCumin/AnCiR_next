@@ -115,6 +115,7 @@ export const FLOORS = new Set([
 	'FitFunction.nPermutations',
 	'FitFunction.permutationSeed',
 	'GroupComparison.alpha',
+	'GroupComparison.nPermutations',
 	'MarkNonWear.minRunMinutes',
 	'MarkNonWear.spikeMinutes',
 	'MarkNonWear.spikeWindowMinutes',

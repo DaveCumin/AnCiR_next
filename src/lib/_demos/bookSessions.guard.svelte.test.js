@@ -357,14 +357,14 @@ describe('book sessions load and compute what the book says', () => {
 		const d = appConsts.tableProcessMap.get('SurrogateTest').defaults;
 		expect(d.get('nSurrogates').val).toBe(199);
 		expect(d.get('method').val).toBe('block');
-		expect(d.get('blockLengthHours').val).toBe(6);
+		expect(d.get('blockLengthHours').val).toBe(12);
 		expect([d.get('periodMin').val, d.get('periodMax').val]).toEqual([20, 28]);
 		await load('book-ch06-surrogates.json');
 		const st = node('Surrogate Test');
 		expect(st.args).toMatchObject({
 			method: 'block',
 			nSurrogates: 199,
-			blockLengthHours: 6,
+			blockLengthHours: 12,
 			periodMin: 20,
 			periodMax: 28
 		});

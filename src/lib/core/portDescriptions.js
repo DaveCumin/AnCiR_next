@@ -740,13 +740,14 @@ export const NODE_PORT_DESCRIPTIONS = {
 	SurrogateTest: {
 		inputs: {
 			xIN: `${X_TIME_OR_NUMBERS} ${NEED_X}`,
-			yIN: 'One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused. Required.'
+			yIN: 'One number column on a regular grid (for coupling, the one randomised). Needs at least 8 rows; a gap over 3 samples, or over 10% missing, is refused. Required.',
+			y2IN: 'Optional; coupling only: the second number column, on the same time column and rows as y. It is kept as it is while y is phase-randomised. Ignored when testing for a rhythm.'
 		},
 		outputs: {
 			pvalue:
 				'(1 + the surrogates whose statistic reaches the observed one) / (surrogates + 1), one value for the node. Never below 1 / (surrogates + 1).',
 			observed:
-				'The test statistic on the real data: the largest FFT amplitude in the period band, in y units (0 when no period falls in the band). One value for the node.'
+				'The statistic on the real data, one value. Rhythm: the largest FFT amplitude in the period band, in y units (0 if none falls in it). Coupling: |r| between y and y2.'
 		}
 	},
 	CrossCorrelation: {

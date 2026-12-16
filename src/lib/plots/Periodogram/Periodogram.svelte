@@ -755,6 +755,7 @@
 						times: xData,
 						values: yData,
 						binSize,
+						periodStep: periodSteps,
 						length: recordLength(xData),
 						period: displayMax,
 						hours: this.x?.type === 'time'

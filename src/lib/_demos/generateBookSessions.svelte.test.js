@@ -635,7 +635,7 @@ const BOOK_SESSIONS = [
 			});
 			const hourId = mkCol('number', hours, 'hour');
 			const act = mkCol('number', intact, 'activity');
-			// The node's defaults: block bootstrap with 6 h blocks, 199 surrogates, 20 to 28 h.
+			// The node's defaults: block bootstrap with 12 h blocks, 199 surrogates, 20 to 28 h.
 			const st = await tp(
 				'SurrogateTest',
 				{
@@ -644,7 +644,7 @@ const BOOK_SESSIONS = [
 					method: 'block',
 					nSurrogates: 199,
 					seed: 12345,
-					blockLengthHours: 6,
+					blockLengthHours: 12,
 					periodMin: 20,
 					periodMax: 28,
 					out: { pvalue: -1, observed: -1 }
@@ -661,7 +661,7 @@ const BOOK_SESSIONS = [
 			tablePlot('Surrogate Test result', [st.args.out.pvalue, st.args.out.observed]);
 			caption(
 				box(this),
-				'A 14-day hourly activity record with a nocturnal rhythm, and a Surrogate Test with its defaults: block bootstrap with 6 h blocks, 199 surrogates, the largest spectral amplitude between 20 and 28 h, seed 12345. Note the p-value; with 199 surrogates the smallest possible is 1/200 = 0.005. Change the method to Shuffle and then to AR(1) red noise and compare. Then open "Workflow: arrhythmic record (negative control)", add a Surrogate Test to its arrhythmic record, and repeat.'
+				'A 14-day hourly activity record with a nocturnal rhythm, and a Surrogate Test with its defaults: block bootstrap with 12 h blocks, 199 surrogates, the largest spectral amplitude between 20 and 28 h, seed 12345. Note the p-value; with 199 surrogates the smallest possible is 1/200 = 0.005. Change the method to Shuffle and then to AR(1) red noise and compare. Then open "Workflow: arrhythmic record (negative control)", add a Surrogate Test to its arrhythmic record, and repeat.'
 			);
 		}
 	},
@@ -980,7 +980,7 @@ const BOOK_SESSIONS = [
 						method,
 						nSurrogates: 199,
 						seed: 12345,
-						blockLengthHours: 6,
+						blockLengthHours: 12,
 						periodMin: 20,
 						periodMax: 28,
 						out: { pvalue: -1, observed: -1 }
@@ -1124,7 +1124,7 @@ const BOOK_SESSIONS = [
 					method: 'ar1',
 					nSurrogates: 199,
 					seed: 12345,
-					blockLengthHours: 6,
+					blockLengthHours: 12,
 					periodMin: 20,
 					periodMax: 28,
 					out: { pvalue: -1, observed: -1 }
