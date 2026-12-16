@@ -202,11 +202,12 @@ function capabilitiesText() {
 	return `ANALYSES (exact args):\n${nodes}\n\nPLOTS (exact series fields):\n${plots}${enc ? `\n\n${enc}` : ''}`;
 }
 
-// An actogram's MARKER RULES publish five output columns each, keyed on the rule's id
-// (`r1_tau`, `r1_phi`, `r1_r2`, `r1_rmse`, `r1_n`; one value per series). The app mints and
+// An actogram's MARKER RULES publish eight output columns each, keyed on the rule's id
+// (`r1_tau`, `r1_tau_se`, `r1_tau_lo`, `r1_tau_hi`, `r1_phi`, `r1_r2`, `r1_rmse`, `r1_n`;
+// one value per series). The app mints and
 // fills them in the browser, so a session read here carries the rules but no values; naming
 // the keys still tells an agent what the user can wire (plan 2026-09-30 marker rules, 2.4).
-const RULE_OUTPUT_SUFFIXES = ['tau', 'phi', 'r2', 'rmse', 'n'];
+const RULE_OUTPUT_SUFFIXES = ['tau', 'tau_se', 'tau_lo', 'tau_hi', 'phi', 'r2', 'rmse', 'n'];
 function actogramRuleOutputs(plot) {
 	if (plot?.type !== 'actogram' || !Array.isArray(plot.plot?.markerRules)) return [];
 	return plot.plot.markerRules
@@ -215,6 +216,8 @@ function actogramRuleOutputs(plot) {
 			id: r.id,
 			name: r.name,
 			type: r.type,
+			// The onset rule (onsetUnwrap.js detectMarkers); a saved rule without it is 'template'.
+			...(r.type === 'manual' ? {} : { detection: r.detection ?? 'template' }),
 			outputs: RULE_OUTPUT_SUFFIXES.map((s) => `${r.id}_${s}`)
 		}));
 }
@@ -231,8 +234,13 @@ function describePlotLine(p, session) {
 	if (enc) line += `; ${enc}`;
 	const rules = actogramRuleOutputs(p);
 	if (!rules.length) return line;
-	const list = rules.map((r) => `"${r.name}" (${r.type}) -> ${r.outputs.join(', ')}`).join('; ');
-	return `${line}; marker rules: ${list} (tau, phi and RMSE in hours; one value per series, computed on open)`;
+	const list = rules
+		.map(
+			(r) =>
+				`"${r.name}" (${r.detection ? `${r.type}, ${r.detection}` : r.type}) -> ${r.outputs.join(', ')}`
+		)
+		.join('; ');
+	return `${line}; marker rules: ${list} (tau, its SE and 95% CI, phi and RMSE in hours; one value per series, computed on open)`;
 }
 
 /** Fitness advice as text the agent can act on, or '' when there's nothing to say. */

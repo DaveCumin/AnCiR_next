@@ -14349,15 +14349,21 @@
 				"setRefs": {},
 				"metricOut": {
 					"r1_tau": 1009,
-					"r1_phi": 1010,
-					"r1_r2": 1011,
-					"r1_rmse": 1012,
-					"r1_n": 1013,
-					"r2_tau": 1014,
-					"r2_phi": 1015,
-					"r2_r2": 1016,
-					"r2_rmse": 1017,
-					"r2_n": 1018
+					"r1_tau_se": 1010,
+					"r1_tau_lo": 1011,
+					"r1_tau_hi": 1012,
+					"r1_phi": 1013,
+					"r1_r2": 1014,
+					"r1_rmse": 1015,
+					"r1_n": 1016,
+					"r2_tau": 1017,
+					"r2_tau_se": 1018,
+					"r2_tau_lo": 1019,
+					"r2_tau_hi": 1020,
+					"r2_phi": 1021,
+					"r2_r2": 1022,
+					"r2_rmse": 1023,
+					"r2_n": 1024
 				},
 				"sourceNodeId": null,
 				"style": {
@@ -14509,15 +14515,21 @@
 				"350": "Power: intact",
 				"351": "Power: arrhythmic",
 				"1009": "Onset τ (h)",
-				"1010": "Onset φ (h)",
-				"1011": "Onset R²",
-				"1012": "Onset RMSE (h)",
-				"1013": "Onset n",
-				"1014": "Offset τ (h)",
-				"1015": "Offset φ (h)",
-				"1016": "Offset R²",
-				"1017": "Offset RMSE (h)",
-				"1018": "Offset n"
+				"1010": "Onset τ SE (h)",
+				"1011": "Onset τ 95% CI low (h)",
+				"1012": "Onset τ 95% CI high (h)",
+				"1013": "Onset φ (h)",
+				"1014": "Onset R²",
+				"1015": "Onset RMSE (h)",
+				"1016": "Onset n",
+				"1017": "Offset τ (h)",
+				"1018": "Offset τ SE (h)",
+				"1019": "Offset τ 95% CI low (h)",
+				"1020": "Offset τ 95% CI high (h)",
+				"1021": "Offset φ (h)",
+				"1022": "Offset R²",
+				"1023": "Offset RMSE (h)",
+				"1024": "Offset n"
 			},
 			"expected": {
 				"axes": {
@@ -14953,10 +14965,13 @@
 				"setRefs": {},
 				"metricOut": {
 					"r1_tau": 1460,
-					"r1_phi": 1461,
-					"r1_r2": 1462,
-					"r1_rmse": 1463,
-					"r1_n": 1464
+					"r1_tau_se": 1461,
+					"r1_tau_lo": 1462,
+					"r1_tau_hi": 1463,
+					"r1_phi": 1464,
+					"r1_r2": 1465,
+					"r1_rmse": 1466,
+					"r1_n": 1467
 				},
 				"sourceNodeId": null,
 				"style": {
@@ -15277,10 +15292,13 @@
 			},
 			"columnLabels": {
 				"1460": "Onset τ (h)",
-				"1461": "Onset φ (h)",
-				"1462": "Onset R²",
-				"1463": "Onset RMSE (h)",
-				"1464": "Onset n"
+				"1461": "Onset τ SE (h)",
+				"1462": "Onset τ 95% CI low (h)",
+				"1463": "Onset τ 95% CI high (h)",
+				"1464": "Onset φ (h)",
+				"1465": "Onset R²",
+				"1466": "Onset RMSE (h)",
+				"1467": "Onset n"
 			},
 			"expected": {
 				"axes": {
@@ -16086,7 +16104,7 @@
 					"data": [
 						{
 							"x": {
-								"id": 1469,
+								"id": 1472,
 								"name": "zoned time*",
 								"refId": 1457,
 								"type": "time",

@@ -194,9 +194,13 @@ const CONCEPT = {
 	peak_correlation: /peak_correlation/,
 	qq_r: /probability-plot correlation/,
 	qq_n: /number of valid values/,
-	// An actogram marker rule's five ports (`r<id>_<stat>`, one set per rule). The tau port is
+	// An actogram marker rule's eight ports (`r<id>_<stat>`, one set per rule). The tau port is
 	// the HARMONIC-check pick, not the fitted slope; the prose must say which.
 	'r*_tau': /harmonic check/,
+	// tau's standard error and 95% CI: the prose must name the interval and say what it rests on.
+	'r*_tau_se': /standard error/,
+	'r*_tau_lo': /95% CI|confidence interval/,
+	'r*_tau_hi': /95% CI|confidence interval/,
 	'r*_phi': /phase/,
 	'r*_r2': /R²|R\^2|r-?squared/,
 	'r*_rmse': /RMSE/,
@@ -227,7 +231,16 @@ describe('handbook prose covers the outputs each node produces', () => {
 		const byId = Object.fromEntries(entries.map((e) => [e.id, e.ports]));
 		expect(byId.periodogram).toEqual(['peak_period', 'peak_power', 'peak_pvalue']);
 		expect(byId.qqplot).toEqual(['qq_r', 'qq_n']);
-		expect(byId.actogram).toEqual(['r*_tau', 'r*_phi', 'r*_r2', 'r*_rmse', 'r*_n']);
+		expect(byId.actogram).toEqual([
+			'r*_tau',
+			'r*_tau_se',
+			'r*_tau_lo',
+			'r*_tau_hi',
+			'r*_phi',
+			'r*_r2',
+			'r*_rmse',
+			'r*_n'
+		]);
 		for (const id of ['fft', 'correlogram']) expect(byId[id]?.length, id).toBeGreaterThan(0);
 	});
 

@@ -110,10 +110,20 @@ describe('every p-value node has a stated small-sample policy', () => {
 		// peak_pvalue escaped this registry. Both halves pin that the scan now sees plots.
 		expect(pvalueNodes).toContain('periodogram');
 		// The actogram's marker-rule ports are read by the scan and carry no p-value: a fit's
-		// tau, phi, R², RMSE and n. n (markers fitted) is what lets a consumer weigh a tau
+		// tau with its SE and 95% CI, phi, R², RMSE and n. The CI already widens with few
+		// onsets (t on n - 2 df), and n (markers fitted) is what lets a consumer weigh a tau
 		// from a handful of onsets, the same role qq_n plays for the Q-Q plot's r.
 		const acto = manifest.nodes.find((n) => n.id === 'actogram');
-		expect(outputNames(acto)).toEqual(['r*_tau', 'r*_phi', 'r*_r2', 'r*_rmse', 'r*_n']);
+		expect(outputNames(acto)).toEqual([
+			'r*_tau',
+			'r*_tau_se',
+			'r*_tau_lo',
+			'r*_tau_hi',
+			'r*_phi',
+			'r*_r2',
+			'r*_rmse',
+			'r*_n'
+		]);
 		expect(pvalueNodes).not.toContain('actogram');
 	});
 

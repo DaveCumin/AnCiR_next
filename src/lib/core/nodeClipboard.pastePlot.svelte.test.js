@@ -114,7 +114,7 @@ describe('pasting an actogram with marker-rule outputs', () => {
 		addRuleRecorded(original.plot, ONSET);
 		sync(original);
 		const originalOut = { ...original.metricOut };
-		expect(Object.keys(originalOut)).toHaveLength(5);
+		expect(Object.keys(originalOut)).toHaveLength(8);
 		const originalTau = [...core.rawData.get(originalOut.r1_tau)];
 
 		const copy = copyPaste(original);
@@ -123,7 +123,7 @@ describe('pasting an actogram with marker-rule outputs', () => {
 		expect(copy.plot.markerRules.map((r) => r.id)).toEqual(['r1']);
 		sync(copy);
 		const copyIds = Object.values(copy.metricOut);
-		expect(copyIds).toHaveLength(5);
+		expect(copyIds).toHaveLength(8);
 		for (const id of copyIds) {
 			expect(Object.values(originalOut)).not.toContain(id);
 			expect(getColumnById(id)).toBeTruthy();

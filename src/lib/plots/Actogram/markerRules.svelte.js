@@ -28,6 +28,12 @@
 // the pure modules onsetUnwrap.js, markerSelection.js and lineFit.js; nothing here computes.
 
 import { PhaseMarkerClass } from './PhaseMarker.svelte';
+import { DETECTION_DEFAULTS } from './onsetUnwrap.js';
+import {
+	OPTIONAL_DETECTION_DEFAULTS,
+	detectionSetting,
+	nonDefaultDetection
+} from './detectionSettings.js';
 
 /** The settings a rule owns, i.e. what `setMarkerRule` may patch (never `id`). */
 export const RULE_SETTING_KEYS = Object.freeze([
@@ -36,6 +42,11 @@ export const RULE_SETTING_KEYS = Object.freeze([
 	'templateHrsBefore',
 	'templateHrsAfter',
 	'centileThreshold',
+	'detection',
+	'thresholdMode',
+	'thresholdValue',
+	'minActiveBins',
+	'windowBins',
 	'lockTau',
 	'lockTheta',
 	'fixedTau',
@@ -46,7 +57,8 @@ export const RULE_SETTING_KEYS = Object.freeze([
 	'colour',
 	'lineWidth',
 	'markerSize',
-	'showLine'
+	'showLine',
+	'showTauCI'
 ]);
 
 const RULE_TYPES = ['onset', 'offset', 'manual'];
@@ -66,6 +78,12 @@ export class MarkerRule {
 	templateHrsBefore = $state(3);
 	templateHrsAfter = $state(3);
 	centileThreshold = $state(50);
+	// The onset rule (onsetUnwrap.js detectMarkers) and how bins are scored active.
+	detection = $state(DETECTION_DEFAULTS.detection);
+	thresholdMode = $state(DETECTION_DEFAULTS.thresholdMode);
+	thresholdValue = $state(DETECTION_DEFAULTS.thresholdValue);
+	minActiveBins = $state(DETECTION_DEFAULTS.minActiveBins);
+	windowBins = $state(DETECTION_DEFAULTS.windowBins);
 	lockTau = $state('fit');
 	lockTheta = $state('fit');
 	// The two numbers the user fixed, in hours: tau, and theta = the hour after the row
@@ -83,6 +101,8 @@ export class MarkerRule {
 	lineWidth = $state(1);
 	markerSize = $state(5);
 	showLine = $state(true);
+	// Draw the 95% CI of tau as a fan about the line (lineFit.js slopeInterval).
+	showTauCI = $state(false);
 
 	constructor(json = {}) {
 		this.id = json.id;
@@ -102,12 +122,17 @@ export class MarkerRule {
 		this.lineWidth = positiveOr(json.lineWidth, 1);
 		this.markerSize = positiveOr(json.markerSize, 5);
 		this.showLine = json.showLine !== false;
+		for (const k of Object.keys(OPTIONAL_DETECTION_DEFAULTS)) {
+			this[k] = detectionSetting(k, json[k]);
+		}
 	}
 
 	toJSON() {
 		const out = { id: this.id };
-		for (const k of RULE_SETTING_KEYS) out[k] = this[k];
-		return out;
+		for (const k of RULE_SETTING_KEYS) {
+			if (!(k in OPTIONAL_DETECTION_DEFAULTS)) out[k] = this[k];
+		}
+		return { ...out, ...nonDefaultDetection(this) };
 	}
 
 	/** A rule from saved JSON, or null when the shape cannot be a rule. */
@@ -223,6 +248,24 @@ function ruleCfg(inst) {
 		},
 		get centileThreshold() {
 			return rule.centileThreshold;
+		},
+		get detection() {
+			return rule.detection;
+		},
+		get thresholdMode() {
+			return rule.thresholdMode;
+		},
+		get thresholdValue() {
+			return rule.thresholdValue;
+		},
+		get minActiveBins() {
+			return rule.minActiveBins;
+		},
+		get windowBins() {
+			return rule.windowBins;
+		},
+		get showTauCI() {
+			return rule.showTauCI;
 		},
 		get colour() {
 			return rule.colour ?? inst.parentData.colour ?? 'black';
@@ -384,6 +427,12 @@ function blockJsonFromInstance(inst) {
 		centileThreshold: cfg.centileThreshold,
 		templateHrsBefore: cfg.templateHrsBefore,
 		templateHrsAfter: cfg.templateHrsAfter,
+		detection: cfg.detection,
+		thresholdMode: cfg.thresholdMode,
+		thresholdValue: cfg.thresholdValue,
+		minActiveBins: cfg.minActiveBins,
+		windowBins: cfg.windowBins,
+		showTauCI: cfg.showTauCI,
 		colour: cfg.colour,
 		showLine: cfg.showLine,
 		showMarkers: true,
@@ -455,6 +504,12 @@ function ruleSettingsFromBlock(block) {
 		templateHrsBefore: block.templateHrsBefore,
 		templateHrsAfter: block.templateHrsAfter,
 		centileThreshold: block.centileThreshold,
+		detection: block.detection,
+		thresholdMode: block.thresholdMode,
+		thresholdValue: block.thresholdValue,
+		minActiveBins: block.minActiveBins,
+		windowBins: block.windowBins,
+		showTauCI: block.showTauCI,
 		lockTau: block.lockTau,
 		lockTheta: block.lockTheta,
 		fixedTau: block.lockTau === 'fixed' ? block.tauValue : null,
@@ -474,6 +529,11 @@ const MATCH_KEYS = [
 	'templateHrsBefore',
 	'templateHrsAfter',
 	'centileThreshold',
+	'detection',
+	'thresholdMode',
+	'thresholdValue',
+	'minActiveBins',
+	'windowBins',
 	'lockTau',
 	'lockTheta',
 	'phaseRefDay',

@@ -14,7 +14,8 @@
 	import { RULE_STAT_LABEL } from '$lib/plots/plotMetricDefs.js';
 	import { setRuleSettings, removeRuleRecorded } from './markerRuleActions.js';
 	import { ruleBlockDomId } from './ruleDom.js';
-	import { TEMPLATE_METHOD_NOTE } from './markerMethod.js';
+	import DetectionControls from './DetectionControls.svelte';
+	import { TAU_CI_HELP } from './tauReadout.js';
 
 	let { inner, rule, unitLabel = 'series' } = $props();
 
@@ -125,21 +126,7 @@
 	</ControlInput>
 
 	{#if rule.type !== 'manual'}
-		<div class="control-input-horizontal">
-			{#each [['N', 'templateHrsBefore'], ['M', 'templateHrsAfter'], ['%', 'centileThreshold']] as [label, key] (key)}
-				<ControlInput {label}>
-					<input
-						type="number"
-						class="rule-num"
-						min="0"
-						max="100"
-						value={rule[key]}
-						onchange={(e) => setNumber(key, e)}
-					/>
-				</ControlInput>
-			{/each}
-		</div>
-		<p class="rule-note">{TEMPLATE_METHOD_NOTE}</p>
+		<DetectionControls source={rule} {commit} />
 	{:else}
 		<p class="rule-note">
 			Place points on each series with "Add markers" under that series' markers.
@@ -283,6 +270,15 @@
 		/>
 		<span class="ci-label">Show line</span>
 	</label>
+	<label class="control-input-checkbox" {@attach tooltip(TAU_CI_HELP)}>
+		<input
+			type="checkbox"
+			checked={rule.showTauCI}
+			disabled={!rule.showLine}
+			onchange={(e) => commit({ showTauCI: e.currentTarget.checked })}
+		/>
+		<span class="ci-label">Show τ 95% CI</span>
+	</label>
 
 	<!-- What each series reports. τ is what the rule's τ OUTPUT carries (the harmonic
 	     check's pick, Decision 2b), labelled as the port labels it; the line's fitted slope
@@ -310,6 +306,12 @@
 									role="img"
 									aria-label="disagrees with τ">⚠</span
 								>{/if}
+						</dd>
+					</div>
+					<div class="stat" data-stat="tau-ci" {@attach tooltip(TAU_CI_HELP)}>
+						<dt class="stat-label">τ 95% CI (h)</dt>
+						<dd class="stat-value">
+							{Number.isFinite(row.t?.lo) ? `${fmt(row.t.lo)} to ${fmt(row.t.hi)}` : '\u2013'}
 						</dd>
 					</div>
 					<div class="stat" data-stat="phi">

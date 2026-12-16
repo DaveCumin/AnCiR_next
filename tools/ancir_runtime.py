@@ -23676,8 +23676,42 @@ def find_best_match_index(test, template):
     return best_idx
 
 
+# onsetUnwrap.js DETECTION_DEFAULTS: the onset rule and the bin scoring every rule uses.
+DETECTION_DEFAULTS = {
+    'detection': 'template',
+    'templateHrsBefore': 3,
+    'templateHrsAfter': 3,
+    'centileThreshold': 50,
+    'thresholdMode': 'centile',
+    'thresholdValue': 0,
+    'minActiveBins': 4,
+    'windowBins': 6,
+}
+DETECTION_METHODS = ('template', 'threshold', 'nofm')
+THRESHOLD_MODES = ('centile', 'value')
+
+
+def active_test(window, centile=50, threshold_mode='centile', threshold_value=0):
+    """onsetUnwrap.js activeTest: which bins of a window count as ACTIVE, or None when the
+    window has no threshold. 'centile': above the centile of the window's non-zero values,
+    at-or-above for a two-level window with nothing strictly above; 'value': strictly above
+    the count threshold_value. NaN is never active."""
+    if threshold_mode == 'value':
+        thr = threshold_value if _finite(threshold_value) else 0
+        return lambda v: v is not None and not (v != v) and v > thr
+    cv = find_centile_value(window, centile)
+    if cv is None:
+        return None
+    strict = any(not (v != v) and v > cv for v in window)
+    at_or_above = not strict and len({v for v in window if not (v != v)}) <= 2
+    if at_or_above:
+        return lambda v: v is not None and not (v != v) and v >= cv
+    return lambda v: v is not None and not (v != v) and v > cv
+
+
 def match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_before,
-                           hrs_after, centile, type):
+                           hrs_after, centile, type, threshold_mode='centile',
+                           threshold_value=0):
     """One detection per actogram row (see onsetUnwrap.js matchTemplateMarkers). Returns
     {'hours': per-row hour in [0, P), 'times': per-row absolute time}, NaN = none."""
     N = _js_round(hrs_before / bin_size)
@@ -23704,23 +23738,19 @@ def match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_b
             data = list(yi)
             xs = list(x_by_period[i])
         # The threshold is this window's own (the borrowed bins below do not move it).
-        cv = find_centile_value(data, centile)
         # Active = strictly above the threshold. With no bin above it the match would be flat;
         # a TWO-LEVEL window (at most two distinct values: 0 / 1, 1 / 10) then counts
         # at-or-above as active instead, any other window (noisy data at a 100% centile) is
-        # matched as before (onsetUnwrap.js). Still flat (nothing active, e.g. an all-zero
-        # window with no threshold; or one non-zero level throughout): no marker, not a
-        # made-up one.
-        if cv is None:
+        # matched as before (onsetUnwrap.js activeTest). Still flat (nothing active, e.g. an
+        # all-zero window with no threshold; or one non-zero level throughout): no marker,
+        # not a made-up one.
+        is_active = active_test(data, centile, threshold_mode, threshold_value)
+        if is_active is None:
             hours.append(nan)
             times.append(nan)
             continue
-        strict = any(not (v != v) and v > cv for v in data)
-        at_or_above = not strict and len({v for v in data if not (v != v)}) <= 2
-        def is_active(v, at_or_above=at_or_above, cv=cv):
-            return v >= cv if at_or_above else v > cv
-        if (not any(not (v != v) and is_active(v) for v in data)
-                or all(not (v != v) and is_active(v) for v in data)):
+        if (not any(is_active(v) for v in data)
+                or all(is_active(v) for v in data)):
             hours.append(nan)
             times.append(nan)
             continue
@@ -23732,7 +23762,7 @@ def match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_b
             if lead > 0:
                 data = list(yp)[-lead:] + data
                 xs = list(x_by_period[i - 1])[-lead:] + xs
-        above_below = [1 if not (v != v) and is_active(v) else -1 for v in data]
+        above_below = [1 if is_active(v) else -1 for v in data]
         # The new state starts at template start + N (onsetUnwrap.js, FIT-6); the old
         # midpoint (N + M) / 2 moved the marker by (M - N) / 2 bins when N != M. A window
         # shorter than the template has no match (-1), and so no marker.
@@ -23752,6 +23782,105 @@ def match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_b
             hours.append(nan)
             times.append(nan)
     return {'hours': hours, 'times': times}
+
+
+def on_bin_grid(x, y, bin_size):
+    """onsetUnwrap.js onBinGrid: the bins on their grid (slot k at x0 + k * bin_size), a slot
+    no sample fell in a missing (NaN) bin, so a gap left by dropped blanks is not a
+    neighbour. Without a usable bin_size the samples are taken as contiguous."""
+    if not (_finite(bin_size) and bin_size > 0) or not x:
+        return x, y, list(range(len(x)))
+    x0 = x[0]
+    slot = [_js_round((v - x0) / bin_size) for v in x]
+    n = max(slot) + 1
+    gy = [float('nan')] * n
+    gx = [x0 + k * bin_size for k in range(n)]
+    taken = [False] * n
+    for k, g in enumerate(slot):
+        if g < 0 or taken[g]:
+            continue
+        taken[g] = True
+        gy[g] = y[k]
+        gx[g] = x[k]
+    return gx, gy, slot
+
+
+def match_run_markers(x_by_period, y_by_period, period_hrs, type, min_active_bins=1,
+                      window_bins=1, centile=50, threshold_mode='centile', threshold_value=0,
+                      bin_size=None):
+    """onsetUnwrap.js matchRunMarkers: the threshold-crossing (N = M = 1) and N-of-M rules.
+    Onset: the FIRST active bin of the row that follows a quiet bin and starts a run of M bins
+    (on into the next row; cut short only by the record) holding at least N active. Offset:
+    the LAST active bin followed by a quiet bin that ends such a run (back into the row
+    before); the marker is the quiet bin after it. A missing value (or a bin dropped as blank,
+    on_bin_grid) is neither active nor quiet. The threshold is this row's and the next's (active_test)."""
+    M = max(1, _js_round(window_bins if _finite(window_bins) else 1))
+    N = min(M, max(1, _js_round(min_active_bins if _finite(min_active_bins) else 1)))
+    hours, times = [], []
+    keys = [int(k) for k in x_by_period.keys()]
+    if not keys:
+        return {'hours': hours, 'times': times}
+    nan = float('nan')
+    for i in range(0, max(keys) + 1):
+        own = y_by_period.get(i)
+        if not own:
+            hours.append(nan)
+            times.append(nan)
+            continue
+        prev_y = list(y_by_period.get(i - 1) or [])
+        prev_x = list(x_by_period[i - 1]) if prev_y else []
+        next_y = list(y_by_period.get(i + 1) or [])
+        next_x = list(x_by_period[i + 1]) if next_y else []
+        is_active = active_test(list(own) + next_y, centile, threshold_mode, threshold_value)
+        if is_active is None:
+            hours.append(nan)
+            times.append(nan)
+            continue
+        x, y, slot = on_bin_grid(prev_x + list(x_by_period[i]) + next_x,
+                                 prev_y + list(own) + next_y, bin_size)
+        lo = slot[len(prev_y)]
+        hi = slot[len(prev_y) + len(own) - 1] + 1
+
+        def quiet(k):
+            return 0 <= k < len(y) and y[k] is not None and not (y[k] != y[k]) and not is_active(y[k])
+
+        def active_in(a, b):
+            return sum(1 for k in range(max(0, a), min(len(y), b)) if is_active(y[k]))
+
+        found = -1
+        if type == 'offset':
+            for k in range(hi - 1, lo - 1, -1):
+                if is_active(y[k]) and quiet(k + 1) and active_in(k - M + 1, k + 1) >= N:
+                    found = k + 1
+                    break
+        else:
+            for k in range(lo, hi):
+                if is_active(y[k]) and quiet(k - 1) and active_in(k, k + M) >= N:
+                    found = k
+                    break
+        if found < 0:
+            hours.append(nan)
+            times.append(nan)
+            continue
+        t = x[found]
+        raw = t - i * period_hrs
+        hours.append(_js_mod(_js_mod(raw, period_hrs) + period_hrs, period_hrs))
+        times.append(t)
+    return {'hours': hours, 'times': times}
+
+
+def detect_markers(x_by_period, y_by_period, period_hrs, bin_size, type, detection='template',
+                   hrs_before=3, hrs_after=3, centile=50, threshold_mode='centile',
+                   threshold_value=0, min_active_bins=4, window_bins=6):
+    """onsetUnwrap.js detectMarkers: one detection per row by the block's rule."""
+    if detection == 'threshold':
+        return match_run_markers(x_by_period, y_by_period, period_hrs, type, 1, 1, centile,
+                                 threshold_mode, threshold_value, bin_size)
+    if detection == 'nofm':
+        return match_run_markers(x_by_period, y_by_period, period_hrs, type, min_active_bins,
+                                 window_bins, centile, threshold_mode, threshold_value, bin_size)
+    return match_template_markers(x_by_period, y_by_period, period_hrs, bin_size, hrs_before,
+                                  hrs_after, centile, type, threshold_mode, threshold_value)
 
 
 def marker_absolute_times(markers, period_hrs, times=None):
@@ -23979,7 +24108,43 @@ def fit_line(xs, ys, tau=None, theta=None, ref_day=1, period_hrs=24):
         slope = tau
         intercept = y0 - slope * x0
     r2, rmse = _line_residuals(xs, ys, slope, intercept, period_hrs)
-    return {'slope': slope, 'intercept': intercept, 'rSquared': r2, 'rmse': rmse, 'n': n}
+    pivot = None if tau_fixed else (x0 if theta_fixed else 'mean')
+    return {'slope': slope, 'intercept': intercept, 'rSquared': r2, 'rmse': rmse, 'n': n,
+            **_slope_interval(xs, ys, slope, intercept, pivot)}
+
+
+TAU_CI_LEVEL = 0.95
+
+
+def _slope_interval(xs, ys, slope, intercept, pivot):
+    """lineFit.js slopeInterval: the standard error and 95% CI of a FITTED slope. Both free:
+    SE = s / sqrt(Sxx) about the mean day, s^2 = SS_res / (n - 2); theta fixed: about the
+    anchor day x0, s^2 = SS_res / (n - 1); CI = slope +- t(0.975, df) SE. None when tau is
+    fixed (pivot None) or there are no residual degrees of freedom."""
+    none = {'tauSE': None, 'tauLo': None, 'tauHi': None, 'tauDf': None, 'pivotX': None}
+    n = len(xs)
+    if pivot is None or not math.isfinite(slope) or not math.isfinite(intercept):
+        return none
+    if pivot == 'mean':
+        kx = _KahanJS()
+        for v in xs:
+            kx.add(v)
+        x0 = kx.value / n
+    else:
+        x0 = pivot
+    df = n - (2 if pivot == 'mean' else 1)
+    if not df >= 1:
+        return {**none, 'pivotX': x0 if _finite(x0) else None}
+    k_sxx, k_res = _KahanJS(), _KahanJS()
+    for i in range(n):
+        k_sxx.add((xs[i] - x0) ** 2)
+        k_res.add((ys[i] - (slope * xs[i] + intercept)) ** 2)
+    if not k_sxx.value > 0:
+        return {**none, 'pivotX': x0}
+    se = math.sqrt(k_res.value / df / k_sxx.value)
+    half = float(sp_stats.t.ppf(1 - (1 - TAU_CI_LEVEL) / 2, df)) * se
+    return {'tauSE': se, 'tauLo': slope - half, 'tauHi': slope + half, 'tauDf': df,
+            'pivotX': x0}
 
 
 # --- harmonicCheck.js -------------------------------------------------------------------
@@ -24262,7 +24427,36 @@ def marker_rule_from_json(json_rule):
         'phaseRefDay': day_or_none(j.get('phaseRefDay')),
         'lineMinDay': day_or_none(j.get('lineMinDay')),
         'lineMaxDay': day_or_none(j.get('lineMaxDay')),
+        **{k: detection_setting(k, j.get(k)) for k in OPTIONAL_DETECTION_DEFAULTS},
     }
+
+
+# detectionSettings.js: the onset-rule settings and the tau CI fan, written to JSON only when
+# not the default, read back through these guards.
+OPTIONAL_DETECTION_DEFAULTS = {
+    'detection': DETECTION_DEFAULTS['detection'],
+    'thresholdMode': DETECTION_DEFAULTS['thresholdMode'],
+    'thresholdValue': DETECTION_DEFAULTS['thresholdValue'],
+    'minActiveBins': DETECTION_DEFAULTS['minActiveBins'],
+    'windowBins': DETECTION_DEFAULTS['windowBins'],
+    'showTauCI': False,
+}
+
+
+def detection_setting(key, v):
+    """detectionSettings.js detectionSetting: a saved value, or the default when malformed."""
+    d = OPTIONAL_DETECTION_DEFAULTS[key]
+    if key == 'detection':
+        return v if v in DETECTION_METHODS else d
+    if key == 'thresholdMode':
+        return v if v in THRESHOLD_MODES else d
+    if key == 'thresholdValue':
+        return v if _finite(v) and not isinstance(v, bool) else d
+    if key in ('minActiveBins', 'windowBins'):
+        return _js_round(v) if (_finite(v) and not isinstance(v, bool) and v >= 1) else d
+    if key == 'showTauCI':
+        return v is True
+    return v
 
 
 def marker_block_from_json(json_block):
@@ -24285,6 +24479,7 @@ def marker_block_from_json(json_block):
         'phaseRefDay': j.get('phaseRefDay'),
         'fitWithinRange': j.get('fitWithinRange') is True,
         'fromRule': j.get('fromRule') if isinstance(j.get('fromRule'), str) and j.get('fromRule') else None,
+        **{k: detection_setting(k, j.get(k)) for k in OPTIONAL_DETECTION_DEFAULTS},
     }
 
 
@@ -24308,7 +24503,7 @@ def marker_rule_cfg(rule, period_hrs, n_days):
     r = marker_rule_from_json(rule)
     cfg = {k: r[k] for k in ('type', 'templateHrsBefore', 'templateHrsAfter',
                              'centileThreshold', 'lockTau', 'lockTheta', 'phaseRefDay',
-                             'lineMinDay', 'lineMaxDay')}
+                             'lineMinDay', 'lineMaxDay', *OPTIONAL_DETECTION_DEFAULTS)}
     cfg['fitWithinRange'] = True
     P = period_hrs
     if r['fixedTau'] is not None:
@@ -24373,10 +24568,15 @@ def marker_block_compute(cfg, store, frame, period_hrs, n_days):
         markers = _manual_markers_by_row(store['manualMarkers'], P)
         times = None
     else:
-        tm = match_template_markers(frame['xByPeriod'], frame['yByPeriod'], P,
-                                    frame['binSize'], cfg['templateHrsBefore'],
-                                    cfg['templateHrsAfter'], cfg['centileThreshold'],
-                                    cfg['type'])
+        tm = detect_markers(frame['xByPeriod'], frame['yByPeriod'], P, frame['binSize'],
+                            cfg['type'], detection=cfg.get('detection', 'template'),
+                            hrs_before=cfg['templateHrsBefore'],
+                            hrs_after=cfg['templateHrsAfter'],
+                            centile=cfg['centileThreshold'],
+                            threshold_mode=cfg.get('thresholdMode', 'centile'),
+                            threshold_value=cfg.get('thresholdValue', 0),
+                            min_active_bins=cfg.get('minActiveBins', 4),
+                            window_bins=cfg.get('windowBins', 6))
         markers = tm['hours']
         times = tm['times'] if cfg['type'] in ('onset', 'offset') else None
     marker_times = marker_absolute_times(markers, P, times)
@@ -24424,20 +24624,33 @@ def marker_block_compute(cfg, store, frame, period_hrs, n_days):
     }
 
 
+RULE_OUTPUT_SUFFIXES = ('tau', 'tau_se', 'tau_lo', 'tau_hi', 'phi', 'r2', 'rmse', 'n')
+
+
 def rule_output_values(block):
-    """plotMetricDefs.js ruleOutputValues: a block's five port values. tau is the harmonic
-    pick; tau/phi/r2/rmse are NaN with no valid line (r2/rmse also with no markers to compare
-    against); n is always the count of fitted markers; no block at all is five NaNs."""
+    """plotMetricDefs.js ruleOutputValues: a block's eight port values. tau is the harmonic
+    pick; tau_se/tau_lo/tau_hi are the line slope's SE and 95% CI scaled by tau / slope (1,
+    1/2 or 2), NaN when tau is fixed; tau/phi/r2/rmse are NaN with no valid line (r2/rmse
+    also with no markers to compare against); n is always the count of fitted markers; no
+    block at all is eight NaNs."""
     nan = float('nan')
     if block is None:
-        return {'tau': nan, 'phi': nan, 'r2': nan, 'rmse': nan, 'n': nan}
+        return {s: nan for s in RULE_OUTPUT_SUFFIXES}
     reg = block['regression']
     ok = reg is not None
 
     def nn(v):
         return nan if v is None else v
+    tau = nn(block['_harmonicPick']) if ok else nan
+    k = tau / reg['slope'] if (ok and math.isfinite(tau) and reg['slope']) else nan
+
+    def scaled(v):
+        return v * k if (ok and _finite(v)) else nan
     return {
-        'tau': nn(block['_harmonicPick']) if ok else nan,
+        'tau': tau,
+        'tau_se': scaled(reg.get('tauSE')) if ok else nan,
+        'tau_lo': scaled(reg.get('tauLo')) if ok else nan,
+        'tau_hi': scaled(reg.get('tauHi')) if ok else nan,
         'phi': nn(block['phase']) if ok else nan,
         'r2': nn(reg['rSquared']) if ok else nan,
         'rmse': nn(reg['rmse']) if ok else nan,
@@ -24447,12 +24660,12 @@ def rule_output_values(block):
 
 def actogram_marker_rule_outputs(rule, series, frame, period_hrs=24, n_days=None,
                                  details=False):
-    """The five outputs (tau, phi, r2, rmse, n) one marker rule gives one series, exactly as
-    the app's `r<id>_*` ports carry them. `rule` is MarkerRule.toJSON's shape; `series` is
+    """The eight outputs (tau, tau_se, tau_lo, tau_hi, phi, r2, rmse, n) one marker rule gives
+    one series, exactly as the app's `r<id>_*` ports carry them. `rule` is MarkerRule.toJSON's shape; `series` is
     the series' saved JSON (its `ruleData`, `detachedRules`, `phaseMarkers`); `frame` is that
     series folded at the plot's startTime (actogram_series_frame). A series detached from the
     rule reports its own block that carries `fromRule` (computed with ITS settings); a
-    detached series with no such block reports five NaNs. With details=True the result also
+    detached series with no such block reports eight NaNs. With details=True the result also
     carries every intermediate under 'details' and where the block came from ('source')."""
     if n_days is None:
         n_days = actogram_ndays([frame])
@@ -24497,7 +24710,7 @@ def actogram_plot_rule_outputs(inner, series_data, zone='utc'):
     out_series = []
     columns = {}
     for r in rules:
-        for suffix in ('tau', 'phi', 'r2', 'rmse', 'n'):
+        for suffix in RULE_OUTPUT_SUFFIXES:
             columns[f"{r.get('id')}_{suffix}"] = []
     for i, frame in enumerate(frames):
         sj = datas[i] if i < len(datas) else {}

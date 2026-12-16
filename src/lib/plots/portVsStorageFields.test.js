@@ -230,14 +230,32 @@ describe('actogram marker-rule output ports vs stored fields', () => {
 		};
 		const act = cls.fromJSON(null, stored);
 		const plot = { type: 'actogram', id: 2, plot: act };
-		expect(plotMetricKeys(plot)).toEqual(['r4_tau', 'r4_phi', 'r4_r2', 'r4_rmse', 'r4_n']);
+		expect(plotMetricKeys(plot)).toEqual([
+			'r4_tau',
+			'r4_tau_se',
+			'r4_tau_lo',
+			'r4_tau_hi',
+			'r4_phi',
+			'r4_r2',
+			'r4_rmse',
+			'r4_n'
+		]);
 		expect(plotMetricLabel(plot, 'r4_tau')).toBe('Onsets τ (h)');
 		const back = JSON.parse(JSON.stringify(act));
 		expect(back.markerRules.map((r) => r.id)).toEqual(['r4']);
 		expect(back.data[0].ruleData).toEqual(stored.data[0].ruleData);
 		// Renaming changes the label, never the key.
 		act.markerRules[0].name = 'Offsets';
-		expect(plotMetricKeys(plot)).toEqual(['r4_tau', 'r4_phi', 'r4_r2', 'r4_rmse', 'r4_n']);
+		expect(plotMetricKeys(plot)).toEqual([
+			'r4_tau',
+			'r4_tau_se',
+			'r4_tau_lo',
+			'r4_tau_hi',
+			'r4_phi',
+			'r4_r2',
+			'r4_rmse',
+			'r4_n'
+		]);
 		expect(plotMetricLabel(plot, 'r4_phi')).toBe('Offsets φ (h)');
 	});
 });

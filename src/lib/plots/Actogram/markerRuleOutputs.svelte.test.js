@@ -47,7 +47,7 @@ import {
 
 const REST = join(process.cwd(), 'static', 'sessions', 'demos', 'demo-workflow-rest-activity.json');
 const ONSET = { type: 'onset', templateHrsBefore: 3, templateHrsAfter: 3, centileThreshold: 50 };
-const SUFFIXES = ['tau', 'phi', 'r2', 'rmse', 'n'];
+const SUFFIXES = ['tau', 'tau_se', 'tau_lo', 'tau_hi', 'phi', 'r2', 'rmse', 'n'];
 
 function restActogram() {
 	const session = JSON.parse(readFileSync(REST, 'utf8'));
@@ -85,7 +85,7 @@ beforeEach(() => {
 });
 
 describe('keys follow the rules, keyed on the rule id', () => {
-	it('five keys per rule, in rule order; none without rules', () => {
+	it('eight keys per rule, in rule order; none without rules', () => {
 		const plot = restActogram();
 		expect(plotMetricKeys(plot)).toEqual([]);
 		addRuleRecorded(plot.plot, ONSET);
@@ -111,6 +111,9 @@ describe('keys follow the rules, keyed on the rule id', () => {
 		);
 		expect(metric.map((p) => p.display)).toEqual([
 			'Rule 1 τ (h)',
+			'Rule 1 τ SE (h)',
+			'Rule 1 τ 95% CI low (h)',
+			'Rule 1 τ 95% CI high (h)',
 			'Rule 1 φ (h)',
 			'Rule 1 R²',
 			'Rule 1 RMSE (h)',
@@ -140,6 +143,33 @@ describe('values', () => {
 		expect(col(plot, 'r1_rmse')[0]).toBeCloseTo(0.244, 3);
 		expect(col(plot, 'r1_rmse')[1]).toBeCloseTo(0.616, 3);
 		expect(col(plot, 'r1_n')).toEqual([6, 6]);
+		// tau's standard error and 95% CI: the line's slope interval (lineFit.js), here with
+		// tau = the slope (the check kept it), on 6 - 2 = 4 df.
+		for (const [i, inst] of [a, b].entries()) {
+			const reg = inst.linearRegression;
+			expect(reg.tauDf).toBe(4);
+			expect(col(plot, 'r1_tau_se')[i]).toBe(reg.tauSE);
+			expect(col(plot, 'r1_tau_lo')[i]).toBe(reg.tauLo);
+			expect(col(plot, 'r1_tau_hi')[i]).toBe(reg.tauHi);
+			expect(col(plot, 'r1_tau_lo')[i]).toBeLessThan(col(plot, 'r1_tau')[i]);
+			expect(col(plot, 'r1_tau_hi')[i]).toBeGreaterThan(col(plot, 'r1_tau')[i]);
+		}
+	});
+
+	it('the CI follows tau to its harmonic: tau/2 halves the slope, its SE and its interval', () => {
+		const block = {
+			linearRegression: { slope: 47, intercept: 1, tauSE: 0.2, tauLo: 46.6, tauHi: 47.4 },
+			harmonicCheck: { strongest: { label: 'τ/2', peakPeriod: 23.5 } },
+			estimatedPhase: { phase: 3 },
+			fitPoints: { xs: [1, 2, 3] }
+		};
+		const v = ruleOutputValues(block);
+		expect(v.tau).toBe(23.5);
+		expect(v.tau_se).toBeCloseTo(0.1, 12);
+		expect(v.tau_lo).toBeCloseTo(23.3, 12);
+		expect(v.tau_hi).toBeCloseTo(23.7, 12);
+		block.harmonicCheck.strongest = { label: '2τ', peakPeriod: 94 };
+		expect(ruleOutputValues(block).tau_hi).toBeCloseTo(94.8, 12);
 	});
 
 	it('tau follows the harmonic pick when it is tau/2, not the fitted slope', () => {
@@ -155,6 +185,9 @@ describe('values', () => {
 		sync(plot);
 		expect(col(plot, 'r1_tau')).toEqual([23.5, 23.5]);
 		expect(plot.plot.data[0].ruleInstances[0].linearRegression.slope).toBe(47);
+		// A fixed tau is the user's value, not an estimate: no SE, no interval.
+		for (const s of ['tau_se', 'tau_lo', 'tau_hi'])
+			expect(col(plot, `r1_${s}`), s).toEqual([NaN, NaN]);
 	});
 
 	it('no valid fit: tau, phi, R², RMSE are NaN, n is the count (0), matching the other defs', () => {
@@ -162,7 +195,7 @@ describe('values', () => {
 		// A line-only rule with no hand-placed points and nothing fixed: no line at all.
 		addRuleRecorded(plot.plot, { type: 'manual' });
 		sync(plot);
-		for (const s of ['tau', 'phi', 'r2', 'rmse']) {
+		for (const s of ['tau', 'tau_se', 'tau_lo', 'tau_hi', 'phi', 'r2', 'rmse']) {
 			expect(col(plot, `r1_${s}`), s).toEqual([NaN, NaN]);
 		}
 		expect(col(plot, 'r1_n')).toEqual([0, 0]);
@@ -177,7 +210,16 @@ describe('values', () => {
 		expect(col(plot, 'r1_tau')).toEqual([24, 24]);
 		expect(col(plot, 'r1_r2')).toEqual([NaN, NaN]);
 		expect(col(plot, 'r1_rmse')).toEqual([NaN, NaN]);
-		expect(ruleOutputValues(null)).toEqual({ tau: NaN, phi: NaN, r2: NaN, rmse: NaN, n: NaN });
+		expect(ruleOutputValues(null)).toEqual({
+			tau: NaN,
+			tau_se: NaN,
+			tau_lo: NaN,
+			tau_hi: NaN,
+			phi: NaN,
+			r2: NaN,
+			rmse: NaN,
+			n: NaN
+		});
 	});
 
 	it('a hidden series still emits (its markers are drawn)', () => {

@@ -39,6 +39,7 @@
 
 import { linearRegression } from '$lib/components/plotbits/helpers/wrangleData';
 import { runPeriodogramCalculation } from '$lib/utils/periodogram.js';
+import { isInvalidValue } from '$lib/utils/stats.js';
 
 // ---------------------------------------------------------------------------
 // Template matching
@@ -102,6 +103,57 @@ function distinctAtMost(data, k) {
 }
 
 /**
+ * The default detection settings of a marker block or rule (PhaseMarker.svelte,
+ * markerRules.svelte.js). `detection` picks the rule; the scoring settings (thresholdMode,
+ * centileThreshold, thresholdValue) decide which bins count as active for every rule.
+ */
+export const DETECTION_DEFAULTS = Object.freeze({
+	detection: 'template',
+	templateHrsBefore: 3,
+	templateHrsAfter: 3,
+	centileThreshold: 50,
+	thresholdMode: 'centile',
+	thresholdValue: 0,
+	minActiveBins: 4,
+	windowBins: 6
+});
+
+/** The detection rules, in the order the UI lists them. */
+export const DETECTION_METHODS = Object.freeze(['template', 'threshold', 'nofm']);
+/** How a bin is scored active. */
+export const THRESHOLD_MODES = Object.freeze(['centile', 'value']);
+
+/**
+ * Which bins of a window count as ACTIVE, or null when the window has no threshold (a
+ * percentile of a window with no non-zero value).
+ *
+ *   thresholdMode 'centile' (default): above the `centile` percentile of the window's
+ *     non-zero values (findCentileValue). A TWO-LEVEL window (at most two distinct values,
+ *     e.g. 0 / 1) with nothing strictly above counts at-or-above instead, so 0 / 1 data gets
+ *     its real transitions (see matchTemplateMarkers).
+ *   thresholdMode 'value': strictly above the count `thresholdValue` ("exceeds", as the
+ *     analysis book's threshold rule is worded). The same for every row.
+ *
+ * @param {number[]} windowData
+ * @param {{centile?: number, thresholdMode?: string, thresholdValue?: number}} opts
+ * @returns {((v: number) => boolean)|null}
+ */
+export function activeTest(
+	windowData,
+	{ centile = 50, thresholdMode = 'centile', thresholdValue = 0 } = {}
+) {
+	if (thresholdMode === 'value') {
+		const thr = Number.isFinite(thresholdValue) ? thresholdValue : 0;
+		return (v) => !isNaN(v) && v > thr;
+	}
+	const centileValue = findCentileValue(windowData, centile);
+	if (centileValue === undefined) return null;
+	const strict = windowData.some((v) => !isNaN(v) && v > centileValue);
+	const atOrAbove = !strict && distinctAtMost(windowData, 2);
+	return atOrAbove ? (v) => !isNaN(v) && v >= centileValue : (v) => !isNaN(v) && v > centileValue;
+}
+
+/**
  * One detection per actogram row, by template matching.
  *
  * @param {Record<number, number[]>} xByPeriod Row index -> x values (hours, row r spans [r*P, (r+1)*P)).
@@ -113,6 +165,8 @@ function distinctAtMost(data, k) {
  * @param {number} opts.hrsAfter Template hours after the transition (M).
  * @param {number} opts.centile Percentile threshold (0-100).
  * @param {'onset'|'offset'} opts.type
+ * @param {string} [opts.thresholdMode] 'centile' (default) or 'value' (see activeTest).
+ * @param {number} [opts.thresholdValue] The count a bin must exceed in 'value' mode.
  * @returns {{hours: number[], times: number[]}} Per row: the detection's hour within
  *   the row, wrapped into [0, P) (what the marker list shows), and its absolute time
  *   (which may fall in the NEXT row, since the search spans two rows). NaN = none.
@@ -120,7 +174,16 @@ function distinctAtMost(data, k) {
 export function matchTemplateMarkers(
 	xByPeriod,
 	yByPeriod,
-	{ periodHrs, binSize, hrsBefore, hrsAfter, centile, type }
+	{
+		periodHrs,
+		binSize,
+		hrsBefore,
+		hrsAfter,
+		centile,
+		type,
+		thresholdMode = 'centile',
+		thresholdValue = 0
+	}
 ) {
 	//Calculate the number of before and after bins that are needed
 	const N = Math.round(hrsBefore / binSize);
@@ -158,8 +221,7 @@ export function matchTemplateMarkers(
 		}
 
 		// The threshold is this window's own (the borrowed bins below do not move it).
-		const centileValue = findCentileValue(periodsData, centile);
-
+		//
 		// A bin counts as active when it is strictly ABOVE the threshold. When no bin of the
 		// window is (the threshold is the window's top value: 0 / 1 or other two-level data,
 		// or a 100% centile) strict activity reads every bin the same, the template match is
@@ -167,17 +229,14 @@ export function matchTemplateMarkers(
 		// window (at most two distinct values: 0 and 1, 0 and 7, 1 and 10) counts bins AT OR
 		// ABOVE the threshold as active instead, so 0 / 1 data gets its real onsets. Any other
 		// window (ordinary noisy data, e.g. at a 100% centile) is matched exactly as before,
-		// so with nothing strictly above it gets no marker.
-		const strict = periodsData.some((v) => !isNaN(v) && v > centileValue);
-		const atOrAbove = !strict && distinctAtMost(periodsData, 2);
-		const isActive = atOrAbove ? (v) => v >= centileValue : (v) => v > centileValue;
+		// so with nothing strictly above it gets no marker. (activeTest; a count threshold,
+		// thresholdMode 'value', is simply "above that count".)
+		const test = activeTest(periodsData, { centile, thresholdMode, thresholdValue });
+		const isActive = test ?? (() => false);
 		// Flat, so no marker: nothing active (an all-zero window has no threshold, and noisy
 		// data with nothing strictly above it) or every bin active (one non-zero level
 		// throughout).
-		if (
-			!periodsData.some((v) => !isNaN(v) && isActive(v)) ||
-			periodsData.every((v) => !isNaN(v) && isActive(v))
-		) {
+		if (!periodsData.some((v) => isActive(v)) || periodsData.every((v) => isActive(v))) {
 			hours.push(NaN);
 			times.push(NaN);
 			continue;
@@ -193,7 +252,7 @@ export function matchTemplateMarkers(
 			periodsData = [...yByPeriod[i - 1].slice(-lead), ...periodsData];
 			xData = [...xByPeriod[i - 1].slice(-lead), ...xData];
 		}
-		const aboveBelow = periodsData.map((value) => (!isNaN(value) && isActive(value) ? 1 : -1));
+		const aboveBelow = periodsData.map((value) => (isActive(value) ? 1 : -1));
 
 		// The template is N "before" bins (indices 0..N-1) then M "after" bins
 		// (N..N+M-1), so when it starts at bin s the transition is between s+N-1
@@ -227,6 +286,183 @@ export function matchTemplateMarkers(
 		}
 	}
 	return { hours, times };
+}
+
+/**
+ * One detection per actogram row by the THRESHOLD-CROSSING or N-OF-M rule (the analysis
+ * book, Ch 5, "Detection rules"; the threshold rule is N-of-M with N = M = 1).
+ *
+ *   onset   the FIRST bin of the row that is active, follows a quiet bin, and starts a run
+ *           of M bins of which at least N are active. The M bins run on into the next row,
+ *           and a window cut short by the end of the record still passes with N active
+ *           (the book's "five of five still satisfies at least four").
+ *   offset  the mirror image: the LAST active bin of the row that is followed by a quiet bin
+ *           and ends a run of M bins (back into the row before) of which at least N are
+ *           active; the marker goes on the quiet bin after it, where the template match puts
+ *           an offset too (the first bin of the new state).
+ *
+ * "Follows a quiet bin" is what a crossing is: activity carried over from the row before
+ * (or running when the record starts) is not an onset, and a missing value (or a bin
+ * dropped as blank) is neither active nor quiet. Among a run of active bins only the first can pass: a window moved on by
+ * one bin loses that active bin and gains at most one, so the crossing condition gives the
+ * book's "first bin above threshold for which ..." exactly, row start apart.
+ *
+ * Which bins are active is `activeTest`: by default above the `centile` percentile of the
+ * non-zero activity in this row and the next (the template's own scoring), or above a count.
+ *
+ * @param {Record<number, number[]>} xByPeriod
+ * @param {Record<number, number[]>} yByPeriod
+ * @param {object} opts
+ * @param {number} opts.periodHrs
+ * @param {'onset'|'offset'} opts.type
+ * @param {number} [opts.binSize] Sampling interval (hours): places the bins on their grid (onBinGrid).
+ * @param {number} [opts.minActiveBins] N (whole bins, 1..M)
+ * @param {number} [opts.windowBins] M (whole bins, >= 1)
+ * @param {number} [opts.centile]
+ * @param {string} [opts.thresholdMode]
+ * @param {number} [opts.thresholdValue]
+ * @returns {{hours: number[], times: number[]}} as matchTemplateMarkers.
+ */
+export function matchRunMarkers(
+	xByPeriod,
+	yByPeriod,
+	{
+		periodHrs,
+		type,
+		binSize,
+		minActiveBins = 1,
+		windowBins = 1,
+		centile = 50,
+		thresholdMode = 'centile',
+		thresholdValue = 0
+	}
+) {
+	const M = Math.max(1, Math.round(Number.isFinite(windowBins) ? windowBins : 1));
+	const N = Math.min(
+		M,
+		Math.max(1, Math.round(Number.isFinite(minActiveBins) ? minActiveBins : 1))
+	);
+	const hours = [];
+	const times = [];
+	const periodKeys = Object.keys(xByPeriod).map(Number);
+	if (periodKeys.length === 0) return { hours, times };
+	const maxPeriod = Math.max(...periodKeys);
+	const none = () => {
+		hours.push(NaN);
+		times.push(NaN);
+	};
+
+	for (let i = 0; i <= maxPeriod; i++) {
+		const own = yByPeriod[i];
+		if (!own || own.length === 0) {
+			none();
+			continue;
+		}
+		const prevY = yByPeriod[i - 1]?.length > 0 ? yByPeriod[i - 1] : [];
+		const prevX = prevY.length > 0 ? xByPeriod[i - 1] : [];
+		const nextY = yByPeriod[i + 1]?.length > 0 ? yByPeriod[i + 1] : [];
+		const nextX = nextY.length > 0 ? xByPeriod[i + 1] : [];
+		// The threshold is this row's and the next's, as for the template.
+		const isActive = activeTest([...own, ...nextY], { centile, thresholdMode, thresholdValue });
+		if (!isActive) {
+			none();
+			continue;
+		}
+		// The record around this row: the row before, this row, the row after, on the bin
+		// grid, so that hours dropped as blank are missing bins rather than neighbours.
+		const { x, y, slot } = onBinGrid(
+			[...prevX, ...xByPeriod[i], ...nextX],
+			[...prevY, ...own, ...nextY],
+			binSize
+		);
+		const from = slot[prevY.length];
+		const to = slot[prevY.length + own.length - 1] + 1; // this row's bins are [from, to)
+		const quiet = (k) => k >= 0 && k < y.length && !isInvalidValue(y[k]) && !isActive(y[k]);
+		const activeIn = (a, b) => {
+			let c = 0;
+			for (let k = Math.max(0, a); k < Math.min(y.length, b); k++) if (isActive(y[k])) c++;
+			return c;
+		};
+		let found = -1;
+		if (type === 'offset') {
+			for (let k = to - 1; k >= from; k--) {
+				if (isActive(y[k]) && quiet(k + 1) && activeIn(k - M + 1, k + 1) >= N) {
+					found = k + 1;
+					break;
+				}
+			}
+		} else {
+			for (let k = from; k < to; k++) {
+				if (isActive(y[k]) && quiet(k - 1) && activeIn(k, k + M) >= N) {
+					found = k;
+					break;
+				}
+			}
+		}
+		if (found < 0) {
+			none();
+			continue;
+		}
+		const t = x[found];
+		const raw = t - i * periodHrs;
+		hours.push(((raw % periodHrs) + periodHrs) % periodHrs);
+		times.push(t);
+	}
+	return { hours, times };
+}
+
+/**
+ * Bins on their grid: slot k holds the sample at x0 + k * binSize (x0 the first sample),
+ * and a slot no sample fell in is NaN, a missing bin. Actogram drops blank samples, so
+ * without this a bin either side of a gap would look adjacent and a gap could pass as the
+ * quiet bin of a crossing. Without a usable binSize the samples are taken as contiguous.
+ *
+ * @param {number[]} x
+ * @param {number[]} y
+ * @param {number} [binSize]
+ * @returns {{x: number[], y: number[], slot: number[]}} slot[k]: grid index of sample k.
+ */
+export function onBinGrid(x, y, binSize) {
+	if (!(Number.isFinite(binSize) && binSize > 0) || x.length === 0) {
+		return { x, y, slot: x.map((_, k) => k) };
+	}
+	const x0 = x[0];
+	const slot = x.map((v) => Math.round((v - x0) / binSize));
+	const n = Math.max(...slot) + 1;
+	const gy = new Array(n).fill(NaN);
+	const gx = Array.from({ length: n }, (_, k) => x0 + k * binSize);
+	const taken = new Array(n).fill(false);
+	slot.forEach((g, k) => {
+		if (g < 0 || taken[g]) return; // out of order or a duplicate: the first sample wins
+		taken[g] = true;
+		gy[g] = y[k];
+		gx[g] = x[k];
+	});
+	return { x: gx, y: gy, slot };
+}
+
+/**
+ * One detection per actogram row by the block's chosen rule (`detection`, default
+ * 'template'): the template match (matchTemplateMarkers), the threshold crossing, or the
+ * N-of-M rule (matchRunMarkers). Every rule scores bins with the same threshold settings.
+ *
+ * @param {Record<number, number[]>} xByPeriod
+ * @param {Record<number, number[]>} yByPeriod
+ * @param {object} opts the union of both functions' options, plus `detection`.
+ */
+export function detectMarkers(xByPeriod, yByPeriod, opts) {
+	const detection = opts.detection ?? 'template';
+	if (detection === 'threshold') {
+		return matchRunMarkers(xByPeriod, yByPeriod, { ...opts, minActiveBins: 1, windowBins: 1 });
+	}
+	if (detection === 'nofm') {
+		return matchRunMarkers(xByPeriod, yByPeriod, {
+			...opts,
+			minActiveBins: opts.minActiveBins ?? DETECTION_DEFAULTS.minActiveBins,
+			windowBins: opts.windowBins ?? DETECTION_DEFAULTS.windowBins
+		});
+	}
+	return matchTemplateMarkers(xByPeriod, yByPeriod, opts);
 }
 
 /**

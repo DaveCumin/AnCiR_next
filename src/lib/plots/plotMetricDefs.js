@@ -9,15 +9,24 @@
 
 // ---------------------------------------------------------------------------
 // Actogram marker rules (plan docs/plans/2026-09-30-actogram-marker-rules-and-outputs.md,
-// Phase B). Five keys per rule, keyed on the rule's persisted ID, never its name, so a
+// Phase B). Eight keys per rule, keyed on the rule's persisted ID, never its name, so a
 // rename relabels the ports and renames the columns without re-minting either (a key that
 // left `plotMetricKeys` would have its column deleted by syncPlotMetricColumns, and a new
 // key gets a fresh column id, which would strand every downstream wire).
 // ---------------------------------------------------------------------------
 
 /** The per-rule output suffixes, in port order. */
-export const RULE_OUTPUT_SUFFIXES = Object.freeze(['tau', 'phi', 'r2', 'rmse', 'n']);
-const RULE_KEY = /^(r\d+)_(tau|phi|r2|rmse|n)$/;
+export const RULE_OUTPUT_SUFFIXES = Object.freeze([
+	'tau',
+	'tau_se',
+	'tau_lo',
+	'tau_hi',
+	'phi',
+	'r2',
+	'rmse',
+	'n'
+]);
+const RULE_KEY = /^(r\d+)_(tau_se|tau_lo|tau_hi|tau|phi|r2|rmse|n)$/;
 
 /** `{ ruleId, stat }` for an actogram rule output key ('r3_phi'), or null. */
 export function parseRuleOutputKey(key) {
@@ -29,6 +38,9 @@ export function parseRuleOutputKey(key) {
 // table (MarkerRuleBlock.svelte) labels its cells with these same strings.
 export const RULE_STAT_LABEL = Object.freeze({
 	tau: 'τ (h)',
+	tau_se: 'τ SE (h)',
+	tau_lo: 'τ 95% CI low (h)',
+	tau_hi: 'τ 95% CI high (h)',
 	phi: 'φ (h)',
 	r2: 'R²',
 	rmse: 'RMSE (h)',
@@ -36,13 +48,19 @@ export const RULE_STAT_LABEL = Object.freeze({
 });
 
 /**
- * The five values one block (a rule instance, or the own block a series detached from the
+ * The eight values one block (a rule instance, or the own block a series detached from the
  * rule, which carries `fromRule`) contributes to its rule's columns. Reads what the block
  * already computes to draw its line; the harmonic check is its own cached $derived
  * (Decision 2b), recomputed only when the fitted slope's value or the series data change.
  *
  *   tau   the harmonic-check pick, `harmonicCheck.strongest.peakPeriod`; the UI's "τ (h)" readouts show
  *         this value with the line's slope beside it (tauReadout in markerRules.svelte.js)
+ *   tau_se, tau_lo, tau_hi
+ *         the standard error and 95% confidence interval of tau: the interval of the line's
+ *         fitted slope (lineFit.js slopeInterval, the onset regression of the analysis book's
+ *         Ch 5) scaled by tau / slope, which is 1, 1/2 or 2 as the harmonic check keeps the
+ *         slope or picks tau/2 or 2 tau, so the interval always describes the reported tau.
+ *         NaN when tau is fixed (no estimate) or the fit has no residual degrees of freedom
  *   phi   `estimatedPhase.phase`: hours after the row start at the reference day
  *   r2    R² of the line as drawn against the fitted markers
  *   rmse  RMSE of the same, in hours
@@ -55,12 +73,31 @@ export const RULE_STAT_LABEL = Object.freeze({
  * whether or not its r is defined. A series with no block for the rule: all five NaN.
  */
 export function ruleOutputValues(block) {
-	if (!block) return { tau: NaN, phi: NaN, r2: NaN, rmse: NaN, n: NaN };
+	if (!block) {
+		return {
+			tau: NaN,
+			tau_se: NaN,
+			tau_lo: NaN,
+			tau_hi: NaN,
+			phi: NaN,
+			r2: NaN,
+			rmse: NaN,
+			n: NaN
+		};
+	}
 	const reg = block.linearRegression;
 	const ok = reg != null && typeof reg === 'object';
 	const n = block.fitPoints?.xs?.length;
+	const tau = ok ? (block.harmonicCheck?.strongest?.peakPeriod ?? NaN) : NaN;
+	// tau is the slope, half it or twice it (harmonicCheck.js): the same factor carries the
+	// slope's interval over to tau.
+	const k = ok && Number.isFinite(tau) && reg.slope ? tau / reg.slope : NaN;
+	const scaled = (v) => (ok && Number.isFinite(v) ? v * k : NaN);
 	return {
-		tau: ok ? (block.harmonicCheck?.strongest?.peakPeriod ?? NaN) : NaN,
+		tau,
+		tau_se: scaled(reg?.tauSE),
+		tau_lo: scaled(reg?.tauLo),
+		tau_hi: scaled(reg?.tauHi),
 		phi: ok ? (block.estimatedPhase?.phase ?? NaN) : NaN,
 		r2: ok ? (reg.rSquared ?? NaN) : NaN,
 		rmse: ok ? (reg.rmse ?? NaN) : NaN,

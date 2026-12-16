@@ -3,7 +3,7 @@
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import {
-		matchTemplateMarkers,
+		detectMarkers,
 		markerAbsoluteTimes,
 		unwrapOnsets,
 		markerDisplayPosition,
@@ -17,11 +17,16 @@
 	import Editable from '$lib/components/inputs/Editable.svelte';
 	import { scaleLinear } from 'd3-scale';
 	import { harmonicCheck as computeHarmonicCheck } from './harmonicCheck.js';
-	import { tauReadout } from './tauReadout.js';
+	import { tauReadout, TAU_CI_HELP } from './tauReadout.js';
 	import { MAX_ACTOGRAM_ROWS } from './rowHeight.js';
 	import { RULE_STAT_LABEL } from '$lib/plots/plotMetricDefs.js';
 	import { fitLine } from './lineFit.js';
 	import { selectionMask } from './markerSelection.js';
+	import {
+		OPTIONAL_DETECTION_DEFAULTS,
+		detectionSetting,
+		nonDefaultDetection
+	} from './detectionSettings.js';
 
 	let _phaseMarkerCounter = 0;
 
@@ -33,6 +38,15 @@
 		centileThreshold = $state();
 		templateHrsBefore = $state();
 		templateHrsAfter = $state();
+		// The onset rule ('template', 'threshold', 'nofm') and the bin scoring every rule uses
+		// (onsetUnwrap.js detectMarkers / activeTest); defaults in detectionSettings.js.
+		detection = $state(OPTIONAL_DETECTION_DEFAULTS.detection);
+		thresholdMode = $state(OPTIONAL_DETECTION_DEFAULTS.thresholdMode);
+		thresholdValue = $state(OPTIONAL_DETECTION_DEFAULTS.thresholdValue);
+		minActiveBins = $state(OPTIONAL_DETECTION_DEFAULTS.minActiveBins);
+		windowBins = $state(OPTIONAL_DETECTION_DEFAULTS.windowBins);
+		// Draw the 95% CI of tau as a fan about the fitted line (lineFit.js slopeInterval).
+		showTauCI = $state(false);
 		colour = $state();
 		showLine = $state();
 		showMarkers = $state();
@@ -182,21 +196,23 @@
 			store.manualMarkers = [...store.manualMarkers, absoluteTime];
 		}
 
-		// Onset/offset template detections: per row, the hour in the row and the
-		// detection's absolute time (it can fall in the next row). See onsetUnwrap.js.
+		// Onset/offset detections by the block's rule (template, threshold crossing or
+		// N-of-M): per row, the hour in the row and the detection's absolute time (it can fall
+		// in the next row). See onsetUnwrap.js detectMarkers.
 		templateMatches = $derived.by(() =>
-			matchTemplateMarkers(
-				this.parentData.dataByDays.xByPeriod,
-				this.parentData.dataByDays.yByPeriod,
-				{
-					periodHrs: this.parentData.parentPlot.periodHrs,
-					binSize: this.parentData.binSize,
-					hrsBefore: this.cfg.templateHrsBefore,
-					hrsAfter: this.cfg.templateHrsAfter,
-					centile: this.cfg.centileThreshold,
-					type: this.cfg.type
-				}
-			)
+			detectMarkers(this.parentData.dataByDays.xByPeriod, this.parentData.dataByDays.yByPeriod, {
+				periodHrs: this.parentData.parentPlot.periodHrs,
+				binSize: this.parentData.binSize,
+				hrsBefore: this.cfg.templateHrsBefore,
+				hrsAfter: this.cfg.templateHrsAfter,
+				centile: this.cfg.centileThreshold,
+				type: this.cfg.type,
+				detection: this.cfg.detection,
+				thresholdMode: this.cfg.thresholdMode,
+				thresholdValue: this.cfg.thresholdValue,
+				minActiveBins: this.cfg.minActiveBins,
+				windowBins: this.cfg.windowBins
+			})
 		);
 
 		//Calculate the markers for the actogram
@@ -337,6 +353,24 @@
 			return res;
 		});
 
+		// The τ CI fan to draw, or null: shown only when asked for (showTauCI), while the line
+		// is drawn and τ was fitted with an interval (lineFit.js slopeInterval). The pivot is
+		// in the fit's frame: day x = pivotX, time of day h = (slope - P) * x + intercept.
+		tauFan = $derived.by(() => {
+			if (!this.cfg.showTauCI || !this.cfg.showLine) return null;
+			const reg = this.linearRegression;
+			if (!reg || typeof reg !== 'object') return null;
+			if (!Number.isFinite(reg.tauLo) || !Number.isFinite(reg.tauHi)) return null;
+			if (!Number.isFinite(reg.pivotX)) return null;
+			const P = this.parentData.parentPlot.periodHrs;
+			return {
+				pivotX: reg.pivotX,
+				pivotH: (reg.slope - P) * reg.pivotX + reg.intercept,
+				lo: reg.tauLo,
+				hi: reg.tauHi
+			};
+		});
+
 		// Predicted phase (marker time within periodHrs) at the line's start
 		// day. Uses the regression line directly so it matches the drawn line.
 		// Reports a 1-indexed reference day so the user can see where the
@@ -442,6 +476,9 @@
 				this.centileThreshold = dataIN.centileThreshold || 50;
 				this.templateHrsBefore = dataIN.templateHrsBefore || 3;
 				this.templateHrsAfter = dataIN.templateHrsAfter || 3;
+				for (const k of Object.keys(OPTIONAL_DETECTION_DEFAULTS)) {
+					this[k] = detectionSetting(k, dataIN[k]);
+				}
 				// Default markers/line to the parent data series' colour (falls back to black).
 				this.colour = dataIN.colour || parent?.colour || 'black';
 				this.fitSlope = dataIN.fitSlope ?? null;
@@ -510,6 +547,8 @@
 				fitIntercept: this.fitIntercept,
 				lockTau: this.lockTau,
 				lockTheta: this.lockTheta,
+				// Written only when not the default, so older sessions save byte-identically.
+				...nonDefaultDetection(this),
 				// Written only when set, so a session with no rules saves byte-identically.
 				...(this.fitWithinRange ? { fitWithinRange: true } : {}),
 				...(this.fromRule ? { fromRule: this.fromRule } : {})
@@ -523,6 +562,12 @@
 				centileThreshold: json.centileThreshold,
 				templateHrsBefore: json.templateHrsBefore,
 				templateHrsAfter: json.templateHrsAfter,
+				detection: json.detection,
+				thresholdMode: json.thresholdMode,
+				thresholdValue: json.thresholdValue,
+				minActiveBins: json.minActiveBins,
+				windowBins: json.windowBins,
+				showTauCI: json.showTauCI,
 				colour: json.colour,
 				showLine: json.showLine,
 				showMarkers: json.showMarkers,
@@ -555,7 +600,7 @@
 	import { commitObjectEdit } from '$lib/plots/plotEdits.js';
 	import { isOutsideFitRange } from './markerSelection.js';
 	import { ruleBlockDomId } from './ruleDom.js';
-	import { TEMPLATE_METHOD_NOTE } from './markerMethod.js';
+	import DetectionControls from './DetectionControls.svelte';
 	import {
 		actogramPointToDayTime,
 		cursorForZone,
@@ -599,6 +644,25 @@
 		"R² is computed on the time-of-day residuals (each marker's time minus period × day): the share of the markers' time-of-day variation that the line's drift explains. A drift-free entrained record scores near 0 however tight its markers are, and a line with a fixed τ or φ can score below 0. Use Error (RMSE) for how tightly the markers sit on the line.";
 	const RMSE_HELP =
 		'Error is the RMSE: the typical distance, in hours, of the markers from the drawn line. It measures how tightly they sit on it.';
+
+	/**
+	 * The SVG path of the τ CI fan (`marker.tauFan`) for one copy of the line, shifted by `off`
+	 * hours. In row coordinates a line of slope s through the pivot (day x_p, time of day h_p)
+	 * sits at h_p + (u - x_p) * (s - P) on the continuous day u, which the drawn line maps to
+	 * pixels linearly from the top of row lo - 1 (u = lo - 1) to the bottom of row hi - 1
+	 * (u = hi). The fan is the two lines' quadrilateral, which crosses itself at the pivot:
+	 * two triangles meeting there (outside the drawn range, the one triangle beyond it).
+	 */
+	function fanPath(fan, off, { lo, hi, eph, sb, padTop, padLeft, periodHrs }) {
+		const u0 = lo - 1;
+		const u1 = hi;
+		const yTop = padTop + (lo - 1) * (eph + sb);
+		const yBot = padTop + (hi - 1) * (eph + sb) + eph;
+		const y = (u) => yTop + ((u - u0) / (u1 - u0)) * (yBot - yTop);
+		const h = (s, u) => fan.pivotH + (u - fan.pivotX) * (s - periodHrs) + off;
+		const pt = (s, u) => `${xscale(h(s, u)) + padLeft} ${y(u)}`;
+		return `M${pt(fan.lo, u0)} L${pt(fan.lo, u1)} L${pt(fan.hi, u1)} L${pt(fan.hi, u0)} Z`;
+	}
 
 	// Absent statistics read as a dash, never as a fabricated number.
 	function fmtStat(v) {
@@ -1065,6 +1129,11 @@
 				{#if t.disagree}<span class="disagree-flag" role="img" aria-label="disagrees with τ">⚠</span
 					>{/if}
 			</p>
+			{#if Number.isFinite(t.lo)}
+				<p class="tau-ci" {@attach tooltip(TAU_CI_HELP)}>
+					τ 95% CI {t.lo.toFixed(2)} to {t.hi.toFixed(2)} h (SE {t.se.toFixed(3)})
+				</p>
+			{/if}
 		</div>
 	{/if}
 
@@ -1220,20 +1289,7 @@
 				>
 			</div>
 		{:else}
-			<div class="control-input-horizontal">
-				<ControlInput label="N">
-					<NumberWithUnits min="0" max="100" bind:value={marker.templateHrsBefore} />
-				</ControlInput>
-
-				<ControlInput label="M">
-					<NumberWithUnits min="0" max="100" bind:value={marker.templateHrsAfter} />
-				</ControlInput>
-
-				<ControlInput label="%">
-					<NumberWithUnits min="0" max="100" bind:value={marker.centileThreshold} />
-				</ControlInput>
-			</div>
-			<p class="lock-hint">{TEMPLATE_METHOD_NOTE}</p>
+			<DetectionControls source={marker} commit={(patch) => Object.assign(marker, patch)} />
 		{/if}
 		{@render periodList(marker)}
 		{@render lockBlock(marker)}
@@ -1246,6 +1302,12 @@
 				<input type="checkbox" bind:checked={marker.showLine} />
 				<span class="ci-label">Show line</span>
 			</label>
+			{#if marker.showLine && marker.lockTau === 'fit'}
+				<label class="control-input-checkbox" {@attach tooltip(TAU_CI_HELP)}>
+					<input type="checkbox" bind:checked={marker.showTauCI} />
+					<span class="ci-label">Show τ 95% CI</span>
+				</label>
+			{/if}
 			{#if marker.showLine}
 				<div class="control-input-horizontal">
 					<ControlInput label="Line min day">
@@ -1386,23 +1448,10 @@
 				>
 			</div>
 		{:else}
-			<div class="control-input-horizontal">
-				{#each [['N', 'templateHrsBefore'], ['M', 'templateHrsAfter'], ['%', 'centileThreshold']] as [label, key] (key)}
-					<ControlInput {label}>
-						<input
-							type="number"
-							class="rule-num"
-							min="0"
-							max="100"
-							value={marker.cfg[key]}
-							onchange={(e) => {
-								const v = numberOrNull(e);
-								if (v != null) editSettings(marker, (b) => (b[key] = v));
-							}}
-						/>
-					</ControlInput>
-				{/each}
-			</div>
+			<DetectionControls
+				source={marker.cfg}
+				commit={(patch) => editSettings(marker, (b) => Object.assign(b, patch))}
+			/>
 		{/if}
 
 		{@render periodList(marker)}
@@ -1443,6 +1492,25 @@
 		{@const hi = Math.min(Ndays, marker.cfg.lineMaxDay ?? Ndays)}
 		{#if hi >= lo}
 			{@const dx = marker.linearRegression.slope - periodHrs}
+			{@const fan = marker.tauFan}
+			<!-- The 95% CI of τ as a fan: the lines of slope τ_lo and τ_hi through the pivot
+			     (the markers' mean day, or the φ anchor when φ is fixed), filled between, one
+			     copy per copy of the line. Under the line, so the line stays on top. -->
+			{#if fan}
+				{#each lineCopyOffsets( { slope: marker.linearRegression.slope, intercept: marker.linearRegression.intercept, periodHrs, span: periodHrs * marker.parentData.parentPlot.doublePlot, lo, hi } ) as off (off)}
+					<path
+						class="tau-ci-fan"
+						d={fanPath(fan, off, { lo, hi, eph, sb, padTop, padLeft, periodHrs })}
+						fill={marker.cfg.colour}
+						fill-opacity="0.18"
+						stroke={marker.cfg.colour}
+						stroke-opacity="0.45"
+						stroke-width="0.75"
+						stroke-dasharray="3 2"
+						pointer-events="none"
+					/>
+				{/each}
+			{/if}
 			<!-- The line's other copies, a whole τ either side of the one below: once the
 			     onsets cross the row boundary the line leaves the plot and re-enters where
 			     they reappear, and a double plot shows every onset twice (onsetUnwrap.js).
@@ -1528,6 +1596,10 @@
 		margin: 0.15rem 0;
 	}
 
+	.tau-readout .tau-ci {
+		font-size: var(--font-xs);
+		color: var(--color-lightness-35);
+	}
 	.tau-source {
 		font-size: var(--font-xs);
 		color: var(--color-lightness-45);

@@ -1339,6 +1339,30 @@
 					"per": "marker rule"
 				},
 				{
+					"name": "r*_tau_se",
+					"kind": "column",
+					"cardinality": "many",
+					"metric": true,
+					"dynamicSuffix": "_tau_se",
+					"per": "marker rule"
+				},
+				{
+					"name": "r*_tau_lo",
+					"kind": "column",
+					"cardinality": "many",
+					"metric": true,
+					"dynamicSuffix": "_tau_lo",
+					"per": "marker rule"
+				},
+				{
+					"name": "r*_tau_hi",
+					"kind": "column",
+					"cardinality": "many",
+					"metric": true,
+					"dynamicSuffix": "_tau_hi",
+					"per": "marker rule"
+				},
+				{
 					"name": "r*_phi",
 					"kind": "column",
 					"cardinality": "many",
