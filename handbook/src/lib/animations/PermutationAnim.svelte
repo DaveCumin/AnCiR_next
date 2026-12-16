@@ -63,12 +63,37 @@
 	const NBIN = 40;
 	const binOf = (d) => Math.min(NBIN - 1, Math.max(0, Math.floor(((d - LO) / (HI - LO)) * NBIN)));
 
+	// Playback position in shuffles: shuffle j runs from j − 1 to j. In the
+	// first MOVE of it the values that change group travel to their new row
+	// (keeping their own group's colour); then its difference joins the null.
+	// The first shuffles are slow enough to follow, later ones fly by.
 	const TOTAL = NPERM;
+	const MOVE = 0.6;
+	const ORIGINAL = new Set([...Array(NA).keys()]);
+	const shuffleMs = (j) => (j < 4 ? 1800 : j < 12 ? 650 : j < 30 ? 160 : 20);
+	const assignAt = (j) => (j <= 0 ? ORIGINAL : ASSIGN[Math.min(j, NPERM) - 1]);
+	const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+	// How many of group A's values sit in shuffled B (as many of B's sit in A).
+	const swapped = (inA) => NA - [...ORIGINAL].filter((i) => inA.has(i)).length;
+
+	/** The state shown at playback position `pos`. */
+	function stateAt(pos) {
+		if (pos >= TOTAL) return { counted: TOTAL, from: assignAt(TOTAL), to: assignAt(TOTAL), t: 1 };
+		const done = Math.floor(pos),
+			frac = pos - done;
+		const t = ease(Math.min(1, frac / MOVE));
+		return {
+			counted: done + (frac >= MOVE ? 1 : 0),
+			from: assignAt(done),
+			to: assignAt(done + 1),
+			t: frac === 0 ? 0 : t
+		};
+	}
+
 	let frame = 0,
 		playing = false,
 		raf = null,
 		lastTime = null,
-		accum = 0,
 		speed = 1;
 	let cTop, cBot, btnPlay, progFill, stepInd;
 	const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -80,10 +105,12 @@
 	}
 
 	function draw(f) {
-		const k = clamp(f, 0, TOTAL);
-		drawGroups(k);
+		const pos = clamp(f, 0, TOTAL);
+		const st = stateAt(pos);
+		const k = st.counted;
+		drawGroups(st);
 		drawNull(k);
-		if (progFill) progFill.style.width = (k / TOTAL) * 100 + '%';
+		if (progFill) progFill.style.width = (pos / TOTAL) * 100 + '%';
 		if (stepInd) {
 			// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
 			stepInd.textContent =
@@ -93,8 +120,9 @@
 		}
 	}
 
-	// top: the data, coloured by the CURRENT label assignment
-	function drawGroups(k) {
+	// top: the data in the rows of the current shuffle, each value coloured by
+	// the group it was measured in, so a shuffle visibly swaps values between rows
+	function drawGroups({ counted, from, to, t }) {
 		const ctx = cTop.getContext('2d');
 		const { W, H } = canvasSize(cTop);
 		if (!W || !H) return;
@@ -110,53 +138,75 @@
 			vmax = Math.max(...ALL) + 3;
 		const X = (v) => L + ((v - vmin) / (vmax - vmin)) * pw;
 
-		const shuffling = k > 0;
-		const inA = shuffling ? ASSIGN[Math.min(k - 1, NPERM - 1)] : new Set([...Array(NA).keys()]);
+		const shuffling = counted > 0 || t > 0;
+		const rowA = T + ph * 0.3,
+			rowB = T + ph * 0.72;
 
 		ctx.fillStyle = C.muted;
 		ctx.font = '11px ' + F;
 		ctx.textAlign = 'right';
-		ctx.fillText(shuffling ? 'shuffled A' : 'group A', L - 8, T + ph * 0.3 + 4);
-		ctx.fillText(shuffling ? 'shuffled B' : 'group B', L - 8, T + ph * 0.72 + 4);
+		ctx.fillText(shuffling ? 'shuffled A' : 'group A', L - 8, rowA + 4);
+		ctx.fillText(shuffling ? 'shuffled B' : 'group B', L - 8, rowB + 4);
+		ctx.strokeStyle = C.grid;
+		ctx.lineWidth = 1;
+		for (const row of [rowA, rowB]) {
+			ctx.beginPath();
+			ctx.moveTo(L, row);
+			ctx.lineTo(L + pw, row);
+			ctx.stroke();
+		}
 
-		const rowA = T + ph * 0.3,
-			rowB = T + ph * 0.72;
+		// The settled assignment: the one whose difference is shown.
+		const shown = t >= 1 ? to : from;
 		const a = [],
 			b = [];
-		ALL.forEach((v, i) => (inA.has(i) ? a : b).push(v));
+		ALL.forEach((v, i) => (shown.has(i) ? a : b).push(v));
 
-		ALL.forEach((v, i) => {
-			const isA = inA.has(i);
-			ctx.beginPath();
-			ctx.arc(X(v), isA ? rowA : rowB, 4.2, 0, 2 * Math.PI);
-			ctx.fillStyle = isA ? C.navy : C.data2;
-			ctx.globalAlpha = shuffling ? 0.75 : 0.9;
-			ctx.fill();
-			ctx.globalAlpha = 1;
-		});
-
-		// group means
+		// group means of the settled assignment
 		[
-			[a, rowA, C.navy],
-			[b, rowB, C.data2]
-		].forEach(([g, row, col]) => {
+			[a, rowA],
+			[b, rowB]
+		].forEach(([g, row]) => {
 			if (!g.length) return;
 			const m = mean(g);
-			ctx.strokeStyle = col;
+			ctx.strokeStyle = C.text;
 			ctx.lineWidth = 2.5;
 			ctx.beginPath();
-			ctx.moveTo(X(m), row - 14);
-			ctx.lineTo(X(m), row + 14);
+			ctx.moveTo(X(m), row - 15);
+			ctx.lineTo(X(m), row + 15);
+			ctx.stroke();
+		});
+
+		// Values: moving ones travel between the rows along a gentle arc.
+		ALL.forEach((v, i) => {
+			const y0 = from.has(i) ? rowA : rowB,
+				y1 = to.has(i) ? rowA : rowB;
+			const moving = y0 !== y1 && t > 0 && t < 1;
+			const y = y0 + (y1 - y0) * t;
+			const x = X(v) + (moving ? Math.sin(Math.PI * t) * 10 : 0);
+			ctx.beginPath();
+			ctx.arc(x, y, moving ? 5.2 : 4.4, 0, 2 * Math.PI);
+			ctx.fillStyle = i < NA ? C.navy : C.data2;
+			ctx.globalAlpha = 0.9;
+			ctx.fill();
+			ctx.globalAlpha = 1;
+			ctx.strokeStyle = C.surface;
+			ctx.lineWidth = 1;
 			ctx.stroke();
 		});
 
 		ctx.fillStyle = C.text;
 		ctx.font = 'bold 11px ' + F;
 		ctx.textAlign = 'center';
-		const d = a.length && b.length ? mean(a) - mean(b) : 0;
+		// The caption describes the shuffle in progress (its destination).
+		const cur = t > 0 ? to : from;
+		const ca = [],
+			cb = [];
+		ALL.forEach((v, i) => (cur.has(i) ? ca : cb).push(v));
+		const d = mean(ca) - mean(cb);
 		ctx.fillText(
 			shuffling
-				? `difference for this shuffle = ${d.toFixed(2)}`
+				? `labels swapped: ${swapped(cur)} of ${NA}  ·  difference for this shuffle = ${d.toFixed(2)}`
 				: `observed difference = ${OBS.toFixed(2)}`,
 			L + pw / 2,
 			T - 10
@@ -232,10 +282,21 @@
 		if (lastTime === null) lastTime = ts;
 		const dt = ts - lastTime;
 		lastTime = ts;
-		accum += dt * speed * 0.05;
-		const steps = Math.floor(accum);
-		accum -= steps;
-		frame = Math.min(frame + steps, TOTAL);
+		// Advance through the shuffles at each one's own pace (capped dt, so a
+		// background tab does not jump ahead).
+		let budget = Math.min(100, dt) * speed;
+		while (budget > 0 && frame < TOTAL) {
+			const j = Math.floor(frame);
+			const left = (j + 1 - frame) * shuffleMs(j);
+			if (budget < left) {
+				frame += budget / shuffleMs(j);
+				budget = 0;
+			} else {
+				frame = j + 1;
+				budget -= left;
+			}
+		}
+		frame = Math.min(frame, TOTAL);
 		draw(frame);
 		if (frame >= TOTAL) {
 			playing = false;
@@ -260,7 +321,6 @@
 		cancelAnimationFrame(raf);
 		frame = 0;
 		lastTime = null;
-		accum = 0;
 		// eslint-disable-next-line svelte/no-dom-manipulating -- imperative animation transport; these label/button nodes are written by the rAF loop, not rendered by Svelte
 		btnPlay.textContent = '▶ Play';
 		draw(0);
@@ -284,7 +344,7 @@
 <div class="anim-embed" style:--anim-h={height}>
 	<div class="viz-row one-col">
 		<div class="chart-panel">
-			<h3>The data, relabelled at random on every shuffle</h3>
+			<h3>The data, shuffled between the groups at random</h3>
 			<canvas bind:this={cTop}></canvas>
 		</div>
 	</div>
@@ -297,12 +357,12 @@
 
 	<div class="legend">
 		<div class="legend-item">
-			<div class="legend-swatch" style="background: var(--navy)"></div>
-			Group A
+			<div class="legend-dot" style="background: var(--navy)"></div>
+			Value measured in group A
 		</div>
 		<div class="legend-item">
-			<div class="legend-swatch" style="background: var(--data2)"></div>
-			Group B
+			<div class="legend-dot" style="background: var(--data2)"></div>
+			Value measured in group B
 		</div>
 		<div class="legend-item">
 			<div class="legend-swatch" style="background: var(--blue)"></div>
@@ -341,3 +401,12 @@
 		<div class="step-indicator" bind:this={stepInd}>Ready</div>
 	</div>
 </div>
+
+<style>
+	.legend-dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+</style>
