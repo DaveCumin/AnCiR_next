@@ -752,6 +752,50 @@ export function fineBinNotice({ binSize, dt, length, period, method, hours = tru
 	return `Bin size ${fmtNum(b)}${u} is finer than the sampling interval (${fmtNum(step)}${u}). ${method} folds each trial period into columns one sampling interval wide, so no column is empty, but periods closer together than about ${fmtNum(spacing)}${u} (sampling interval x period / record length, at ${fmtNum(P)}${u}) fold the data identically, so the spectrum is no finer than that. A larger bin size gives the same result with fewer points; for a finer estimate use Lomb-Scargle or a longer record.`;
 }
 
+/**
+ * The notice for a binned method (Chi-squared, Enright) whose period STEP is finer than the
+ * bin it folds at, or '' when it is not.
+ *
+ * Both methods fold at a whole number of bins per cycle, so every trial period that rounds to
+ * the same number of bins is the same fold (foldGrid keeps one point per fold, labelled with
+ * the period it tests). However fine the step, the periodogram's points are one fold bin
+ * apart, and a peak read to the step's precision claims more than the method has (Analysis
+ * book Ch 7, review 2026-12-16). The fold bin is the bin size, except Chi-squared with a bin
+ * finer than the data, which folds at the sampling interval (chiSquaredBinSize).
+ *
+ * The advice names a smaller bin only when the bin is coarser than the sampling interval (a
+ * bin finer than the data adds no resolution: fineBinNotice). Mirrored in
+ * tools/ancir_runtime.py and tools/ancir_runtime.R (period_step_notice).
+ *
+ * @param {object} o
+ * @param {number} o.periodStep the step between trial periods
+ * @param {number} o.binSize    requested bin size
+ * @param {number} o.dt         the data's sampling step (samplingStep); NaN when unknown
+ * @param {string} o.method     'Chi-squared' | 'Enright' (anything else: '')
+ * @param {boolean} [o.hours]   x is a time column (units are hours)
+ * @returns {string}
+ */
+export function periodStepNotice({ periodStep, binSize, dt, method, hours = true }) {
+	if (method !== 'Chi-squared' && method !== 'Enright') return '';
+	const step = Number(periodStep);
+	const b = Number(binSize);
+	if (!(step > 0 && Number.isFinite(step) && b > 0 && Number.isFinite(b))) return '';
+	const s = Number(dt);
+	const known = s > 0 && Number.isFinite(s);
+	const chiFine = method === 'Chi-squared' && known && b < s * (1 - FINE_BIN_TOL);
+	const fold = chiFine ? s : b;
+	if (!(step < fold * (1 - FINE_BIN_TOL))) return '';
+	const u = hours ? ' h' : '';
+	const lead = chiFine
+		? `Period step ${fmtNum(step)}${u} is finer than the bin Chi-squared folds at (${fmtNum(fold)}${u}, the sampling interval, as the bin size ${fmtNum(b)}${u} is finer).`
+		: `Period step ${fmtNum(step)}${u} is finer than the bin size (${fmtNum(fold)}${u}).`;
+	const advice =
+		known && fold > s * (1 + FINE_BIN_TOL)
+			? `use a smaller bin size (down to the sampling interval, ${fmtNum(s)}${u}) or Lomb-Scargle`
+			: 'use Lomb-Scargle';
+	return `${lead} ${method} folds the data into a whole number of bins per cycle, so trial periods that round to the same number of bins are the same fold: the periodogram has a point only every ${fmtNum(fold)}${u} (one bin), whatever the step. For a finer estimate ${advice}.`;
+}
+
 /** The share of the variance a straight line explains at which trendNotice speaks. */
 export const TREND_NOTICE_R2 = 0.1;
 
@@ -821,7 +865,8 @@ export function lsGridNotice(oversampling) {
 
 /**
  * The data notices of one periodogram result, in the order a node shows them: a bin finer
- * than the data support (binned methods, fineBinNotice), a strong linear trend (Chi-squared,
+ * than the data support (binned methods, fineBinNotice), else a period step finer than the
+ * fold bin (binned methods, periodStepNotice), a strong linear trend (Chi-squared,
  * trendNotice), a capped Lomb-Scargle grid (lsGridNotice). The RhythmicityAnalysis node, the
  * Periodogram plot and the Moving Analysis node show the same sentences.
  *
@@ -835,6 +880,7 @@ export function lsGridNotice(oversampling) {
  * @param {boolean} [o.hours]
  * @param {number} [o.lsOversampling]
  * @param {boolean} [o.trend]  include the trend notice (default true)
+ * @param {number} [o.periodStep]  the step between trial periods (no step notice without it)
  * @returns {string[]}
  */
 export function periodogramDataNotices({
@@ -844,6 +890,7 @@ export function periodogramDataNotices({
 	binSize,
 	length,
 	period,
+	periodStep = NaN,
 	hours = true,
 	lsOversampling = NaN,
 	trend = true
@@ -851,7 +898,10 @@ export function periodogramDataNotices({
 	const out = [];
 	if (method === 'Chi-squared' || method === 'Enright') {
 		const { tt } = validPairs(times ?? [], values ?? []);
-		out.push(fineBinNotice({ binSize, dt: samplingStep(tt), length, period, method, hours }));
+		const dt = samplingStep(tt);
+		const fine = fineBinNotice({ binSize, dt, length, period, method, hours });
+		// The fine-bin notice already gives the spacing the spectrum really has.
+		out.push(fine || periodStepNotice({ periodStep, binSize, dt, method, hours }));
 	}
 	if (method === 'Chi-squared' && trend) out.push(trendNotice(times, values));
 	if (method === 'Lomb-Scargle') out.push(lsGridNotice(lsOversampling));

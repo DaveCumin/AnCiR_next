@@ -20,6 +20,13 @@
 	import { studentizedRangeSf, studentizedRangeQuantile } from '$lib/utils/studentizedRange.js';
 	import tQuantile from '@stdlib/stats-base-dists-t-quantile';
 	import { pairedTTest, wilcoxonSignedRank, pairedDifferences } from '$lib/utils/pairedTests.js';
+	import {
+		labelPermutationTest,
+		countLabellings,
+		minAttainableP,
+		DEFAULT_LABEL_PERMUTATIONS,
+		DEFAULT_LABEL_PERMUTATION_SEED
+	} from '$lib/utils/labelPermutation.js';
 
 	const displayName = 'Compare groups (stats)';
 
@@ -33,7 +40,12 @@
 	const defaults = new Map([
 		['xIN', { val: -1 }],
 		['yIN', { val: [] }],
-		['method', { val: 'auto' }], // auto | ttest | anova | mannwhitney | kruskal
+		['method', { val: 'auto' }], // auto | ttest | anova | mannwhitney | kruskal | permutation
+		// The permutation test of the group labels (method 'permutation'; utils/labelPermutation.js):
+		// every labelling when there are no more than nPermutations, else nPermutations random ones
+		// drawn from permSeed. Read only by that method.
+		['nPermutations', { val: DEFAULT_LABEL_PERMUTATIONS }],
+		['permSeed', { val: DEFAULT_LABEL_PERMUTATION_SEED }],
 		// The design. 'independent' (the default, and what every session saved before the
 		// option existed gets): the groups are separate subjects, tested with `method`.
 		// 'paired': exactly two y columns of MATCHED rows (row i is the same subject in both),
@@ -221,15 +233,25 @@
 		};
 	}
 
-	// `alpha` is part of this exported function's signature: Boxplot.svelte,
-	// GroupComparison.test.js and five call sites below pass it positionally, so it cannot be
-	// dropped even though no warning currently reads it.
-	// eslint-disable-next-line no-unused-vars -- positional parameter fixed by the public signature
+	// `alpha` is read by the permutation warning (the smallest attainable p against alpha).
 	export function getComparisonWarnings(groups, chosen, alpha = 0.05) {
 		if (!chosen || !Array.isArray(groups) || groups.length < 2) return [];
 
 		const warnings = [];
 		const parametric = chosen === 'ttest' || chosen === 'anova';
+
+		if (chosen === 'permutation') {
+			// The book's point (Ch 6, sec:permutation): with few subjects there are few labellings,
+			// and the smallest p the test can give may be above alpha whatever the data.
+			const sizes = groups.map((g) => g.n);
+			const minP = minAttainableP(sizes);
+			if (sizes.every((n) => n > 0) && minP > alpha) {
+				warnings.push(
+					`With groups of ${sizes.join(', ')} there are only ${countLabellings(sizes)} ways to assign the labels, so the smallest p this test can give is ${formatNumberShort(minP)}, above alpha (${alpha}): no difference, however large, can be significant. Add subjects.`
+				);
+			}
+			return warnings;
+		}
 
 		if (parametric) {
 			for (const group of groups) {
@@ -276,6 +298,85 @@
 		}
 
 		return Array.from(new Set(warnings));
+	}
+
+	/** A number for a sentence: at most 3 significant figures. */
+	function formatNumberShort(v) {
+		return String(Number(Number(v).toPrecision(3)));
+	}
+
+	export const PERMUTATION_TEST = 'Permutation (labels)';
+
+	/** A count of labellings in words: 40,116,600 (more than 1e15: 3.2e+20). */
+	function countText(n) {
+		if (n < 1e15) return n.toLocaleString('en-US');
+		// Past exact integers: "about 1.1 × 10²²", not "1.1e+22".
+		const [mant, exp] = Number(n).toExponential(1).split('e');
+		const sup = String(Number(exp)).replace(
+			/[-0-9]/g,
+			(c) => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]
+		);
+		return `about ${mant} × 10${sup}`;
+	}
+
+	/**
+	 * The permutation test of the group labels (utils/labelPermutation.js): two groups, the
+	 * difference in means (first minus second), two-sided; three or more, the one-way F. The
+	 * effect size is the one the matching parametric test reports (Cohen's d with the pooled
+	 * SD; eta squared), so a permutation run and a Welch / ANOVA run of the same data share it.
+	 * Post-hoc (3+ groups): every pair by the same test on the difference in means, Holm
+	 * adjusted.
+	 */
+	export function permutationComparison(groups, perm, alpha = 0.05, postHocEnabled = true) {
+		// A missing setting (null or undefined) is the default; so is a non-number.
+		const num = (v) => (v == null || v === '' ? NaN : Number(v));
+		const opts = {
+			nPermutations: num(perm?.nPermutations) || DEFAULT_LABEL_PERMUTATIONS,
+			seed: Number.isFinite(num(perm?.seed)) ? num(perm.seed) : DEFAULT_LABEL_PERMUTATION_SEED
+		};
+		const r = labelPermutationTest(
+			groups.map((g) => g.values),
+			opts
+		);
+		if (!r.valid) return { valid: false, reason: r.reason };
+		const two = groups.length === 2;
+		const base = two ? welchTTest(groups[0], groups[1], alpha) : oneWayAnova(groups);
+		const out = {
+			valid: true,
+			permStatistic: r.statistic,
+			pValue: r.pValue,
+			pExact: r.exact,
+			nLabellings: r.nLabellings,
+			nPermutations: r.nPermutations,
+			permSeed: opts.seed,
+			minP: r.minP
+		};
+		if (two) {
+			out.difference = r.statistic;
+			out.cohenD = base?.cohenD ?? NaN;
+		} else {
+			out.etaSquared = base?.etaSquared ?? NaN;
+			if (postHocEnabled) {
+				const pairs = [];
+				for (let i = 0; i < groups.length; i++) {
+					for (let j = i + 1; j < groups.length; j++) {
+						const pr = labelPermutationTest([groups[i].values, groups[j].values], opts);
+						pairs.push({
+							groupA: groups[i].name,
+							groupB: groups[j].name,
+							diff: pr.statistic,
+							statistic: pr.statistic,
+							pValue: pr.pValue,
+							pMethod: pr.exact ? 'permutation-exact' : 'permutation-random'
+						});
+					}
+				}
+				out.postHoc = holmAdjust(pairs).map((q) => ({ ...q, significant: q.pAdjusted < alpha }));
+				out.postHocLabel =
+					'Pairwise permutation tests, difference in means (Holm adjusted p-values)';
+			}
+		}
+		return out;
 	}
 
 	export function welchTTest(groupA, groupB, alpha = 0.05) {
@@ -567,10 +668,11 @@
 		if (requested === 'anova') return groupsCount >= 2 ? 'anova' : null;
 		if (requested === 'mannwhitney') return groupsCount === 2 ? 'mannwhitney' : null;
 		if (requested === 'kruskal') return groupsCount >= 2 ? 'kruskal' : null;
+		if (requested === 'permutation') return groupsCount >= 2 ? 'permutation' : null;
 		return groupsCount === 2 ? 'ttest' : groupsCount > 2 ? 'anova' : null;
 	}
 
-	function runSelectedComparison(groups, chosen, alpha, postHocEnabled) {
+	function runSelectedComparison(groups, chosen, alpha, postHocEnabled, perm = {}) {
 		if (!chosen) {
 			return {
 				valid: false,
@@ -581,6 +683,19 @@
 		}
 
 		const warnings = getComparisonWarnings(groups, chosen, alpha);
+
+		if (chosen === 'permutation') {
+			const pRes = permutationComparison(groups, perm, alpha, postHocEnabled);
+			return {
+				valid: pRes.valid,
+				test: PERMUTATION_TEST,
+				groupCount: groups.length,
+				nTotal: groups.reduce((acc, g) => acc + g.n, 0),
+				groups,
+				warnings,
+				...pRes
+			};
+		}
 
 		if (chosen === 'ttest') {
 			const tRes = welchTTest(groups[0], groups[1], alpha);
@@ -645,7 +760,7 @@
 
 	/** The chosen test's statistic, whichever field it used (t / F / U / H / V). */
 	function statisticOf(comp) {
-		return comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? comp?.v ?? NaN;
+		return comp?.t ?? comp?.f ?? comp?.u ?? comp?.h ?? comp?.v ?? comp?.permStatistic ?? NaN;
 	}
 
 	/**
@@ -690,6 +805,8 @@
 				return "Cohen's d_z (mean difference / SD of the differences)";
 			case WILCOXON_SIGNED_RANK:
 				return 'matched-pairs rank-biserial r';
+			case PERMUTATION_TEST:
+				return comp.groupCount === 2 ? "Cohen's d (pooled SD)" : 'eta squared (η²)';
 			default:
 				return '';
 		}
@@ -709,6 +826,8 @@
 				return 'H';
 			case WILCOXON_SIGNED_RANK:
 				return 'V';
+			case PERMUTATION_TEST:
+				return comp.groupCount === 2 ? 'difference in means' : 'F';
 			default:
 				return '';
 		}
@@ -748,6 +867,16 @@
 						: 'no zero differences';
 				const ties = comp.hasTies ? 'tied |differences| given their average rank' : 'no ties';
 				return `Wilcoxon signed-rank, two-sided, ${pMethodText(comp)}; ${zeros}, ${ties}`;
+			}
+			case PERMUTATION_TEST: {
+				const stat =
+					comp.groupCount === 2
+						? 'difference in means (first group minus second), two-sided'
+						: 'one-way ANOVA F';
+				const how = comp.pExact
+					? `exact over all ${comp.nLabellings} labellings`
+					: `${countText(comp.nPermutations)} random labellings of ${countText(comp.nLabellings)} (seed ${comp.permSeed}), p = (b + 1) / (m + 1)`;
+				return `Permutation test of the group labels, ${stat}, ${how}`;
 			}
 			default:
 				return '';
@@ -858,6 +987,7 @@
 		const mode = argsIN.method ?? 'auto';
 		const alpha = Number.isFinite(argsIN.alpha) ? argsIN.alpha : 0.05;
 		const postHocEnabled = argsIN.postHocEnabled !== false;
+		const perm = { nPermutations: argsIN.nPermutations, seed: argsIN.permSeed };
 
 		// Paired design: two y columns of matched rows, with or without a group column wired.
 		if (argsIN.design === 'paired') {
@@ -879,7 +1009,7 @@
 		if ((xIN == null || xIN === -1 || !groupCol) && yINs.length > 1) {
 			const groups = buildGroupsFromYColumns(yINs);
 			const chosen = resolveMethod(mode, groups.length);
-			const comp = runSelectedComparison(groups, chosen, alpha, postHocEnabled);
+			const comp = runSelectedComparison(groups, chosen, alpha, postHocEnabled, perm);
 			result.warnings.push(...(comp.warnings ?? []).map((w) => `Selected Y columns: ${w}`));
 			result.comparisons.multiY = {
 				columnName: 'Selected Y columns',
@@ -926,85 +1056,10 @@
 				continue;
 			}
 
-			if (chosen === 'ttest') {
-				const tRes = welchTTest(groups[0], groups[1], alpha);
-				const warnings = getComparisonWarnings(groups, chosen, alpha);
-				result.comparisons[yId] = {
-					valid: tRes.valid,
-					test: 'Welch t-test',
-					columnName: nameOf(yCol),
-					groupCount: groups.length,
-					nTotal: groups[0].n + groups[1].n,
-					groups,
-					warnings,
-					...tRes
-				};
-				result.warnings.push(...warnings.map((w) => `${nameOf(yCol)}: ${w}`));
-				if (tRes.valid) anyValid = true;
-				continue;
-			}
-
-			if (chosen === 'anova') {
-				const aRes = oneWayAnova(groups);
-				const warnings = getComparisonWarnings(groups, chosen, alpha);
-				const postHoc =
-					postHocEnabled && aRes.valid && groups.length > 2
-						? tukeyKramerPostHoc(groups, aRes.msWithin, aRes.dfWithin, alpha)
-						: [];
-				result.comparisons[yId] = {
-					valid: aRes.valid,
-					test: 'One-way ANOVA',
-					columnName: nameOf(yCol),
-					groupCount: groups.length,
-					nTotal: groups.reduce((acc, g) => acc + g.n, 0),
-					groups,
-					warnings,
-					postHoc,
-					postHocLabel:
-						'Tukey-Kramer post-hoc (q statistic; adjusted p from the studentized range)',
-					...aRes
-				};
-				result.warnings.push(...warnings.map((w) => `${nameOf(yCol)}: ${w}`));
-				if (aRes.valid) anyValid = true;
-				continue;
-			}
-
-			if (chosen === 'mannwhitney') {
-				const mRes = mannWhitneyTwoGroups(groups[0], groups[1]);
-				const warnings = getComparisonWarnings(groups, chosen, alpha);
-				result.comparisons[yId] = {
-					valid: mRes.valid,
-					test: 'Mann-Whitney U',
-					columnName: nameOf(yCol),
-					groupCount: groups.length,
-					nTotal: groups[0].n + groups[1].n,
-					groups,
-					warnings,
-					...mRes
-				};
-				result.warnings.push(...warnings.map((w) => `${nameOf(yCol)}: ${w}`));
-				if (mRes.valid) anyValid = true;
-				continue;
-			}
-
-			const kRes = kruskalWallis(groups);
-			const warnings = getComparisonWarnings(groups, chosen, alpha);
-			const postHoc =
-				postHocEnabled && kRes.valid && groups.length > 2 ? pairwiseMannWhitney(groups, alpha) : [];
-			result.comparisons[yId] = {
-				valid: kRes.valid,
-				test: 'Kruskal-Wallis',
-				columnName: nameOf(yCol),
-				groupCount: groups.length,
-				nTotal: groups.reduce((acc, g) => acc + g.n, 0),
-				groups,
-				warnings,
-				postHoc,
-				postHocLabel: 'Pairwise Mann-Whitney (Holm adjusted p-values)',
-				...kRes
-			};
-			result.warnings.push(...warnings.map((w) => `${nameOf(yCol)}: ${w}`));
-			if (kRes.valid) anyValid = true;
+			const comp = runSelectedComparison(groups, chosen, alpha, postHocEnabled, perm);
+			result.comparisons[yId] = { columnName: nameOf(yCol), ...comp };
+			result.warnings.push(...(comp.warnings ?? []).map((w) => `${nameOf(yCol)}: ${w}`));
+			if (comp.valid) anyValid = true;
 		}
 
 		writeGroupComparisonMetrics(argsIN, result);
@@ -1036,6 +1091,10 @@
 	provideStoredValueOwner('tp', () => p?.id);
 
 	migrateLegacyYIN(p.args);
+	// A node saved before the permutation test had no settings for it; the compute reads a
+	// missing one as the default, so write the defaults for the panel to show them.
+	if (p.args.nPermutations == null) p.args.nPermutations = DEFAULT_LABEL_PERMUTATIONS;
+	if (p.args.permSeed == null) p.args.permSeed = DEFAULT_LABEL_PERMUTATION_SEED;
 	if (typeof p.args.out !== 'object' || p.args.out === null) {
 		p.args.out = {};
 	}
@@ -1065,6 +1124,7 @@
 		out += `|${p.args.design ?? 'independent'}|${p.args.pairedMethod ?? 'pairedt'}|`;
 		out += p.args.alpha ?? 0.05;
 		out += p.args.postHocEnabled ? '1' : '0';
+		out += `|${p.args.nPermutations ?? ''}|${p.args.permSeed ?? ''}`;
 		return out;
 	});
 	let hasAnyPostHoc = $derived.by(() =>
@@ -1278,6 +1338,7 @@
 		const rows = [];
 		for (const result of Object.values(comparisonData?.comparisons ?? {})) {
 			const tukey = result?.test === 'One-way ANOVA';
+			const perm = result?.test === PERMUTATION_TEST;
 			for (const pair of result?.postHoc ?? []) {
 				const hasInterval = Number.isFinite(pair.ciLow) && Number.isFinite(pair.ciHigh);
 				const byHeader = {
@@ -1286,7 +1347,7 @@
 					group_a: pair.groupA,
 					group_b: pair.groupB,
 					difference: pair.diff ?? null,
-					statistic_name: tukey ? 'q' : 'U',
+					statistic_name: tukey ? 'q' : perm ? 'difference in means' : 'U',
 					statistic: pair.statistic,
 					p_unadjusted: pair.pValue,
 					p_adjusted: pair.pAdjusted,
@@ -1313,6 +1374,8 @@
 
 	/** A rank test's p method in words. */
 	function pMethodLabel(pMethod) {
+		if (pMethod === 'permutation-exact') return 'exact permutation';
+		if (pMethod === 'permutation-random') return 'random permutations';
 		return pMethod === 'exact' ? 'exact' : 'normal approximation with continuity correction';
 	}
 
@@ -1436,10 +1499,25 @@
 					<option value="anova">One-way ANOVA (+ Tukey-Kramer post-hoc)</option>
 					<option value="mannwhitney">Mann-Whitney U (exactly 2 groups)</option>
 					<option value="kruskal">Kruskal-Wallis (+ pairwise Mann-Whitney)</option>
+					<option value="permutation">Permutation of subject labels (+ pairwise)</option>
 				</select>
 			</ControlInput>
 		{/if}
 	</div>
+	{#if p.args.design !== 'paired' && p.args.method === 'permutation'}
+		<div class="control-input-horizontal">
+			<ControlInput label="Permutations">
+				<NumberWithUnits min="99" step="1000" bind:value={p.args.nPermutations} />
+			</ControlInput>
+			<ControlInput label="Seed">
+				<NumberWithUnits step="1" bind:value={p.args.permSeed} />
+			</ControlInput>
+		</div>
+		<p class="design-hint">
+			Each subject keeps its value; only the group labels are reassigned. Every assignment is tried
+			when there are no more than this many, otherwise this many are drawn at random.
+		</p>
+	{/if}
 	{#if p.args.design === 'paired'}
 		<p class="design-hint">
 			Row 1 of each column is the same subject. The test is on the differences, first column minus
@@ -1729,6 +1807,27 @@
 							>{Number.isFinite(res.etaSquared) ? res.etaSquared.toFixed(4) : 'NaN'}</span
 						>
 					</p>
+				{:else if res.test === PERMUTATION_TEST}
+					<p>
+						{#if res.groupCount === 2}
+							Difference in means ({res.groups[0].name} - {res.groups[1].name}) =
+							<span class="num">{formatNumber(res.permStatistic)}</span>,
+						{:else}
+							F = <span class="num">{formatNumber(res.permStatistic)}</span>,
+						{/if}
+						permutation p <span class="num">{pEquals(res.pValue)}</span>
+					</p>
+					<p class="design-hint">
+						{res.pExact
+							? `Exact: all ${countText(res.nLabellings)} ways of assigning the labels were tried.`
+							: `${countText(res.nPermutations)} of ${res.nLabellings < 1e15 ? 'the ' : ''}${countText(res.nLabellings)} ways of assigning the labels, drawn at random (seed ${res.permSeed}); the smallest p this can report is ${formatNumber(res.minP)}.`}
+					</p>
+					<p>
+						Effect size, {effectSizeNameOf(res)} =
+						<span class="num"
+							>{formatNumber(res.groupCount === 2 ? res.cohenD : res.etaSquared)}</span
+						>
+					</p>
 				{:else if res.test === 'Mann-Whitney U'}
 					<p>
 						{res.test}: U = <span class="num">{res.u.toFixed(3)}</span>, z =
@@ -1764,17 +1863,18 @@
 				{#if (res.postHoc?.length ?? 0) > 0}
 					<p style="margin-top: 0.35rem;"><strong>{res.postHocLabel}</strong></p>
 					{@const tukey = res.test === 'One-way ANOVA'}
+					{@const permPairs = res.test === PERMUTATION_TEST}
 					{#each res.postHoc as pair, pi (pi)}
 						{@const n = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : 'NaN')}
 						{@const pr = (v) => pEquals(v, { missing: 'NaN' })}
 						<p>
 							<strong>{pair.groupA}</strong> vs <strong>{pair.groupB}</strong>:
-							{#if tukey}difference (A - B) =
+							{#if tukey}difference ({pair.groupA} - {pair.groupB}) =
 								<span class="num">{n(pair.diff, 4)}</span>{Number.isFinite(pair.ciLow)
 									? ` (${ciLevelText} simultaneous CI ${pair.ciLow.toFixed(4)} to ${pair.ciHigh.toFixed(4)})`
 									: ''},
 							{/if}
-							{tukey ? 'q' : 'U'} =
+							{tukey ? 'q' : permPairs ? `difference (${pair.groupA} - ${pair.groupB})` : 'U'} =
 							<span class="num">{n(pair.statistic, 4)}</span>, unadjusted p
 							<span class="num">{pr(pair.pValue)}</span>{tukey
 								? ''

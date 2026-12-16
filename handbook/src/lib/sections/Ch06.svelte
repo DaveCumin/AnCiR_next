@@ -602,7 +602,7 @@
 				The default method is <strong>Lomb-Scargle</strong>. Chi-squared and Enright fold the binned
 				data at a whole number of bins, so they can only test periods that are multiples of the bin
 				size: each fold appears once, plotted at the period it actually tests, and a step finer than
-				the bin size adds no new points.
+				the bin size adds no new points (the plot and Rhythmicity Analysis say so when it is).
 			</li>
 			<li>
 				For <strong>Chi-squared</strong> and <strong>Enright</strong>, set the
@@ -756,7 +756,7 @@
 
 	<AnCiRBox
 		title="Surrogate Test node"
-		tip="Start with Block bootstrap and a block length of about a quarter of the period (6 h for a daily rhythm, the default for a new node). If the result is borderline, try AR(1) red noise as well; a rhythm that survives both is a rhythm worth reporting."
+		tip="Start with Block bootstrap and a block length of about half the period (12 h for a daily rhythm, the default for a new node). If the result is borderline, try AR(1) red noise as well; a rhythm that survives both is a rhythm worth reporting."
 	>
 		<p>
 			The <strong>Surrogate Test</strong> node (Analysis family) takes time in its
@@ -770,12 +770,14 @@
 				<strong>Block bootstrap</strong> (default): resample contiguous blocks of the record (the
 				moving-block bootstrap<sup class="cite"><a href="#ref-34">[34]</a></sup>). Preserves
 				short-range autocorrelation up to the block length while destroying rhythm across blocks.
-				Set <strong>Block length (h)</strong> to about a quarter of the period: 6 h for a daily rhythm
-				(the default for a new node), 3 h for a 12.4 h tidal one. A block of one whole cycle keeps every
-				cycle intact, so each surrogate still carries part of the rhythm: on simulated 10-day hourly records
-				with autocorrelated noise, 24 h blocks called 0.5% of rhythmless records significant (5% is nominal)
-				and found a weak rhythm 49% of the time, against 4.3% and 78% with 6 h blocks. A session saved
-				with a 24 h block keeps it until you change it.
+				Set <strong>Block length (h)</strong> to about half the period: 12 h for a daily rhythm (the default
+				for a new node), 6 h for a 12.4 h tidal one. Both ways of getting it wrong cost you. A block of
+				one whole cycle keeps every cycle intact, so each surrogate still carries part of the rhythm and
+				the test turns very conservative; a short block breaks the record's autocorrelation at every join,
+				so slow wandering looks unusual and the test calls too many records rhythmic. On simulated 10-day
+				hourly records with autocorrelated noise (lag-one 0.5), 24 h blocks called 2% of rhythmless records
+				significant (5% is nominal) and found a weak rhythm 50% of the time, 6 h blocks 9% and 76%, and
+				12 h blocks 5% and 68%. A session saved with another block length keeps it until you change it.
 			</li>
 			<li>
 				<strong>AR(1) red noise</strong>: fit a first-order autoregressive model and simulate from
@@ -784,12 +786,18 @@
 			</li>
 			<li>
 				<strong>Phase</strong> and <strong>AAFT</strong> (amplitude-adjusted Fourier transform)
-				surrogates are <strong>not offered</strong> by this node. They randomise the Fourier phases while
-				keeping the amplitude spectrum exactly, and the spectrum is where a rhythm lives: every surrogate
-				keeps the very peak being tested, so they cannot answer "is there a rhythm". In AnCiR's own simulations,
-				computed correctly they returned p = 1 on every record, rhythmic or not; an earlier version that
-				padded the transform called 47 to 58% of pure white-noise records rhythmic. They are the right
-				null for other questions, such as coupling between two series, not for this one.
+				surrogates are offered only for the other question the node asks,
+				<strong>Coupling between two series</strong>. They randomise the Fourier phases while
+				keeping the amplitude spectrum exactly, and the spectrum is where a rhythm lives: every
+				surrogate keeps the very peak being tested, so they cannot answer "is there a rhythm" (in
+				AnCiR's own simulations they returned p = 1 on every record, rhythmic or not). For coupling
+				they are the right null<sup class="cite"><a href="#ref-77">[77]</a></sup>: wire a second
+				series to <strong>y2</strong>, and the node randomises the first while keeping the second,
+				so each surrogate has the first series' own spectrum and autocorrelation but no link to the
+				second, and asks whether the correlation |r| between the two is larger than that. Two series
+				that share only a daily rhythm give weak evidence, because two rhythms of one period line up
+				by chance often; coupling shows in shared departures from the rhythm. Use AAFT for skewed or
+				count data (activity counts), as it keeps the distribution of values too.
 			</li>
 			<li>
 				<strong>Shuffle (not recommended)</strong>: plain random reordering. Destroys

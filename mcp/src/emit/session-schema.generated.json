@@ -538,6 +538,8 @@
 			},
 			"params": {
 				"method": "auto",
+				"nPermutations": 9999,
+				"permSeed": 12345,
 				"design": "independent",
 				"pairedMethod": "pairedt",
 				"alpha": 0.05,
@@ -551,7 +553,7 @@
 			"dynamicKind": "fixed",
 			"perYPrefix": null,
 			"fitOut": null,
-			"paramNote": "`design`: \"independent\" (default; groups from `xIN` labels, or 2+ `yIN` columns each its own group; test from `method`) or \"paired\" (EXACTLY two `yIN` columns of matched rows, row i the same subject in both, e.g. before/after; `xIN` unused; rows missing either value dropped; test from `pairedMethod` on first minus second). `method` (independent): \"auto\" (2 groups Welch t, 3+ one-way ANOVA), \"ttest\" (Welch, exactly 2), \"anova\" (+ Tukey-Kramer post-hoc), \"mannwhitney\" (exactly 2) or \"kruskal\" (+ Holm pairwise Mann-Whitney). `pairedMethod` (paired): \"pairedt\" (paired t-test; effectSize = Cohen d_z) or \"wilcoxon\" (signed-rank; statistic V, effectSize = rank-biserial r). Never choose the method from a normality test. Rank tests (Mann-Whitney incl. the pairwise post-hoc, Wilcoxon): exact p under 50 values per group with no ties (as R wilcox.test), else normal approximation with continuity correction. `alpha` sets the CI level (1 - alpha). Outputs statistic, pvalue, effectSize."
+			"paramNote": "`design`: \"independent\" (default; groups from `xIN` labels, or 2+ `yIN` columns each its own group; test from `method`) or \"paired\" (EXACTLY two `yIN` columns of matched rows, row i the same subject in both, e.g. before/after; `xIN` unused; rows missing either value dropped; test from `pairedMethod` on first minus second). `method` (independent): \"auto\" (2 groups Welch t, 3+ one-way ANOVA), \"ttest\" (Welch, exactly 2), \"anova\" (+ Tukey-Kramer post-hoc), \"mannwhitney\" (exactly 2) or \"kruskal\" (+ Holm pairwise Mann-Whitney) or \"permutation\" (permutation test of the subject labels: 2 groups the difference in means, two-sided, statistic = mean of first group minus second, effectSize Cohen d; 3+ the one-way F, effectSize eta squared, + Holm pairwise permutation tests; exact over every labelling when there are no more than `nPermutations` (default 9999), else that many random ones from `permSeed` (default 12345), p = (b+1)/(m+1); warns when the groups are too small for any p to reach alpha). `pairedMethod` (paired): \"pairedt\" (paired t-test; effectSize = Cohen d_z) or \"wilcoxon\" (signed-rank; statistic V, effectSize = rank-biserial r). Never choose the method from a normality test. Rank tests (Mann-Whitney incl. the pairwise post-hoc, Wilcoxon): exact p under 50 values per group with no ties (as R wilcox.test), else normal approximation with continuity correction. `alpha` sets the CI level (1 - alpha). Outputs statistic, pvalue, effectSize."
 		},
 		"Interpolate": {
 			"displayName": "Interpolate",
@@ -1219,15 +1221,17 @@
 			"inputs": {
 				"scalar": [
 					"xIN",
-					"yIN"
+					"yIN",
+					"y2IN"
 				],
 				"array": []
 			},
 			"params": {
+				"question": "rhythm",
 				"method": "block",
 				"nSurrogates": 199,
 				"seed": 0,
-				"blockLengthHours": 6,
+				"blockLengthHours": 12,
 				"periodMin": 20,
 				"periodMax": 28
 			},
@@ -1238,7 +1242,7 @@
 			"dynamicKind": "fixed",
 			"perYPrefix": null,
 			"fitOut": null,
-			"paramNote": "`xIN` is time, `yIN` the values (single columns). `method` picks the null: \"block\" (moving-block bootstrap; default), \"ar1\" (red noise) or \"shuffle\" (plain permutation; anti-conservative on time series). Phase-randomised/AAFT surrogates are not offered (they keep the rhythm, so cannot test it). `blockLengthHours` (HOURS) is read only for \"block\"; omitted = 6 (about a quarter of the period; one whole cycle makes the test very conservative). `periodMin`/`periodMax` (HOURS) bound the test band. `nSurrogates` sets resolution (min p = 1/(n+1)). `seed` for reproducibility. Outputs `pvalue`, `observed`."
+			"paramNote": "`question`: \"rhythm\" (default) or \"coupling\". RHYTHM: `xIN` is time, `yIN` the values (single columns). `method` picks the null: \"block\" (moving-block bootstrap; default), \"ar1\" (red noise) or \"shuffle\" (plain permutation; anti-conservative on time series); \"phase\"/\"aaft\" are refused here (they keep the rhythm, so cannot test it). `blockLengthHours` (HOURS) is read only for \"block\"; omitted = 12 (half the period; shorter blocks are anti-conservative on autocorrelated records, one whole cycle very conservative). `periodMin`/`periodMax` (HOURS) bound the test band. COUPLING (are two series related beyond their own spectra; Ebisuzaki 1997): `yIN` and `y2IN` on one `xIN`, same rows; set `method` \"phase\" (phase-randomised) or \"aaft\" (skewed/count data), other methods are refused; yIN is randomised, y2IN kept, statistic |Pearson r| at lag 0; band and block settings unused. A shared rhythm alone gives weak evidence (phases line up by chance). `nSurrogates` sets resolution (min p = 1/(n+1)). `seed` for reproducibility. Outputs `pvalue`, `observed` (band amplitude, or |r|)."
 		},
 		"Threshold": {
 			"displayName": "Threshold",

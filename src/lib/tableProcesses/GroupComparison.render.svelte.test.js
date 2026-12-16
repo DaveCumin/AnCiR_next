@@ -199,7 +199,7 @@ describe('independent groups', () => {
 		await settle();
 		const t = text(container);
 		expect(t).toMatch(
-			/a vs b: difference \(A - B\) = -2\.0000 \(95% simultaneous CI -?\d+\.\d+ to -?\d+\.\d+\), q = \d+\.\d+, unadjusted p = [\d.e-]+, Tukey-adjusted p = [\d.e-]+, significant = (Yes|No)/
+			/a vs b: difference \(a - b\) = -2\.0000 \(95% simultaneous CI -?\d+\.\d+ to -?\d+\.\d+\), q = \d+\.\d+, unadjusted p = [\d.e-]+, Tukey-adjusted p = [\d.e-]+, significant = (Yes|No)/
 		);
 		expect(t).not.toMatch(/stat = /);
 		expect(t).toMatch(/Effect size, eta squared \(η²\) =/);

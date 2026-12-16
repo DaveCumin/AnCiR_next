@@ -2743,7 +2743,7 @@
       "displayName": "Compare groups (stats)",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
+      "description": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis, or a permutation test of the subject labels) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
       "keywords": [
         "t test",
         "ttest",
@@ -2775,6 +2775,14 @@
         {
           "name": "method",
           "default": "auto"
+        },
+        {
+          "name": "nPermutations",
+          "default": 9999
+        },
+        {
+          "name": "permSeed",
+          "default": 12345
         },
         {
           "name": "design",
@@ -4744,7 +4752,7 @@
       "displayName": "Surrogate Test",
       "kind": "tableProcess",
       "family": "Analysis",
-      "description": "Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates are not offered: they keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there.",
+      "description": "Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there; the node uses them to test coupling between two series instead.",
       "keywords": [
         "permutation",
         "bootstrap",
@@ -4767,10 +4775,21 @@
           "display": "y",
           "kind": "column",
           "cardinality": "one",
-          "description": "One number column to test, sampled on a regular grid. Needs at least 8 rows; a gap over 3 samples, or more than 10% missing, is refused. Required."
+          "description": "One number column on a regular grid (for coupling, the one randomised). Needs at least 8 rows; a gap over 3 samples, or over 10% missing, is refused. Required."
+        },
+        {
+          "name": "y2IN",
+          "display": "y2",
+          "kind": "column",
+          "cardinality": "one",
+          "description": "Optional; coupling only: the second number column, on the same time column and rows as y. It is kept as it is while y is phase-randomised. Ignored when testing for a rhythm."
         }
       ],
       "params": [
+        {
+          "name": "question",
+          "default": "rhythm"
+        },
         {
           "name": "method",
           "default": "block"
@@ -4785,7 +4804,7 @@
         },
         {
           "name": "blockLengthHours",
-          "default": 6
+          "default": 12
         },
         {
           "name": "periodMin",
@@ -4809,7 +4828,7 @@
           "kind": "column",
           "cardinality": "one",
           "metric": true,
-          "description": "The test statistic on the real data: the largest FFT amplitude in the period band, in y units (0 when no period falls in the band). One value for the node."
+          "description": "The statistic on the real data, one value. Rhythm: the largest FFT amplitude in the period band, in y units (0 if none falls in it). Coupling: |r| between y and y2."
         }
       ],
       "demo": "sessions/demos/demo-tp-surrogatetest.json"

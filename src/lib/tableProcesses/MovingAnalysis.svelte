@@ -345,6 +345,7 @@
 					times: validX,
 					values: validX,
 					binSize: argsIN.pgBinSize ?? 0.25,
+					periodStep: argsIN.periodStep ?? 0.1,
 					length: windowSize,
 					period: argsIN.periodMax,
 					hours: isTimeX,

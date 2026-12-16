@@ -402,7 +402,7 @@
 		1-minute resolution, binned to 15 minutes (mean; 0.3% of bins interpolated across short gaps)
 		and linearly detrended. Each record was tested for rhythmicity with a χ² periodogram (15 min
 		bins; trial periods 16 to 32 h, 65 fold lengths; α = 0.05, Šidák-corrected across the fold
-		lengths) and with a surrogate test (block bootstrap, 6 h blocks, 999 surrogates, seed 12345,
+		lengths) and with a surrogate test (block bootstrap, 12 h blocks, 999 surrogates, seed 12345,
 		band 16 to 32 h). All 24 records were rhythmic by both (family-wise p &lt; 0.001; surrogate p =
 		0.001, the smallest attainable with 999 surrogates). The free-running period of each animal was
 		then estimated with a Lomb-Scargle periodogram (16 to 32 h, 0.05 h step). Periods were shorter

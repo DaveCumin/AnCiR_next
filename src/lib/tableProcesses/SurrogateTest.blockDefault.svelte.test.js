@@ -1,8 +1,10 @@
 // @ts-nocheck
-// Decision 2026-11-01: the Surrogate Test's block bootstrap uses 6 h blocks (a quarter of a
-// daily cycle) instead of one 24 h cycle, for NEW nodes. Every creation path (the palette, the
-// in-app AI edit, the MCP engine, the Worker's draft normalizer) reads the registry defaults, so
-// the default itself is 6 h. A saved node keeps the length it stored; one with no length at
+// Decisions 2026-11-01 (6 h, a quarter of a daily cycle, instead of one 24 h cycle) and
+// 2026-12-16 (12 h, half a cycle: 6 h blocks were anti-conservative on autocorrelated records):
+// the Surrogate Test's block bootstrap uses 12 h blocks for NEW nodes. Every creation path (the
+// palette, the in-app AI edit, the MCP engine, the Worker's draft normalizer) reads the registry
+// defaults, so the default itself is 12 h. A saved node keeps the length it stored (a 6 h node
+// stays 6 h); one with no length at
 // all computes with the one-cycle block it always did (the compute fallback) and the node writes
 // that length on mount so the setting shows it. The size and power numbers behind the choice
 // are in utils/surrogates.blockPower.test.js.
@@ -53,11 +55,11 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('Surrogate Test block length: 6 h for a new node, 24 h kept for a saved one', () => {
-	it('a new node starts at a 6 h block; an explicit length still wins', () => {
-		expect(NEW_NODE_BLOCK_HOURS).toBe(6);
-		expect(buildTableProcessDefaults(entry).blockLengthHours).toBe(6);
-		expect({ ...buildTableProcessDefaults(entry), blockLengthHours: 12 }.blockLengthHours).toBe(12);
+describe('Surrogate Test block length: 12 h for a new node, a saved length kept', () => {
+	it('a new node starts at a 12 h block; an explicit length still wins', () => {
+		expect(NEW_NODE_BLOCK_HOURS).toBe(12);
+		expect(buildTableProcessDefaults(entry).blockLengthHours).toBe(12);
+		expect({ ...buildTableProcessDefaults(entry), blockLengthHours: 6 }.blockLengthHours).toBe(6);
 	});
 
 	it('the compute fallback is one cycle: an absent block length runs exactly as 24 h', () => {
@@ -79,8 +81,14 @@ describe('Surrogate Test block length: 6 h for a new node, 24 h kept for a saved
 		expect(quarter.pValue).not.toBe(cycle.pValue);
 	});
 
-	it('a saved node with a 24 h block keeps it, and one with none shows 24 h', () => {
+	it('a saved node keeps its block (24 h, or the 6 h default of 2026-11), and one with none shows 24 h', () => {
 		const ins = series();
+		const six = { id: 900, args: { ...ins, method: 'block', blockLengthHours: 6, out: {} } };
+		render(SurrogateTest, { props: { p: six } });
+		flushSync();
+		expect(six.args.blockLengthHours).toBe(6);
+		cleanup();
+
 		const kept = { id: 901, args: { ...ins, method: 'block', blockLengthHours: 24, out: {} } };
 		render(SurrogateTest, { props: { p: kept } });
 		flushSync();

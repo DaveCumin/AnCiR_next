@@ -2225,7 +2225,7 @@
         "method": "shuffle",
         "nSurrogates": 199,
         "seed": 12345,
-        "blockLengthHours": 6,
+        "blockLengthHours": 12,
         "periodMin": 20,
         "periodMax": 28,
         "out": {
@@ -2245,7 +2245,7 @@
         "method": "ar1",
         "nSurrogates": 199,
         "seed": 12345,
-        "blockLengthHours": 6,
+        "blockLengthHours": 12,
         "periodMin": 20,
         "periodMax": 28,
         "out": {
@@ -2396,5 +2396,5 @@
       "No"
     ]
   },
-  "version": "β.84.6"
+  "version": "β.84.10"
 }

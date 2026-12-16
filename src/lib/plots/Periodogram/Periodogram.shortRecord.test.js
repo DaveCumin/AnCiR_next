@@ -41,6 +41,12 @@ describe('Periodogram plot: chi-squared on a short record', () => {
 		expect(warningsFor(datum('time'), 8, 'Chi-squared', 30).some((w) => short.test(w))).toBe(true);
 		expect(warningsFor(datum('time'), 8, 'Chi-squared', 24).some((w) => short.test(w))).toBe(false);
 		expect(warningsFor(datum('time'), 3, 'Enright').some((w) => short.test(w))).toBe(false);
-		expect(warningsFor(datum('number'), 3, 'Chi-squared')[0]).toMatch(/^With only 2\.4 cycles/);
+		// A number x has no days, so the warning counts cycles. (The period-step notice, 0.25
+		// against a bin of 1, is also given; periodogram.stepNotice.test.js.)
+		const numberWarnings = warningsFor(datum('number'), 3, 'Chi-squared');
+		expect(numberWarnings.some((w) => /^With only 2\.4 cycles/.test(w))).toBe(true);
+		expect(
+			numberWarnings.some((w) => /^Period step 0\.25 is finer than the bin size \(1\)/.test(w))
+		).toBe(true);
 	});
 });

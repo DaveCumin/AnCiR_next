@@ -384,6 +384,7 @@
 					times: tt,
 					values: yy,
 					binSize: params.binSize,
+					periodStep: args.periodStep,
 					length: recordLength(tt),
 					period: bestIdx >= 0 ? res.x[bestIdx] : args.periodMax,
 					hours,

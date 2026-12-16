@@ -142,7 +142,7 @@ const meta = new Map([
 			keywords: ['permutation', 'bootstrap', 'null', 'shuffle', 'significance', 'red noise'], // search-only synonyms; never rendered
 			nodeIcon: 'node-surrogate',
 			description:
-				"Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates are not offered: they keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there."
+				"Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there; the node uses them to test coupling between two series instead."
 		}
 	],
 	[
@@ -390,7 +390,7 @@ const meta = new Map([
 			], // search-only synonyms; never rendered
 			nodeIcon: 'group-comp',
 			description:
-				'Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).'
+				'Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis, or a permutation test of the subject labels) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).'
 		}
 	],
 	[
