@@ -169,6 +169,27 @@ export function checkPolynomialDegree(n, degree) {
 }
 
 /**
+ * Exponential with an offset, y = c + a·e^(b·x): three parameters fitted by nonlinear least
+ * squares. Three points can always be passed through exactly (when they are monotone), so,
+ * as for a polynomial, the fit needs MORE points than parameters before it estimates
+ * anything: at least 4.
+ */
+export const EXPONENTIAL_OFFSET_MIN_POINTS = 4;
+export function checkExponentialOffsetPoints(n) {
+	const nn = Math.floor(Number(n));
+	if (!Number.isFinite(nn) || nn >= EXPONENTIAL_OFFSET_MIN_POINTS) return null;
+	return {
+		tier: REFUSE,
+		code: 'expoffset-points',
+		count: nn,
+		message:
+			`The exponential + offset model fits y = c + a·e^(b·x), which has 3 parameters, and needs at least ` +
+			`${EXPONENTIAL_OFFSET_MIN_POINTS} usable points to estimate them. Only ${nn} usable point${nn === 1 ? ' was' : 's were'} ` +
+			`available, so no fit was computed. Supply more data, or choose the linear model.`
+	};
+}
+
+/**
  * Every model here estimates a slope against x, which is undefined when x has no
  * spread: the regression divides by the variance of x (or of ln x). Reported
  * separately from the small-sample checks because it can happen at ANY n.
@@ -194,7 +215,7 @@ export function checkXVariation(x, label = 'x') {
  *
  * @param {Array} x usable x values (already paired and filtered by the caller)
  * @param {Array} y usable y values
- * @param {string} model 'linear' | 'exponential' | 'logarithmic' | 'polynomial'
+ * @param {string} model 'linear' | 'exponential' | 'exponentialOffset' | 'logarithmic' | 'polynomial'
  * @param {number} polyDegree
  * @param {{xLabel?:string, yLabel?:string}} [labels]
  * @returns {Array<{tier:string, code:string, message:string, count:number}>}
@@ -213,10 +234,65 @@ export function checkTrendFitDomain(x, y, model, polyDegree = 2, labels = {}) {
 		const n = (x ?? []).map(num).filter((v) => Number.isFinite(v)).length;
 		const i = checkPolynomialDegree(n, polyDegree);
 		if (i) issues.push(i);
+	} else if (model === 'exponentialOffset') {
+		const n = (x ?? []).map(num).filter((v) => Number.isFinite(v)).length;
+		const i = checkExponentialOffsetPoints(n);
+		if (i) issues.push(i);
 	}
 	const v = checkXVariation(x, xLabel);
 	if (v) issues.push(v);
 	return issues;
+}
+
+/**
+ * What a trend fit that RAN has to say about itself (checked after the fit, unlike
+ * checkTrendFitDomain). WARN, not REFUSE: the trend is still fitted and removed.
+ *
+ * Both cases are the exponential + offset model (trendfit.js _fitExponentialOffset):
+ *   - 'expoffset-line': no exponential curvature, so the fit reduced to the least-squares line
+ *     and a, b and c are NaN (the best fit is the limit b -> 0, where a and c run off to
+ *     infinity); the user has to be told why the coefficients are blank.
+ *   - 'expoffset-weak': the fitted time constant is more than twice the record's span
+ *     (|b|·span < 0.5), so the curve is nearly straight over the data. The fitted curve (and
+ *     so the detrend) is sound, but a and c trade off against each other and their values
+ *     mean little. Needs the fitted x values to know the span; without them nothing is said.
+ *
+ * @param {?object} result a fitTrendSync result (or null)
+ * @param {string} model
+ * @param {{yLabel?:string}} [labels]
+ * @param {Array} [x] the x values the fit used
+ * @returns {?{tier:string, code:string, message:string, count:number}}
+ */
+export const EXPONENTIAL_OFFSET_WEAK_CURVATURE = 0.5;
+export function checkTrendFitResult(result, model, labels = {}, x = null) {
+	if (model !== 'exponentialOffset' || !result?.parameters) return null;
+	const yLabel = labels.yLabel ?? 'the data';
+	const p = result.parameters;
+	if (p.reducedToLine) {
+		return {
+			tier: WARN,
+			code: 'expoffset-line',
+			count: 0,
+			message:
+				`The exponential + offset model found no exponential curvature in ${yLabel}, so the trend was fitted as a ` +
+				`straight line (the limit b → 0 of y = c + a·e^(b·x), where a and c cannot be told apart) and a, b and c are blank. ` +
+				`Choose the linear model, or check that the record covers enough of the decay or growth to show its curve.`
+		};
+	}
+	const xs = (x ?? []).map(num).filter((v) => Number.isFinite(v));
+	if (xs.length < 2 || !Number.isFinite(p.b)) return null;
+	const span = Math.max(...xs) - Math.min(...xs);
+	if (!(span > 0) || Math.abs(p.b) * span >= EXPONENTIAL_OFFSET_WEAK_CURVATURE) return null;
+	const tau = Number((1 / Math.abs(p.b)).toPrecision(3));
+	return {
+		tier: WARN,
+		code: 'expoffset-weak',
+		count: 0,
+		message:
+			`The exponential + offset fit to ${yLabel} has a time constant (1/|b| = ${tau}, in x units: hours for a time x) more than twice as long as the record, ` +
+			`so the curve is nearly straight over the data. The fitted trend is sound, but a and c trade off against each other ` +
+			`and their values mean little. A longer record, or the linear model, describes this trend more reliably.`
+	};
 }
 
 /** True when at least one issue says the fit must not be computed. */

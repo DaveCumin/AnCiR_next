@@ -10,6 +10,10 @@ import {
 	detectOutliersIQR,
 	detectOutliersZScore,
 	outlierRemovalWarnings,
+	detectOutliers,
+	outlierRuleSummary,
+	outlierRemovalMethodOptions,
+	outlierRemovalMethodDisplay,
 	definition
 } from './OutlierRemoval.svelte';
 
@@ -297,5 +301,179 @@ describe('outlierremoval — review STAT-22 / STAT-6', () => {
 			args: { method: 'zscore', zThreshold: 3 }
 		});
 		expect(w.join(' ')).toMatch(/can never flag/);
+	});
+});
+
+// ─── median-based rules: MAD, Sn, Qn ─────────────────────────────────────────
+// Flag x_i when |x_i - median| / S > k, S the scaled MAD (Leys et al. 2013, J Exp Soc
+// Psychol 49:764-766, recommend k = 2.5) or the Rousseeuw-Croux (1993) Sn or Qn with
+// their large-sample constants. Reference values: the analysis book's worked example
+// (ANALYSIS_BOOK/figures/ch04_preprocessing_figs.json, worked_example).
+
+const BOOK = [12, 15, 11, 14, 13, 16, 250];
+
+describe('outlierremoval: median-based rules (MAD, Sn, Qn)', () => {
+	it('offers the three rules beside IQR and z-score, z-score still the default', () => {
+		expect(outlierRemovalMethodOptions).toEqual(['iqr', 'zscore', 'mad', 'sn', 'qn']);
+		expect(outlierRemovalMethodDisplay).toEqual(['IQR', 'Z-score', 'MAD', 'Sn', 'Qn']);
+		expect(definition.defaults.get('method').val).toBe('zscore');
+		expect(definition.defaults.get('robustThreshold').val).toBe(2.5);
+		// The old arguments stay, so saved sessions load unchanged.
+		expect(definition.defaults.get('zThreshold').val).toBe(3);
+		expect(definition.defaults.get('iqrMultiplier').val).toBe(1.5);
+	});
+
+	it('the book example: centre 14 and the scale of each rule', () => {
+		const mad = detectOutliers(BOOK, { method: 'mad', robustThreshold: 2.5 });
+		const sn = detectOutliers(BOOK, { method: 'sn', robustThreshold: 2.5 });
+		const qn = detectOutliers(BOOK, { method: 'qn', robustThreshold: 2.5 });
+		for (const r of [mad, sn, qn]) expect(r.centre).toBe(14);
+		expect(mad.scale).toBeCloseTo(2.9652, 10);
+		expect(sn.scale).toBeCloseTo(2.3852, 10);
+		expect(qn.scale).toBeCloseTo(4.4438, 10);
+		// Scaled distances of 250 and of 11 (book rows).
+		const d = (r, v) => Math.abs(v - r.centre) / r.scale;
+		expect(d(mad, 250)).toBeCloseTo(79.5899, 4);
+		expect(d(sn, 250)).toBeCloseTo(98.9435, 4);
+		expect(d(qn, 250)).toBeCloseTo(53.1077, 4);
+		expect(d(mad, 11)).toBeCloseTo(1.0117, 4);
+		expect(d(sn, 11)).toBeCloseTo(1.2578, 4);
+		expect(d(qn, 11)).toBeCloseTo(0.6751, 4);
+	});
+
+	it('the book example: every median rule flags only 250 at k = 2.5 and k = 3; z flags nothing', () => {
+		for (const method of ['mad', 'sn', 'qn']) {
+			for (const k of [2.5, 3]) {
+				const out = outlierremoval(BOOK, { method, robustThreshold: k });
+				expect(out, `${method} k=${k}`).toEqual([12, 15, 11, 14, 13, 16, null]);
+			}
+		}
+		expect(outlierremoval(BOOK, { method: 'zscore', zThreshold: 3 })).toEqual(BOOK);
+	});
+
+	it('uses k = 2.5 when the threshold is missing (an older session)', () => {
+		// 14 + 2.5 x 2.9652 = 21.41: 21 stays, 22 goes.
+		const x = [12, 15, 11, 14, 13, 16, 21, 22];
+		const res = detectOutliers(x, { method: 'mad' });
+		// median 14.5, |dev| [2.5,0.5,3.5,0.5,1.5,1.5,6.5,7.5] -> MAD 2, scaled 2.9652
+		expect(res.centre).toBe(14.5);
+		expect(res.scale).toBeCloseTo(2.9652, 10);
+		const cut = 14.5 + 2.5 * 2.9652; // 21.913
+		expect(res.mask).toEqual(x.map((v) => Math.abs(v - 14.5) > cut - 14.5));
+		expect(res.mask).toEqual([false, false, false, false, false, false, false, true]);
+	});
+
+	it('is strict: a value exactly k scales from the median stays', () => {
+		// median 0, MAD 1 -> scaled 1.4826; a value at exactly 2.5 x 1.4826 is kept.
+		const edge = 2.5 * 1.4826;
+		const x = [-1, -1, 0, 0, 0, 1, 1, edge];
+		const res = detectOutliers(x, { method: 'mad', robustThreshold: 2.5 });
+		expect(res.scale).toBeCloseTo(1.4826, 12);
+		const d = Math.abs(edge - res.centre) / res.scale;
+		const at = (k) => detectOutliers(x, { method: 'mad', robustThreshold: k }).mask[7];
+		expect(at(d)).toBe(false);
+		expect(at(d - 1e-9)).toBe(true);
+	});
+
+	it('even n: median is the mean of the two middle values', () => {
+		const x = [10, 11, 9, 12, 10, 11, 95, 10, 9, 11, -40, 10];
+		for (const method of ['mad', 'sn', 'qn']) {
+			const res = detectOutliers(x, { method, robustThreshold: 2.5 });
+			expect(res.centre).toBe(10);
+			expect(res.mask[6], method).toBe(true);
+			expect(res.mask[10], method).toBe(true);
+			expect(res.mask.filter(Boolean).length, method).toBe(2);
+		}
+	});
+
+	it('blank and whitespace cells are missing; numeric strings are numbers', () => {
+		const x = ['12', 15, '', 11, ' ', 14, null, 13, NaN, 16, '250'];
+		for (const method of ['mad', 'sn', 'qn']) {
+			const out = outlierremoval(x, { method, robustThreshold: 2.5 });
+			expect(out, method).toEqual(['12', 15, '', 11, ' ', 14, null, 13, NaN, 16, null]);
+		}
+	});
+
+	it('passes fewer than 4 valid points through unchanged', () => {
+		const x = [1, 2, 900, null, ''];
+		for (const method of ['mad', 'sn', 'qn']) {
+			expect(outlierremoval(x, { method, robustThreshold: 2.5 })).toBe(x);
+		}
+	});
+
+	it('scale 0 (more than half the values identical) flags nothing, never everything', () => {
+		const x = [0, 0, 0, 0, 0, 0, 3, 9, 40];
+		for (const method of ['mad', 'sn', 'qn']) {
+			const res = detectOutliers(x, { method, robustThreshold: 2.5 });
+			expect(res.scale, method).toBe(0);
+			expect(
+				res.mask.every((v) => v === false),
+				method
+			).toBe(true);
+			expect(outlierremoval(x, { method, robustThreshold: 2.5 }), method).toEqual(x);
+		}
+	});
+});
+
+describe('detectOutliers: the one mask the node and its list share', () => {
+	it('dispatches every method, the unknown one to IQR as before', () => {
+		const x = Array.from({ length: 48 }, (_, i) => i % 10).concat([1000]);
+		expect(detectOutliers(x, { method: 'iqr', iqrMultiplier: 1.5 }).mask).toEqual(
+			detectOutliersIQR(x, 1.5)
+		);
+		expect(detectOutliers(x, { method: 'zscore', zThreshold: 3 }).mask).toEqual(
+			detectOutliersZScore(x, 3)
+		);
+		expect(detectOutliers(x, { method: 'something-else', iqrMultiplier: 1.5 }).mask).toEqual(
+			detectOutliersIQR(x, 1.5)
+		);
+	});
+
+	it('summarises the rule it applied', () => {
+		expect(outlierRuleSummary(detectOutliers(BOOK, { method: 'mad' }))).toBe(
+			'median 14, scaled MAD 2.97'
+		);
+		expect(outlierRuleSummary(detectOutliers(BOOK, { method: 'sn' }))).toBe('median 14, Sn 2.39');
+		expect(outlierRuleSummary(detectOutliers(BOOK, { method: 'qn' }))).toBe('median 14, Qn 4.44');
+		expect(outlierRuleSummary(detectOutliers(BOOK, { method: 'zscore', zThreshold: 3 }))).toBe(
+			'mean 47.3, SD 82.8'
+		);
+		expect(outlierRuleSummary(detectOutliers([1, 2, 3, 4, 5, 6, 7, 12], { method: 'iqr' }))).toBe(
+			'fences -2.5 to 11.5'
+		);
+	});
+});
+
+describe('outlierRemovalWarnings: median rules', () => {
+	it('explains a zero MAD (more than half the values identical)', () => {
+		const x = [0, 0, 0, 0, 0, 0, 3, 9, 40];
+		const w = outlierRemovalWarnings(x, { method: 'mad', robustThreshold: 2.5 });
+		expect(w).toHaveLength(1);
+		expect(w[0]).toMatch(/6 of the 9 values equal 0/);
+		expect(w[0]).toMatch(/MAD is 0/);
+		expect(w[0]).toMatch(/nothing was removed/);
+	});
+
+	it('explains a zero Sn and a zero Qn', () => {
+		const x = [0, 0, 0, 0, 0, 0, 3, 9, 40];
+		expect(outlierRemovalWarnings(x, { method: 'sn' })[0]).toMatch(/Sn is 0/);
+		expect(outlierRemovalWarnings(x, { method: 'qn' })[0]).toMatch(/Qn is 0/);
+	});
+
+	it('Qn can be 0 with no single value making up half the data', () => {
+		// n = 10, so h = 6 and Qn is the 15th smallest of the 45 pair distances. Two groups
+		// of 5 tie 2 x C(5, 2) = 20 pairs, so Qn = 0 while the MAD (3) is not.
+		const x = [1, 1, 1, 1, 1, 7, 7, 7, 7, 7];
+		expect(detectOutliers(x, { method: 'qn' }).scale).toBe(0);
+		expect(detectOutliers(x, { method: 'mad' }).scale).toBeGreaterThan(0);
+		const w = outlierRemovalWarnings(x, { method: 'qn' });
+		expect(w).toHaveLength(1);
+		expect(w[0]).toMatch(/tied/);
+	});
+
+	it('is silent when the scale is positive', () => {
+		expect(outlierRemovalWarnings(BOOK, { method: 'mad' })).toEqual([]);
+		expect(outlierRemovalWarnings(BOOK, { method: 'sn' })).toEqual([]);
+		expect(outlierRemovalWarnings(BOOK, { method: 'qn' })).toEqual([]);
 	});
 });

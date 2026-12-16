@@ -346,3 +346,54 @@ describe('definition.getWarnings — node warnings channel', () => {
 		).toEqual([]);
 	});
 });
+
+// ─── exponential + offset: y = c + a·e^(b·x), nonlinear least squares ─────────
+// The luciferase case: a bioluminescence baseline decays exponentially and levels off ABOVE
+// zero. The trend maths and its own tests live in utils/trendfit.js
+// (trendfit.exponentialOffset.test.js); these pin how Remove Trend uses it.
+describe("removetrend: 'exponentialOffset'", () => {
+	const args = { xColId: -1, model: 'exponentialOffset', polyDegree: 2 };
+
+	it('removes a decay onto a floor above zero, leaving the rhythm on top', () => {
+		const n = 241; // 0..120 h at 0.5 h, as row indices 0..240
+		const y = Array.from({ length: n }, (_, i) => {
+			const t = i * 0.5;
+			return 150 + 400 * Math.exp(-t / 30) + 40 * Math.cos((2 * Math.PI * t) / 24);
+		});
+		const out = removetrend(y, args);
+		const rhythm = Array.from(
+			{ length: n },
+			(_, i) => 40 * Math.cos((2 * Math.PI * (i * 0.5)) / 24)
+		);
+		// The least-squares trend absorbs a little of the rhythm (most at the start, where the
+		// cosine's first peak sits on the steepest part of the decay; its sum of squares there is
+		// below the true trend's), so the check is on the whole record: the RMS difference from
+		// the true rhythm is under a tenth of the rhythm's own RMS (40 / sqrt(2), about 28).
+		const rms = Math.sqrt(out.reduce((s, v, i) => s + (v - rhythm[i]) ** 2, 0) / n);
+		expect(rms).toBeLessThan(2.8);
+		expect(removetrendIssues(y, args)).toEqual([]);
+	});
+
+	it('takes zero and negative y, which the plain exponential refuses', () => {
+		const y = Array.from({ length: 30 }, (_, i) => -20 + 25 * Math.exp(-0.1 * i));
+		expect(y.some((v) => v <= 0)).toBe(true);
+		const out = removetrend(y, args);
+		out.forEach((v) => expect(Math.abs(v)).toBeLessThan(1e-6));
+	});
+
+	it('refuses fewer than 4 points and passes the data through unchanged', () => {
+		const y = [9, 5, 3];
+		expect(removetrend(y, args)).toEqual(y);
+		const issues = removetrendIssues(y, args);
+		expect(issues.map((i) => i.code)).toEqual(['expoffset-points']);
+	});
+
+	it('reduces to the least-squares line on straight data, and says so (a warning, not a refusal)', () => {
+		const y = Array.from({ length: 12 }, (_, i) => 5 + 2 * i);
+		const out = removetrend(y, args);
+		out.forEach((v) => expect(Math.abs(v)).toBeLessThan(1e-9));
+		const issues = removetrendIssues(y, args);
+		expect(issues.map((i) => [i.code, i.tier])).toEqual([['expoffset-line', 'warn']]);
+		expect(issues[0].message).toContain('the input column');
+	});
+});

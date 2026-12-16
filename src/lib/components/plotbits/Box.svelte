@@ -21,8 +21,16 @@
 	import { isMissingCategory } from '$lib/utils/chisquare.js';
 
 	export const boxplotDefaultOutlierMethod = 'iqr';
-	const boxplotOutlierMethodOptions = [...outlierRemovalMethodOptions];
-	const boxplotOutlierMethodDisplay = [...outlierRemovalMethodDisplay];
+	// The Boxplot offers the two rules its whiskers are drawn for (IQR, z-score), not the
+	// node's median-based rules (MAD, Sn, Qn): getOutlierMask below and the Python and R
+	// plot ports know only these two.
+	const BOXPLOT_OUTLIER_METHODS = ['iqr', 'zscore'];
+	const boxplotOutlierMethodOptions = outlierRemovalMethodOptions.filter((m) =>
+		BOXPLOT_OUTLIER_METHODS.includes(m)
+	);
+	const boxplotOutlierMethodDisplay = outlierRemovalMethodDisplay.filter((_, i) =>
+		BOXPLOT_OUTLIER_METHODS.includes(outlierRemovalMethodOptions[i])
+	);
 
 	/** The box fill's opacity when none is saved (every session so far saved this). */
 	export const BOX_FILL_OPACITY_DEFAULT = 0.3;

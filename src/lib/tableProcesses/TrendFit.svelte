@@ -7,7 +7,12 @@
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import { fitTrendSync, evaluateTrendAtPoints } from '$lib/utils/trendfit.js';
-	import { checkTrendFitDomain, shouldRefuse, issueMessages } from '$lib/utils/fitDomain.js';
+	import {
+		checkTrendFitDomain,
+		checkTrendFitResult,
+		shouldRefuse,
+		issueMessages
+	} from '$lib/utils/fitDomain.js';
 	import { PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
@@ -131,7 +136,11 @@
 		}
 		const model = argsIN.model ?? 'linear';
 		const nParams =
-			model === 'polynomial' ? Math.max(0, Math.floor(argsIN.polyDegree ?? 2)) + 1 : 2;
+			model === 'polynomial'
+				? Math.max(0, Math.floor(argsIN.polyDegree ?? 2)) + 1
+				: model === 'exponentialOffset'
+					? 3
+					: 2;
 		if (!Number.isFinite(nUsable) || nUsable <= 0) return warnings;
 		if (nUsable <= nParams) {
 			warnings.push(
@@ -198,6 +207,8 @@
 		const model = args?.model ?? 'linear';
 		if (model === 'linear') return ['coef_slope', 'coef_intercept'];
 		if (model === 'exponential' || model === 'logarithmic') return ['coef_a', 'coef_b'];
+		// y = c + a·e^(b·x): a is the distance from the asymptote c at x = 0.
+		if (model === 'exponentialOffset') return ['coef_a', 'coef_b', 'coef_c'];
 		if (model === 'polynomial') {
 			const degree = Number.isFinite(args?.polyDegree) ? args.polyDegree : 2;
 			return Array.from({ length: degree + 1 }, (_, i) => `coef_c${i}`);
@@ -212,6 +223,10 @@
 		}
 		if (model === 'exponential' || model === 'logarithmic') {
 			return key === 'coef_a' ? (parameters.a ?? NaN) : (parameters.b ?? NaN);
+		}
+		if (model === 'exponentialOffset') {
+			// NaN when the fit reduced to a straight line (a and c not identifiable).
+			return parameters[key.slice('coef_'.length)] ?? NaN;
 		}
 		if (model === 'polynomial') {
 			const i = Number(key.slice('coef_c'.length));
@@ -277,6 +292,8 @@
 		let anyValid = false;
 		// Domain refusals collected per y column, surfaced as node warnings.
 		const domainWarnings = [];
+		// Warnings about fits that ran (fitDomain.checkTrendFitResult), per y column.
+		const fitWarnings = [];
 		// One namer for every series label, built on first use: a namer indexes every column
 		// owner in the session, so one per label made n y columns cost O(n^2).
 		let namer = null;
@@ -339,6 +356,13 @@
 			const fittedData = shouldUseWorkers({ inputLen: tt.length })
 				? await runComputeTask('trendfit.fit', { tt, yy, model, polyDegree })
 				: fitTrendSync(tt, yy, model, polyDegree);
+			const fitIssue = checkTrendFitResult(
+				fittedData,
+				model,
+				{ yLabel: nameOf(yCol) ? `"${nameOf(yCol)}"` : 'y' },
+				tt
+			);
+			if (fitIssue) fitWarnings.push(fitIssue.message);
 			const predicted = outputXData
 				? evaluateTrendAtPoints(fittedData.parameters, model, outputXData)
 				: null;
@@ -400,6 +424,7 @@
 		// Not gated on anyValid: when a fit fails, the point count is the explanation.
 		result.warnings = [
 			...domainWarnings,
+			...fitWarnings,
 			...fitSampleWarnings(argsIN),
 			...(outputXWarning ? [outputXWarning] : [])
 		];
@@ -409,7 +434,7 @@
 
 <script>
 	// @ts-nocheck
-	import { formatP } from '$lib/utils/formatNumber.js';
+	import { formatP, formatNumber } from '$lib/utils/formatNumber.js';
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import OutputXControl from '$lib/components/inputs/OutputXControl.svelte';
 	import ColumnComponent from '$lib/core/Column.svelte';
@@ -618,6 +643,7 @@
 			// Same domain refusals as the non-permutation path; a permutation test
 			// over an all-NaN statistic is meaningless too.
 			const domainWarnings = [];
+			const fitWarnings = [];
 			// One namer for every series label, built on first use (see trendfit).
 			let namer = null;
 			const nameOf = (col) => displayNameOf(col, (namer ??= columnNamer()));
@@ -660,6 +686,13 @@
 						permutationProgress = Math.round((current / total) * 100);
 					}
 				});
+				const fitIssue = checkTrendFitResult(
+					fittedData,
+					model,
+					{ yLabel: nameOf(yCol) ? `"${nameOf(yCol)}"` : 'y' },
+					tt
+				);
+				if (fitIssue) fitWarnings.push(fitIssue.message);
 
 				const predicted = outputXData
 					? evaluateTrendAtPoints(fittedData.parameters, model, outputXData)
@@ -724,6 +757,7 @@
 
 			result.warnings = [
 				...domainWarnings,
+				...fitWarnings,
 				...trendPermutationWarnings(
 					result.y_results,
 					(yId) => `"${displayNameById(Number(yId), yId, (namer ??= columnNamer()))}"`
@@ -872,6 +906,8 @@
 			paramHeaders = ['slope', 'intercept'];
 		} else if (model === 'exponential' || model === 'logarithmic') {
 			paramHeaders = ['a', 'b'];
+		} else if (model === 'exponentialOffset') {
+			paramHeaders = ['a', 'b', 'c'];
 		} else {
 			const maxC = Math.max(
 				...validEntries.map(([, r]) => r.fittedData?.parameters?.coeffs?.length ?? 0)
@@ -897,6 +933,9 @@
 				);
 			} else if (model === 'exponential' || model === 'logarithmic') {
 				row.push(r.fittedData.parameters?.a ?? null, r.fittedData.parameters?.b ?? null);
+			} else if (model === 'exponentialOffset') {
+				const pr = r.fittedData.parameters;
+				for (const k of ['a', 'b', 'c']) row.push(Number.isFinite(pr?.[k]) ? pr[k] : null);
 			} else {
 				for (const c of r.fittedData.parameters?.coeffs ?? []) row.push(c);
 				while (row.length < 3 + paramHeaders.length) row.push(null);
@@ -955,8 +994,14 @@
 		<ControlInput label="Model">
 			<AttributeSelect
 				bind:value={p.args.model}
-				options={['linear', 'exponential', 'logarithmic', 'polynomial']}
-				optionsDisplay={['Linear', 'Exponential', 'Logarithmic', 'Polynomial']}
+				options={['linear', 'exponential', 'exponentialOffset', 'logarithmic', 'polynomial']}
+				optionsDisplay={[
+					'Linear',
+					'Exponential',
+					'Exponential + offset',
+					'Logarithmic',
+					'Polynomial'
+				]}
 				onChange={() => getTrend()}
 			/>
 		</ControlInput>
@@ -1141,6 +1186,20 @@
 						source="Fit trend (exponential)"
 					/>
 				</p>
+			{:else if p.args.model === 'exponentialOffset'}
+				<!-- y = c + a·e^(b·x): a at x = 0, b per unit of x, c the asymptote. Blank (NaN)
+				     when the fit reduced to a straight line; the node warning says why. -->
+				{#each ['a', 'b', 'c'] as k (k)}
+					<p>
+						{k}: {formatNumber(yResult?.fittedData?.parameters?.[k])}
+						<StoreValueButton
+							label={k}
+							getter={() => yResult?.fittedData?.parameters?.[k]}
+							{...storedValueNames(`trend_${k}`, yId)}
+							source="Fit trend (exponential + offset)"
+						/>
+					</p>
+				{/each}
 			{:else if p.args.model === 'logarithmic'}
 				<p>
 					a: {yResult?.fittedData?.parameters?.a?.toFixed(2)}
@@ -1183,6 +1242,16 @@
 					{yResult?.fittedData?.parameters?.a?.toFixed(
 						2
 					)}*exp({yResult?.fittedData?.parameters?.b?.toFixed(2)}*x)
+				{:else if p.args.model === 'exponentialOffset'}
+					{#if yResult?.fittedData?.parameters?.reducedToLine}
+						{yResult?.fittedData?.parameters?.slope?.toFixed(2)}*x + {yResult?.fittedData?.parameters?.intercept?.toFixed(
+							2
+						)} (no curvature)
+					{:else}
+						{formatNumber(yResult?.fittedData?.parameters?.c)} + {formatNumber(
+							yResult?.fittedData?.parameters?.a
+						)}*exp({formatNumber(yResult?.fittedData?.parameters?.b)}*x)
+					{/if}
 				{:else if p.args.model === 'logarithmic'}
 					{yResult?.fittedData?.parameters?.a?.toFixed(2)} + {yResult?.fittedData?.parameters?.b?.toFixed(
 						2

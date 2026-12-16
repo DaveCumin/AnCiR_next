@@ -99,9 +99,14 @@
 			<li>
 				Double-click the node to open its settings and choose the <strong>Method</strong>:
 				<strong>Z-score</strong> (the default; set the <strong>Z-score threshold</strong>, default
-				3) or <strong>IQR</strong> (set the <strong>IQR multiplier</strong>, default 1.5). The IQR
-				rule is the robust one: its fences come from the quartiles, which the outliers themselves
-				barely move.
+				3), <strong>IQR</strong> (set the <strong>IQR multiplier</strong>, default 1.5), or one of
+				the median rules <strong>MAD</strong>, <strong>Sn</strong> and <strong>Qn</strong> (set the
+				<strong>Threshold (k)</strong>, default 2.5). The IQR and median rules are the robust ones:
+				the outliers themselves barely move the quartiles, the median or these scales. The median
+				rules flag a value more than k scales from the median, the scale being the scaled MAD
+				(1.4826·MAD) or Rousseeuw and Croux's Sn or Qn. When more than half the values are identical
+				(a mostly-zero activity record) the MAD is 0, nothing is removed, and the node warns. The
+				line under the threshold shows the centre and scale the rule used.
 			</li>
 			<li>
 				Detected outliers are set to missing (the column keeps its length, so rows still line up
@@ -520,10 +525,13 @@
 		Match the model to the drift. A <strong>linear</strong> fit handles steady drift and is the safe
 		default; a low-degree <strong>polynomial</strong> follows gentle curvature;
 		<strong>exponential</strong>
-		or <strong>logarithmic</strong> models suit saturating baselines. Resist over-fitting: a high-degree
-		polynomial can soak up genuine low-frequency rhythm along with the drift, flattening real biology.
-		When in doubt, choose the simplest model that visibly removes the baseline, and always inspect the
-		residuals before trusting them.
+		or <strong>logarithmic</strong> models suit saturating baselines. A luciferase or fluorescence
+		baseline that decays onto a floor above zero wants <strong>exponential + offset</strong>, c +
+		a·e<sup>b·t</sup>, fitted by nonlinear least squares: the plain exponential assumes the baseline
+		decays all the way to zero. Resist over-fitting: a high-degree polynomial can soak up genuine
+		low-frequency rhythm along with the drift, flattening real biology. When in doubt, choose the
+		simplest model that visibly removes the baseline, and always inspect the residuals before
+		trusting them.
 	</p>
 
 	<AnCiRBox title="Detrending in AnCiR">

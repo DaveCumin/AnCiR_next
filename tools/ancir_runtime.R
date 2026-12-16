@@ -760,6 +760,7 @@ tp_threshold <- function(args, env) {
   model <- if (is.null(args$model)) "linear" else args$model
   if (identical(model, "linear")) return(c("coef_slope", "coef_intercept"))
   if (model %in% c("exponential", "logarithmic")) return(c("coef_a", "coef_b"))
+  if (identical(model, "exponentialOffset")) return(c("coef_a", "coef_b", "coef_c"))
   if (identical(model, "polynomial")) {
     d <- args$polyDegree
     deg <- if (is.numeric(d) && length(d) == 1 && is.finite(d)) d else 2
@@ -773,6 +774,8 @@ tp_threshold <- function(args, env) {
     if (key == "coef_slope") parameters$slope else parameters$intercept
   } else if (model %in% c("exponential", "logarithmic")) {
     if (key == "coef_a") parameters$a else parameters$b
+  } else if (identical(model, "exponentialOffset")) {
+    parameters[[substring(key, nchar("coef_") + 1)]]
   } else if (identical(model, "polynomial")) {
     i <- as.integer(substring(key, nchar("coef_c") + 1)) + 1
     if (i <= length(parameters$coeffs)) parameters$coeffs[[i]] else NULL
@@ -829,6 +832,7 @@ tp_trendfit <- function(args, env) {
     refused <- (identical(model, "logarithmic") && any(tt <= 0)) ||
                (identical(model, "exponential") && any(yv <= 0)) ||
                (identical(model, "polynomial") && length(tt) <= deg) ||
+               (identical(model, "exponentialOffset") && length(tt) < 4) ||
                (length(tt) >= 2 && all(tt == tt[1]))
     if (refused) { any_refused <- TRUE; next }
     res <- fit_trend(tt, yv, model, deg)
@@ -1128,6 +1132,7 @@ cp_removetrend <- function(x, args, cols, raw_data) {
   refused <- (identical(model, "logarithmic") && any(tt <= 0)) ||
              (identical(model, "exponential") && any(yy <= 0)) ||
              (identical(model, "polynomial") && length(tt) <= deg) ||
+             (identical(model, "exponentialOffset") && length(tt) < 4) ||
              (length(tt) >= 2 && all(tt == tt[1]))
   if (refused) return(y)
   fit <- fit_trend(tt, yy, model, deg)
@@ -6936,15 +6941,122 @@ cp_editvalue <- function(x, args, cols, raw_data) {
   out
 }
 
+# utils/robustScale.js: the scale estimators of the median-based outlier rules, with the
+# large-sample constants and NO small-sample factor (robustbase's finite.corr = FALSE).
+# Exact, without the n x n matrix of distances (20 000 points would need 3.2 GB).
+mad_scale <- function(x) {
+  if (!length(x)) return(NaN)
+  1.4826 * stats::median(abs(x - stats::median(x)))
+}
+
+# Sn = 1.1926 * lomed_i himed_j |x_i - x_j| (j over all n, including i). On the sorted data
+# row i is two ascending runs, left s[i] - s[i - m] (m = 0..i-1) and right s[i + m] - s[i]
+# (m = 1..n-i); its high median (0-based rank n %/% 2) is found by a binary search on how
+# many come from the left run, run for every row at once.
+sn_scale <- function(x) {
+  n <- length(x)
+  if (!n) return(NaN)
+  s <- sort(x)
+  i <- seq_len(n)
+  rank <- n %/% 2
+  lo <- pmax(0, rank + 1 - (n - i))
+  hi <- pmin(rank + 1, i)
+  repeat {
+    act <- which(lo < hi)
+    if (!length(act)) break
+    ca <- (lo[act] + hi[act]) %/% 2
+    cb <- rank + 1 - ca
+    ia <- i[act]
+    more <- s[ia] - s[ia - ca] < s[ia + cb] - s[ia]
+    lo[act] <- ifelse(more, ca + 1, lo[act])
+    hi[act] <- ifelse(more, hi[act], ca)
+  }
+  ca <- lo
+  cb <- rank + 1 - ca
+  a <- rep(-Inf, n)
+  b <- rep(-Inf, n)
+  a[ca > 0] <- s[i[ca > 0]] - s[i[ca > 0] - ca[ca > 0] + 1]
+  b[cb > 0] <- s[i[cb > 0] + cb[cb > 0]] - s[i[cb > 0]]
+  inner <- sort(pmax(a, b))
+  1.1926 * inner[(n + 1) %/% 2]
+}
+
+# Qn = 2.2219 * the k-th smallest of the n(n - 1)/2 distances, k = C(h, 2), h = n %/% 2 + 1.
+# Exact selection over the implicit sorted matrix s[j] - s[i] (j > i): per-row candidate
+# windows, a pivot drawn from them, the pairs below / at or below it counted per row, and the
+# windows cut to the side holding rank k. The pivot only steers the speed; the answer is an
+# actual distance. Per-row counts start from findInterval and are then corrected with the
+# exact subtraction, so ties are counted exactly as the definition does.
+qn_scale <- function(x) {
+  n <- length(x)
+  if (n < 2) return(NaN)
+  s <- sort(x)
+  h <- n %/% 2 + 1
+  k <- h * (h - 1) / 2
+  rows <- seq_len(n - 1)
+  lo <- rows + 1
+  hi <- rep(n, n - 1)
+  first_beyond <- function(p, strict) {
+    # first j > i with s[j] - s[i] >= p (strict = FALSE) or > p (strict = TRUE); n + 1 if none
+    g <- findInterval(s[rows] + p, s, left.open = !strict) + 1
+    g <- pmax(g, rows + 1)
+    # TRUE where column j of row r is not yet beyond the pivot
+    short <- function(j, r) if (strict) s[j] - s[r] <= p else s[j] - s[r] < p
+    repeat { # step left while the previous column is beyond too
+      idx <- which(g > rows + 1)
+      idx <- idx[!short(g[idx] - 1, idx)]
+      if (!length(idx)) break
+      g[idx] <- g[idx] - 1
+    }
+    repeat { # step right while the column is not yet beyond
+      idx <- which(g <= n)
+      idx <- idx[short(g[idx], idx)]
+      if (!length(idx)) break
+      g[idx] <- g[idx] + 1
+    }
+    g
+  }
+  seed <- 1
+  repeat {
+    w <- pmax(0, hi - lo + 1)
+    total <- sum(w)
+    # A fixed-seed linear congruential draw (R's RNG state is left alone).
+    seed <- (seed * 69069 + 1) %% 4294967296
+    r <- floor(seed / 4294967296 * total)
+    cw <- cumsum(w)
+    row <- which(cw > r)[1]
+    pivot <- s[lo[row] + (r - (cw[row] - w[row]))] - s[row]
+    ge <- first_beyond(pivot, FALSE)
+    gt <- first_beyond(pivot, TRUE)
+    below <- sum(ge - (rows + 1))
+    at_or_below <- sum(gt - (rows + 1))
+    if (k <= below) {
+      hi <- pmin(hi, ge - 1)
+    } else if (k > at_or_below) {
+      lo <- pmax(lo, gt)
+    } else {
+      return(2.2219 * pivot)
+    }
+  }
+}
+
 # OutlierRemoval.svelte (matching the Python port): present values by the house rule, fewer
 # than 4 -> unchanged; "zscore" flags |z| > zThreshold (population SD, none when it is 0);
-# anything else the IQR rule on type-7 quartiles with k = iqrMultiplier. Flagged -> NA.
+# "mad" / "sn" / "qn" flag |x - median| / S > robustThreshold (default 2.5), S the scaled MAD,
+# Sn or Qn (none when S is 0); anything else the IQR rule on type-7 quartiles with
+# k = iqrMultiplier. Flagged -> NA.
 cp_outlierremoval <- function(x, args, cols, raw_data) {
   xl <- as.list(x)
   ok <- !vapply(xl, .js_invalid, logical(1))
   vals <- vapply(xl[ok], .js_number, numeric(1))
   if (length(vals) < 4) return(x)
-  if (identical(args$method, "zscore")) {
+  if (is.character(args$method) && args$method %in% c("mad", "sn", "qn")) {
+    thr <- if (is.null(args$robustThreshold)) 2.5 else as.numeric(args$robustThreshold)
+    scale <- switch(args$method, mad = mad_scale(vals), sn = sn_scale(vals),
+                    qn = qn_scale(vals))
+    flag <- if (scale > 0) abs(vals - stats::median(vals)) / scale > thr
+            else rep(FALSE, length(vals))
+  } else if (identical(args$method, "zscore")) {
     thr <- if (is.null(args$zThreshold)) 3 else as.numeric(args$zThreshold)
     mu <- mean(vals)
     sd0 <- sqrt(sum((vals - mu)^2) / length(vals))
@@ -11276,6 +11388,66 @@ linear_regression <- function(x, y) {
        rSquared = if (ss_tot > 0) 1 - rss / ss_tot else 0)
 }
 
+# trendfit.js _fitExponentialOffset: y = c + a*exp(b*x) by nonlinear least squares on the
+# original scale; a is the distance from the asymptote c at x = 0, b the rate per x unit.
+# Internally u = (x - x0) / span and s = b*span, the exponential anchored where it is largest
+# (ua = 0 for s < 0, 1 for s > 0). Same profile grid as the app (|s| = 10^(k/10),
+# k = -20..20, both signs, (A, c) solved linearly for each s), then R's own optimize()
+# (Brent) on the profile and an nls(algorithm = "plinear") polish (Golub-Pereyra variable
+# projection). Same no-curvature rule as the app: best grid point at the smallest |s|, a
+# constant y, or a fit no better than the least-squares line, and the fit reduces to that
+# line (a, b, c NaN, reducedToLine TRUE).
+.expo_project <- function(u, y, s) {
+  ua <- if (s > 0) 1 else 0
+  g <- exp(s * (u - ua))
+  dg <- g - mean(g)
+  sgg <- sum(dg * dg)
+  A <- if (sgg > 0) sum(dg * (y - mean(y))) / sgg else 0
+  C <- mean(y) - A * mean(g)
+  list(A = A, C = C, ua = ua, g = g, sse = sum((y - C - A * g)^2))
+}
+.fit_exponential_offset <- function(xa, ya) {
+  line <- function() {
+    reg <- linear_regression(xa, ya)
+    list(parameters = list(a = NaN, b = NaN, c = NaN, slope = reg$slope,
+                           intercept = reg$intercept, reducedToLine = TRUE),
+         fitted = reg$slope * xa + reg$intercept)
+  }
+  if (length(xa) < 3) return(line())
+  x0 <- min(xa); span <- max(xa) - x0
+  if (!(span > 0) || !(max(ya) > min(ya))) return(line())
+  u <- (xa - x0) / span
+  K <- 20
+  best <- NULL
+  for (sg in c(-1, 1)) for (k in -K:K) {
+    pr <- .expo_project(u, ya, sg * 10^(k / 10))
+    if (is.finite(pr$sse) && (is.null(best) || pr$sse < best$sse))
+      best <- list(sign = sg, k = k, sse = pr$sse)
+  }
+  if (is.null(best) || best$k == -K) return(line())
+  prof <- function(L) .expo_project(u, ya, best$sign * 10^L)$sse
+  opt <- optimize(prof, c((best$k - 1) / 10, min(best$k + 1, K) / 10), tol = 1e-12)
+  L <- if (opt$objective <= best$sse) opt$minimum else best$k / 10
+  if (L <= -K / 10) return(line())
+  s0 <- best$sign * 10^L
+  ua0 <- if (s0 > 0) 1 else 0
+  # warnOnly: a polish that stalls (already at the optimum) keeps its last s, checked below.
+  pol <- tryCatch(suppressWarnings(
+    nls(ya ~ cbind(1, exp(s * (u - ua0))), start = list(s = s0), algorithm = "plinear",
+        control = nls.control(maxiter = 200, tol = 1e-10, scaleOffset = 1,
+                              warnOnly = TRUE))),
+    error = function(e) NULL)
+  s <- if (!is.null(pol) && is.finite(coef(pol)[["s"]])) coef(pol)[["s"]] else s0
+  pr <- .expo_project(u, ya, s)
+  if (!(pr$sse <= opt$objective)) { s <- s0; pr <- .expo_project(u, ya, s) }
+  fitted <- pr$C + pr$A * pr$g
+  ln <- line()
+  if (!(pr$sse < sum((ya - ln$fitted)^2))) return(ln)
+  b <- s / span
+  list(parameters = list(a = pr$A * exp(-s * pr$ua - b * x0), b = b, c = pr$C),
+       fitted = fitted)
+}
+
 fit_trend <- function(x, y, model = "linear", poly_degree = 2) {
   xa <- suppressWarnings(as.numeric(unlist(x, use.names = FALSE)))
   ya <- suppressWarnings(as.numeric(unlist(y, use.names = FALSE)))
@@ -11301,6 +11473,11 @@ fit_trend <- function(x, y, model = "linear", poly_degree = 2) {
     return(list(parameters = list(a = a, b = b), fitted = pred,
                 rmse = m$rmse, rSquared = m$rSquared))
   }
+  if (identical(model, "exponentialOffset")) {
+    eo <- .fit_exponential_offset(xa, ya); m <- fin(eo$fitted)
+    return(list(parameters = eo$parameters, fitted = eo$fitted,
+                rmse = m$rmse, rSquared = m$rSquared))
+  }
   if (identical(model, "logarithmic")) {
     reg <- linear_regression(log(xa), ya)
     a <- reg$intercept; b <- reg$slope
@@ -11323,6 +11500,10 @@ evaluate_trend_at_points <- function(parameters, model, x_points) {
   xa <- suppressWarnings(as.numeric(unlist(x_points, use.names = FALSE)))
   if (identical(model, "linear")) return(parameters$slope * xa + parameters$intercept)
   if (identical(model, "exponential")) return(parameters$a * exp(parameters$b * xa))
+  if (identical(model, "exponentialOffset")) {
+    if (isTRUE(parameters$reducedToLine)) return(parameters$slope * xa + parameters$intercept)
+    return(parameters$c + parameters$a * exp(parameters$b * xa))
+  }
   if (identical(model, "logarithmic")) return(parameters$a + parameters$b * log(xa))
   if (identical(model, "polynomial")) {
     co <- unlist(parameters$coeffs, use.names = FALSE)

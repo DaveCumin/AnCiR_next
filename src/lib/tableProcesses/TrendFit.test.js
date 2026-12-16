@@ -209,6 +209,66 @@ describe('trendfit metric outputs (one value per y, in yIN order)', () => {
 		expect(writtenRawData.get(42)[0]).toBeCloseTo(1, 3);
 	});
 
+	it('exponentialOffset: writes coef_a, coef_b, coef_c (y = c + a·e^(b·x), a at x = 0) and the curve', async () => {
+		const x = Array.from({ length: 41 }, (_, i) => i * 0.5);
+		const truth = (xi) => 12 + 30 * Math.exp(-0.25 * xi);
+		mockColumns[1] = { type: 'number', getData: () => x };
+		mockColumns[2] = { type: 'number', getData: () => x.map(truth) };
+		for (const id of [10, 20, 30, 50, 51, 52]) mockColumns[id] = metricCol();
+
+		const [result, valid] = await trendfit({
+			xIN: 1,
+			yIN: [2],
+			model: 'exponentialOffset',
+			out: { trendx: 10, trendy_2: 20, r2: 30, coef_a: 50, coef_b: 51, coef_c: 52 },
+			outputX: -1
+		});
+
+		expect(valid).toBe(true);
+		expect(writtenRawData.get(50)[0]).toBeCloseTo(30, 6);
+		expect(writtenRawData.get(51)[0]).toBeCloseTo(-0.25, 8);
+		expect(writtenRawData.get(52)[0]).toBeCloseTo(12, 6);
+		expect(writtenRawData.get(30)[0]).toBeCloseTo(1, 10);
+		const curve = writtenRawData.get(20);
+		expect(curve).toHaveLength(x.length);
+		curve.forEach((v, i) => expect(v).toBeCloseTo(truth(x[i]), 6));
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('exponentialOffset with no curvature: the line is the curve, a/b/c are NaN, and a warning says why', async () => {
+		const x = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+		mockColumns[1] = { type: 'number', getData: () => x };
+		mockColumns[2] = { type: 'number', name: 'signal', getData: () => x.map((xi) => 1 + 2 * xi) };
+		for (const id of [10, 20, 50, 51, 52]) mockColumns[id] = metricCol();
+
+		const [result, valid] = await trendfit({
+			xIN: 1,
+			yIN: [2],
+			model: 'exponentialOffset',
+			out: { trendx: 10, trendy_2: 20, coef_a: 50, coef_b: 51, coef_c: 52 },
+			outputX: -1
+		});
+
+		expect(valid).toBe(true);
+		for (const id of [50, 51, 52]) expect(writtenRawData.get(id)[0]).toBeNaN();
+		writtenRawData.get(20).forEach((v, i) => expect(v).toBeCloseTo(1 + 2 * x[i], 8));
+		expect(result.warnings.join('\n')).toContain('straight line');
+	});
+
+	it('exponentialOffset refuses fewer than 4 points', async () => {
+		mockColumns[1] = { type: 'number', getData: () => [0, 1, 2] };
+		mockColumns[2] = { type: 'number', getData: () => [9, 5, 3] };
+		const [result, valid] = await trendfit({
+			xIN: 1,
+			yIN: [2],
+			model: 'exponentialOffset',
+			out: { trendx: -1 },
+			outputX: -1
+		});
+		expect(valid).toBe(false);
+		expect(result.warnings.join('\n')).toContain('at least 4 usable points');
+	});
+
 	it('skips unwired metric ports without throwing', async () => {
 		const x = [0, 1, 2];
 		mockColumns[1] = { type: 'number', getData: () => x };
@@ -265,6 +325,7 @@ describe('getCoefKeys', () => {
 		expect(getCoefKeys({ model: 'linear' })).toEqual(['coef_slope', 'coef_intercept']);
 		expect(getCoefKeys({ model: 'exponential' })).toEqual(['coef_a', 'coef_b']);
 		expect(getCoefKeys({ model: 'logarithmic' })).toEqual(['coef_a', 'coef_b']);
+		expect(getCoefKeys({ model: 'exponentialOffset' })).toEqual(['coef_a', 'coef_b', 'coef_c']);
 		expect(getCoefKeys({ model: 'polynomial', polyDegree: 3 })).toEqual([
 			'coef_c0',
 			'coef_c1',

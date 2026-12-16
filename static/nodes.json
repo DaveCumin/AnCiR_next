@@ -848,14 +848,16 @@
       "displayName": "Remove Outliers",
       "kind": "process",
       "family": "Filtering",
-      "description": "Detect and remove outliers from the column.",
+      "description": "Detect outliers and blank them: z-score, IQR fences, or distance from the median in units of the scaled MAD, Sn or Qn.",
       "keywords": [
         "clean",
         "spike",
         "artifact",
         "despike",
         "iqr",
-        "extreme values"
+        "extreme values",
+        "mad",
+        "median absolute deviation"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -878,6 +880,10 @@
         {
           "name": "zThreshold",
           "default": 3
+        },
+        {
+          "name": "robustThreshold",
+          "default": 2.5
         }
       ],
       "outputs": [
@@ -885,7 +891,7 @@
           "name": "output",
           "kind": "column",
           "cardinality": "one",
-          "description": "The input with outliers (by z-score or IQR fences) blanked. Same length; with fewer than 4 values it passes through."
+          "description": "The input with outliers (by z-score, IQR fences, or median and MAD, Sn or Qn) blanked. Same length; with fewer than 4 values it passes through."
         }
       ],
       "demo": "sessions/demos/demo-process-outlierremoval.json"
@@ -4829,7 +4835,7 @@
       "displayName": "Fit trend",
       "kind": "tableProcess",
       "family": "Fitting",
-      "description": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.",
+      "description": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential, exponential + offset or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.",
       "keywords": [
         "regression",
         "slope",
@@ -4945,7 +4951,7 @@
           "cardinality": "many",
           "metric": true,
           "dynamicPrefix": "coef_",
-          "description": "A trend coefficient, one value per wired y column: slope and intercept, a and b, or c0 to cN, by model."
+          "description": "A trend coefficient, one value per wired y column: slope and intercept, a and b, a, b and c (exponential + offset), or c0 to cN, by model."
         }
       ],
       "demo": "sessions/demos/demo-workflow-stats-regression.json"

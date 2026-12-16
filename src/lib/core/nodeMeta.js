@@ -189,9 +189,19 @@ const meta = new Map([
 		'OutlierRemoval',
 		{
 			family: 'Filtering',
-			keywords: ['clean', 'spike', 'artifact', 'despike', 'iqr', 'extreme values'], // search-only synonyms; never rendered
+			keywords: [
+				'clean',
+				'spike',
+				'artifact',
+				'despike',
+				'iqr',
+				'extreme values',
+				'mad',
+				'median absolute deviation'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'node-remove-outliers',
-			description: 'Detect and remove outliers from the column.'
+			description:
+				'Detect outliers and blank them: z-score, IQR fences, or distance from the median in units of the scaled MAD, Sn or Qn.'
 		}
 	],
 	[
@@ -311,7 +321,7 @@ const meta = new Map([
 			keywords: ['regression', 'slope', 'linear', 'polynomial', 'drift', 'baseline'], // search-only synonyms; never rendered
 			nodeIcon: 'linear-fit',
 			description:
-				'Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.'
+				'Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential, exponential + offset or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.'
 		}
 	],
 	[

@@ -1155,6 +1155,26 @@ Mutations, each restored at once (the fixtures that failed):
 | logistic weight floor 1e-12 (Py; R)                                     | both `tp-logisticregression-single-level-*`                                        |
 | logistic app loop only for one level, not non-convergence (Py; R)       | `tp-logisticregression-perfect-separation`                                         |
 
+## Exponential + offset trend (2026-12-16)
+
+RemoveTrend and TrendFit gained the `exponentialOffset` model, y = c + a·e^(b·x) fitted by
+nonlinear least squares on the original scale (a is the distance from the asymptote c at x = 0).
+The three runtimes share only the start: the same variable-projection grid (|b|·span = 10^(k/10),
+k = -20..20, both signs, a and c solved linearly for each b) and the same no-curvature rule (best
+grid point at the smallest |b|, a constant y, or a fit no better than the least-squares line
+reduces the fit to that line, with a, b and c NaN). From there each optimises on its own: JS by
+golden section on the profile and a Levenberg-Marquardt polish (fdlibm exp, so Node and the
+browser agree to the bit); Python by `scipy.optimize.curve_fit`; R by `optimize` and
+`nls(algorithm = "plinear")`. Parity therefore checks the app's bespoke solver against two
+independent references. The column fixtures carry `tolerance: 1e-6` because three iterative
+optimisers meet at the same optimum to about 1e-8 relative, not to R's default 1e-9.
+
+Fixtures: `col-removetrend-expoffset` (a luciferase-like decay onto a floor with a 24 h rhythm,
+wired hour column), `col-removetrend-expoffset-negative` (y crossing 0),
+`col-removetrend-expoffset-refusal` (3 points: refused, passed through),
+`col-removetrend-expoffset-line` (straight data: reduced to the line),
+`tp-trendfit-exponential-offset` (x from 10, so `coef_a` is pinned at x = 0, not at the first x).
+
 ## Nodes and fixtures the R port does not claim
 
 Analyses without an R implementation (`R_IMPLEMENTED` in `runtimeCoverage.js`): `Crossing`,
