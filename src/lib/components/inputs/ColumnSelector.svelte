@@ -606,7 +606,11 @@
 				type="text"
 				bind:value={searchTerm}
 				oninput={() => (blockedReason = null)}
-				placeholder="Search... (Alt+click to multi-select)"
+				placeholder="Search columns"
+				aria-label="Search columns"
+				title={multiple
+					? 'Click to tick or untick a column; Shift+click ticks a range'
+					: 'Alt+click to pick several columns'}
 			/>
 		</div>
 		{#if blockedReason}

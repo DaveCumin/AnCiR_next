@@ -346,10 +346,7 @@
 				}
 			}
 		} else {
-			addNotification(
-				`"${item.displayName}" needs a target column. (Spawn handler not wired.)`,
-				'info'
-			);
+			addNotification(`Could not add "${item.displayName}" here.`, 'info');
 		}
 		closeMenu();
 	}

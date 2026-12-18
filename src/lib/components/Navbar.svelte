@@ -373,7 +373,9 @@
 					>
 				</div>
 			{/if}
-			{#if helpHint.visible && !showHelpMenu}
+			{#if helpHint.visible && !showHelpMenu && !appState.showDisplayPanel}
+				<!-- Not while the Data panel is open: the callout sits where the panel opens and
+				     covered its contents (UX review 2026-12-18, D12). The ? keeps its halo. -->
 				<!-- One-time coach mark for new users, anchored to the ? button. Shown by
 				     helpHint.svelte.js when the start screen closes; any engagement (the X,
 				     the tour button, or opening Help itself) ends it permanently. -->

@@ -68,7 +68,8 @@
 	import {
 		parseTickList,
 		formatTickList,
-		manualTicksToDraw
+		manualTicksToDraw,
+		degenerateTickFormat
 	} from '$lib/components/plotbits/manualTicks.js';
 	import { untrack } from 'svelte';
 	import { commitAxisEdit } from '$lib/plots/axisEdits.js';
@@ -242,7 +243,13 @@
 	// `tickSizeOuter(0)` leaves a plain domain line with ticks only where there
 	// is something to tick. Kept as a single helper because the previous
 	// duplicate-per-branch version is exactly why the outer size went unnoticed.
-	const configureTicks = (a) => a.tickSizeInner(ticklength).tickSizeOuter(0).tickPadding(tickspace);
+	// A one-value domain gets plain labels (degenerateTickFormat); a tickFormat prop, applied
+	// after, still wins.
+	const configureTicks = (a) => {
+		const sized = a.tickSizeInner(ticklength).tickSizeOuter(0).tickPadding(tickspace);
+		const plain = degenerateTickFormat(a.scale());
+		return plain ? sized.tickFormat(plain) : sized;
+	};
 
 	// Whether a tick's gridline would coincide with, or crowd, the axis line that crosses this
 	// one. A bottom/top axis is crossed by the left axis at x = 0; a left/right axis by the

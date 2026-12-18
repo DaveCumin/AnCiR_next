@@ -1,8 +1,14 @@
 // @ts-nocheck
 // Parsing the Manual ticks text box, and dropping ticks that fall outside the axis domain.
 import { describe, it, expect } from 'vitest';
-import { scaleLinear, scaleLog, scaleBand, scaleUtc } from 'd3-scale';
-import { parseTickList, formatTickList, ticksInDomain, manualTicksToDraw } from './manualTicks.js';
+import { scaleLinear, scaleLog, scaleBand, scaleUtc, scaleTime } from 'd3-scale';
+import {
+	parseTickList,
+	formatTickList,
+	ticksInDomain,
+	manualTicksToDraw,
+	degenerateTickFormat
+} from './manualTicks.js';
 
 describe('parseTickList', () => {
 	it('reads comma- or space-separated numbers', () => {
@@ -73,5 +79,18 @@ describe('manualTicksToDraw', () => {
 		const t = scaleUtc().domain([new Date(0), new Date(8.64e7)]);
 		expect(manualTicksToDraw([0, 6], t, 'numeric')).toBeNull();
 		expect(manualTicksToDraw([0, 6], scaleBand().domain(['a', 'b']), 'numeric')).toBeNull();
+	});
+});
+
+describe('degenerateTickFormat', () => {
+	it('prints a one-value numeric domain plainly, not as "0.000000"', () => {
+		const f = degenerateTickFormat(scaleLinear().domain([0, 0]));
+		expect(f(0)).toBe('0');
+		expect(degenerateTickFormat(scaleLinear().domain([2.5, 2.5]))(2.5)).toBe('2.5');
+	});
+	it('leaves every other axis to d3', () => {
+		expect(degenerateTickFormat(scaleLinear().domain([0, 1]))).toBeNull();
+		expect(degenerateTickFormat(scaleTime().domain([new Date(0), new Date(0)]))).toBeNull();
+		expect(degenerateTickFormat(null)).toBeNull();
 	});
 });

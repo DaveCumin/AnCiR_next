@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, cleanup } from '@testing-library/svelte';
 import EmbeddedPlot from './EmbeddedPlot.svelte';
 import ThrowingPlot from './__fixtures__/ThrowingPlot.svelte';
 import { appConsts, core } from '$lib/core/core.svelte.js';
@@ -82,5 +82,50 @@ describe('the plot is laid out inside the panel border', () => {
 		} finally {
 			appConsts.plotMap.delete('boxed');
 		}
+	});
+});
+
+// UX review 2026-12-18 D12: a plot with nothing to draw showed a bare axis with one
+// "0.000000" tick and no hint. It says what it needs instead (the plot stays mounted).
+describe('a plot with nothing wired', () => {
+	beforeEach(() => {
+		appConsts.plotMap.set('boxed', { plot: ThrowingPlot, displayName: 'Boxed (test)' });
+	});
+	afterEach(() => {
+		cleanup();
+		appConsts.plotMap.delete('boxed');
+	});
+	const hint = () => document.querySelector('.plot-empty-hint');
+	const make = (data, extra = {}) => ({
+		id: 3,
+		type: 'boxed',
+		name: 'b',
+		width: 400,
+		height: 300,
+		plot: { periodlimsIN: [0, 1], data, ...extra }
+	});
+
+	it('shows the hint when there are no series, or no series with its value column wired', () => {
+		const { unmount } = render(EmbeddedPlot, {
+			props: { plot: make([]), size: { w: 240, h: 140 } }
+		});
+		expect(hint()?.textContent).toMatch(/Wire a column into the input marked \*/);
+		unmount();
+		render(EmbeddedPlot, {
+			props: { plot: make([{ x: { refId: 4 }, y: { refId: -1 } }]), size: { w: 240, h: 140 } }
+		});
+		expect(hint()).not.toBeNull();
+	});
+
+	it('draws the plot once a value column is wired, or when an overlay is', () => {
+		const { unmount } = render(EmbeddedPlot, {
+			props: { plot: make([{ column: { refId: 0 } }]), size: { w: 240, h: 140 } }
+		});
+		expect(hint()).toBeNull();
+		unmount();
+		render(EmbeddedPlot, {
+			props: { plot: make([], { overlays: [{ id: 1 }] }), size: { w: 240, h: 140 } }
+		});
+		expect(hint()).toBeNull();
 	});
 });

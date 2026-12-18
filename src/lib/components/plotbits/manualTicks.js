@@ -65,3 +65,18 @@ export function manualTicksToDraw(manualTicks, scale, tickMode = 'numeric') {
 	if (scale?.domain?.()[0] instanceof Date) return null;
 	return ticksInDomain(manualTicks, scale);
 }
+
+/**
+ * A tick label formatter for a numeric axis whose domain is one value (an empty plot, or a
+ * column of one repeated number), or null for any other axis. d3 picks the precision from
+ * the tick step, and a step of zero printed "0.000000" (UX review 2026-12-18, D12).
+ * @param {{domain?: () => unknown[]}} scale
+ * @returns {((d: number) => string) | null}
+ */
+export function degenerateTickFormat(scale) {
+	const dom = typeof scale?.domain === 'function' ? scale.domain() : null;
+	if (!dom || dom.length !== 2) return null;
+	const [a, b] = dom;
+	if (typeof a !== 'number' || typeof b !== 'number' || a !== b) return null;
+	return (d) => String(Number(Number(d).toPrecision(12)));
+}
