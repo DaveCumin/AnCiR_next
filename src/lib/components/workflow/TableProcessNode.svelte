@@ -22,7 +22,7 @@
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import { columnNamer, commitColumnRename } from '$lib/core/columnLabels.js';
 	import { sniffTimeFormatOnTypeChange } from '$lib/utils/columnType.js';
-	import { core, appConsts } from '$lib/core/core.svelte.js';
+	import { core, appConsts, appState } from '$lib/core/core.svelte.js';
 	import { isUnknownAnalysis, unknownAnalysisText } from '$lib/core/unknownNode.js';
 	import { getNodeName, setNodeName } from '$lib/core/nodeNaming.js';
 	import { processNodeWarnings } from '$lib/core/processWarnings.js';
@@ -48,6 +48,10 @@
 		metricIsClockTime
 	} from '$lib/core/metricDisplay.js';
 	import { clockHHMM, formatClockHours } from '$lib/utils/clockTimeFormat.js';
+	import { hasResultSummary } from '$lib/core/resultSummary.js';
+	import { glossaryIdForMetric } from '$lib/core/glossary.js';
+	import ResultSummary from './ResultSummary.svelte';
+	import GlossaryTerm from '$lib/components/reusables/GlossaryTerm.svelte';
 
 	let {
 		node,
@@ -134,9 +138,18 @@
 		)
 	);
 
-	// Metrics section collapse (ephemeral UI state, like rowExpanded). Wired
-	// metric rows stay rendered when collapsed so edges keep a real anchor.
-	let metricsOpen = $state(true);
+	// A rhythm node opens with its result in words (ResultSummary, U35); its metric rows then
+	// sit under "Details", closed until opened. Other nodes keep a "Metrics" section, open.
+	const showsSummary = $derived(
+		node.type === 'tableprocess' && !unknownText && hasResultSummary(tp?.name, tp?.args)
+	);
+	// Open or closed, per node, saved with the session (appState.nodeDetailsOpen). Wired
+	// metric rows stay rendered when closed so edges keep a real anchor.
+	const metricsOpen = $derived(appState.nodeDetailsOpen?.[node.id] ?? !showsSummary);
+	function toggleMetrics() {
+		appState.nodeDetailsOpen = { ...(appState.nodeDetailsOpen ?? {}), [node.id]: !metricsOpen };
+	}
+	const metricsTitle = $derived(showsSummary ? 'Details' : 'Metrics');
 	const visibleMetricColumns = $derived(
 		metricsOpen ? metricColumns : metricColumns.filter((c) => wiredOutPorts?.[c.port] === true)
 	);
@@ -292,6 +305,7 @@
 		void bundleOutputs.length;
 		void metricsOpen;
 		void visibleMetricColumns.length;
+		void showsSummary;
 		const _track = outputColumns.map((c) => `${c.colId}|${rowExpanded[c.colId] ? 'e' : 'c'}`);
 		void _track;
 		(async () => {
@@ -303,6 +317,15 @@
 	onDestroy(() => {
 		if (node) clearGroupPortPositions(node.id);
 	});
+
+	// The result sentence changes height as results arrive (one line, then three): the rows
+	// below it move, so their port positions are published again.
+	function watchHeight(el) {
+		if (typeof ResizeObserver === 'undefined') return;
+		const ro = new ResizeObserver(() => publishPositions());
+		ro.observe(el);
+		return () => ro.disconnect();
+	}
 
 	// Read-only type icon: the shared column-type map (same as GroupNode and TypeSelector).
 	const typeMeta = columnTypeMeta;
@@ -425,6 +448,11 @@
 		context={`drawing the "${getNodeName(node)}" node`}
 		title="This node couldn't be drawn."
 	>
+		{#if showsSummary}
+			<div {@attach watchHeight}>
+				<ResultSummary {node} hasWarnings={hasWarning} />
+			</div>
+		{/if}
 		{#if hasWarning}
 			<!-- The node's own warnings, in words at the top of the card: the badge alone hid the
 			     real reason for a card full of dashes (UX review 2026-12-18, D4). -->
@@ -554,15 +582,17 @@
 							type="button"
 							class="metrics-header"
 							aria-expanded={metricsOpen}
-							title={metricsOpen ? 'Collapse metrics' : 'Expand metrics'}
+							title={metricsOpen
+								? `Hide the ${metricsTitle.toLowerCase()}`
+								: `Show the ${metricsTitle.toLowerCase()}`}
 							onmousedown={stopPointer}
 							onclick={(e) => {
 								e.stopPropagation();
-								metricsOpen = !metricsOpen;
+								toggleMetrics();
 							}}
 						>
 							<Icon name={metricsOpen ? 'caret-down' : 'caret-right'} width={11} height={11} />
-							<span class="metrics-title">Metrics ({metricColumns.length})</span>
+							<span class="metrics-title">{metricsTitle} ({metricColumns.length})</span>
 							<span class="metrics-rule"></span>
 						</button>
 						{#each visibleMetricColumns as { key, colId, col, port, shown } (colId)}
@@ -570,6 +600,7 @@
 							{@const isOpen = rowExpanded[colId] === true}
 							{@const desc = describeOut({ name: port, metric: true }, key)}
 							{@const descId = `${uid}-out-${colId}`}
+							{@const glossId = glossaryIdForMetric(tp?.name, key, tp?.args)}
 							<div class="out-row metric-row" class:expanded={isOpen}>
 								<div class="row-strip metric-strip">
 									<button
@@ -582,7 +613,13 @@
 									>
 										<Icon name={isOpen ? 'caret-down' : 'caret-right'} width={12} height={12} />
 									</button>
-									<span class="metric-glyph" title={metricGlyphTitle(desc)}>#</span>
+									{#if glossId}
+										<!-- A metric with a plain definition (U35): its "?" takes the "#" glyph's
+										     place, so the name keeps its full width. -->
+										<span class="metric-glyph"><GlossaryTerm id={glossId} icon /></span>
+									{:else}
+										<span class="metric-glyph" title={metricGlyphTitle(desc)}>#</span>
+									{/if}
 									<div
 										class="row-name"
 										onpointerdown={stopPointer}
@@ -599,12 +636,11 @@
 										/>
 									</div>
 									{#if values.length === 1 && isClockRow(key) && clockHHMM(values[0])}
-										<!-- One clock time: the clock reading over the decimal hours (the label
-										     carries the "h"), no wider than any other value, so both
-										     fit beside a two-line name; the hover text reads "16:38 (16.63 h)". -->
-										<span class="metric-value clock-value" title={metricValueTitle(key, values)}>
-											<span>{clockHHMM(values[0])}</span>
-											<span class="clock-decimal">{values[0].toFixed(2)}</span>
+										<!-- One clock time reads as a clock does, once (U35): the decimal hours the
+										     port carries are in the hover text, "16:38 (16.63 h)", and the
+										     row's breakdown. -->
+										<span class="metric-value" title={metricValueTitle(key, values)}>
+											{clockHHMM(values[0])}
 										</span>
 									{:else}
 										<span class="metric-value" title={metricValueTitle(key, values)}>
@@ -676,7 +712,7 @@
 								<div class="metrics-note">{note}</div>
 							{/each}
 						{/if}
-						{#if !metricsOpen && visibleMetricColumns.length < metricColumns.length}
+						{#if !metricsOpen && visibleMetricColumns.length > 0 && visibleMetricColumns.length < metricColumns.length}
 							<div class="metrics-collapsed-hint">
 								{metricColumns.length - visibleMetricColumns.length} hidden
 							</div>
@@ -1026,6 +1062,7 @@
 		grid-template-columns: 14px 12px minmax(0, 1fr) auto;
 		padding-right: 12px;
 	}
+
 	/* The strip's own right padding already clears the port dot, so the series
 	   rows' 14px name padding would only steal width from the metric name. */
 	.metric-strip .row-name {
@@ -1064,16 +1101,6 @@
 		color: var(--color-lightness-35);
 		white-space: nowrap;
 		text-align: right;
-	}
-	/* A clock time on two lines inside the 24 px row, like a two-line metric name. */
-	.clock-value {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		line-height: 11px;
-	}
-	.clock-decimal {
-		color: var(--color-text-muted);
 	}
 	/* Metric port dot: a "target" (ring + centre point) so wireable metrics read
 	   differently from series dots while acting identically. */

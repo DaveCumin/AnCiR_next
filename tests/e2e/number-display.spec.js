@@ -131,11 +131,16 @@ test('a p-value that underflows reads "< 1e-300", never 0', async ({ page }) => 
 
 test('Rhythmicity Analysis: the family-wise peak p reads "< 1e-300", never 0', async ({ page }) => {
 	await loadSessionFile(page, path.join(DEMO_DIR, 'demo-tp-rhythmicityanalysis.json'));
-	const node = nodeWith(page, /Peak p \(family-wise\)/);
+	// The metric rows sit under the node's "Details", closed until opened (U35).
+	const node = nodeWith(page, /Details \(\d+\)/);
+	const details = node.locator('button.metrics-header[aria-expanded="false"]');
+	await expect(details).toBeVisible({ timeout: 30000 });
+	await details.click();
 	await expect
 		.poll(() => textOf(node), { timeout: 30000 })
 		.toMatch(/Peak p \(family-wise\) < 1e-300 /);
 	const text = await textOf(node);
-	expect(text).toMatch(/peak_pvalue: < 1e-300/);
-	expect(text).not.toMatch(/peak_pvalue: 0/);
+	// The settings panel names the statistic in words (U35), as the card does.
+	expect(text).toMatch(/Peak p \(family-wise\): < 1e-300/);
+	expect(text).not.toMatch(/Peak p \(family-wise\):? 0/);
 });

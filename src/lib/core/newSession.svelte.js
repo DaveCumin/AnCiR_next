@@ -55,6 +55,7 @@ export async function startNewSession({ onReset } = {}) {
 			appState.canvasMultiSelectedNodeIds = [];
 			appState.canvasMultiSelectedCount = 0;
 			appState.invisiblePlotIds = [];
+			appState.nodeDetailsOpen = {};
 			appState.canvasOffset = { x: 0, y: 0 };
 			appState.canvasScale = 1;
 			appState.workflowViewport = { x: 0, y: 0, z: 1 };

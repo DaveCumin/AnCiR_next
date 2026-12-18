@@ -42,6 +42,10 @@ for (const [demo, expected] of [
 ]) {
 	test(`${demo}: metric names fit their rows`, async ({ page }) => {
 		await load(page, demo);
+		// A rhythm node's metric rows sit under "Details", closed until opened (U35).
+		for (const b of await page.locator('button.metrics-header[aria-expanded="false"]').all())
+			await b.click();
+		await page.waitForTimeout(300);
 		const names = await metricNames(page);
 		for (const t of expected) expect(names.map((n) => n.text)).toContain(t);
 		expect(names.filter((n) => n.cut).map((n) => n.text)).toEqual([]);
