@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openApp, startBlankCanvas } from './helpers.js';
+import { startBlankCanvas } from './helpers.js';
 
 // The fixes from the non-technical UX review (vault note 2026-12-18-ux-review-non-technical),
 // walked as a newcomer with a temperature logger file: import it, add nodes from the palette,
@@ -318,23 +318,17 @@ test.describe('UX review fixes', () => {
 		for (const t of out) expect(t.inside, t.text).toBe(true);
 	});
 
-	test('U37: everyday words find nodes; Common first; the method guide is linked', async ({
-		page
-	}) => {
-		await page.route('**/handbook.html', (r) =>
-			r.fulfill({ status: 200, contentType: 'text/html', body: '<h1 id="choosing">x</h1>' })
-		);
-		await openApp(page);
-		await page.locator('button.primary-card', { hasText: 'Start with a blank canvas' }).click();
+	test('U37: everyday words find nodes, with the common nodes first', async ({ page }) => {
+		// The "Choosing a method" link shows only in a build that ships the handbook (a dev
+		// server has none): paletteHandbookLink.svelte.test.js covers it.
+		await startBlankCanvas(page);
 		await page.getByTestId('palette-trigger').click();
 		await expect(page.locator('.palette-family-header').first()).toHaveText('Common');
-		await expect(page.getByRole('link', { name: 'Choosing a method' })).toHaveAttribute(
-			'href',
-			'/handbook.html#choosing'
-		);
 		await page.getByLabel('Search nodes').fill('daily rhythm');
 		await expect(page.locator('.np-item', { hasText: 'Cosinor' })).toBeVisible();
 		await page.getByLabel('Search nodes').fill('line graph');
 		await expect(page.locator('.np-item').first()).toContainText('Scatterplot');
+		await page.getByLabel('Search nodes').fill('average day');
+		await expect(page.locator('.np-item').first()).toContainText('Average Profile');
 	});
 });

@@ -38,7 +38,7 @@ async function openPanel(page, type) {
 	await page.locator(`svg[id="plot${id}"]`).click({ position: { x: 5, y: 5 } });
 	await page.waitForTimeout(400);
 	if (!(await page.getByRole('tab', { name: 'Data' }).isVisible())) {
-		await page.mouse.click(1483, 443); // the panel's open tab on the right edge
+		await page.getByRole('button', { name: 'Open control panel' }).click();
 	}
 	await expect(page.getByRole('tab', { name: 'Data' })).toBeVisible();
 }
