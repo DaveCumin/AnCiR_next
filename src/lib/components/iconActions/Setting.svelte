@@ -594,6 +594,10 @@
 			for (const tp of newTPs) core.tableProcesses.push(tp);
 		}
 
+		// Saved groups are taken as the file has them: make their ids, and each one's source
+		// list, free of repeats before anything keys on them (core/groupSources.js).
+		normaliseLoadedGroups(core.groups);
+
 		// Loaded notes/groups/composites were pushed directly (not via create*),
 		// so bump the id counters past them; otherwise the next created node can
 		// mint a colliding id and overwrite a loaded one.
@@ -715,6 +719,7 @@
 <script>
 	// @ts-nocheck
 	import { core, pushObj, loadAppState, syncNodeIdCounters } from '$lib/core/core.svelte';
+	import { normaliseLoadedGroups } from '$lib/core/groupSources.js';
 	import { Column, relinkLinkedProcessArgs } from '$lib/core/Column.svelte';
 	import { TableProcess } from '$lib/core/TableProcess.svelte';
 	import { Plot, reservePlotIds } from '$lib/core/Plot.svelte';

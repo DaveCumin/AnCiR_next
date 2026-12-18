@@ -15,6 +15,7 @@
 		removeComposite
 	} from '$lib/core/core.svelte.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
+	import { uniqueIds } from '$lib/core/groupSources.js';
 	import { computeInterface } from '$lib/core/composite.js';
 	import { getNodeName, setNodeName, isNodeNameEditable } from '$lib/core/nodeNaming.js';
 	import Editable from '$lib/components/reusables/Editable.svelte';
@@ -270,7 +271,7 @@
 					<span class="muted">Drag a data node onto the group to add a source.</span>
 				{:else}
 					<ul class="source-list">
-						{#each g.sourceColumnIds as colId (colId)}
+						{#each uniqueIds(g.sourceColumnIds) as colId (colId)}
 							{@const col = getColumnById(colId)}
 							<li>
 								<span class="source-name">{displayNameOf(col) || `col ${colId}`}</span>
