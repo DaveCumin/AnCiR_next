@@ -14,3 +14,18 @@ if (typeof Element !== 'undefined') {
 		onfinish: null
 	});
 }
+
+// The Help menu and the node palette ask whether the handbook is there (a HEAD request for
+// /handbook.html, utils/handbookLink.js). Under happy-dom that went to localhost:3000, where
+// nothing listens, and filled the run's output with ECONNREFUSED. Answered here as "not
+// there"; a test that needs the handbook stubs fetch itself.
+if (typeof globalThis.fetch === 'function') {
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (input, init) => {
+		const url = typeof input === 'string' ? input : (input?.url ?? String(input));
+		if (/^\/handbook\.html|^https?:\/\/localhost(:\d+)?\/handbook\.html/.test(url)) {
+			return Promise.resolve(new Response(null, { status: 404 }));
+		}
+		return realFetch(input, init);
+	};
+}
