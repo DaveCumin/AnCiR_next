@@ -119,7 +119,7 @@ describe('prewhiten', () => {
 		expect(exactlyTwo).toBeGreaterThanOrEqual(45);
 		const median = [...p2].sort((a, b) => a - b)[Math.floor(p2.length / 2)];
 		expect(Math.abs(median - 24.8)).toBeLessThan(0.05);
-	});
+	}, 60_000); // 50 fits: past the 5 s default on a loaded machine (gate 2026-12-19)
 
 	it('reports amplitudes and peak times of the two components', () => {
 		const { t, y } = tableTwoSeries(7);

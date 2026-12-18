@@ -58,7 +58,7 @@ beforeEach(async () => {
 	core.plots = [];
 	core.rawData = new Map();
 	core.seriesAppearance = {};
-});
+}, 60_000); // loadPlots() imports every plot module: past 10 s on a loaded machine (gate 2026-12-19)
 
 describe('scatterplot legend placement', () => {
 	it("a new plot starts its legend 'best', placed by the search", () => {

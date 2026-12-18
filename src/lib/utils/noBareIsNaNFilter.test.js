@@ -216,7 +216,9 @@ const NUMBER_OF_CELL_BUDGET = {
 	'tableProcesses/Crossing.svelte': 2
 };
 
-describe('no bare isNaN() row filters (the null trap)', () => {
+// Whole-source scans: well under a second alone, but past the 5 s default on a loaded machine
+// (seen in the release gate 2026-12-19). The limit guards against hangs, not speed.
+describe('no bare isNaN() row filters (the null trap)', { timeout: 60_000 }, () => {
 	it('finds source files to scan (guards against the glob silently matching nothing)', () => {
 		expect(sourceFiles().length).toBeGreaterThan(50);
 	});
