@@ -173,5 +173,21 @@ export const mutationService = {
 	// Nested calls fold into the outermost. Returns `fn`'s result.
 	record(fn) {
 		return recordGraphMutation(fn);
+	},
+
+	/**
+	 * Delete a data node: its columns, then the group itself, as one undo step. (Ungrouping,
+	 * which keeps the columns as their own nodes, is core's removeGroup.)
+	 */
+	deleteGroupWithData(groupId) {
+		return recordGraphMutation(() => {
+			const group = core.groups.find((g) => g.id === groupId);
+			if (!group) return;
+			for (const id of [...(group.sourceColumnIds ?? [])]) {
+				if (core.data.some((c) => c.id === id)) applyOp({ kind: 'removeColumn', id });
+			}
+			core.groups = core.groups.filter((g) => g.id !== groupId);
+			delete core.nodeNotes[groupId];
+		});
 	}
 };

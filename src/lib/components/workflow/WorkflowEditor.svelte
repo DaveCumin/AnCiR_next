@@ -10,7 +10,6 @@
 		createNote,
 		removeNote,
 		createGroup,
-		removeGroup,
 		createComposite,
 		removeComposite,
 		createOrphanProcess,
@@ -3904,7 +3903,9 @@
 			return;
 		}
 		if (node.type === 'group' && node.refId != null) {
-			removeGroup(node.refId);
+			// Deleting a data node deletes its data (ungrouping, which keeps the columns, is the
+			// group's own Ungroup button).
+			mutationService.deleteGroupWithData(node.refId);
 		}
 	}
 
@@ -3914,7 +3915,11 @@
 	function confirmDeleteNode(node) {
 		if (!node) return;
 		const name = node.label?.trim() || 'this node';
-		appState.AYStext = `Are you sure you want to remove ${name}?`;
+		const n = node.type === 'group' ? (node.groupObj?.sourceColumnIds?.length ?? 0) : 0;
+		appState.AYStext =
+			node.type === 'group'
+				? `Delete ${name} and its ${n === 1 ? 'column' : `${n} columns`}? Anything wired to ${n === 1 ? 'it' : 'them'} loses its input. You can undo this.`
+				: `Are you sure you want to remove ${name}?`;
 		appState.AYSoptions = ['Yes', 'No'];
 		appState.AYScallback = (option) => {
 			if (option !== 'Yes') return;
@@ -5017,6 +5022,7 @@
 								on:portend={handlePortEnd}
 								on:portdisconnect={handlePortDisconnect}
 								on:portpick={handlePortPick}
+								on:delete={() => confirmDeleteNode(node)}
 								on:extractstart={handleExtractStart}
 								on:cardmousedown={(ev) => handleNodeWrapperMouseDown(ev.detail, node)}
 							/>
@@ -5089,7 +5095,7 @@
 									onToggleCollapse={() => handleNodeToggleExpand(node)}
 									{showDelete}
 									onDelete={() => confirmDeleteNode(node)}
-									deleteTooltip={node.type === 'group' ? 'Delete group' : 'Delete node'}
+									deleteTooltip={node.type === 'group' ? 'Delete this data' : 'Delete node'}
 									{showUncombine}
 									onUncombine={() => uncombineComposite(node.id)}
 									{showQuickPlot}
