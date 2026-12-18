@@ -120,7 +120,8 @@ function check(seed) {
 	const after = visibleRect({ ...pan, z: viewport.z }, viewSize);
 	expect(showsInView(placed, after), `${why}: not shown after the pan`).toBe(true);
 	// Beside an on-screen anchor that has inputs to feed: to its right, not above it.
-	if (anchor && boxesTouch(anchor, v) && !anchor.sink && size.kind !== 'source') {
+	const beside = Boolean(anchor && boxesTouch(anchor, v) && !anchor.sink && size.kind !== 'source');
+	if (beside) {
 		expect(placed.x, `${why}: left of its anchor`).toBeGreaterThanOrEqual(
 			anchor.x + anchor.w + FLOW_GAP
 		);
@@ -133,11 +134,21 @@ function check(seed) {
 		{ ...opts, others: others.map((o) => ({ ...o })), anchor: anchor && { ...anchor } }
 	);
 	expect(again, `${why}: not deterministic`).toEqual(at);
+	return { reveal: Boolean(at.reveal), beside };
 }
 
 describe('placeNode on random canvases', () => {
 	it('keeps every promise on 3000 seeded canvases', () => {
-		for (let seed = 1; seed <= 3000; seed++) check(seed);
+		const seen = { onScreen: 0, flagged: 0, beside: 0 };
+		for (let seed = 1; seed <= 3000; seed++) {
+			const { reveal, beside } = check(seed);
+			seen[reveal ? 'flagged' : 'onScreen']++;
+			if (beside) seen.beside++;
+		}
+		// Each conditional promise above was really checked, not skipped on every canvas.
+		expect(seen.onScreen, JSON.stringify(seen)).toBeGreaterThan(100);
+		expect(seen.flagged, JSON.stringify(seen)).toBeGreaterThan(0);
+		expect(seen.beside, JSON.stringify(seen)).toBeGreaterThan(100);
 	});
 });
 
