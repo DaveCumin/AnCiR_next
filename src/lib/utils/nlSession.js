@@ -100,14 +100,43 @@ export async function checkNlHealth({ timeoutMs = 4000 } = {}) {
 	}
 }
 
+/** What a person sees when the service is overloaded, down, slow or unreachable. */
+export const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please try again in a minute.';
+
 /**
- * POST to the Worker and turn every failure into a message a person can act on. Shared by the
- * build and edit paths — same service, same ways of going wrong.
- *
- * @throws {Error} with a human-readable message — callers must surface it, never swallow it.
+ * How long the app waits for the AI before giving up. A good reply takes a few seconds; the
+ * review (2026-12-18, D10) watched a spinner for 67 s before a raw "LLM error 503". Past this
+ * the user is told plainly and offered Retry.
  */
-async function postNl(path, payload, { timeoutMs = 90000 } = {}) {
-	if (!NL_CONFIGURED) throw new Error('The AI service is not configured for this build.');
+export const AI_TIMEOUT_MS = 30000;
+
+/**
+ * A failure from the AI service, in two parts: `message` is plain words a person can act on
+ * (never a status code), `detail` is the technical record (status, the Worker's and the
+ * provider's text) for a "Technical details" disclosure and the console. `retryable` says
+ * whether trying the same request again could help (busy, slow, unreachable).
+ */
+export class NlError extends Error {
+	constructor(message, { detail = '', retryable = false } = {}) {
+		super(message);
+		this.name = 'NlError';
+		this.detail = detail;
+		this.retryable = retryable;
+	}
+}
+
+// A Worker message that is only a code ("LLM error 503", "HTTP 500") says nothing to a person.
+const RAW_CODE = /^(LLM error|HTTP)\s*\d{3}\b|^llm_error|^\d{3}\b/i;
+
+/**
+ * POST to the Worker and turn every failure into an NlError: plain words for the person, the
+ * technical record beside it. Shared by the build and edit paths (same service, same ways of
+ * going wrong).
+ *
+ * @throws {NlError} callers must surface it, never swallow it.
+ */
+async function postNl(path, payload, { timeoutMs = AI_TIMEOUT_MS } = {}) {
+	if (!NL_CONFIGURED) throw new NlError('The AI service is not set up in this version of AnCiR.');
 
 	let res;
 	try {
@@ -118,11 +147,13 @@ async function postNl(path, payload, { timeoutMs = 90000 } = {}) {
 			signal: AbortSignal.timeout(timeoutMs)
 		});
 	} catch (e) {
-		throw new Error(
-			e?.name === 'TimeoutError'
-				? 'The AI service took too long to respond. Try again, or simplify the request.'
-				: `Could not reach the AI service. ${e?.message ?? e}`
-		);
+		throw new NlError(AI_BUSY_MESSAGE, {
+			detail:
+				e?.name === 'TimeoutError'
+					? `No reply within ${Math.round(timeoutMs / 1000)} s.`
+					: `Could not reach the AI service: ${e?.message ?? e}`,
+			retryable: true
+		});
 	}
 
 	// Not every failure is JSON: a rate-limit or block can be handled at Cloudflare's edge and
@@ -135,40 +166,39 @@ async function postNl(path, payload, { timeoutMs = 90000 } = {}) {
 	}
 
 	if (!res.ok) {
-		if (res.status === 429) {
-			// Two different limits arrive as 429: our own per-IP throttle, and the model's
-			// rate/usage cap. The Worker names which one, so prefer its message (with the
-			// provider's detail, e.g. "Limit 14400, Used 14400, try again in 2m") over a
-			// generic one; only invent text if it sent none.
-			const retry = Number(body?.retryAfterS ?? res.headers.get('Retry-After')) || 60;
-			const msg = body?.error ?? `Too many requests. Wait about ${retry}s and try again.`;
-			throw new Error([msg, body?.detail].filter(Boolean).join('\n'));
-		}
-		if (!body) {
-			throw new Error(
-				`The AI service returned an error (HTTP ${res.status}) that couldn't be read.`
-			);
-		}
-		// The Worker's own message is the useful one (bad key, unusable draft…), and `detail`
-		// carries the PROVIDER's, which is the only thing that explains a bare "LLM error 400".
-		//
-		// `detail` is a STRING: the Worker already dug `error.message` out of the provider's
-		// JSON before sending it. This used to read it as an object (`detail?.error?.message`),
-		// which silently evaluated to undefined every time — so the provider's explanation was
-		// fetched, forwarded, and then dropped on the floor one line before being shown. The
-		// user got "LLM error 400" and no way to find out why. Accepts an object too, in case a
-		// future route forwards the raw error.
-		const detail =
+		// `detail` is the PROVIDER's explanation, a string (the Worker already dug it out of the
+		// provider's JSON); an object is accepted in case a route forwards the raw error. It is
+		// the only thing that explains a bare "LLM error 400", so it always reaches `detail`.
+		const providerDetail =
 			typeof body?.detail === 'string'
 				? body.detail
 				: (body?.detail?.error?.message ?? body?.detail?.message);
-		throw new Error(
-			[body?.error ?? `HTTP ${res.status}`, detail, ...(body?.errors ?? [])]
-				.filter(Boolean)
-				.join('\n')
-		);
+		const detail = [`HTTP ${res.status}`, body?.error, providerDetail, ...(body?.errors ?? [])]
+			.filter(Boolean)
+			.join('\n');
+		const workerSays = typeof body?.error === 'string' && !RAW_CODE.test(body.error.trim());
+		if (res.status === 429) {
+			// Our own per-IP throttle and the model's usage cap both arrive as 429; the Worker's
+			// message says which and how long to wait.
+			const retry = Number(body?.retryAfterS ?? res.headers.get('Retry-After')) || 60;
+			throw new NlError(
+				workerSays ? body.error : `Too many requests. Please wait about ${retry} s and try again.`,
+				{ detail, retryable: true }
+			);
+		}
+		// The Worker's own sentence when it wrote one (a rejected key, an unusable draft);
+		// otherwise, for a server-side failure, the plain "busy" message.
+		if (workerSays) throw new NlError(body.error, { detail, retryable: res.status >= 500 });
+		if (res.status >= 500) throw new NlError(AI_BUSY_MESSAGE, { detail, retryable: true });
+		throw new NlError("The AI service couldn't handle that request. Please try rewording it.", {
+			detail
+		});
 	}
-	if (!body) throw new Error('The AI service returned an unreadable response.');
+	if (!body)
+		throw new NlError(AI_BUSY_MESSAGE, {
+			detail: 'The reply could not be read.',
+			retryable: true
+		});
 	return body;
 }
 

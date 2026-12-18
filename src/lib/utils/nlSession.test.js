@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildNlSession, isTrustedSessionUrl, NL_URL, resolveNlUrl } from './nlSession.js';
+import {
+	buildNlSession,
+	isTrustedSessionUrl,
+	NL_URL,
+	resolveNlUrl,
+	NlError,
+	AI_BUSY_MESSAGE,
+	AI_TIMEOUT_MS
+} from './nlSession.js';
 
 // The AI button is gated on NL_CONFIGURED, which came from VITE_ANCIR_NL_URL in .env — and
 // .env is gitignored. So Cloudflare built with it undefined, NL_CONFIGURED came out false, and
@@ -76,21 +84,14 @@ describe('postNl error reporting (via buildNlSession)', () => {
 	};
 	afterEach(() => vi.unstubAllGlobals());
 
-	it("surfaces the provider's explanation behind a bare status code", async () => {
+	it("keeps the provider's explanation behind a bare status code, in the details", async () => {
 		respond(502, {
 			error: 'LLM error 400',
 			detail: 'Please reduce the length of the messages or completion.'
 		});
-		await expect(buildNlSession({ prompt: 'x', llm: {} })).rejects.toThrow(
-			/reduce the length of the messages/
-		);
-	});
-
-	it('keeps the Worker message too — both halves matter', async () => {
-		respond(502, { error: 'LLM error 400', detail: 'model_decommissioned' });
 		const err = await buildNlSession({ prompt: 'x', llm: {} }).catch((e) => e);
-		expect(err.message).toContain('LLM error 400'); // what happened
-		expect(err.message).toContain('model_decommissioned'); // why
+		expect(err.detail).toMatch(/reduce the length of the messages/);
+		expect(err.detail).toContain('LLM error 400'); // what happened
 	});
 
 	it('still handles an object detail, in case a route forwards the raw provider error', async () => {
@@ -98,14 +99,68 @@ describe('postNl error reporting (via buildNlSession)', () => {
 			error: 'LLM error 400',
 			detail: { error: { message: 'context_length_exceeded' } }
 		});
-		await expect(buildNlSession({ prompt: 'x', llm: {} })).rejects.toThrow(
-			/context_length_exceeded/
-		);
+		const err = await buildNlSession({ prompt: 'x', llm: {} }).catch((e) => e);
+		expect(err.detail).toMatch(/context_length_exceeded/);
 	});
 
-	it('a detail-less error still reports the status rather than "undefined"', async () => {
+	it('a detail-less error still records the status rather than "undefined"', async () => {
 		respond(502, { error: 'LLM error 400' });
 		const err = await buildNlSession({ prompt: 'x', llm: {} }).catch((e) => e);
-		expect(err.message).toBe('LLM error 400');
+		expect(err.detail).toBe('HTTP 502\nLLM error 400');
+		expect(err.message).not.toMatch(/undefined|\d{3}/);
+	});
+});
+
+// UX review 2026-12-18 (D10): "Couldn't build that session. LLM error 503" after 67 s. A person
+// sees plain words and a way forward; codes stay in `detail` (a disclosure and the console).
+describe('postNl: plain messages, never raw codes', () => {
+	const respond = (status, body) => {
+		vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
+	};
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each([
+		[502, { error: 'LLM error 503' }],
+		[503, {}],
+		[500, { error: 'HTTP 500' }]
+	])('a %i server failure says the service is busy and can be retried', async (status, body) => {
+		respond(status, body);
+		const err = await buildNlSession({ prompt: 'x' }).catch((e) => e);
+		expect(err).toBeInstanceOf(NlError);
+		expect(err.message).toBe(AI_BUSY_MESSAGE);
+		expect(err.message).not.toMatch(/\d{3}/);
+		expect(err.retryable).toBe(true);
+		expect(err.detail).toContain(`HTTP ${status}`);
+	});
+
+	it("keeps the Worker's own plain sentence (a rejected key)", async () => {
+		respond(502, { error: 'That API key was rejected by the provider.' });
+		const err = await buildNlSession({ prompt: 'x' }).catch((e) => e);
+		expect(err.message).toBe('That API key was rejected by the provider.');
+	});
+
+	it('gives up after the client timeout with the busy message', async () => {
+		vi.stubGlobal('fetch', async () => {
+			const e = new Error('timed out');
+			e.name = 'TimeoutError';
+			throw e;
+		});
+		const err = await buildNlSession({ prompt: 'x' }).catch((e) => e);
+		expect(err.message).toBe(AI_BUSY_MESSAGE);
+		expect(err.retryable).toBe(true);
+		expect(err.detail).toMatch(/No reply within 30 s/);
+	});
+
+	it('waits at most AI_TIMEOUT_MS by default', async () => {
+		let signal;
+		vi.stubGlobal('fetch', async (_u, init) => {
+			signal = init.signal;
+			return new Response(JSON.stringify({ sessionUrl: 'u' }), { status: 200 });
+		});
+		const spy = vi.spyOn(AbortSignal, 'timeout');
+		await buildNlSession({ prompt: 'x' });
+		expect(spy).toHaveBeenCalledWith(AI_TIMEOUT_MS);
+		expect(signal).toBeDefined();
+		expect(AI_TIMEOUT_MS).toBeLessThanOrEqual(30000);
 	});
 });
