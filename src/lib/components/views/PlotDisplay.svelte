@@ -1,7 +1,7 @@
 <script module>
 	// Chrome that overhangs the canvas's right edge from outside it: the new-plot button
-	// (ControlPanel.svelte, 34px wide at right + 5px), the control panel's toggle (about 29px
-	// into the canvas) and the zoom-controls card below. The selection toolbar keeps out of
+	// (ControlPanel.svelte, 34px wide at right + 5px) and the zoom-controls card below. (The
+	// control panel's toggle no longer overhangs: it lives in the panel or its collapsed strip.) The selection toolbar keeps out of
 	// that strip, and a maximised plot stops short of it (Draggable.svelte), so neither sits
 	// under them.
 	export const RIGHT_CHROME_GUTTER = 44;
@@ -12,7 +12,7 @@
 	let canvasWidthPx = $derived.by(() => {
 		const whole = appState.windowWidth - appState.widthNavBar;
 		const displayWidth = appState.showDisplayPanel ? appState.widthDisplayPanel : 0;
-		const controlWidth = appState.showControlPanel ? appState.widthControlPanel : 0;
+		const controlWidth = controlPanelInset();
 		return whole - displayWidth - controlWidth;
 	});
 </script>
@@ -28,7 +28,7 @@
 	import AddDataPrompt from '$lib/components/views/AddDataPrompt.svelte';
 	import { tooltip } from '$lib/utils/tooltip.js';
 
-	import { core, appConsts, appState } from '$lib/core/core.svelte.js';
+	import { core, appConsts, appState, controlPanelInset } from '$lib/core/core.svelte.js';
 	import { createLazyPointerCapture } from '$lib/core/lazyPointerCapture.js';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -255,7 +255,7 @@
 		return appState.widthNavBar;
 	});
 
-	let rightPx = $derived.by(() => (appState.showControlPanel ? appState.widthControlPanel : 0));
+	let rightPx = $derived(controlPanelInset());
 
 	function resetCanvasView() {
 		appState.canvasOffset = { x: 0, y: 0 };
