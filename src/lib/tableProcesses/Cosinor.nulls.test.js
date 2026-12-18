@@ -126,7 +126,10 @@ describe('cosinor with null rows (a Split segment)', () => {
 		// Not asserting an exact p (it's a permutation test) — only that the path ran and the
 		// filter above it now excludes nulls, which `t` proves directly.
 		expect(r.y_results[2].t).toHaveLength(HOURS - SPLIT);
-		if (p != null && !Number.isNaN(p)) expect(p).toBeLessThan(0.5);
+		// Unconditional (it was skipped when p came back missing, so a lost p passed): the seeded
+		// test runs, so a p must come back, and a cosine this clean is far below 0.5.
+		expect(Number.isFinite(p)).toBe(true);
+		expect(p).toBeLessThan(0.5);
 	});
 
 	it('the output X grid drops nulls too, so no point is drawn back at the origin', async () => {

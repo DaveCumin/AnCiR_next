@@ -8,7 +8,15 @@ import { tick } from 'svelte';
 import BoundaryHarness from './__fixtures__/BoundaryHarness.svelte';
 import { notifications } from '$lib/core/notifications.svelte.js';
 
+// errorReporter.js shows a given error once per 30 s (a module-level map with no reset), and
+// both tests throw the same "A broke". Each test runs 10 minutes after the last on the
+// reporter's clock, so the toast check does not depend on test order (it failed under
+// --sequence.shuffle; test review 2026-12-18).
+const realNow = Date.now.bind(Date);
+let clockOffset = 0;
 beforeEach(() => {
+	clockOffset += 600_000;
+	vi.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffset);
 	notifications.list.length = 0;
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 	globalThis.fetch = () => Promise.resolve(new Response('{}'));

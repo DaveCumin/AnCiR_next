@@ -93,115 +93,121 @@ describe('freeNoteSpot (pure)', () => {
 	});
 });
 
-describe('every shipped session opens with no note over a plot (Workspace view)', () => {
-	beforeAll(async () => {
-		appConsts.processMap = await loadProcesses();
-		appConsts.plotMap = await loadPlots();
-		appConsts.tableProcessMap = await loadTableProcesses();
-		history.init();
-	});
+// { shuffle: false }: "every injected variant" reads what the per-session tests above
+// recorded, so this block must run in file order (it failed under --sequence.shuffle; test review 2026-12-18).
+describe(
+	'every shipped session opens with no note over a plot (Workspace view)',
+	{ shuffle: false },
+	() => {
+		beforeAll(async () => {
+			appConsts.processMap = await loadProcesses();
+			appConsts.plotMap = await loadPlots();
+			appConsts.tableProcessMap = await loadTableProcesses();
+			history.init();
+		});
 
-	const overlapsAfterLoad = () => {
-		const grid = appState.gridSize ?? 15;
-		const plots = renderables().map((p) => plotCardBox(p, grid));
-		const hits = [];
-		for (const n of core.notes)
-			for (const p of plots)
-				if (boxesOverlap(noteCardBox(n), p)) hits.push(`${n.id} covers plot ${p.id}`);
-		return hits;
-	};
+		const overlapsAfterLoad = () => {
+			const grid = appState.gridSize ?? 15;
+			const plots = renderables().map((p) => plotCardBox(p, grid));
+			const hits = [];
+			for (const n of core.notes)
+				for (const p of plots)
+					if (boxesOverlap(noteCardBox(n), p)) hits.push(`${n.id} covers plot ${p.id}`);
+			return hits;
+		};
 
-	const savedPlotBoxes = (json) => {
-		const grid = appState.gridSize ?? 15;
-		return (json.plots ?? []).filter((p) => !p.facet).map((p) => plotCardBox(p, grid));
-	};
+		const savedPlotBoxes = (json) => {
+			const grid = appState.gridSize ?? 15;
+			return (json.plots ?? []).filter((p) => !p.facet).map((p) => plotCardBox(p, grid));
+		};
 
-	// Plain cases: every shipped file, as shipped, opens with no note over a plot.
-	it.each(sessionFiles)(
-		'%s',
-		async (file) => {
+		// Plain cases: every shipped file, as shipped, opens with no note over a plot.
+		it.each(sessionFiles)(
+			'%s',
+			async (file) => {
+				const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
+				await importJson(json);
+				expect(overlapsAfterLoad()).toEqual([]);
+			},
+			60_000
+		);
+
+		// As saved, before any load-time move: the demo and classroom generators give their notes
+		// the lane themselves, so a shipped file never relies on the loader to fix it (and opens
+		// unchanged, with no layout shift, wherever it is read).
+		it.each(sessionFiles)('%s is saved with no note over a plot', (file) => {
 			const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-			await importJson(json);
-			expect(overlapsAfterLoad()).toEqual([]);
-		},
-		60_000
-	);
+			const plots = savedPlotBoxes(json);
+			const hits = [];
+			for (const n of json.notes ?? [])
+				for (const p of plots)
+					if (boxesOverlap(noteCardBox(n), p)) hits.push(`${n.id} covers plot ${p.id}`);
+			expect(hits).toEqual([]);
+		});
 
-	// As saved, before any load-time move: the demo and classroom generators give their notes
-	// the lane themselves, so a shipped file never relies on the loader to fix it (and opens
-	// unchanged, with no layout shift, wherever it is read).
-	it.each(sessionFiles)('%s is saved with no note over a plot', (file) => {
-		const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-		const plots = savedPlotBoxes(json);
-		const hits = [];
-		for (const n of json.notes ?? [])
-			for (const p of plots)
-				if (boxesOverlap(noteCardBox(n), p)) hits.push(`${n.id} covers plot ${p.id}`);
-		expect(hits).toEqual([]);
-	});
-
-	// Injected cases: the shipped files may already be clean (the demo generator lays notes out
-	// clear of plots), so they alone cannot prove the load-time fix runs. For every session with
-	// a note and a plot, move the first note onto the first plot in the saved JSON (the same
-	// x/y/width/height fields the loader reads), then load it.
-	const injectable = sessionFiles.filter((file) => {
-		const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-		return (json.notes ?? []).length > 0 && savedPlotBoxes(json).length > 0;
-	});
-	const injected = [];
-
-	it.each(injectable)(
-		'%s with its first note moved onto its first plot',
-		async (file) => {
+		// Injected cases: the shipped files may already be clean (the demo generator lays notes out
+		// clear of plots), so they alone cannot prove the load-time fix runs. For every session with
+		// a note and a plot, move the first note onto the first plot in the saved JSON (the same
+		// x/y/width/height fields the loader reads), then load it.
+		const injectable = sessionFiles.filter((file) => {
 			const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-			const note = json.notes[0];
-			const target = savedPlotBoxes(json)[0];
-			note.x = target.x + 20;
-			note.y = target.y + 20;
-			const overlappedBeforeLoad = boxesOverlap(noteCardBox(note), target);
-			injected.push({ file, overlappedBeforeLoad });
+			return (json.notes ?? []).length > 0 && savedPlotBoxes(json).length > 0;
+		});
+		const injected = [];
 
-			const savedXY = new Map((json.plots ?? []).map((p) => [p.id, [p.x ?? 0, p.y ?? 0]]));
+		it.each(injectable)(
+			'%s with its first note moved onto its first plot',
+			async (file) => {
+				const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
+				const note = json.notes[0];
+				const target = savedPlotBoxes(json)[0];
+				note.x = target.x + 20;
+				note.y = target.y + 20;
+				const overlappedBeforeLoad = boxesOverlap(noteCardBox(note), target);
+				injected.push({ file, overlappedBeforeLoad });
+
+				const savedXY = new Map((json.plots ?? []).map((p) => [p.id, [p.x ?? 0, p.y ?? 0]]));
+				await importJson(json);
+				expect(overlapsAfterLoad()).toEqual([]);
+
+				// The fix shifts every plot by one rigid offset, so their arrangement is unchanged.
+				const offsets = core.plots
+					.filter((p) => savedXY.has(p.id))
+					.map((p) => {
+						const [x, y] = savedXY.get(p.id);
+						return [(p.x ?? 0) - x, (p.y ?? 0) - y];
+					});
+				expect(offsets.length).toBe(savedXY.size);
+				for (const o of offsets) expect(o).toEqual(offsets[0]);
+			},
+			60_000
+		);
+
+		it('every injected variant really put a note on a plot before load (so the cases above test the fix)', () => {
+			expect(injected.length).toBe(injectable.length);
+			expect(injected.length).toBeGreaterThanOrEqual(20);
+			expect(injected.filter((v) => !v.overlappedBeforeLoad).map((v) => v.file)).toEqual([]);
+		});
+
+		it('a session with no overlap opens exactly as saved', async () => {
+			const json = JSON.parse(readFileSync(join(ROOT, 'demos', 'demo-tp-cosinor.json'), 'utf8'));
+			json.notes[0].x = 2000; // well clear of every plot
+			const before = (json.plots ?? []).map((p) => [p.id, p.x, p.y]);
 			await importJson(json);
+			expect(core.plots.map((p) => [p.id, p.x, p.y])).toEqual(before);
+			expect([core.notes[0].x, core.notes[0].y]).toEqual([2000, json.notes[0].y]);
+		});
+
+		it('a new note never lands on a plot or another note', async () => {
+			const json = JSON.parse(readFileSync(join(ROOT, 'demos', 'demo-tp-cosinor.json'), 'utf8'));
+			await importJson(json);
+			const first = core.plots[0];
+			// Ask for a spot squarely on the first plot.
+			createNote({ x: first.x + 20, y: first.y + 20 });
+			createNote({ x: first.x + 20, y: first.y + 20 });
 			expect(overlapsAfterLoad()).toEqual([]);
-
-			// The fix shifts every plot by one rigid offset, so their arrangement is unchanged.
-			const offsets = core.plots
-				.filter((p) => savedXY.has(p.id))
-				.map((p) => {
-					const [x, y] = savedXY.get(p.id);
-					return [(p.x ?? 0) - x, (p.y ?? 0) - y];
-				});
-			expect(offsets.length).toBe(savedXY.size);
-			for (const o of offsets) expect(o).toEqual(offsets[0]);
-		},
-		60_000
-	);
-
-	it('every injected variant really put a note on a plot before load (so the cases above test the fix)', () => {
-		expect(injected.length).toBe(injectable.length);
-		expect(injected.length).toBeGreaterThanOrEqual(20);
-		expect(injected.filter((v) => !v.overlappedBeforeLoad).map((v) => v.file)).toEqual([]);
-	});
-
-	it('a session with no overlap opens exactly as saved', async () => {
-		const json = JSON.parse(readFileSync(join(ROOT, 'demos', 'demo-tp-cosinor.json'), 'utf8'));
-		json.notes[0].x = 2000; // well clear of every plot
-		const before = (json.plots ?? []).map((p) => [p.id, p.x, p.y]);
-		await importJson(json);
-		expect(core.plots.map((p) => [p.id, p.x, p.y])).toEqual(before);
-		expect([core.notes[0].x, core.notes[0].y]).toEqual([2000, json.notes[0].y]);
-	});
-
-	it('a new note never lands on a plot or another note', async () => {
-		const json = JSON.parse(readFileSync(join(ROOT, 'demos', 'demo-tp-cosinor.json'), 'utf8'));
-		await importJson(json);
-		const first = core.plots[0];
-		// Ask for a spot squarely on the first plot.
-		createNote({ x: first.x + 20, y: first.y + 20 });
-		createNote({ x: first.x + 20, y: first.y + 20 });
-		expect(overlapsAfterLoad()).toEqual([]);
-		const [a, b] = core.notes.slice(-2).map(noteCardBox);
-		expect(boxesOverlap(a, b)).toBe(false);
-	});
-});
+			const [a, b] = core.notes.slice(-2).map(noteCardBox);
+			expect(boxesOverlap(a, b)).toBe(false);
+		});
+	}
+);

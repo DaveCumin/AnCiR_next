@@ -6,8 +6,8 @@
 // visible. The host plot now passes `categoryColoursActive`, and the controls swap
 // the two pickers for a note pointing at the "Box colours" section that actually
 // owns the colours (CategoryColourControls.svelte, rendered below on the Data tab).
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, cleanup, within } from '@testing-library/svelte';
 import { scaleLinear } from 'd3-scale';
 import Box, { BoxClass } from './Box.svelte';
 
@@ -26,9 +26,14 @@ function renderControls(extraProps = {}) {
 	});
 }
 
+// Unmount after each test: the queries below were bound to document.body, so with the other
+// test run first (--sequence.shuffle) its Stroke/Fill pickers were still on the page.
+afterEach(cleanup);
+
 describe('Box controls with category colouring active', () => {
 	it('replaces the per-series Stroke/Fill pickers with a pointer to Box colours', () => {
-		const { container, queryByText } = renderControls({ categoryColoursActive: true });
+		const { container } = renderControls({ categoryColoursActive: true });
+		const { queryByText } = within(container);
 		expect(queryByText('Per-category colours are in use; see Box colours below.')).toBeTruthy();
 		expect(queryByText('Stroke')).toBeNull();
 		expect(queryByText('Fill')).toBeNull();

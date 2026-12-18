@@ -42,6 +42,7 @@ import {
 	clearProcessNodeGraphCache
 } from '$lib/core/ProcessNode.svelte.js';
 import Scatterplot from './Scatterplot.svelte';
+import { resetOverlayIdCounter } from '$lib/components/plotbits/Overlay.svelte';
 
 const FIXTURES = join(process.cwd(), 'src/lib/plots/Scatterplot/__fixtures__');
 const fixture = (name) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8'));
@@ -53,6 +54,10 @@ beforeEach(async () => {
 	core.rawData = new Map();
 	appState.gridSize = 15;
 	clearProcessNodeGraphCache();
+	// Overlay ids for legacy shapes come from a module counter. Without this reset the pinned
+	// ids depended on which tests ran first, and --sequence.shuffle failed three goldens
+	// (test review 2026-12-18; the snapshot's ids, and only its ids, were re-pinned then).
+	resetOverlayIdCounter();
 });
 afterEach(() => cleanup());
 
@@ -110,6 +115,22 @@ function modelOf(inner) {
 	);
 }
 
+/** Replace each column wrapper's id (an object with a refId) by its order of first appearance. */
+function stableWrapperIds(model) {
+	const rank = new Map();
+	const walk = (v) => {
+		if (Array.isArray(v)) return v.forEach(walk);
+		if (!v || typeof v !== 'object') return;
+		if ('refId' in v && 'id' in v) {
+			if (!rank.has(v.id)) rank.set(v.id, `wrapper ${rank.size}`);
+			v.id = rank.get(v.id);
+		}
+		Object.values(v).forEach(walk);
+	};
+	walk(model);
+	return model;
+}
+
 /** Render a plot wrapper (a Plot or a facet panel) and return both overlay layers. */
 function layersOf(theData) {
 	const { container, unmount } = render(Scatterplot, { props: { theData, which: 'plot' } });
@@ -145,7 +166,7 @@ describe('scatterplot overlay goldens (v81.13)', () => {
 	it('legacy nightBands (repeating, custom in both shapes) on a time x axis', () => {
 		const { bands, lines } = golden('legacy-nightbands-time');
 		expect(bands).toMatchInlineSnapshot(
-			`"<g class="overlay-bands-layer"><!----><!----><!----><!----><!----><clipPath id="p500-ov2-band-2-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov2-band-2-40-15-410-255)"><!----><rect class="band-rect" x="44.00000080950768" y="15" width="66.99999998865177" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="178.0000007868112" y="15" width="66.99999998865175" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="312.0000007641147" y="15" width="66.99999998865178" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="446.0000007414182" y="15" width="3.9999999992094786" height="255" fill="#2C2C2C30"></rect><!----><!----></g><!----><!----><!----><!----><!----><clipPath id="p500-ov3-band-3-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov3-band-3-40-15-410-255)"><!----><rect class="band-rect" x="99.83333413338414" y="15" width="27.916666661938237" height="255" fill="#00000040"></rect><!----><!----></g><!----><!----><!----><!----><!----><clipPath id="p500-ov4-band-4-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov4-band-4-40-15-410-255)"><!----><rect class="band-rect" x="323.16666742889004" y="15" width="27.916666661938223" height="255" fill="#33006640"></rect><!----><!----></g></g>"`
+			`"<g class="overlay-bands-layer"><!----><!----><!----><!----><!----><clipPath id="p500-ov0-band-0-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov0-band-0-40-15-410-255)"><!----><rect class="band-rect" x="44.00000080950768" y="15" width="66.99999998865177" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="178.0000007868112" y="15" width="66.99999998865175" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="312.0000007641147" y="15" width="66.99999998865178" height="255" fill="#2C2C2C30"></rect><!----><rect class="band-rect" x="446.0000007414182" y="15" width="3.9999999992094786" height="255" fill="#2C2C2C30"></rect><!----><!----></g><!----><!----><!----><!----><!----><clipPath id="p500-ov1-band-1-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov1-band-1-40-15-410-255)"><!----><rect class="band-rect" x="99.83333413338414" y="15" width="27.916666661938237" height="255" fill="#00000040"></rect><!----><!----></g><!----><!----><!----><!----><!----><clipPath id="p500-ov2-band-2-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g class="overlay-band" style="pointer-events: none;" clip-path="url(#p500-ov2-band-2-40-15-410-255)"><!----><rect class="band-rect" x="323.16666742889004" y="15" width="27.916666661938223" height="255" fill="#33006640"></rect><!----><!----></g></g>"`
 		);
 		expect(lines).toMatchInlineSnapshot(
 			`"<g class="overlay-lines-layer"><!----><!----><!----></g>"`
@@ -158,7 +179,7 @@ describe('scatterplot overlay goldens (v81.13)', () => {
 			`"<g class="overlay-bands-layer"><!----><!----><!----><!----></g>"`
 		);
 		expect(lines).toMatchInlineSnapshot(
-			`"<g class="overlay-lines-layer"><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov0-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov0-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="40" x2="450" y1="100.98930302523816" y2="100.98930302523816" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="5, 5"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov1-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov1-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="84.2" x2="84.2" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line><!----><line class="overlay-rule" style="pointer-events: none;" x1="124.39999999999999" x2="124.39999999999999" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov5-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov5-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="224.9" x2="224.9" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov6-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov6-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="345.5" x2="345.5" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line><!----><line class="overlay-rule" style="pointer-events: none;" x1="385.7" x2="385.7" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g></g>"`
+			`"<g class="overlay-lines-layer"><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov0-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov0-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="40" x2="450" y1="100.98930302523816" y2="100.98930302523816" stroke="#2C2C2C" stroke-width="1.5" stroke-dasharray="5, 5"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov1-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov1-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="84.2" x2="84.2" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line><!----><line class="overlay-rule" style="pointer-events: none;" x1="124.39999999999999" x2="124.39999999999999" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov2-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov2-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="224.9" x2="224.9" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g><!----><!----><!----><!----><!----><!----><clipPath id="p500-ov3-rules-40-15-410-255"><rect x="40" y="15" width="410" height="255"></rect></clipPath><g clip-path="url(#p500-ov3-rules-40-15-410-255)"><!----><line class="overlay-rule" style="pointer-events: none;" x1="345.5" x2="345.5" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line><!----><line class="overlay-rule" style="pointer-events: none;" x1="385.7" x2="385.7" y1="15" y2="270" stroke="#2980B9" stroke-width="2"></line></g></g>"`
 		);
 	});
 
@@ -231,7 +252,10 @@ describe('scatterplot overlay goldens (v81.13)', () => {
 		const panels = panelsFor(gen);
 		expect(panels).toHaveLength(2);
 		for (const p of panels) projectPanel(p);
-		expect(panels.map((p) => modelOf(p.plot))).toMatchSnapshot('panel models');
+		// A panel's column wrappers are minted on projection from the app-wide column counter,
+		// so their ids depend on how many columns earlier tests made: pin them by order of
+		// first appearance instead (they failed under --sequence.shuffle; test review 2026-12-18).
+		expect(stableWrapperIds(panels.map((p) => modelOf(p.plot)))).toMatchSnapshot('panel models');
 
 		const [p0, p1] = panels.map((p) => layersOf(p));
 		expect(p0.bands).toMatchInlineSnapshot(

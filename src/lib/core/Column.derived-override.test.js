@@ -68,27 +68,44 @@ describe('Column construction probes', () => {
 		expect(wrapper.type).toBe('time'); // delegated via $derived
 	});
 
-	it('Object.assign with type=null (legacy fromJSON null-default) — does it leak?', () => {
+	it('a literal null type overrides the derived until the underlying type changes', () => {
 		const underlying = new ColumnClass({ type: 'time' });
 		fakeCore.data.push(underlying);
 
-		// Pass a literal null explicitly (NOT through fromJSON's filter).
+		// Pass a literal null explicitly: Svelte 5 accepts a write to a $derived, so the null
+		// replaces the delegated value (it is NOT silently rejected).
 		const wrapper = new ColumnClass({ refId: underlying.id, type: null });
-		// If Svelte 5 silently rejects derived writes, wrapper.type === 'time'.
-		// If it overrides, wrapper.type === null (the literal).
-		console.log('type after null override:', wrapper.type);
+		expect(wrapper.type).toBeNull();
+
+		// fromJSON forwards an explicit null too; only an ABSENT type keeps the delegation. A
+		// saved ref column therefore must not carry `type: null`.
+		const viaJsonNull = ColumnClass.fromJSON({
+			id: 77,
+			refId: underlying.id,
+			type: null,
+			processes: []
+		});
+		expect(viaJsonNull.type).toBeNull();
+		const viaJsonAbsent = ColumnClass.fromJSON({ id: 78, refId: underlying.id, processes: [] });
+		expect(viaJsonAbsent.type).toBe('time');
+
+		// The override is temporary: once the derived's input changes it recomputes and the
+		// wrapper delegates again.
+		underlying.type = 'number';
+		expect(wrapper.type).toBe('number');
+		expect(viaJsonAbsent.type).toBe('number');
 	});
 
-	it('Object.assign with type="time" (real value, like JSON load) — does it override?', () => {
+	it('a real type value (as JSON load passes) still follows the underlying column', () => {
 		const underlying = new ColumnClass({ type: 'time' });
 		fakeCore.data.push(underlying);
 
 		const wrapper = new ColumnClass({ refId: underlying.id, type: 'time' });
-		expect(wrapper.type).toBe('time'); // should match either way
-		// If override succeeds, wrapper.type is now a plain prop, not derived.
-		// We can detect that by changing the underlying type and seeing
-		// whether wrapper.type follows.
-		underlying.type = 'number'; // Note: also a derived for non-ref → test via direct set on a fresh underlying
+		expect(wrapper.type).toBe('time');
+		// The write overrode the derived, but only until its dependency changes: the wrapper is
+		// still a live view of the underlying column's type.
+		underlying.type = 'number';
+		expect(wrapper.type).toBe('number');
 	});
 
 	it('Wrapper from JSON-shaped input matches the underlying type even after refColumn type changes', () => {

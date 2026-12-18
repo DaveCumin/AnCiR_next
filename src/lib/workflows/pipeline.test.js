@@ -32,15 +32,18 @@ vi.mock('$lib/components/plotbits/helpers/misc.js', () => ({ isValidStroke: () =
 // Column.svelte and core.svelte are mocked so that functions that accept an
 // optional xColId (like removetrend) fall back to index-based time when given -1.
 const mockColumns = {};
-vi.mock('$lib/core/Column.svelte', () => ({
-	getColumnById: (id) => mockColumns[id],
-	Column: class {
-		constructor() {
-			this.id = Math.random();
-			this.name = '';
+vi.mock('$lib/core/Column.svelte', () => {
+	let nextId = 1000; // deterministic mock ids (was Math.random)
+	return {
+		getColumnById: (id) => mockColumns[id],
+		Column: class {
+			constructor() {
+				this.id = nextId++;
+				this.name = '';
+			}
 		}
-	}
-}));
+	};
+});
 vi.mock('$lib/core/core.svelte', () => ({
 	core: { rawData: { set: vi.fn() } },
 	appConsts: { processMap: new Map() }
@@ -190,7 +193,8 @@ describe('Trend removal (linear)', () => {
 			windowSize: 10
 		});
 
-		expect(mean(detrended)).toBeCloseTo(0, 0);
+		// Least-squares residuals with an intercept average exactly zero (to rounding).
+		expect(mean(detrended)).toBeCloseTo(0, 10);
 	});
 
 	it('removes a linear trend: first and last values are close in magnitude', () => {
@@ -208,7 +212,8 @@ describe('Trend removal (linear)', () => {
 	});
 
 	it('preserves array length', () => {
-		const y = Array.from({ length: 30 }, (_, i) => i * 2 + Math.random());
+		// Fixed jitter (was Math.random, so each run tested different data).
+		const y = Array.from({ length: 30 }, (_, i) => i * 2 + ((i * 7919) % 13) / 13);
 		const detrended = removetrend(y, {
 			xColId: -1,
 			model: 'linear',
@@ -251,7 +256,7 @@ describe('binData', () => {
 		const { y_out } = binData(t, y, 24, 0, null, 'mean');
 		const fullCycleBins = y_out.slice(0, 4); // indices 0-3 are full 24h cycles
 		for (const val of fullCycleBins) {
-			expect(val).toBeCloseTo(5, 0); // within 1 unit of mesor
+			expect(val).toBeCloseTo(5, 10); // a whole cycle averages to the mesor exactly
 		}
 	});
 

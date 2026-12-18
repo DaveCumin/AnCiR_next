@@ -177,7 +177,9 @@ describe('qqCorrelation (probability-plot correlation, Blom positions)', () => {
 
 	it('is invariant to location/scale and to input order', () => {
 		const base = blomPositions(50).map((p) => normalQuantile(p));
-		const shuffled = [...base].sort(() => 0.5 - Math.random());
+		// A fixed permutation (was a Math.random comparator: a different, and not uniformly
+		// shuffled, order each run).
+		const shuffled = base.map((_, i) => base[(i * 17) % base.length]);
 		const scaled = shuffled.map((v) => -3 + 100 * v);
 		expect(qqPoints(scaled).r).toBeCloseTo(qqPoints(base).r, 10);
 	});

@@ -3,7 +3,8 @@ import { runPeriodogramCalculation } from './periodogram.js';
 import {
 	periodogramPeakIndex,
 	peakFamilywiseP,
-	lombScargleFamilywiseP
+	lombScargleFamilywiseP,
+	PEAK_TIE
 } from './periodogramPeak.js';
 import { spectralPeakIndex } from '$lib/components/plotbits/helpers/peakFinder.js';
 
@@ -114,6 +115,34 @@ describe('chi-squared peak = largest Qp - threshold (SPEC-9)', () => {
 		const res = { x: [1, 2, 3], y: [1, 5, 2], threshold: [NaN, NaN, NaN] };
 		expect(periodogramPeakIndex(res)).toBe(1);
 		expect(periodogramPeakIndex({ x: [1, 2], y: [3, 4] })).toBe(1);
+	});
+
+	// The tie rule (guard.search-grids, 2026-12-03): Enright's amplitude is the same at every
+	// whole multiple of a clean rhythm's period up to rounding, and the rounding picked 7.8 h
+	// over 3.9 h. Scores within PEAK_TIE (relative) of the best tie, and the shorter period
+	// (earlier on the ascending grid) keeps the peak. Until now only the mcp guard caught a
+	// change to PEAK_TIE (mutation check, test review 2026-12-18).
+	it('a score within PEAK_TIE of the best is a tie, and the shorter period keeps it', () => {
+		expect(PEAK_TIE).toBeGreaterThan(0);
+		const best = 12.345;
+		// Rounding noise above the best at a longer period: still the shorter one.
+		const noisy = { x: [3.9, 7.8, 11.7], y: [best, best * (1 + 1e-12), best * (1 + 5e-10)] };
+		expect(periodogramPeakIndex(noisy)).toBe(0);
+		// A real difference (well past the tie) still wins at the longer period.
+		const real = { x: [3.9, 7.8], y: [best, best * (1 + 1e-7)] };
+		expect(periodogramPeakIndex(real)).toBe(1);
+		// The tie is relative to the score, with an absolute floor of PEAK_TIE below a score of 1.
+		const small = { x: [1, 2], y: [1e-3, 1e-3 + 5e-10] };
+		expect(periodogramPeakIndex(small)).toBe(0);
+		const smallReal = { x: [1, 2], y: [1e-3, 1e-3 + 1e-8] };
+		expect(periodogramPeakIndex(smallReal)).toBe(1);
+	});
+
+	it('the tie rule holds on the excess over the threshold (Chi-squared) too', () => {
+		const res = { x: [12, 24], y: [20, 30 + 1e-10], threshold: [10, 20] };
+		expect(periodogramPeakIndex(res)).toBe(0);
+		const res2 = { x: [12, 24], y: [20, 30.01], threshold: [10, 20] };
+		expect(periodogramPeakIndex(res2)).toBe(1);
 	});
 
 	it('flat data (zero power everywhere) has no peak (ROB-13)', () => {
