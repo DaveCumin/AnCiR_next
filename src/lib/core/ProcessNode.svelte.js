@@ -1,5 +1,6 @@
 // @ts-nocheck
 
+import { countOp } from './opCounts.js';
 import { OverlayClass } from '$lib/components/plotbits/Overlay.svelte';
 import {
 	plotMetricKeys,
@@ -393,7 +394,9 @@ function _colDataHash(colById, colId) {
 // once per process node over every column's processes: O(process nodes x columns), a sixth of
 // the load of a session with hundreds of transforms (exemplar study 54, 2026-12-06).
 function buildNodeExecutionKey(core, node, colById, procParent) {
-	if (node.meta.type === 'data') {
+	// A builder node keeps its kind in `meta`; a workflow node (flatWorkflowNode) has it spread on.
+	const meta = node.meta ?? node;
+	if (meta.type === 'data') {
 		const col = colById.get(node.refId);
 		if (!col) return `data:${node.id}:missing`;
 		return [
@@ -405,8 +408,8 @@ function buildNodeExecutionKey(core, node, colById, procParent) {
 		].join('|');
 	}
 
-	if (node.meta.type === 'process') {
-		const p = node.meta.processObj;
+	if (meta.type === 'process') {
+		const p = meta.processObj;
 		if (!p) return `process:${node.id}:missing`;
 		const parentCol = procParent().get(p.id);
 		return [
@@ -417,10 +420,10 @@ function buildNodeExecutionKey(core, node, colById, procParent) {
 		].join('|');
 	}
 
-	if (node.meta.type === 'tableprocess') {
-		const tp = node.meta.tpObj;
+	if (meta.type === 'tableprocess') {
+		const tp = meta.tpObj;
 		if (!tp) return `tp:${node.id}:missing`;
-		const inHashes = collectTableProcessInputRefs(tp.args, node.meta.nodeSpec)
+		const inHashes = collectTableProcessInputRefs(tp.args, meta.nodeSpec)
 			.filter(({ colId }) => typeof colId === 'number' && colId >= 0)
 			.map(({ colId }) => _colDataHash(colById, colId));
 		return [
@@ -432,8 +435,8 @@ function buildNodeExecutionKey(core, node, colById, procParent) {
 		].join('|');
 	}
 
-	if (node.meta.type === 'plot') {
-		const plot = node.meta.plotObj;
+	if (meta.type === 'plot') {
+		const plot = meta.plotObj;
 		if (!plot) return `plot:${node.id}:missing`;
 		const refs = [];
 		if (plot.type === 'tableplot') {
@@ -473,7 +476,61 @@ function buildNodeExecutionKey(core, node, colById, procParent) {
 export function getCachedProcessNodeGraph(core, appConsts) {
 	const nextHash = makeProcessNodeHash(core);
 	if (_cachedHash === nextHash) return _cachedGraph;
+	const { nodes, connections, rawConnections } = buildGraph(core, appConsts);
+	const executed = processNodeExecutionKeys(core, nodes, _cachedNodeExecutionKeys);
+	_cachedHash = nextHash;
+	_cachedNodeExecutionKeys = executed.keys;
+	_cachedGraph = {
+		nodes: nodes.map((n) => ({ ...flatWorkflowNode(n), executionKey: executed.keys.get(n.id) })),
+		connections,
+		rawConnections,
+		changedNodeIds: executed.changedNodeIds
+	};
+	return _cachedGraph;
+}
 
+/**
+ * The process-node graph of `core`, built from scratch: no cache, no execution keys. The
+ * from-scratch side of the bookkeeping oracle (bookkeeping.oracle.svelte.test.js), and the
+ * builder every cached or live graph comes from.
+ */
+export function buildProcessNodeGraph(core, appConsts) {
+	const { nodes, connections, rawConnections } = buildGraph(core, appConsts);
+	return { nodes: nodes.map(flatWorkflowNode), connections, rawConnections };
+}
+
+/**
+ * Each node's execution key (its inputs' data hashes and its own settings), and the ids whose
+ * key differs from `previous` (a Map id -> key): the nodes that recomputed since. `nodes` are
+ * builder nodes or workflow nodes (buildProcessNodeGraph's).
+ */
+export function processNodeExecutionKeys(core, nodes, previous) {
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed here
+	const colById = new Map();
+	for (const c of core.data ?? []) if (c != null && !colById.has(c.id)) colById.set(c.id, c);
+	let parents = null;
+	const procParent = () => {
+		if (parents) return parents;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed here
+		parents = new Map();
+		for (const d of core.data ?? []) {
+			for (const x of d?.processes ?? []) if (!parents.has(x.id)) parents.set(x.id, d);
+		}
+		return parents;
+	};
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain snapshot compared in plain JS; never read reactively
+	const keys = new Map();
+	const changedNodeIds = [];
+	for (const n of nodes) {
+		const key = buildNodeExecutionKey(core, n, colById, procParent);
+		keys.set(n.id, key);
+		if (previous.get(n.id) !== key) changedNodeIds.push(n.id);
+	}
+	return { keys, changedNodeIds };
+}
+
+function buildGraph(core, appConsts) {
+	countOp('graphBuilds');
 	const nodes = [];
 	const connections = [];
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local dedupe set for this graph build; never read reactively
@@ -1307,7 +1364,7 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 	// --- Composite nodes: add one node per composite; when collapsed, hide its
 	// member nodes and reroute their boundary edges through the composite's
 	// interface ports (display-only — mirrors group absorption). ---------------
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local id lookup built and consumed inside this pure graph builder
+
 	const compById = new Map((core.composites ?? []).map((c) => [c.id, c]));
 	// An interface port carries the member node it stands for (flattened like the workflow
 	// nodes below) and that node's port, so its tooltip can say what the member's port expects
@@ -1387,43 +1444,14 @@ export function getCachedProcessNodeGraph(core, appConsts) {
 		}
 		connections.length = 0;
 		connections.push(...rerouted);
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local set built and consumed inside this pure graph builder
+
 		const hidden = new Set([...memberToCollapsed.keys(), ...hiddenComposites]);
 		for (let i = nodes.length - 1; i >= 0; i--) {
 			if (hidden.has(nodes[i].id)) nodes.splice(i, 1);
 		}
 	}
 
-	const changedNodeIds = [];
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- module-private execution-key snapshot compared in plain JS; never read reactively
-	const nextKeys = new Map();
-
-	let parents = null;
-	const procParent = () => {
-		if (parents) return parents;
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and consumed inside this pure graph builder
-		parents = new Map();
-		for (const d of core.data ?? []) {
-			for (const x of d?.processes ?? []) if (!parents.has(x.id)) parents.set(x.id, d);
-		}
-		return parents;
-	};
-	const workflowNodes = nodes.map((n) => {
-		const executionKey = buildNodeExecutionKey(core, n, colById, procParent);
-		nextKeys.set(n.id, executionKey);
-		if (_cachedNodeExecutionKeys.get(n.id) !== executionKey) changedNodeIds.push(n.id);
-		return { ...flatWorkflowNode(n), executionKey };
-	});
-
-	_cachedHash = nextHash;
-	_cachedNodeExecutionKeys = nextKeys;
-	_cachedGraph = {
-		nodes: workflowNodes,
-		connections,
-		rawConnections,
-		changedNodeIds
-	};
-	return _cachedGraph;
+	return { nodes, connections, rawConnections };
 }
 
 /** A graph builder node as the workflow cards see it: its meta spread onto the node. */

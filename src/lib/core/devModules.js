@@ -21,6 +21,9 @@ import * as facetPanels from '$lib/core/facetPanels.svelte.js';
 import * as notifications from '$lib/core/notifications.svelte.js';
 import * as plotRefs from '$lib/core/plotRefs.js';
 import * as ProcessNode from '$lib/core/ProcessNode.svelte.js';
+import * as opCounts from '$lib/core/opCounts.js';
+import * as groupPortPositions from '$lib/components/workflow/groupPortPositions.svelte.js';
+import * as scrollFade from '$lib/utils/scrollFade.js';
 import * as markerRules from '$lib/plots/Actogram/markerRules.svelte.js';
 import * as plotMetricOutputs from '$lib/plots/plotMetricOutputs.svelte.js';
 
@@ -33,6 +36,9 @@ export const devModules = {
 	notifications,
 	plotRefs,
 	ProcessNode,
+	opCounts,
+	groupPortPositions,
+	scrollFade,
 	markerRules,
 	plotMetricOutputs
 };

@@ -46,6 +46,8 @@ function setFlag(el, name, on) {
  */
 export function scrollFade({ label } = {}) {
 	return (el) => {
+		// Marks the box as fade-managed (the e2e bookkeeping oracle finds the boxes by it).
+		el.setAttribute('data-scroll-fade', '');
 		const ownTabindex = el.hasAttribute('tabindex');
 		let focusable = false;
 		const setFocusable = (on) => {

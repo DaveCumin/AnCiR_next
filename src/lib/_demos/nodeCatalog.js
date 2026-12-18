@@ -978,6 +978,38 @@ function resolve(d) {
 	return typeof d === 'function' ? d() : d;
 }
 
+/** One column process from its spec, on a fresh source column. */
+export function buildProcessSpec(spec) {
+	const selfId = mkCol(spec.colType, resolve(spec.data), `${spec.name} src`);
+	const otherId = spec.needsOther ? mkCol('number', SAMPLE.index(), `${spec.name} other`) : -1;
+	const colObj = core.data.find((c) => c.id === selfId);
+	colObj.addProcess(spec.name);
+	const proc = colObj.processes[colObj.processes.length - 1];
+	spec.setup?.(proc.args, { selfId, otherId });
+	return { processId: proc.id, columnId: selfId };
+}
+
+/** One table process from its spec, with its input columns. */
+export function buildTPSpec(spec) {
+	const columnIds = spec.inputs.map((inp) =>
+		mkCol(inp.type, resolve(inp.data), inp.name ?? `${spec.name} in`)
+	);
+	const tp = new TableProcess({ name: spec.name, args: spec.args(columnIds) }, null);
+	core.tableProcesses.push(tp);
+	return { tpId: tp.id, columnIds };
+}
+
+/** One plot from its spec, with its input columns. */
+export function buildPlotSpec(spec, place = () => {}) {
+	const columnIds = spec.inputs.map((inp) => mkCol(inp.type, resolve(inp.data), `${spec.type} in`));
+	const p = new Plot({ name: spec.type, type: spec.type });
+	spec.wire(p, columnIds);
+	place(p);
+	core.plots.push(p);
+	prewarmWrapperNames();
+	return { plotId: p.id, columnIds };
+}
+
 /**
  * Build one of every node type into core, laid out in a grid. Caller is
  * responsible for clearing core first if a clean slate is wanted.
@@ -999,36 +1031,23 @@ export function buildAllNodes({ x0 = 40, y0 = 40, colW = 320, rowH = 240 } = {})
 
 	// Column processes — each on its own fresh source column.
 	for (const spec of PROCESS_SPECS) {
-		const selfId = mkCol(spec.colType, resolve(spec.data), `${spec.name} src`);
-		const otherId = spec.needsOther ? mkCol('number', SAMPLE.index(), `${spec.name} other`) : -1;
-		const colObj = core.data.find((c) => c.id === selfId);
-		colObj.addProcess(spec.name);
-		const proc = colObj.processes[colObj.processes.length - 1];
-		spec.setup?.(proc.args, { selfId, otherId });
-		out.processIds.push(proc.id);
-		out.columnIds.push(selfId);
+		const { processId, columnId } = buildProcessSpec(spec);
+		out.processIds.push(processId);
+		out.columnIds.push(columnId);
 	}
 
 	// Table processes.
 	for (const spec of TP_SPECS) {
-		const ids = spec.inputs.map((inp) =>
-			mkCol(inp.type, resolve(inp.data), inp.name ?? `${spec.name} in`)
-		);
-		out.columnIds.push(...ids);
-		const tp = new TableProcess({ name: spec.name, args: spec.args(ids) }, null);
-		core.tableProcesses.push(tp);
-		out.tpIds.push(tp.id);
+		const { tpId, columnIds } = buildTPSpec(spec);
+		out.columnIds.push(...columnIds);
+		out.tpIds.push(tpId);
 	}
 
 	// Plots.
 	for (const spec of PLOT_SPECS) {
-		const ids = spec.inputs.map((inp) => mkCol(inp.type, resolve(inp.data), `${spec.type} in`));
-		out.columnIds.push(...ids);
-		const p = new Plot({ name: spec.type, type: spec.type });
-		spec.wire(p, ids);
-		place(p);
-		core.plots.push(p);
-		out.plotIds.push(p.id);
+		const { plotId, columnIds } = buildPlotSpec(spec, place);
+		out.columnIds.push(...columnIds);
+		out.plotIds.push(plotId);
 	}
 
 	prewarmWrapperNames();
