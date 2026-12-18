@@ -1,11 +1,16 @@
 // Guard: a bin, epoch, step or window finer than the data's sampling interval either gives the
 // results the data supports or says why not. For every numeric param of every table process in
 // the registry whose name says it is a bin, epoch, step or window (in x units), the node runs on
-// a record sampled every DT with the param at DT and at DT / 4. The finer run must either give
-// the same results where both runs have them (the same values at the x both hold; the finer grid
-// may add blank rows between) or carry a notice; a run that silently gives other numbers fails.
-// A new such param fails 'covers every resolution param' until it has a case or is excluded with
-// a reason.
+// a record sampled every DT with the param at DT and at DT / 4. Where both runs have a value
+// (at the x both hold; the finer grid may add blank rows between) the values must be the same,
+// notice or not: a notice explains a refusal, it does not license other numbers. Anything else
+// the finer run does differently (a value left blank, an output missing, no x in common) must
+// carry a notice. A new such param fails 'covers every resolution param' until it has a case or
+// is excluded with a reason.
+//
+// Until 2026-12-19 a notice excused EVERY difference, so a finer run that gave other numbers
+// passed as long as it warned about anything: the NonparametricRA and CFI cases missed a
+// mutation that broke npcra.js's finer-epoch detection (test review 2026-12-18, M9).
 //
 // Generalises 2026-12-03 exemplar study 49: Nonparametric RA at 1-min epochs on 5-min data
 // counted the empty epochs as data (IS 0.31 for a clean rhythm) without a word; it now warns
@@ -135,12 +140,23 @@ function resolutionParams() {
 	return found.sort();
 }
 
+/** True when a cell holds a result (closeValue reads a blank, null or non-finite as none). */
+const present = (v) => !closeValue(v, null);
+
 /**
- * Where the finer run disagrees with the base: per output, compared at the x both runs hold
- * (`xKey`), else element by element; a finer-grid row the base lacks must be blank or new.
+ * Where the finer run disagrees with the base, per output, compared at the x both runs hold
+ * (`xKey`), else element by element. `changed`: both runs have a value and the values differ
+ * (always a failure). `unexplained`: the finer run left a value blank, lacks an output or
+ * shares no x with the base (allowed only with a notice).
  */
 function disagreements(base, fine, xKey, { align, skip } = {}) {
-	const out = [];
+	const changed = [];
+	const unexplained = [];
+	const compare = (k, label, a, b) => {
+		if (closeValue(a, b, TOL)) return false;
+		(present(a) && present(b) ? changed : unexplained).push(`${k}${label}: ${a} at DT, ${b} finer`);
+		return true;
+	};
 	const baseX = xKey ? (base.outputs.get(xKey)?.data ?? []) : null;
 	const fineX = xKey ? (fine.outputs.get(xKey)?.data ?? []) : null;
 	const index = fineX ? new Map(fineX.map((v, i) => [Number(v).toFixed(6), i])) : null;
@@ -148,14 +164,15 @@ function disagreements(base, fine, xKey, { align, skip } = {}) {
 		if (k === xKey || skip?.test(k)) continue;
 		const f = fine.outputs.get(k);
 		if (!f) {
-			out.push(`${k}: missing in the finer run`);
+			unexplained.push(`${k}: missing in the finer run`);
 			continue;
 		}
 		if (!xKey) {
 			const at = align ?? ((j) => j);
-			const i = o.data.findIndex((v, j) => !closeValue(v, f.data[at(j)], TOL));
-			if (i >= 0 || (!align && o.data.length !== f.data.length))
-				out.push(`${k}[${i}]: ${o.data[i]} at DT, ${f.data[i]} finer`);
+			if (!align && o.data.length !== f.data.length)
+				unexplained.push(`${k}: ${o.data.length} values at DT, ${f.data.length} finer`);
+			for (let j = 0; j < o.data.length; j++)
+				if (compare(k, `[${j}]`, o.data[j], f.data[at(j)])) break;
 			continue;
 		}
 		let shared = 0;
@@ -163,15 +180,13 @@ function disagreements(base, fine, xKey, { align, skip } = {}) {
 			const j = index.get(Number(baseX[i]).toFixed(6));
 			if (j === undefined) continue;
 			shared++;
-			if (!closeValue(o.data[i], f.data[j], TOL)) {
-				out.push(`${k} at x ${baseX[i]}: ${o.data[i]} at DT, ${f.data[j]} finer`);
-				break;
-			}
+			if (compare(k, ` at x ${baseX[i]}`, o.data[i], f.data[j])) break;
 		}
 		// The runs share no x: nothing was compared, so nothing is shown to agree.
-		if (baseX.length && !shared) out.push(`${k}: no x in common (${baseX[0]} vs ${fineX[0]})`);
+		if (baseX.length && !shared)
+			unexplained.push(`${k}: no x in common (${baseX[0]} vs ${fineX[0]})`);
 	}
-	return out;
+	return { changed, unexplained };
 }
 
 describe('a resolution finer than the data gives the same results or a notice', () => {
@@ -197,11 +212,16 @@ describe('a resolution finer than the data gives the same results or a notice', 
 			const base = await run(DT);
 			const fine = await run(DT / 4);
 			expect(base.valid, `${key} at DT: ${base.error}`).toBe(true);
-			const differs = disagreements(base, fine, c.xKey, c);
-			// A notice about the finer resolution: one the run at DT does not give.
+			const { changed, unexplained } = disagreements(base, fine, c.xKey, c);
+			// Other numbers fail whatever the run says.
+			expect(changed, `${key} at DT / 4: other numbers where both runs have a value`).toEqual([]);
+			// A notice about the finer resolution: one the run at DT does not give. Without one,
+			// the finer run may not leave out anything the base run gives.
 			const notices = fine.warnings.filter((w) => !base.warnings.includes(w));
-			if (differs.length && !notices.length)
-				expect(differs, `${key} at DT / 4: other results and no notice`).toEqual([]);
+			expect(
+				notices.length ? [] : unexplained,
+				`${key} at DT / 4: results left out and no notice`
+			).toEqual([]);
 		});
 	}
 });
