@@ -328,6 +328,33 @@ describe('export at an overridden size', () => {
 		expect(plot.plot.renderBox).toEqual(box);
 	});
 
+	it('withPlotSize measures room for the axis titles at the export size, then restores the node floor', () => {
+		// UX review 2026-12-18 D2: a plot made on the canvas never had its figure padding
+		// measured, so its PNG cut the x title and lost the y title. The export measures the
+		// view floor at its own box; the node's floor (for the node's box) comes back after.
+		const box = { w: 120, h: 60 };
+		const nodeFloor = { box: { w: 120, h: 60 }, sides: { left: 20 } };
+		const { plot } = mountReactivePlot(1, 200, 100, {
+			plot: {
+				renderBox: box,
+				viewPadFloor: nodeFloor,
+				padding: { top: 10, right: 10, bottom: 10, left: 10 },
+				fontScale: 1,
+				getAutoScaleValues: () => ({ top: 12, right: 8, bottom: 53, left: 61 })
+			}
+		});
+		let inside;
+		withPlotSize(plot, { width: 500, height: 250 }, () => {
+			inside = plot.plot.viewPadFloor;
+		});
+		expect(inside).toEqual({
+			box: { w: 500, h: 250 },
+			sides: { top: 12, right: 8, bottom: 53, left: 61 }
+		});
+		expect(plot.plot.viewPadFloor).toEqual(nodeFloor);
+		expect(plot.plot.renderBox).toEqual(box);
+	});
+
 	it('preparePlotExport exports at the requested size and leaves the live plot alone', () => {
 		const { live, plot } = mountReactivePlot(1, 200, 100);
 		const out = preparePlotExport(1, { includeTitle: false, size: { width: 640, height: 320 } });
