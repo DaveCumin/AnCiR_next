@@ -95,6 +95,7 @@
 		<button
 			class="icon panel-edge-button"
 			aria-label="Close control panel"
+			data-tour="close-control-panel"
 			aria-controls="control-panel"
 			aria-expanded="true"
 			{@attach tooltip('Close control panel')}
@@ -106,6 +107,7 @@
 		<button
 			class="icon panel-edge-button"
 			aria-label="Open control panel"
+			data-tour="open-control-panel"
 			aria-expanded="false"
 			{@attach tooltip('Open control panel')}
 			onclick={() => (appState.showControlPanel = true)}

@@ -216,7 +216,7 @@ export const tour = {
 			// Select the actogram, then have the user open the control panel from the
 			// edge button so they learn where it lives. Starts from closed so the
 			// "open" button is the target; advances once the panel is open.
-			target: () => document.querySelector('.open-control-panel-icon-container'),
+			target: () => document.querySelector('[data-tour="open-control-panel"]'),
 			placement: 'left',
 			title: 'Open the control panel',
 			body: 'With the actogram selected, open the <strong>control panel</strong> from this button on the right edge. It shows the selected plot’s properties.',
