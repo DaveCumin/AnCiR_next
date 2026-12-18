@@ -778,6 +778,32 @@
 		zoom = 1;
 	}
 
+	/** The zoom-controls button: every node in view (zoomed out only as far as needed, never in
+	 *  past 100%), not the origin, which may hold nothing (UX review 2026-12-18, D8). */
+	function fitAllInView() {
+		const fit = fitViewport(drawnNodeBoxes(), canvasViewSize());
+		if (!fit) {
+			resetCanvasView();
+			return;
+		}
+		panX = fit.x;
+		panY = fit.y;
+		zoom = Math.max(fit.z, MIN_ZOOM);
+	}
+
+	/** Focus (Tab to a button inside a node off screen, a click that Playwright or the browser
+	 *  scrolls into view) can scroll the overflow:hidden viewport. Everything on the canvas
+	 *  moves by pan, and placement reads the pan, so a scroll is turned into the same pan: the
+	 *  content stays where the scroll put it, and nodes added next land where they are seen. */
+	function scrollToPan(e) {
+		const vp = e.currentTarget;
+		if (!vp.scrollTop && !vp.scrollLeft) return;
+		panX -= vp.scrollLeft;
+		panY -= vp.scrollTop;
+		vp.scrollTop = 0;
+		vp.scrollLeft = 0;
+	}
+
 	/** Pan (without changing zoom) so the given node is centred in the viewport.
 	 *  Used by the Data panel's find/select button via appState.focusNodeRequest. */
 	function panToNode(nodeId) {
@@ -4876,7 +4902,12 @@
 		</div>
 	{/if}
 
-	<div class="canvas-viewport" bind:this={canvasViewportEl} class:panning={isPanning && !dragInfo}>
+	<div
+		class="canvas-viewport"
+		bind:this={canvasViewportEl}
+		class:panning={isPanning && !dragInfo}
+		onscroll={scrollToPan}
+	>
 		<NodePalette
 			onSpawnColumnProcess={spawnColumnProcessFromPalette}
 			onSpawnTableProcess={spawnTableProcessFromPalette}
@@ -5217,10 +5248,10 @@
 			class="icon viewport-btn"
 			onclick={(e) => {
 				e.stopPropagation();
-				resetCanvasView();
+				fitAllInView();
 			}}
-			aria-label="Reset viewport"
-			{@attach tooltip('Reset viewport (snap pan + zoom to origin)')}
+			aria-label="Fit everything in view"
+			{@attach tooltip('Fit everything in view')}
 		>
 			<Icon name="center" width={22} height={22} />
 		</button>
