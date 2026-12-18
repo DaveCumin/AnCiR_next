@@ -4,7 +4,7 @@ import { Column, removeColumn } from '$lib/core/Column.svelte';
 import { Plot } from '$lib/core/Plot.svelte';
 import { Process } from '$lib/core/Process.svelte';
 import { TableProcess, deleteTableProcess } from '$lib/core/TableProcess.svelte';
-import { getCachedProcessNodeGraph } from '$lib/core/ProcessNode.svelte.js';
+import { buildProcessNodeGraph, processNodeExecutionKeys } from '$lib/core/ProcessNode.svelte.js';
 import { transitionalFigureStyle } from '$lib/plots/figureStyle.js';
 import { recordGraphMutation } from '$lib/core/operations.js';
 import { mergeUnknown } from '$lib/core/unknownFields.js';
@@ -986,10 +986,37 @@ export function outputCoreAsJson() {
 	return JSON.stringify(output, null, 2);
 }
 
+// The live session's process-node graph (P9, 2026-12-19). It was cached under a key string
+// that JSON-stringified every node's settings and every plot, plus every column's data hash,
+// rebuilt on each read that saw a new key: so every computed value rebuilt the whole graph
+// (206 rebuilds in one load of exemplar 37, 4 per edit), and every rebuild handed every node
+// card new objects. Now the graph is one module-level $derived over what the builder reads:
+// Svelte's own per-signal write versions are the version counters, so the graph is rebuilt
+// exactly when something it was built from changed, and never for data alone (the builder
+// reads no data). Module-level, so it has no owner and cannot go derived_inert (the same as
+// columnNameTable.svelte.js), and every reader shares one build. The per-node execution keys,
+// which DO follow the data, are a separate derived below that never rebuilds the graph.
+const liveGraph = $derived.by(() => buildProcessNodeGraph(core, appConsts));
+
+// Ids of the nodes whose execution key changed since the previous evaluation (the canvas's
+// brief "changed" highlight). `previousKeys` is plain state the derived keeps between runs.
+let previousKeys = new Map();
+const liveChangedNodeIds = $derived.by(() => {
+	const { keys, changedNodeIds } = processNodeExecutionKeys(core, liveGraph.nodes, previousKeys);
+	previousKeys = keys;
+	return changedNodeIds;
+});
+
 /**
- * Normalized workflow graph view (cached by core topology/data hash).
+ * The live session's workflow graph: `{ nodes, connections, rawConnections }`. Reactive: a
+ * reader re-runs when the graph's shape, labels or ports change, not when data does.
  * Keeps graph derivation out of UI components.
  */
 export function getProcessNodeGraph() {
-	return getCachedProcessNodeGraph(core, appConsts);
+	return liveGraph;
+}
+
+/** Ids of the nodes that recomputed since the graph's execution keys were last read. Reactive. */
+export function getChangedNodeIds() {
+	return liveChangedNodeIds;
 }

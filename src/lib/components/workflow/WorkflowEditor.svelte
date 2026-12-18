@@ -5,6 +5,7 @@
 		appState,
 		appConsts,
 		getProcessNodeGraph,
+		getChangedNodeIds,
 		absorbColumnIntoGroup,
 		extractColumnFromAnyGroup,
 		createNote,
@@ -214,7 +215,7 @@
 	// Derive workflow nodes from the cached ProcessNode graph adapter.
 	const allNodes = $derived.by(() => processGraph.nodes ?? []);
 
-	const changedNodeIds = $derived.by(() => new Set(processGraph.changedNodeIds ?? []));
+	const changedNodeIds = $derived.by(() => new Set(getChangedNodeIds()));
 
 	// --- Edge derivation split into topology + positioned ---
 
