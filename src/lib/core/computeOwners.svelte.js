@@ -25,24 +25,54 @@
 // Keys are the canvas node ids (`tableprocess_<id>`, `process_<id>`, `plot_<id>`), so
 // the three id spaces cannot collide.
 import { untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
 
-/** key -> number of mounted visible instances */
-const owners = new SvelteMap();
+// One reactive count per key (P11). A SvelteMap tracks a key it does not hold through its
+// shared version, so every reader of an unclaimed key re-ran on every first claim of ANY
+// key: a load claims every node once, and every hidden-instance test re-ran per claim
+// (quadratic). Here a reader depends on its own key's count only.
+//
+// Svelte does not track a source in the reaction that created it, so a slot must exist
+// before a reaction reads it: the compute host creates the slots of its targets as it lists
+// them (ensureComputeSlot), in its own derived, before any per-target reader runs; a claim
+// creates its key's slot too. A slot is never deleted (a reader may still hold it); it is a
+// few bytes per node id ever claimed or listed.
+class Slot {
+	count = $state(0);
+}
+/** key -> Slot. Plain Map: read only to find a slot, never as a dependency. */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the reactive part is each Slot's own count
+const slots = new Map();
+
+function slotFor(key) {
+	let s = slots.get(key);
+	if (!s) {
+		s = new Slot();
+		slots.set(key, s);
+	}
+	return s;
+}
 
 /** The registry key for a node of `kind` ('tableprocess' | 'process' | 'plot') with `id`. */
 export function computeKey(kind, id) {
 	return id == null ? null : `${kind}_${id}`;
 }
 
-/** True while at least one visible instance of `key` is mounted. Reactive. */
+/** True while at least one visible instance of `key` is mounted. Reactive, per key. */
 export function hasComputeOwner(key) {
-	return (owners.get(key) ?? 0) > 0;
+	return key != null && slotFor(key).count > 0;
 }
 
 /** Number of visible instances claiming `key`. Reactive. For tests and diagnostics. */
 export function computeOwnerCount(key) {
-	return owners.get(key) ?? 0;
+	return key == null ? 0 : slotFor(key).count;
+}
+
+/**
+ * Make sure `key` has its count slot. The compute host calls this for every target as it
+ * lists them, so the per-target readers it then mounts track their own key (see Slot).
+ */
+export function ensureComputeSlot(key) {
+	if (key != null) slotFor(key);
 }
 
 /**
@@ -54,15 +84,14 @@ export function claimComputeOwner(key) {
 	// Untracked: claims are made from effects and attachments, and reading the count
 	// there would make the claiming effect depend on the very entry it writes (an
 	// effect_update_depth_exceeded loop).
-	untrack(() => owners.set(key, (owners.get(key) ?? 0) + 1));
+	const slot = untrack(() => slotFor(key));
+	untrack(() => slot.count++);
 	let released = false;
 	return () => {
 		if (released) return;
 		released = true;
 		untrack(() => {
-			const n = (owners.get(key) ?? 1) - 1;
-			if (n <= 0) owners.delete(key);
-			else owners.set(key, n);
+			if (slot.count > 0) slot.count--;
 		});
 	};
 }
@@ -70,12 +99,24 @@ export function claimComputeOwner(key) {
 /**
  * Attachment for a mount site: `<div {@attach computeOwner(key)}>` claims `key` while
  * the element is mounted and releases it on unmount (or when `key` changes).
+ *
+ * One function per key: Svelte re-attaches only when the attachment function itself changes,
+ * and the canvas re-evaluates the expression whenever it hands a node card a new node object.
+ * A fresh function each time released and re-claimed every mounted node on every graph change,
+ * and each release and claim re-ran the compute host's test for that node (P11).
  */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a plain cache of functions, never read reactively
+const attachments = new Map();
 export function computeOwner(key) {
-	return () => claimComputeOwner(key);
+	let a = attachments.get(key);
+	if (!a) {
+		a = () => claimComputeOwner(key);
+		attachments.set(key, a);
+	}
+	return a;
 }
 
 /** Test seam: forget every claim. */
 export function _resetComputeOwners() {
-	owners.clear();
+	for (const slot of slots.values()) slot.count = 0;
 }

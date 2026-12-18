@@ -2,6 +2,7 @@
 	// @ts-nocheck
 	import { plotHasOutputs } from '$lib/plots/plotMetricOutputs.svelte.js';
 	import { computeKey } from '$lib/core/computeOwners.svelte.js';
+	import { countOp } from '$lib/core/opCounts.js';
 
 	/**
 	 * Every node that computes inside its own component, as `{ key, kind, name, obj }`:
@@ -15,6 +16,7 @@
 	 * components.
 	 */
 	export function computeTargets(state) {
+		countOp('targetWalks');
 		const out = [];
 		for (const tp of state?.tableProcesses ?? []) {
 			if (tp?.id == null) continue;
@@ -76,67 +78,32 @@
 	//
 	// A hidden instance stands down AT ONCE when a visible one is claimed (so two never
 	// run side by side), but is only mounted once a node has gone unclaimed for
-	// GRACE_MS. While a session loads the canvas mounts and remounts its panels several
-	// times; without the grace every gap mounted, and then tore down, a full hidden
+	// GRACE_MS (HiddenComputeSlot, one per target). While a session loads the canvas mounts
+	// and remounts its panels several times; without the grace every gap mounted, and then tore down, a full hidden
 	// instance of every node (measured: 21 hidden mounts on the rest-activity demo, which
 	// needs none). A gap that short costs nothing: whichever instance mounts next picks
 	// up the memo, or recomputes if the inputs moved meanwhile.
-	import { untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
-	import { appConsts, core } from '$lib/core/core.svelte.js';
-	import { hasComputeOwner } from '$lib/core/computeOwners.svelte.js';
-	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
-	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
+	import { core } from '$lib/core/core.svelte.js';
+	import { ensureComputeSlot } from '$lib/core/computeOwners.svelte.js';
+	import HiddenComputeSlot from './HiddenComputeSlot.svelte';
 
 	const GRACE_MS = 50;
 
-	const unclaimed = $derived(computeTargets(core).filter((t) => !hasComputeOwner(t.key)));
-	/** Keys that have stayed unclaimed for the grace period. */
-	const settled = new SvelteSet();
-	const hidden = $derived(unclaimed.filter((t) => settled.has(t.key)));
-
-	$effect(() => {
-		const keys = new Set(unclaimed.map((t) => t.key));
-		const pending = untrack(() => {
-			for (const k of [...settled]) if (!keys.has(k)) settled.delete(k);
-			return [...keys].filter((k) => !settled.has(k));
-		});
-		if (pending.length === 0) return;
-		const timer = setTimeout(() => {
-			for (const k of pending) if (!hasComputeOwner(k)) settled.add(k);
-		}, GRACE_MS);
-		return () => clearTimeout(timer);
+	// The targets, walked only when the session's nodes change (not on claims). Each one's
+	// count slot is made here, inside this derived, so the per-target reader that
+	// HiddenComputeSlot mounts tracks its own key and nothing else (computeOwners.svelte.js).
+	// A claim then re-runs only the claimed target's test: the whole walk and the test of
+	// every target used to re-run on every claim (P11, 2026-12-19).
+	const targets = $derived.by(() => {
+		const list = computeTargets(core);
+		for (const t of list) ensureComputeSlot(t.key);
+		return list;
 	});
-
-	function componentFor(t) {
-		if (t.kind === 'tableprocess') return appConsts.tableProcessMap.get(t.name)?.component;
-		if (t.kind === 'process') return appConsts.processMap.get(t.name)?.component;
-		return appConsts.plotMap.get(t.name)?.plot;
-	}
 </script>
 
 <div class="node-compute-host" aria-hidden="true">
-	{#each hidden as t (t.key)}
-		{@const Comp = componentFor(t)}
-		{#if Comp}
-			<div data-compute-key={t.key}>
-				<!-- One boundary per hidden instance. Without it, ONE node that throws here
-				     unmounts this host and with it the compute of every other node nobody is
-				     looking at (ROB-12). The error box itself is off screen; reportError's
-				     toast is what the user sees. -->
-				<ErrorBoundary
-					source="background"
-					context={`calculating "${t.obj?.displayName ?? t.obj?.name ?? t.name}"`}
-				>
-					{#if t.kind === 'plot'}
-						<Comp theData={t.obj} which="compute" />
-					{:else}
-						<!-- Function binding (no-op setter): see CanvasNodeControls. -->
-						<NodeOwner owner={t.obj}><Comp bind:p={() => t.obj, () => {}} /></NodeOwner>
-					{/if}
-				</ErrorBoundary>
-			</div>
-		{/if}
+	{#each targets as t (t.key)}
+		<HiddenComputeSlot target={t} graceMs={GRACE_MS} />
 	{/each}
 </div>
 
