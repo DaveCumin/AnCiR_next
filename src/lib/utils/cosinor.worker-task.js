@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { fitCosineCurves, fitCosinorFixed, FREE_PERIOD_DEFAULTS } from './cosinor.js';
+import { fitCosinorAR1 } from './cosinorAR1.js';
 import { registerComputeTask } from '$lib/workers/computeTasks.js';
 
 /**
@@ -14,6 +15,8 @@ import { registerComputeTask } from '$lib/workers/computeTasks.js';
  *   fixedPeriod       hours
  *   nHarmonics        integer >= 1
  *   alpha             significance level
+ *   ar1Errors         fixed period only: AR(1) errors by exact ML (cosinorAR1.js); a fit it
+ *                     cannot make comes back as { refusal: message }
  *   minPeriod         free fit only: shortest allowed period (h)
  *   maxPeriod         free fit only: longest allowed period (h)
  *
@@ -29,10 +32,16 @@ export function cosinorFitMany(args) {
 		fixedPeriod = 24,
 		nHarmonics = 1,
 		alpha = 0.05,
+		ar1Errors = false,
 		minPeriod = FREE_PERIOD_DEFAULTS.minPeriod,
 		maxPeriod = FREE_PERIOD_DEFAULTS.maxPeriod
 	} = args;
 	const results = ys.map((y) => {
+		if (useFixedPeriod && ar1Errors) {
+			const r = fitCosinorAR1(t, y, fixedPeriod, nHarmonics, alpha);
+			if (r.refusal) return { refusal: r.refusal };
+			return { ...r, period: fixedPeriod, valid: true };
+		}
 		if (useFixedPeriod) {
 			const r = fitCosinorFixed(t, y, fixedPeriod, nHarmonics, alpha);
 			if (r == null) return null;

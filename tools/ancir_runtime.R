@@ -1469,6 +1469,286 @@ fit_cosinor_fixed <- function(t, y, period = 24, n_harmonics = 1, alpha = 0.05) 
        period = period, nHarmonics = n_harmonics, alpha = alpha)
 }
 
+# ---------------------------------------------------------------------------
+# Fixed-period cosinor with AR(1) errors by exact maximum likelihood (TODO A19). Mirrors
+# src/lib/utils/cosinorAR1.js step for step; see its header for the model, the search and the
+# references (Beach and MacKinnon 1978, Econometrica 46:51-58; Jones 1980, Technometrics
+# 22:389-395; Jones 1981, in Applied Time Series Analysis II, 651-682; Pawitan 2001).
+# tools/test_cosinor_ar1_reference.R checks it against stats::arima.
+# ---------------------------------------------------------------------------
+AR1_GRID_U <- 6
+AR1_GRID_POINTS <- 121
+AR1_STEP_RTOL <- 1e-6
+.AR1_BISECT_MAX <- 200
+.AR1_ROOT_TIE_RTOL <- 1e-12
+
+# Math.round, vectorised: halves round up.
+.ar1_round <- function(v) floor(v + 0.5)
+
+# cosinorAR1.js ar1Sampling: stable sort order, steps in units of the smallest step (whole
+# numbers on a regular grid, with or without gaps), and a refusal on repeated x.
+ar1_sampling <- function(t) {
+  n <- length(t)
+  ord <- order(t, seq_len(n), method = "radix")
+  steps <- diff(t[ord])
+  step <- if (length(steps)) min(steps) else Inf
+  if (!isTRUE(step > 0)) {
+    return(list(order = ord, k = numeric(0), step = NaN, sampling = "uneven",
+                refusal = paste0("Two or more rows share the same x value, and an AR(1) error ",
+                                 "model needs one value per time point. Average or bin the ",
+                                 "repeated times first (Bin Data), then fit.")))
+  }
+  ratio <- steps / step
+  whole <- .ar1_round(ratio)
+  regular <- all(abs(ratio - whole) <= AR1_STEP_RTOL * whole)
+  gaps <- any(whole > 1)
+  k <- c(NaN, if (regular) whole else ratio)
+  list(order = ord, k = k, step = step,
+       sampling = if (regular) (if (gaps) "gaps" else "regular") else "uneven", refusal = NULL)
+}
+
+# cosinorAR1.js ar1Profile: concentrated log-likelihood, its derivative in phi, and the GLS fit
+# at one phi (X, y in sorted order). NULL when the transformed design is singular.
+# cosinorAR1.js ar1Weights: rho_i (i >= 1), w_i, drho_i (i >= 1) and d log w_i / d phi.
+.ar1_weights <- function(phi, k) {
+  q <- 1 - phi * phi
+  kk <- k[-1]
+  rho <- suppressWarnings(phi^kk)
+  drho <- suppressWarnings(kk * phi^(kk - 1))
+  cc <- 1 - rho * rho
+  list(w = suppressWarnings(c(sqrt(q), sqrt(q / cc))), rho = rho, drho = drho,
+       dlogw = c(-phi / q, -phi / q + (rho * drho) / cc))
+}
+
+# cosinorAR1.js ar1Gradient: the sigma^2-concentrated log-likelihood's gradient in
+# (coefficients, phi) at any coefficients and phi.
+.ar1_gradient <- function(coef, phi, X, y, k) {
+  n <- nrow(X); p <- ncol(X)
+  wt <- .ar1_weights(phi, k)
+  w <- wt$w; rho <- wt$rho; drho <- wt$drho; dlogw <- wt$dlogw
+  r <- as.vector(y - X %*% coef)
+  innov <- r
+  if (n > 1) innov[-1] <- r[-1] - rho * r[-n]
+  rt <- w * innov
+  drt <- w * dlogw * innov
+  if (n > 1) drt[-1] <- drt[-1] - w[-1] * drho * r[-n]
+  Z <- X
+  if (n > 1) Z[-1, ] <- X[-1, , drop = FALSE] - rho * X[-n, , drop = FALSE]
+  Z <- Z * w
+  S <- sum(rt * rt)
+  c(vapply(seq_len(p), function(a) n * sum(rt * Z[, a]) / S, numeric(1)),
+    (-n / 2) * sum(2 * rt * drt) / S + sum(dlogw))
+}
+
+# cosinorAR1.js ar1Covariance: the inverse observed information of (coefficients, phi), by
+# central differences of the analytic gradient, scaled to a unit diagonal to invert. NULL when
+# it is not invertible.
+.ar1_covariance <- function(coef, phi, gls_var, X, y, k) {
+  p <- length(coef); m <- p + 1
+  steps <- c(ifelse(gls_var > 0, 1e-4 * sqrt(pmax(gls_var, 0)), 0), min(1e-4, (1 - abs(phi)) / 4))
+  if (!all(steps > 0)) return(NULL)
+  H <- matrix(0, m, m)
+  for (j in seq_len(m)) {
+    up <- c(coef, phi); down <- c(coef, phi)
+    up[j] <- up[j] + steps[j]; down[j] <- down[j] - steps[j]
+    gu <- .ar1_gradient(up[1:p], up[m], X, y, k)
+    gd <- .ar1_gradient(down[1:p], down[m], X, y, k)
+    H[, j] <- (gu - gd) / (2 * steps[j])
+  }
+  info <- -diag(H)
+  if (!all(is.finite(info) & info > 0)) return(NULL)
+  d <- sqrt(info)
+  R <- -(H + t(H)) / 2 / outer(d, d)
+  V <- matrix(0, m, m)
+  for (col in seq_len(m)) {
+    e <- numeric(m); e[col] <- 1
+    sol <- tryCatch(.solve_linear_js(R, e), error = function(err) NULL)
+    if (is.null(sol)) return(NULL)
+    V[, col] <- sol / (d * d[col])
+  }
+  if (!all(is.finite(diag(V)) & diag(V) > 0)) return(NULL)
+  V
+}
+
+.ar1_profile <- function(phi, X, y, k) {
+  n <- nrow(X); p <- ncol(X)
+  wt <- .ar1_weights(phi, k)
+  w <- wt$w; rho <- wt$rho; drho <- wt$drho; dlogw <- wt$dlogw
+  Z <- X
+  if (n > 1) Z[-1, ] <- X[-1, , drop = FALSE] - rho * X[-n, , drop = FALSE]
+  Z <- Z * w
+  zy <- y
+  if (n > 1) zy[-1] <- y[-1] - rho * y[-n]
+  zy <- zy * w
+  ZtZ <- crossprod(Z)
+  coef <- tryCatch(.solve_linear_js(ZtZ, as.vector(crossprod(Z, zy))), error = function(e) NULL)
+  if (is.null(coef)) return(NULL)
+  r <- as.vector(y - X %*% coef)
+  innov <- r
+  if (n > 1) innov[-1] <- r[-1] - rho * r[-n]
+  rt <- w * innov
+  drt <- w * dlogw * innov
+  if (n > 1) drt[-1] <- drt[-1] - w[-1] * drho * r[-n]
+  S <- sum(rt * rt)
+  if (!isTRUE(S > 0)) return(NULL)
+  dS <- sum(2 * rt * drt)
+  list(phi = phi, coef = coef, ZtZ = ZtZ, S = S,
+       ll = (-n / 2) * (log(2 * pi * S / n) + 1) + sum(log(w)),
+       score = (-n / 2) * dS / S + sum(dlogw))
+}
+
+# cosinorAR1.js ar1MaximiseProfile: dl/dphi on the tanh grid, every + to - sign change
+# bisected, the highest root wins; `boundary` "upper"/"lower" when a grid end beats it.
+ar1_maximise_profile <- function(X, y, k, uneven) {
+  u_lo <- if (uneven) 0 else -AR1_GRID_U
+  G <- if (uneven) (AR1_GRID_POINTS + 1) / 2 else AR1_GRID_POINTS
+  grid <- lapply(0:(G - 1), function(j)
+    .ar1_profile(tanh(u_lo + (j * (AR1_GRID_U - u_lo)) / (G - 1)), X, y, k))
+  ok <- vapply(grid, function(g) !is.null(g) && is.finite(g$ll) && is.finite(g$score), logical(1))
+  if (!all(ok)) return(NULL)
+  best <- NULL
+  for (j in seq_len(G - 1)) {
+    if (!(grid[[j]]$score > 0 && grid[[j + 1]]$score <= 0)) next
+    lo <- grid[[j]]$phi; hi <- grid[[j + 1]]$phi
+    for (it in seq_len(.AR1_BISECT_MAX)) {
+      mid <- 0.5 * (lo + hi)
+      if (mid <= lo || mid >= hi) break
+      pr <- .ar1_profile(mid, X, y, k)
+      if (is.null(pr) || !is.finite(pr$score)) break
+      if (pr$score > 0) lo <- mid else hi <- mid
+    }
+    root <- .ar1_profile(0.5 * (lo + hi), X, y, k)
+    if (is.null(root) || !is.finite(root$ll)) next
+    if (is.null(best) || root$ll > best$ll + .AR1_ROOT_TIE_RTOL * abs(best$ll)) best <- root
+  }
+  first <- grid[[1]]; last <- grid[[G]]
+  end_best <- if (last$ll >= first$ll) c(last, list(boundary = "upper")) else
+    c(first, list(boundary = "lower"))
+  if (is.null(best) || end_best$ll > best$ll + .AR1_ROOT_TIE_RTOL * abs(best$ll)) return(end_best)
+  c(best, list(boundary = NA_character_))
+}
+
+.ar1_design <- function(ts, period, n_harmonics) {
+  omega <- 2 * pi / period
+  X <- matrix(1, nrow = length(ts), ncol = 1)
+  for (k in seq_len(n_harmonics)) X <- cbind(X, cos(k * omega * ts), sin(k * omega * ts))
+  X
+}
+
+.ar1_edge_refusal <- function(boundary) {
+  if (identical(boundary, "upper")) {
+    return(paste0("The AR(1) fit did not converge: the residuals behave like a random walk ",
+                  "(phi runs to 1). A trend or a much slower cycle is in the data, and no ",
+                  "stationary AR(1) describes it. Remove the trend (Fit trend, then fit its ",
+                  "residuals) or fit a shorter stretch, then try again."))
+  }
+  paste0("The AR(1) fit did not converge: the residuals alternate in sign from one sample to ",
+         "the next (phi runs to -1), which no stationary AR(1) describes. Check the x column ",
+         "for interleaved series.")
+}
+
+.ar1_persistence_refusal <- function(phi) {
+  paste0("The AR(1) fit cannot be trusted on this record: phi is ", sprintf("%.4f", phi),
+         " per step, so the residuals stay correlated across the whole record and behave like ",
+         "a random walk. A trend or a much slower cycle is in the data. Remove the trend (Fit ",
+         "trend, then fit its residuals) or use a longer record, then try again.")
+}
+
+# cosinorAR1.js fitCosinorAR1: the fit_cosinor_fixed result shape with pF the likelihood-ratio
+# p of zero amplitude (pchisq here, the exact even-df closed form in JS), z-based limits, and
+# `ar1` (phi, SE, logLik, AIC, ...). list(refusal = message) when it cannot be fitted.
+fit_cosinor_ar1 <- function(t, y, period = 24, n_harmonics = 1, alpha = 0.05) {
+  t <- suppressWarnings(as.numeric(unlist(t, use.names = FALSE)))
+  y <- suppressWarnings(as.numeric(unlist(y, use.names = FALSE)))
+  ok <- is.finite(t) & is.finite(y)
+  tt <- t[ok]; yy <- y[ok]
+  n <- length(tt); p <- 2 * n_harmonics + 1
+  if (n < p + 3) {
+    return(list(refusal = sprintf(
+      "Only %d usable points: a cosinor with %d harmonic%s and AR(1) errors has %d parameters and needs at least %d.",
+      n, n_harmonics, if (n_harmonics > 1) "s" else "", p + 2, p + 3)))
+  }
+  smp <- ar1_sampling(tt)
+  if (!is.null(smp$refusal)) return(list(refusal = smp$refusal))
+  ts <- tt[smp$order]; ys <- yy[smp$order]
+  X <- .ar1_design(ts, period, n_harmonics)
+  uneven <- identical(smp$sampling, "uneven")
+  fit <- ar1_maximise_profile(X, ys, smp$k, uneven)
+  if (is.null(fit)) return(list(refusal = "The AR(1) fit failed: the design matrix is singular at this period."))
+  if (identical(fit$boundary, "upper") || (identical(fit$boundary, "lower") && !uneven))
+    return(list(refusal = .ar1_edge_refusal(fit$boundary)))
+  phi <- fit$phi
+  phi_at_bound <- identical(fit$boundary, "lower")
+  # Identifiability (cosinorAR1.js): |phi|^(span/step) above 1/e is refused.
+  span <- ts[n] - ts[1]
+  if (phi != 0 && (span / smp$step) * log(abs(phi)) > -1)
+    return(list(refusal = .ar1_persistence_refusal(phi)))
+  fit0 <- ar1_maximise_profile(matrix(1, nrow = n, ncol = 1), ys, smp$k, uneven)
+  ll0 <- if (is.null(fit0)) NaN else fit0$ll
+
+  z <- qnorm(1 - alpha / 2)
+  coef <- fit$coef
+  sigma2 <- fit$S / n
+  inv <- matrix(0, p, p)
+  for (col in seq_len(p)) {
+    e <- numeric(p); e[col] <- 1
+    s <- tryCatch(.solve_linear_js(fit$ZtZ, e), error = function(err) NULL)
+    if (!is.null(s)) inv[, col] <- s
+  }
+  V <- sigma2 * inv
+  # The joint covariance of (coefficients, phi) (cosinorAR1.js ar1Covariance); the GLS
+  # covariance above is the fallback.
+  se_phi <- NaN
+  joint <- if (phi_at_bound) NULL else .ar1_covariance(coef, phi, diag(V), X, ys, smp$k)
+  if (!is.null(joint)) {
+    V <- joint[1:p, 1:p, drop = FALSE]
+    se_phi <- sqrt(joint[p + 1, p + 1])
+  }
+  M <- coef[1]
+  se_m <- sqrt(max(0, V[1, 1]))
+  LR <- max(0, 2 * (fit$ll - ll0))
+  p_lr <- if (is.finite(LR)) pchisq(LR, 2 * n_harmonics, lower.tail = FALSE) else NaN
+
+  harmonics <- list()
+  for (kh in seq_len(n_harmonics)) {
+    ib <- 2 * kh; ig <- ib + 1
+    b <- coef[ib]; g <- coef[ig]
+    amp <- sqrt(b^2 + g^2)
+    phr <- atan2(-g, b)
+    acro <- (-phr * period) / (2 * pi * kh)
+    if (acro < 0) acro <- acro + period / kh
+    if (acro >= period / kh) acro <- acro - period / kh
+    vb <- V[ib, ib]; vg <- V[ig, ig]; cbg <- V[ib, ig]
+    var_a <- if (amp > 0) (b^2 * vb + g^2 * vg + 2 * b * g * cbg) / amp^2 else 0
+    se_a <- sqrt(max(0, var_a))
+    var_p <- if (amp > 0) (g^2 * vb + b^2 * vg - 2 * b * g * cbg) / amp^4 else 0
+    se_acro <- sqrt(max(0, var_p)) * period / (2 * pi * kh)
+    det <- vb * vg - cbg^2
+    W <- if (det > 0) (b^2 * vg - 2 * b * g * cbg + g^2 * vb) / det else NaN
+    p_k <- if (is.finite(W)) pchisq(W, 2, lower.tail = FALSE) else NaN
+    ci_acro <- if (acrophase_ci_determined(p_lr, p_k, alpha, z, se_acro, period / kh))
+      c(acro - z * se_acro, acro + z * se_acro) else c(NaN, NaN)
+    harmonics[[kh]] <- list(k = kh, beta = b, gamma = g, amplitude = amp, acrophase_hrs = acro,
+                            phi_rad = phr, SE_A = se_a, SE_acrophase_hrs = se_acro,
+                            CI_A = c(max(0, amp - z * se_a), amp + z * se_a),
+                            CI_acrophase = ci_acro, pF = p_k)
+  }
+  fitted <- as.vector(.ar1_design(tt, period, n_harmonics) %*% coef)
+  rss <- sum((yy - fitted)^2)
+  ss_tot <- sum((yy - mean(yy))^2)
+  list(M = M, SE_M = se_m, CI_M = c(M - z * se_m, M + z * se_m), harmonics = harmonics,
+       F_stat = NaN, df = c(2 * n_harmonics, n - p - 1), pF = p_lr,
+       R2 = if (ss_tot > 0) 1 - rss / ss_tot else 0, RMSE = sqrt(rss / (n - p)),
+       RMSE_n = sqrt(rss / n), fitted = fitted, n = n, period = period,
+       nHarmonics = n_harmonics, alpha = alpha,
+       ar1 = list(phi = phi, SE_phi = se_phi,
+                  CI_phi = if (is.finite(se_phi)) c(max(-1, phi - z * se_phi), min(1, phi + z * se_phi))
+                           else c(NaN, NaN),
+                  phiAtBound = phi_at_bound, logLik = fit$ll, aic = -2 * fit$ll + 2 * (p + 2),
+                  sigma2 = sigma2, logLik0 = ll0, LR = LR, LRdf = 2 * n_harmonics,
+                  step = smp$step, sampling = smp$sampling))
+}
+
 evaluate_cosinor_at_points <- function(parameters, x_points) {
   xa <- suppressWarnings(as.numeric(unlist(x_points, use.names = FALSE)))
   if (!is.null(parameters$harmonics)) {
@@ -2435,6 +2715,21 @@ cosinor_curve_out_keys <- function(args) {
   out
 }
 
+# Cosinor.svelte cosinorAR1OutKeys / cosinorAR1Metrics: phi, its SE, log-likelihood and AIC
+# of the AR(1) fit (fixed period, ar1Errors on); NaN without an AR(1) fit.
+COSINOR_AR1_METRIC_KEYS <- c("ar1_phi", "ar1_phi_se", "loglik", "aic")
+cosinor_ar1_out_keys <- function(args) {
+  if (isTRUE(args$useFixedPeriod) && isTRUE(args$ar1Errors)) COSINOR_AR1_METRIC_KEYS
+  else character(0)
+}
+.cosinor_ar1_metrics <- function(fixed_res, args) {
+  a <- fixed_res$ar1
+  src <- c(ar1_phi = "phi", ar1_phi_se = "SE_phi", loglik = "logLik", aic = "aic")
+  out <- list()
+  for (key in cosinor_ar1_out_keys(args)) out[[key]] <- if (is.null(a)) NaN else a[[src[[key]]]]
+  out
+}
+
 # Cosinor.svelte cosinorMetrics (see the Python port cosinor_metrics).
 cosinor_metrics <- function(fixed_res, free_res, args, phase_ref) {
   use_fixed <- isTRUE(args$useFixedPeriod)
@@ -2478,7 +2773,8 @@ cosinor_metrics <- function(fixed_res, free_res, args, phase_ref) {
        rsquared = rsq,
        pvalue = if (use_fixed && !is.null(fixed_res)) fixed_res$pF else NaN,
        perm_pvalue = NaN),
-    .cosinor_curve_metrics(free_res, args, phase_ref))
+    .cosinor_curve_metrics(free_res, args, phase_ref),
+    .cosinor_ar1_metrics(fixed_res, args))
 }
 
 # Port of Cosinor.svelte (matching the Python port): output x from the input's minimum time
@@ -2535,6 +2831,8 @@ tp_cosinor <- function(args, env) {
   fixed_period <- as.numeric(if (is.null(args$fixedPeriod)) 24 else args$fixedPeriod)
   n_h <- as.integer(if (is.null(args$nHarmonics)) 1 else args$nHarmonics)
   alpha <- as.numeric(if (is.null(args$alpha)) 0.05 else args$alpha)
+  # AR(1) errors (fit_cosinor_ar1) apply to the fixed-period fit only.
+  ar1 <- use_fixed && isTRUE(args$ar1Errors)
   x_col <- env$cols[[as.character(x_in)]]
   t <- t_for_col(x_col, env$cols, env$raw_data)
   # Column or sequence output x (resolve_output_x, outputXSequence.js).
@@ -2557,7 +2855,10 @@ tp_cosinor <- function(args, env) {
     if (length(tt) < .cosinor_min_points(use_fixed, n_h, n_curves)) next
     fixed_res <- NULL; free_res <- NULL
     if (use_fixed) {
-      fixed_res <- fit_cosinor_fixed(tt, yy, fixed_period, n_h, alpha)
+      fixed_res <- if (ar1) fit_cosinor_ar1(tt, yy, fixed_period, n_h, alpha) else
+        fit_cosinor_fixed(tt, yy, fixed_period, n_h, alpha)
+      # An AR(1) refusal (repeated x, phi running to 1) is no fit, as in the app.
+      if (!is.null(fixed_res$refusal)) fixed_res <- NULL
       res <- fixed_res
     } else {
       free_res <- fit_cosine_curves(tt, yy, n_curves,
@@ -2618,7 +2919,7 @@ tp_cosinor <- function(args, env) {
       set_col(env, env$cols, yo, numeric(0), type = "number")
     }
     empty <- cosinor_metrics(NULL, NULL, args, phase_ref)
-    for (key in c(COSINOR_METRIC_KEYS, cosinor_curve_out_keys(args))) {
+    for (key in c(COSINOR_METRIC_KEYS, cosinor_curve_out_keys(args), cosinor_ar1_out_keys(args))) {
       v <- vapply(y_ins, function(y) {
         m <- metrics[[as.character(y)]]
         x <- if (is.null(m)) empty[[key]] else m[[key]]

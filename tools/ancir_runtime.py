@@ -386,6 +386,347 @@ def fit_cosinor_fixed(t, y, period=24.0, n_harmonics=1, alpha=0.05):
     }
 
 
+# Fixed-period cosinor with AR(1) errors by exact maximum likelihood (TODO A19). Mirrors
+# src/lib/utils/cosinorAR1.js step for step; see its header for the model, the search and the
+# references (Beach and MacKinnon 1978, Econometrica 46:51-58; Jones 1980, Technometrics
+# 22:389-395; Jones 1981, in Applied Time Series Analysis II, 651-682; Pawitan 2001).
+# tools/test_cosinor_ar1_reference.py checks it against statsmodels SARIMAX.
+
+AR1_GRID_U = 6.0
+AR1_GRID_POINTS = 121
+AR1_STEP_RTOL = 1e-6
+_AR1_BISECT_MAX = 200
+_AR1_ROOT_TIE_RTOL = 1e-12
+
+
+def ar1_sampling(t):
+    """cosinorAR1.js ar1Sampling: stable sort order, steps in units of the smallest step
+    (whole numbers on a regular grid, with or without gaps), and a refusal on repeated x."""
+    t = [float(v) for v in t]
+    n = len(t)
+    order = sorted(range(n), key=lambda i: (t[i], i))
+    steps = [t[order[i]] - t[order[i - 1]] for i in range(1, n)]
+    step = min(steps) if steps else math.inf
+    if not (step > 0):
+        return {'order': order, 'k': [], 'step': _NAN, 'sampling': 'uneven',
+                'refusal': ('Two or more rows share the same x value, and an AR(1) error model '
+                            'needs one value per time point. Average or bin the repeated times '
+                            'first (Bin Data), then fit.')}
+    regular = True
+    gaps = False
+    k = [_NAN]
+    for d in steps:
+        ratio = d / step
+        whole = _ar1_round(ratio)
+        if abs(ratio - whole) > AR1_STEP_RTOL * whole:
+            regular = False
+        if whole > 1:
+            gaps = True
+        k.append(ratio)
+    if regular:
+        k = [_NAN] + [float(_ar1_round(v)) for v in k[1:]]
+    return {'order': order, 'k': k, 'step': step,
+            'sampling': ('gaps' if gaps else 'regular') if regular else 'uneven',
+            'refusal': None}
+
+
+def _ar1_round(v):
+    """Math.round: halves round up (towards +infinity)."""
+    return math.floor(v + 0.5)
+
+
+def _ar1_weights(phi, k, n):
+    """cosinorAR1.js ar1Weights: rho_i (i >= 1), w_i, drho_i (i >= 1) and d log w_i / d phi."""
+    q = 1.0 - phi * phi
+    kk = k[1:]
+    with np.errstate(all='ignore'):
+        rho = np.power(phi, kk)
+        drho = kk * np.power(phi, kk - 1.0)
+        c = 1.0 - rho * rho
+        w = np.empty(n)
+        w[0] = math.sqrt(q) if q >= 0 else _NAN
+        w[1:] = np.sqrt(q / c)
+        dlogw = np.empty(n)
+        dlogw[0] = -phi / q
+        dlogw[1:] = -phi / q + (rho * drho) / c
+    return w, rho, drho, dlogw
+
+
+def _ar1_gradient(coef, phi, X, y, k):
+    """cosinorAR1.js ar1Gradient: the sigma^2-concentrated log-likelihood's gradient in
+    (coefficients, phi) at any coefficients and phi."""
+    n, p = X.shape
+    w, rho, drho, dlogw = _ar1_weights(phi, k, n)
+    r = y - X @ np.asarray(coef, dtype=float)
+    innov = r.copy()
+    innov[1:] -= rho * r[:-1]
+    rt = w * innov
+    drt = w * dlogw * innov
+    drt[1:] -= w[1:] * drho * r[:-1]
+    Z = X.copy()
+    Z[1:] -= rho[:, None] * X[:-1]
+    Z *= w[:, None]
+    S = math.fsum(rt * rt)
+    g = [n * math.fsum(rt * Z[:, a]) / S for a in range(p)]
+    with np.errstate(all='ignore'):
+        g.append((-n / 2) * math.fsum(2.0 * rt * drt) / S + math.fsum(dlogw))
+    return g
+
+
+def _ar1_covariance(coef, phi, gls_var, X, y, k):
+    """cosinorAR1.js ar1Covariance: the inverse observed information of (coefficients, phi),
+    by central differences of the analytic gradient, scaled to a unit diagonal to invert.
+    None when it is not invertible."""
+    p = len(coef)
+    m = p + 1
+    steps = [1e-4 * math.sqrt(v) if v > 0 else 0.0 for v in gls_var] + \
+        [min(1e-4, (1 - abs(phi)) / 4)]
+    if not all(h > 0 for h in steps):
+        return None
+    H = np.zeros((m, m))
+    for j in range(m):
+        up = list(coef) + [phi]
+        down = list(coef) + [phi]
+        up[j] += steps[j]
+        down[j] -= steps[j]
+        gu = _ar1_gradient(up[:p], up[p], X, y, k)
+        gd = _ar1_gradient(down[:p], down[p], X, y, k)
+        for i in range(m):
+            H[i, j] = (gu[i] - gd[i]) / (2 * steps[j])
+    d = []
+    for i in range(m):
+        info = -H[i, i]
+        if not (info > 0):
+            return None
+        d.append(math.sqrt(info))
+    R = [[-(H[i, j] + H[j, i]) / 2 / (d[i] * d[j]) for j in range(m)] for i in range(m)]
+    V = np.zeros((m, m))
+    for col in range(m):
+        e = [0.0] * m
+        e[col] = 1.0
+        try:
+            sol = _solve_linear_js(R, e)
+        except ValueError:
+            return None
+        for row in range(m):
+            V[row, col] = sol[row] / (d[row] * d[col])
+    if not all(V[i, i] > 0 for i in range(m)):
+        return None
+    return V
+
+
+def _ar1_profile(phi, X, y, k):
+    """cosinorAR1.js ar1Profile: concentrated log-likelihood, its derivative in phi, and the
+    GLS fit at one phi (X, y in sorted order). None when the transformed design is singular."""
+    n, p = X.shape
+    w, rho, drho, dlogw = _ar1_weights(phi, k, n)
+    Z = X.copy()
+    Z[1:] -= rho[:, None] * X[:-1]
+    Z *= w[:, None]
+    zy = y.copy()
+    zy[1:] -= rho * y[:-1]
+    zy *= w
+    ZtZ = Z.T @ Z
+    try:
+        coef = np.array(_solve_linear_js(ZtZ.tolist(), (Z.T @ zy).tolist()))
+    except ValueError:
+        return None
+    r = y - X @ coef
+    innov = r.copy()
+    innov[1:] -= rho * r[:-1]
+    rt = w * innov
+    drt = w * dlogw * innov
+    drt[1:] -= w[1:] * drho * r[:-1]
+    S = math.fsum(rt * rt)
+    if not (S > 0):
+        return None
+    dS = math.fsum(2.0 * rt * drt)
+    return {'phi': phi, 'coef': coef, 'ZtZ': ZtZ, 'S': S,
+            'll': (-n / 2) * (math.log(2 * math.pi * S / n) + 1) + math.fsum(np.log(w)),
+            'score': (-n / 2) * dS / S + math.fsum(dlogw)}
+
+
+def ar1_maximise_profile(X, y, k, uneven):
+    """cosinorAR1.js ar1MaximiseProfile: dl/dphi on the tanh grid, every + to - sign change
+    bisected, the highest root wins; `boundary` 'upper'/'lower' when a grid end beats it."""
+    u_lo = 0.0 if uneven else -AR1_GRID_U
+    G = (AR1_GRID_POINTS + 1) // 2 if uneven else AR1_GRID_POINTS
+    grid = [_ar1_profile(math.tanh(u_lo + (j * (AR1_GRID_U - u_lo)) / (G - 1)), X, y, k)
+            for j in range(G)]
+    if any(g is None or not math.isfinite(g['ll']) or not math.isfinite(g['score'])
+           for g in grid):
+        return None
+    best = None
+    for j in range(G - 1):
+        if not (grid[j]['score'] > 0 and grid[j + 1]['score'] <= 0):
+            continue
+        lo, hi = grid[j]['phi'], grid[j + 1]['phi']
+        for _ in range(_AR1_BISECT_MAX):
+            mid = 0.5 * (lo + hi)
+            if mid <= lo or mid >= hi:
+                break
+            pr = _ar1_profile(mid, X, y, k)
+            if pr is None or not math.isfinite(pr['score']):
+                break
+            if pr['score'] > 0:
+                lo = mid
+            else:
+                hi = mid
+        root = _ar1_profile(0.5 * (lo + hi), X, y, k)
+        if root is None or not math.isfinite(root['ll']):
+            continue
+        if best is None or root['ll'] > best['ll'] + _AR1_ROOT_TIE_RTOL * abs(best['ll']):
+            best = root
+    first, last = grid[0], grid[G - 1]
+    end_best = ({**last, 'boundary': 'upper'} if last['ll'] >= first['ll']
+                else {**first, 'boundary': 'lower'})
+    if best is None or end_best['ll'] > best['ll'] + _AR1_ROOT_TIE_RTOL * abs(best['ll']):
+        return end_best
+    return {**best, 'boundary': None}
+
+
+def _ar1_design(ts, period, n_harmonics):
+    omega = 2 * math.pi / period
+    ts = np.asarray(ts, dtype=float)
+    cols = [np.ones(ts.size)]
+    for k in range(1, n_harmonics + 1):
+        cols.append(np.cos(k * omega * ts))
+        cols.append(np.sin(k * omega * ts))
+    return np.column_stack(cols)
+
+
+def _ar1_edge_refusal(boundary):
+    if boundary == 'upper':
+        return ('The AR(1) fit did not converge: the residuals behave like a random walk (phi '
+                'runs to 1). A trend or a much slower cycle is in the data, and no stationary '
+                'AR(1) describes it. Remove the trend (Fit trend, then fit its residuals) or fit '
+                'a shorter stretch, then try again.')
+    return ('The AR(1) fit did not converge: the residuals alternate in sign from one sample to '
+            'the next (phi runs to -1), which no stationary AR(1) describes. Check the x column '
+            'for interleaved series.')
+
+
+def _ar1_persistence_refusal(phi):
+    return (f'The AR(1) fit cannot be trusted on this record: phi is {phi:.4f} per step, so the '
+            'residuals stay correlated across the whole record and behave like a random walk. A '
+            'trend or a much slower cycle is in the data. Remove the trend (Fit trend, then fit '
+            'its residuals) or use a longer record, then try again.')
+
+
+def fit_cosinor_ar1(t, y, period=24.0, n_harmonics=1, alpha=0.05):
+    """cosinorAR1.js fitCosinorAR1: the fit_cosinor_fixed result shape with pF the
+    likelihood-ratio p of zero amplitude (chi-square, 2 * n_harmonics df; scipy here, the
+    exact even-df closed form in JS), z-based limits, and `ar1` (phi, SE, logLik, AIC, ...).
+    {'refusal': message} when the model cannot be fitted."""
+    t = _to_float_arr(t)
+    y = _to_float_arr(y)
+    mask = np.isfinite(t) & np.isfinite(y)
+    tt, yy = t[mask], y[mask]
+    n = int(tt.size)
+    p = 2 * n_harmonics + 1
+    if n < p + 3:
+        return {'refusal': (f'Only {n} usable points: a cosinor with {n_harmonics} harmonic'
+                            f'{"s" if n_harmonics > 1 else ""} and AR(1) errors has {p + 2} '
+                            f'parameters and needs at least {p + 3}.')}
+    smp = ar1_sampling(tt.tolist())
+    if smp['refusal']:
+        return {'refusal': smp['refusal']}
+    order = np.array(smp['order'], dtype=int)
+    ts, ys = tt[order], yy[order]
+    k = np.array(smp['k'], dtype=float)
+    X = _ar1_design(ts, period, n_harmonics)
+    uneven = smp['sampling'] == 'uneven'
+    fit = ar1_maximise_profile(X, ys, k, uneven)
+    if fit is None:
+        return {'refusal': 'The AR(1) fit failed: the design matrix is singular at this period.'}
+    if fit['boundary'] == 'upper' or (fit['boundary'] == 'lower' and not uneven):
+        return {'refusal': _ar1_edge_refusal(fit['boundary'])}
+    phi = fit['phi']
+    phi_at_bound = fit['boundary'] == 'lower'
+    # Identifiability (cosinorAR1.js): |phi|^(span/step) above 1/e is refused.
+    span = float(ts[n - 1] - ts[0])
+    if phi != 0 and (span / smp['step']) * math.log(abs(phi)) > -1:
+        return {'refusal': _ar1_persistence_refusal(phi)}
+    fit0 = ar1_maximise_profile(np.ones((n, 1)), ys, k, uneven)
+    ll0 = fit0['ll'] if fit0 is not None else _NAN
+
+    z = float(sp_stats.norm.ppf(1 - alpha / 2))
+    coef = fit['coef']
+    sigma2 = fit['S'] / n
+    inv = np.zeros((p, p))
+    for col in range(p):
+        e = [0.0] * p
+        e[col] = 1.0
+        try:
+            inv[:, col] = _solve_linear_js(fit['ZtZ'].tolist(), e)
+        except ValueError:
+            pass
+    V = sigma2 * inv
+    # The joint covariance of (coefficients, phi) (cosinorAR1.js ar1Covariance); the GLS
+    # covariance above is the fallback.
+    se_phi = _NAN
+    joint = None if phi_at_bound else _ar1_covariance(
+        [float(c) for c in coef], phi, [V[i, i] for i in range(p)], X, ys, k)
+    if joint is not None:
+        V = joint[:p, :p]
+        se_phi = math.sqrt(joint[p, p])
+    M = float(coef[0])
+    SE_M = math.sqrt(max(0.0, V[0, 0]))
+    LR = max(0.0, 2 * (fit['ll'] - ll0))
+    pLR = float(sp_stats.chi2.sf(LR, 2 * n_harmonics)) if math.isfinite(LR) else _NAN
+
+    harmonics = []
+    for kh in range(1, n_harmonics + 1):
+        ib, ig = 2 * kh - 1, 2 * kh
+        b, g = float(coef[ib]), float(coef[ig])
+        amp = math.sqrt(b * b + g * g)
+        phr = math.atan2(-g, b)
+        acro = (-phr * period) / (2 * math.pi * kh)
+        if acro < 0:
+            acro += period / kh
+        if acro >= period / kh:
+            acro -= period / kh
+        vb, vg, cbg = V[ib, ib], V[ig, ig], V[ib, ig]
+        var_a = (b * b * vb + g * g * vg + 2 * b * g * cbg) / amp ** 2 if amp > 0 else 0.0
+        se_a = math.sqrt(max(0.0, var_a))
+        var_p = (g * g * vb + b * b * vg - 2 * b * g * cbg) / amp ** 4 if amp > 0 else 0.0
+        se_acro = math.sqrt(max(0.0, var_p)) * period / (2 * math.pi * kh)
+        det = vb * vg - cbg ** 2
+        W = (b * b * vg - 2 * b * g * cbg + g * g * vb) / det if det > 0 else _NAN
+        p_k = float(sp_stats.chi2.sf(W, 2)) if math.isfinite(W) else _NAN
+        if acrophase_ci_determined(pLR, p_k, alpha, z, se_acro, period / kh):
+            ci_acro = [acro - z * se_acro, acro + z * se_acro]
+        else:
+            ci_acro = [_NAN, _NAN]
+        harmonics.append({
+            'k': kh, 'beta': b, 'gamma': g, 'amplitude': amp, 'acrophase_hrs': acro,
+            'phi_rad': phr, 'SE_A': se_a, 'SE_acrophase_hrs': se_acro,
+            'CI_A': [max(0.0, amp - z * se_a), amp + z * se_a], 'CI_acrophase': ci_acro,
+            'pF': p_k,
+        })
+
+    fitted = _ar1_design(tt, period, n_harmonics) @ coef
+    rss = math.fsum((yy - fitted) ** 2)
+    ss_tot = math.fsum((yy - math.fsum(yy) / n) ** 2)
+    return {
+        'M': M, 'SE_M': SE_M, 'CI_M': [M - z * SE_M, M + z * SE_M],
+        'harmonics': harmonics, 'F_stat': _NAN, 'df': [2 * n_harmonics, n - p - 1],
+        'pF': pLR, 'R2': 1 - rss / ss_tot if ss_tot > 0 else 0.0,
+        'RMSE': math.sqrt(rss / (n - p)), 'RMSE_n': math.sqrt(rss / n),
+        'fitted': fitted.tolist(), 'n': n, 'period': period, 'nHarmonics': n_harmonics,
+        'alpha': alpha,
+        'ar1': {
+            'phi': phi, 'SE_phi': se_phi,
+            'CI_phi': ([max(-1.0, phi - z * se_phi), min(1.0, phi + z * se_phi)]
+                       if math.isfinite(se_phi) else [_NAN, _NAN]),
+            'phiAtBound': phi_at_bound, 'logLik': fit['ll'],
+            'aic': -2 * fit['ll'] + 2 * (p + 2), 'sigma2': sigma2, 'logLik0': ll0,
+            'LR': LR, 'LRdf': 2 * n_harmonics, 'step': smp['step'],
+            'sampling': smp['sampling'],
+        },
+    }
+
+
 # Free-period cosinor: bounded period range, periodogram-seeded starts.
 # Mirrors src/lib/utils/cosinor.js (FREE_PERIOD_DEFAULTS, resolvePeriodRange,
 # scanPeriodogram, buildStarts, fitCosineCurves). Without a bound the fit used to
@@ -5878,6 +6219,26 @@ def cosinor_curve_out_keys(args):
     return [f'{m}_c{c}' for c in range(2, n + 1) for m in _COSINOR_CURVE_METRICS]
 
 
+# Cosinor.svelte AR1_METRIC_KEYS: the AR(1) fit's own metrics (fixed period, ar1Errors on).
+_COSINOR_AR1_METRIC_KEYS = ('ar1_phi', 'ar1_phi_se', 'loglik', 'aic')
+
+
+def cosinor_ar1_out_keys(args):
+    """Cosinor.svelte cosinorAR1OutKeys: the AR(1) metric keys with a fixed period and
+    ar1Errors on, none otherwise."""
+    if args.get('useFixedPeriod') and args.get('ar1Errors'):
+        return list(_COSINOR_AR1_METRIC_KEYS)
+    return []
+
+
+def _cosinor_ar1_metrics(fixed_res, args):
+    """Cosinor.svelte cosinorAR1Metrics: phi, its SE, log-likelihood and AIC, NaN without an
+    AR(1) fit."""
+    a = (fixed_res or {}).get('ar1')
+    src = {'ar1_phi': 'phi', 'ar1_phi_se': 'SE_phi', 'loglik': 'logLik', 'aic': 'aic'}
+    return {k: (a[src[k]] if a else _NAN) for k in cosinor_ar1_out_keys(args)}
+
+
 def _cosinor_curve_metrics(free_res, args, phase_ref):
     """Cosinor.svelte cosinorCurveMetrics: curves 2..Ncurves' period, amplitude, time of
     peak and of trough (each phase on its own curve's period, in the phase reference), NaN
@@ -5962,6 +6323,7 @@ def cosinor_metrics(fixed_res, free_res, args, phase_ref):
         'pvalue': (fixed_res or {}).get('pF', nan) if use_fixed else nan,
         'perm_pvalue': nan,
         **_cosinor_curve_metrics(free_res, args, phase_ref),
+        **_cosinor_ar1_metrics(fixed_res, args),
     }
 
 
@@ -6028,6 +6390,8 @@ def tp_cosinor(args, cols, raw_data, _sv):
                     'maxPeriod': args.get('maxPeriod', FREE_PERIOD_DEFAULTS['maxPeriod'])}
     n_h = int(args.get('nHarmonics', 1))
     alpha = float(args.get('alpha', 0.05))
+    # AR(1) errors (fit_cosinor_ar1) apply to the fixed-period fit only.
+    ar1 = use_fixed and bool(args.get('ar1Errors'))
     x_col = cols[x_in]
     t = _t_for_col(x_col)
     # Column or sequence output x (resolve_output_x, outputXSequence.js).
@@ -6056,8 +6420,10 @@ def tp_cosinor(args, cols, raw_data, _sv):
             continue
         fixed_res = free_res = None
         if use_fixed:
-            fixed_res = fit_cosinor_fixed(tt, yy, fixed_period, n_h, alpha)
-            if fixed_res is None:
+            fixed_res = (fit_cosinor_ar1(tt, yy, fixed_period, n_h, alpha) if ar1
+                         else fit_cosinor_fixed(tt, yy, fixed_period, n_h, alpha))
+            # An AR(1) refusal (repeated x, phi running to 1) is no fit, as in the app.
+            if fixed_res is None or 'refusal' in fixed_res:
                 failed.append(y_id)
                 continue
             xs = curve_x
@@ -6117,7 +6483,8 @@ def tp_cosinor(args, cols, raw_data, _sv):
                 y_out_id = _out_id(args, 'cosinory')
             _set_col(raw_data, cols, y_out_id, [], type_='number')
         empty = cosinor_metrics(None, None, args, phase_ref)
-        for key in (*_COSINOR_METRIC_KEYS, *cosinor_curve_out_keys(args)):
+        for key in (*_COSINOR_METRIC_KEYS, *cosinor_curve_out_keys(args),
+                    *cosinor_ar1_out_keys(args)):
             _set_col(raw_data, cols, _out_id(args, key),
                      [metrics_by_y.get(y, empty)[key] for y in y_ins], type_='number')
     return any_valid

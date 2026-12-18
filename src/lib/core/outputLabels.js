@@ -355,7 +355,12 @@ export const NODE_OUTPUT_LABELS = {
 			// Acrophase minus the reference time, both in the fit's x units.
 			phase_angle: (ctx) => `Phase angle (${fitUnit(ctx)})`,
 			// sqrt(SS/(n - p)) in fixed-period mode, sqrt(SS/n) in free mode (FIT-15).
-			rmse: (ctx) => (ctx?.args?.useFixedPeriod ? RESIDUAL_SE : STAT_LABELS.rmse)
+			rmse: (ctx) => (ctx?.args?.useFixedPeriod ? RESIDUAL_SE : STAT_LABELS.rmse),
+			// The AR(1) error model (fixed period, ar1Errors on).
+			ar1_phi: 'AR(1) phi',
+			ar1_phi_se: 'AR(1) phi SE',
+			loglik: 'Log-likelihood',
+			aic: 'AIC'
 		},
 		perInput: [
 			{ prefix: 'cosinory_', label: 'Cosinor fit', autoPrefixes: ['cosinor_'] },

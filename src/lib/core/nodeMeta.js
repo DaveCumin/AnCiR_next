@@ -305,7 +305,9 @@ const meta = new Map([
 				'24 h',
 				'p-value',
 				'temperature',
-				'activity'
+				'activity',
+				'autocorrelation',
+				'AR(1)'
 			], // search-only synonyms; never rendered
 			nodeIcon: 'node-cosinor',
 			description: 'Fit a cosinor model (period, amplitude, acrophase) to the column.'
