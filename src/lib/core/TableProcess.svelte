@@ -343,6 +343,7 @@
 <script>
 	import TableProcessShell from '$lib/core/TableProcessShell.svelte';
 	import { untrack } from 'svelte';
+	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
 	let { p = $bindable() } = $props();
 
 	// --- refTPId chaining ---
@@ -413,7 +414,7 @@
 					</select>
 				</div>
 			{/if}
-			<TheTableProcess bind:p hideInputs={p.refTPId != null} />
+			<NodeOwner owner={p}><TheTableProcess bind:p hideInputs={p.refTPId != null} /></NodeOwner>
 		{/if}
 	</TableProcessShell>
 {/if}

@@ -90,7 +90,7 @@ const port = (page, nodeId, dir, name) =>
 /** Add a CFI node from the palette and wire the record's time and activity to it. */
 async function addWiredCFI(page) {
 	await page.locator('.np-trigger').click();
-	await page.getByPlaceholder('Search nodes').fill('Circadian Function');
+	await page.getByLabel('Search nodes').fill('Circadian Function');
 	await page.locator('.np-item', { hasText: 'Circadian Function Index' }).first().click();
 	const node = page.locator('.workflow-node-wrapper[data-node-id^="tableprocess_"]');
 	await expect(node).toHaveCount(1);

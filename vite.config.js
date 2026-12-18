@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -6,6 +7,18 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { configDefaults } from 'vitest/config';
 import { writeSidecar as writePythonSidecar } from './scripts/buildPythonExport.mjs';
 import { writeSidecar as writeRSidecar } from './scripts/buildRExport.mjs';
+
+// Whether this build (or dev server) serves the handbook at /handbook.html. `build` copies it
+// into static/ before vite runs (scripts/syncHandbook.mjs), and `predev` copies one in when the
+// handbook has been built; a plain `vite build` or dev server without one has none. The app
+// reads it as import.meta.env.VITE_HANDBOOK_SHIPPED (utils/handbookLink.js) instead of asking
+// the server, which logged a 404 in the console wherever the handbook was missing. Vite picks
+// up VITE_* variables from process.env, and one already set (a CI job) wins. Unit tests start
+// without it whatever this checkout holds (gitignored), and stub it where they need it.
+process.env.VITE_HANDBOOK_SHIPPED ??=
+	!process.env.VITEST && existsSync(new URL('./static/handbook.html', import.meta.url))
+		? 'true'
+		: '';
 
 export default defineConfig({
 	// Legal comments (`/** @license ... */`, `/*! ... */`) are gathered at the END of each

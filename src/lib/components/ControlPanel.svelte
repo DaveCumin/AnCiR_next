@@ -1,9 +1,9 @@
 <script>
 	// @ts-nocheck
-	import { appState, core } from '$lib/core/core.svelte';
+	import { appState, core, controlPanelInset, CONTROL_PANEL_STRIP } from '$lib/core/core.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import ControlDisplay from './views/ControlDisplay.svelte';
-	import { fly, fade } from 'svelte/transition';
+	import { fly } from 'svelte/transition';
 	import WorksheetAddPalette from '$lib/components/views/WorksheetAddPalette.svelte';
 	import { tooltip } from '$lib/utils/tooltip.js';
 	import { separatorKeyValue } from '$lib/utils/separatorKeys.js';
@@ -28,7 +28,8 @@
 		if (resizeSide === 'right') {
 			newWidth = e.clientX - rect.left;
 		} else {
-			newWidth = rect.right - e.clientX;
+			// The pointer is on the strip's outer edge, so the strip comes off the width.
+			newWidth = rect.right - e.clientX - CONTROL_PANEL_STRIP;
 		}
 		if (newWidth < 30) {
 			appState.showControlPanel = false;
@@ -77,6 +78,45 @@
 	let showNewPlotModalconst = $state(false);
 </script>
 
+<!-- The panel's edge strip: always there, beside the open panel or alone on the right edge
+     when it is closed. The canvas and workspace stop short of it (controlPanelInset in
+     core.svelte.js), so its button never covers their content, menus or dialogs. -->
+<div
+	class={[
+		'panel-strip',
+		appState.showControlPanel
+			? 'close-control-panel-icon-container'
+			: 'open-control-panel-icon-container'
+	]}
+	style:width="{CONTROL_PANEL_STRIP}px"
+	style:right="{appState.showControlPanel ? appState.widthControlPanel : 0}px"
+>
+	{#if appState.showControlPanel}
+		<button
+			class="icon panel-edge-button"
+			aria-label="Close control panel"
+			data-tour="close-control-panel"
+			aria-controls="control-panel"
+			aria-expanded="true"
+			{@attach tooltip('Close control panel')}
+			onclick={() => (appState.showControlPanel = false)}
+		>
+			<Icon name="chevron-right" width={18} height={18} />
+		</button>
+	{:else}
+		<button
+			class="icon panel-edge-button"
+			aria-label="Open control panel"
+			data-tour="open-control-panel"
+			aria-expanded="false"
+			{@attach tooltip('Open control panel')}
+			onclick={() => (appState.showControlPanel = true)}
+		>
+			<Icon name="chevron-left" width={18} height={18} />
+		</button>
+	{/if}
+</div>
+
 {#if appState.showControlPanel}
 	<aside
 		bind:this={container}
@@ -87,28 +127,17 @@
 		in:fly={{ x: appState.widthControlPanel, duration: 600 }}
 		out:fly={{ x: appState.widthControlPanel, duration: 600 }}
 	>
-		<div
-			class="close-control-panel-icon-container"
-			in:fade={{ duration: 600 }}
-			out:fly={{ x: -appState.widthControlPanel, duration: 600 }}
-			{@attach tooltip('Close control panel')}
-		>
-			<button
-				class="icon"
-				aria-label="Close control panel"
-				onclick={() => (appState.showControlPanel = false)}
-			>
-				<Icon name="circle-chevron-left" width={32} height={32} />
-			</button>
-		</div>
 		<ControlDisplay />
 	</aside>
 	<!-- A focusable separator is a widget in WAI-ARIA (the window splitter); Svelte counts
-	     every separator as static, hence the ignore (see svelteWarnings.guard.test.js). -->
+	     every separator as static, hence the ignore (see svelteWarnings.guard.test.js). It
+	     sits on the strip's outer edge, so it never covers the strip's button. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div
 		class="resizer-overlay {resizeSide}"
-		style="right: {appState.widthControlPanel + (resizeSide === 'left' ? 0 : 6)}px;"
+		style="right: {appState.widthControlPanel +
+			CONTROL_PANEL_STRIP +
+			(resizeSide === 'left' ? 0 : 6)}px;"
 		role="separator"
 		tabindex="0"
 		aria-orientation="vertical"
@@ -120,22 +149,6 @@
 		onmousedown={startResize}
 		onkeydown={onResizeKeydown}
 	></div>
-{:else}
-	<!-- TODO: reconsider this ux wise -->
-	<div
-		class="open-control-panel-icon-container"
-		in:fade={{ duration: 600 }}
-		out:fly={{ x: -appState.widthControlPanel, duration: 600 }}
-		{@attach tooltip('Open control panel')}
-	>
-		<button
-			class="icon"
-			aria-label="Open control panel"
-			onclick={() => (appState.showControlPanel = true)}
-		>
-			<Icon name="circle-chevron-left" width={32} height={32} />
-		</button>
-	</div>
 {/if}
 
 {#if core.plots.length > 0 && appState.view !== 'canvas'}
@@ -143,9 +156,7 @@
 		class="icon newplotconstant"
 		aria-label="Add a plot"
 		{@attach tooltip('Add a plot')}
-		style="z-index: 999; position: fixed; right: calc({appState.showControlPanel
-			? appState.widthControlPanel
-			: 0}px + 5px); top: 10px;"
+		style="z-index: 999; position: fixed; right: calc({controlPanelInset()}px + 5px); top: 10px;"
 		onclick={(e) => {
 			e.stopPropagation();
 			showNewPlotModalconst = true;
@@ -162,15 +173,12 @@
 	<WorksheetAddPalette
 		bind:open={showNewPlotModalconst}
 		top={50}
-		left={Math.max(
-			0,
-			window.innerWidth - (appState.showControlPanel ? appState.widthControlPanel : 0) - 360
-		)}
+		left={Math.max(0, window.innerWidth - controlPanelInset() - 360)}
 	/>
 {/if}
 
 <style>
-	.icon {
+	.newplotconstant {
 		transition: right 0.6s ease;
 	}
 	/* Match the workflow NodePalette trigger (.np-btn) exactly so the add button
@@ -190,22 +198,30 @@
 		z-index: 999;
 	}
 
-	.open-control-panel-icon-container {
+	.panel-strip {
 		position: fixed;
-		top: calc(100vh * 9 / 20);
-		right: 0;
-		z-index: 999;
-
-		margin: 0;
-		padding: 0;
+		top: 0;
+		height: 100vh;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-left: 1px solid var(--color-lightness-85);
+		background: var(--surface-card);
+		box-sizing: border-box;
+		/* Keeps pace with the panel's fly-in (svelte fly: 600 ms, cubicOut). */
+		transition: right 0.6s cubic-bezier(0.215, 0.61, 0.355, 1);
+		/* Below the canvas menus, the start screen and every dialog. */
+		z-index: 700;
 	}
-	.close-control-panel-icon-container {
-		position: fixed;
-		top: calc(100vh * 9 / 20);
-		z-index: 999;
-		rotate: 180deg;
-		margin: 0px -30px;
+	.panel-edge-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
 		padding: 0;
+		border-radius: var(--radius-sm);
+		color: var(--color-lightness-25);
 	}
 
 	.view-container {
@@ -223,7 +239,7 @@
 		/* right: 56px; */
 		right: 0;
 
-		border-left: 1px solid var(--color-lightness-85);
+		/* No border of its own: the edge strip beside it draws the panel's outer edge. */
 		background: var(--surface-card);
 		box-sizing: border-box;
 

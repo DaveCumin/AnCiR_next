@@ -8,6 +8,7 @@ import { exportScale, resolveStyle } from '$lib/plots/figureStyle.js';
 import { setPngDataUrlDpi } from '$lib/utils/pngDpi.js';
 import { downloadBlob } from '$lib/utils/downloadBlob.js';
 import { tableSourceOf } from '$lib/plots/Tableplot/tableSource.js';
+import { fitViewPadding } from '$lib/plots/viewBox.js';
 
 /**
  * Convert headers and rows to a CSV string and trigger a download.
@@ -460,16 +461,40 @@ export function withPlotSize(plot, size, fn) {
 	const sameBox = !box || (box.w === target.width && box.h === target.height);
 	if (sameSize && sameBox) return fn();
 	const before = { width: plot.width, height: plot.height };
+	const floor = box && 'viewPadFloor' in inner ? inner.viewPadFloor : undefined;
 	try {
 		plot.width = target.width;
 		plot.height = target.height;
-		if (box) inner.renderBox = { w: target.width, h: target.height };
+		if (box) {
+			inner.renderBox = { w: target.width, h: target.height };
+			flushSync();
+			fitExportPadding(inner);
+		}
 		flushSync();
 		return fn();
 	} finally {
 		plot.width = before.width;
 		plot.height = before.height;
 		if (box) inner.renderBox = box;
+		if (floor !== undefined) inner.viewPadFloor = floor;
+		flushSync();
+	}
+}
+
+/**
+ * Make room for the axis titles of a plot drawn for export from the canvas.
+ *
+ * The figure's padding is measured only in the workspace (autoPadWhenDrawn); a node never
+ * writes it. A plot made on the canvas and saved from there kept the padding it was created
+ * with, so its PNG cut the x-axis title in half and lost the y-axis title (UX review
+ * 2026-12-18, D2). The node's own fix (a view padding floor, fitViewPadding) is measured for
+ * the node's box, which the export does not use; so the floor is measured again here, at the
+ * export's box, and redrawn until it settles. The caller restores the node's floor after.
+ */
+function fitExportPadding(inner) {
+	if (!('viewPadFloor' in inner)) return;
+	for (let pass = 0; pass < 4; pass++) {
+		if (!fitViewPadding(inner)) return;
 		flushSync();
 	}
 }

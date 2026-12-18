@@ -8,6 +8,7 @@
 	import { tourState, nextStep, prevStep, stopTour } from '$lib/core/tourRunner.svelte.js';
 	import { yieldEscapeToField } from '$lib/utils/editableTarget.js';
 	import { keepHyphenatedWordsWhole } from './tourText.js';
+	import { modalStack, tourCard } from './tourCardHost.svelte.js';
 
 	const step = $derived(
 		tourState.activeTour ? (tourState.activeTour.steps[tourState.index] ?? null) : null
@@ -597,9 +598,74 @@
 			cancelAnimationFrame(raf2);
 		};
 	});
+
+	// Hand the card to the open Modal, if any (tourCardHost.svelte.js).
+	$effect(() => {
+		tourCard.snippet = card;
+		return () => {
+			if (tourCard.snippet === card) tourCard.snippet = null;
+		};
+	});
 </script>
 
 <svelte:window onkeydown={onKey} />
+
+{#snippet card()}
+	{#if step}
+		<div
+			class="tour-tooltip"
+			class:shown
+			class:tracking={liveTracking}
+			bind:this={tooltipEl}
+			style="transform: translate3d({tooltipPos.left}px, {tooltipPos.top}px, 0);{tooltipPos.width
+				? ` width: ${tooltipPos.width}px;`
+				: ''}"
+			role="dialog"
+			aria-label="Guided tour"
+		>
+			<div class="tour-progress">
+				<span class="tour-name"
+					>{#each pieces(tourState.activeTour?.name) as w, i (i)}{#if w.includes('-')}<span
+								class="tour-nobreak">{w}</span
+							>{:else}{w}{/if}{/each}</span
+				>
+				<span>Step {visibleNumber} of {visibleTotal}</span>
+			</div>
+			<h3 class="tour-title">
+				{#each pieces(titleText) as w, i (i)}{#if w.includes('-')}<span class="tour-nobreak"
+							>{w}</span
+						>{:else}{w}{/if}{/each}
+			</h3>
+			<!-- title/body are static, developer-authored copy from src/lib/tours/*.js
+			     (never user input), so @html is safe and lets steps use <strong> etc. -->
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -- step.body is developer-authored copy from src/lib/tours/*.js (a static literal or a pure function over it), never user input -->
+			<p class="tour-body">{@html bodyHtml}</p>
+			<div class="tour-actions">
+				<button class="tour-btn tour-skip" type="button" data-testid="tour-skip" onclick={stopTour}>
+					{isLast ? 'Close' : 'Skip'}
+				</button>
+				<span class="tour-spacer"></span>
+				{#if tourState.index > 0}
+					<button class="tour-btn" type="button" data-testid="tour-back" onclick={prevStep}
+						>Back</button
+					>
+				{/if}
+				{#if showNext}
+					<button
+						class="tour-btn tour-primary"
+						type="button"
+						data-testid="tour-next"
+						onclick={nextStep}
+					>
+						{isLast ? 'Done' : 'Next'}
+					</button>
+				{:else}
+					<span class="tour-hint">↑ do this to continue</span>
+				{/if}
+			</div>
+		</div>
+	{/if}
+{/snippet}
 
 {#if step}
 	{#if targetInDialog}
@@ -648,57 +714,11 @@
 		</svg>
 	{/if}
 
-	<div
-		class="tour-tooltip"
-		class:shown
-		class:tracking={liveTracking}
-		bind:this={tooltipEl}
-		style="transform: translate3d({tooltipPos.left}px, {tooltipPos.top}px, 0);{tooltipPos.width
-			? ` width: ${tooltipPos.width}px;`
-			: ''}"
-		role="dialog"
-		aria-label="Guided tour"
-	>
-		<div class="tour-progress">
-			<span class="tour-name"
-				>{#each pieces(tourState.activeTour?.name) as w, i (i)}{#if w.includes('-')}<span
-							class="tour-nobreak">{w}</span
-						>{:else}{w}{/if}{/each}</span
-			>
-			<span>Step {visibleNumber} of {visibleTotal}</span>
-		</div>
-		<h3 class="tour-title">
-			{#each pieces(titleText) as w, i (i)}{#if w.includes('-')}<span class="tour-nobreak">{w}</span
-					>{:else}{w}{/if}{/each}
-		</h3>
-		<!-- title/body are static, developer-authored copy from src/lib/tours/*.js
-		     (never user input), so @html is safe and lets steps use <strong> etc. -->
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- step.body is developer-authored copy from src/lib/tours/*.js (a static literal or a pure function over it), never user input -->
-		<p class="tour-body">{@html bodyHtml}</p>
-		<div class="tour-actions">
-			<button class="tour-btn tour-skip" type="button" data-testid="tour-skip" onclick={stopTour}>
-				{isLast ? 'Close' : 'Skip'}
-			</button>
-			<span class="tour-spacer"></span>
-			{#if tourState.index > 0}
-				<button class="tour-btn" type="button" data-testid="tour-back" onclick={prevStep}
-					>Back</button
-				>
-			{/if}
-			{#if showNext}
-				<button
-					class="tour-btn tour-primary"
-					type="button"
-					data-testid="tour-next"
-					onclick={nextStep}
-				>
-					{isLast ? 'Done' : 'Next'}
-				</button>
-			{:else}
-				<span class="tour-hint">↑ do this to continue</span>
-			{/if}
-		</div>
-	</div>
+	<!-- Rendered inside the topmost open Modal instead while one is open: the page outside a
+	     modal dialog is inert, so Skip and Back would not take a click (tourCardHost.svelte.js). -->
+	{#if modalStack.length === 0}
+		{@render card()}
+	{/if}
 {/if}
 
 <style>

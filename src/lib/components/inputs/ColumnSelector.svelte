@@ -6,6 +6,8 @@
 	import { columnNamer } from '$lib/core/columnLabels.js';
 	import { commitNodeRename } from '$lib/core/nodeNaming.js';
 	import { controlLabel, labelledBy } from './controlLabel.js';
+	import { nodeOwner } from '$lib/core/nodeOwner.js';
+	import { makeCycleCheck } from '$lib/core/wiringCycles.js';
 
 	let {
 		onChange = () => {},
@@ -29,8 +31,16 @@
 		// The id of the visible label that names this picker (the trigger is then read as
 		// "<label>, <selected column>"). Defaults to the enclosing <ControlInput
 		// associate={false}>'s label; Column passes it for the plot series rows.
-		labelledby = null
+		labelledby = null,
+		// The node this picker feeds (a TableProcess or free process). Defaults to the node
+		// whose editor it sits in (core/nodeOwner.js). Its own outputs, and anything computed
+		// from them, are left out: wiring them in would make a loop (core/wiringCycles.js).
+		owner = undefined
 	} = $props();
+
+	const ownerFromEditor = nodeOwner();
+	const loops = $derived(makeCycleCheck(owner === undefined ? ownerFromEditor() : owner));
+	const excluded = (id) => excludeColIds.includes(id) || loops(id);
 
 	const ownLabel = controlLabel();
 	const triggerId = $props.id();
@@ -58,7 +68,7 @@
 						const cell = plotData[d][key];
 						if (cell instanceof Column) {
 							const colId = cell.id;
-							if (!seenIds.has(colId) && !excludeColIds.includes(colId)) {
+							if (!seenIds.has(colId) && !excluded(colId)) {
 								seenIds.add(colId);
 								plotChildren.push({ key: `c:${colId}`, label: shown(cell), value: colId });
 							}
@@ -78,7 +88,7 @@
 		for (const group of core.groups) {
 			const children = [];
 			for (const colId of group.sourceColumnIds ?? []) {
-				if (excludeColIds.includes(colId)) continue;
+				if (excluded(colId)) continue;
 				if (seenIds.has(colId)) continue;
 				const col = getColumnById(colId);
 				if (!col) continue;
@@ -97,7 +107,7 @@
 			const children = [];
 			for (const colId of Object.values(proc.args?.out ?? {})) {
 				if (typeof colId !== 'number' || colId < 0) continue;
-				if (excludeColIds.includes(colId) || seenIds.has(colId)) continue;
+				if (excluded(colId) || seenIds.has(colId)) continue;
 				const col = getColumnById(colId);
 				if (!col) continue;
 				seenIds.add(colId);
@@ -120,7 +130,7 @@
 			const children = [];
 			for (const col of core.data ?? []) {
 				if (col.producerNodeId !== procNodeId || col.refId != null || col.data != null) continue;
-				if (excludeColIds.includes(col.id) || seenIds.has(col.id)) continue;
+				if (excluded(col.id) || seenIds.has(col.id)) continue;
 				seenIds.add(col.id);
 				children.push({ key: `c:${col.id}`, label: shown(col), value: col.id });
 			}
@@ -137,7 +147,7 @@
 		// under a single "Data" heading rather than one group per single column.
 		const orphanCols = [];
 		for (const col of core.data ?? []) {
-			if (excludeColIds.includes(col.id)) continue;
+			if (excluded(col.id)) continue;
 			if (seenIds.has(col.id)) continue;
 			seenIds.add(col.id);
 			orphanCols.push({ key: `c:${col.id}`, label: shown(col), value: col.id });
@@ -208,7 +218,9 @@
 		const spaceBelow = window.innerHeight - r.bottom;
 		const openUp = spaceBelow < Math.min(dropdownMaxH, 200) && r.top > spaceBelow;
 		dropdownPos = {
-			top: openUp ? r.top : r.bottom,
+			// Never past the bottom of the window: a trigger pushed below it (a node grew while
+			// the menu was open) keeps its menu on screen, opening up from the window's edge.
+			top: openUp ? Math.min(r.top, window.innerHeight - 8) : r.bottom,
 			left: r.left,
 			width: r.width,
 			openUp
@@ -237,7 +249,43 @@
 		const onScrollOrResize = () => updateDropdownPos();
 		window.addEventListener('scroll', onScrollOrResize, true);
 		window.addEventListener('resize', onScrollOrResize);
+		// The trigger can move with no scroll or resize: ticking columns in a node adds rows
+		// above it, a neighbour grows, the canvas pans. The menu was left where it opened,
+		// drifting away from its field (UX review 2026-12-18, D7). Follow the trigger each
+		// frame while open; one rect read per frame, and a write only when it moved.
+		// Inside a canvas node, a move of the field WITHIN its node (rows added above it) is
+		// handed to the canvas as an `anchormoved` event, which pans by the same amount: the
+		// field stays under the pointer and the node grows around it.
+		let frame = 0;
+		let last = null;
+		let lastOffset = null;
+		const follow = () => {
+			frame = requestAnimationFrame(follow);
+			if (hideTrigger || !triggerEl) return;
+			const nodeEl = triggerEl.closest('.workflow-node-wrapper');
+			if (nodeEl) {
+				const n = nodeEl.getBoundingClientRect();
+				const t = triggerEl.getBoundingClientRect();
+				const offset = { x: t.left - n.left, y: t.top - n.top };
+				if (lastOffset && (offset.x !== lastOffset.x || offset.y !== lastOffset.y)) {
+					triggerEl.dispatchEvent(
+						new CustomEvent('anchormoved', {
+							bubbles: true,
+							detail: { dx: offset.x - lastOffset.x, dy: offset.y - lastOffset.y }
+						})
+					);
+				}
+				lastOffset = offset;
+			}
+			const r = triggerEl.getBoundingClientRect();
+			if (last && r.top === last.top && r.left === last.left && r.width === last.width) return;
+			const first = last == null;
+			last = { top: r.top, left: r.left, width: r.width };
+			if (!first) updateDropdownPos();
+		};
+		frame = requestAnimationFrame(follow);
 		return () => {
+			cancelAnimationFrame(frame);
 			window.removeEventListener('scroll', onScrollOrResize, true);
 			window.removeEventListener('resize', onScrollOrResize);
 		};
@@ -596,7 +644,11 @@
 				type="text"
 				bind:value={searchTerm}
 				oninput={() => (blockedReason = null)}
-				placeholder="Search... (Alt+click to multi-select)"
+				placeholder="Search columns"
+				aria-label="Search columns"
+				title={multiple
+					? 'Click to tick or untick a column; Shift+click ticks a range'
+					: 'Alt+click to pick several columns'}
 			/>
 		</div>
 		{#if blockedReason}

@@ -238,6 +238,51 @@ describe('canonicalNodeViz', () => {
 		expect(spec.title).toContain('period');
 	});
 
+	it('RhythmicityAnalysis quick plot: plain quantity axis titles, no legend for one series', () => {
+		// UX review 2026-12-18 D11: the x axis read "Period (h): Temperature (°C)" and the legend
+		// sat on the peak.
+		core.data = [
+			{ id: 314, name: 'Temperature (°C)', type: 'number' },
+			{ id: 315, name: 'Period (h): Temperature (°C)', type: 'number' },
+			{ id: 316, name: 'Power: Temperature (°C)', type: 'number' }
+		];
+		const node = fitNode('RhythmicityAnalysis', {
+			analysis: 'periodogram',
+			xIN: 313,
+			yIN: [314],
+			out: { '314_period': 315, '314_power': 316 }
+		});
+		const spec = canonicalNodeViz(node);
+		expect(spec).toMatchObject({ xLabel: 'Period (h)', yLabel: 'Power' });
+		const pd = plotDataFromSpec(spec, { x: 0, y: 0 });
+		expect(pd.plot.xAxis).toEqual({ label: 'Period (h)' });
+		expect(pd.plot.yAxisLeft).toEqual({ label: 'Power' });
+		expect(pd.plot.legend.show).toBe(false);
+	});
+
+	it('several series keep their legend, and unrelated names keep the automatic title', () => {
+		core.data = [
+			{ id: 2, name: 'A', type: 'number' },
+			{ id: 3, name: 'B', type: 'number' },
+			{ id: 10, name: 'Period (h): A', type: 'number' },
+			{ id: 11, name: 'renamed by me', type: 'number' },
+			{ id: 12, name: 'Period (h): B', type: 'number' },
+			{ id: 13, name: 'Power: B', type: 'number' }
+		];
+		const node = fitNode('RhythmicityAnalysis', {
+			analysis: 'periodogram',
+			xIN: 1,
+			yIN: [2, 3],
+			out: { '2_period': 10, '2_power': 11, '3_period': 12, '3_power': 13 }
+		});
+		const spec = canonicalNodeViz(node);
+		expect(spec.xLabel).toBe('Period (h)');
+		expect(spec.yLabel).toBe('');
+		const pd = plotDataFromSpec(spec, { x: 0, y: 0 });
+		expect(pd.plot.legend).toBeUndefined();
+		expect(pd.plot.yAxisLeft).toBeUndefined();
+	});
+
 	it('RhythmicityAnalysis follows the analysis mode (correlogram → lag vs correlation)', () => {
 		const node = {
 			id: 'tableprocess_4',

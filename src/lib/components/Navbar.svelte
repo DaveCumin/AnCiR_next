@@ -16,7 +16,7 @@
 	import AiPrompt from './views/modals/AiPrompt.svelte';
 	import { NL_CONFIGURED, checkNlHealth } from '$lib/utils/nlSession.js';
 	import { helpHint, dismissHelpHint, hideHelpHint } from '$lib/core/helpHint.svelte.js';
-	import { isOfflineFile } from '$lib/start/offline.js';
+	import { handbookAvailable, HANDBOOK_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 	import { menuKeyAction, menuIndex, menuItems } from '$lib/utils/menuKeys.js';
 
@@ -58,7 +58,8 @@
 		focusHelpItem(action);
 	}
 
-	let exists = $state(false);
+	// The Help menu's Handbook item, when this build ships the handbook (utils/handbookLink.js).
+	const exists = handbookAvailable();
 
 	// For the New session shortcut's label: the same platform test +page's key handler uses.
 	const isMac =
@@ -71,21 +72,6 @@
 	// Save as only differs from Save where there is a save dialog (Chromium). Elsewhere both
 	// download, so a second button would be a duplicate.
 	const canSaveAs = supportsSaveDialog();
-
-	async function checkFile() {
-		// The offline download (file://) ships without the handbook, and a fetch from
-		// file:// fails noisily (WebKit reports it as an uncaught error).
-		if (isOfflineFile()) {
-			exists = false;
-			return;
-		}
-		try {
-			const res = await fetch('/handbook.html', { method: 'HEAD' });
-			exists = res.ok;
-		} catch {
-			exists = false;
-		}
-	}
 
 	// The AI button needs a reachable Worker, so ask it rather than trusting
 	// `navigator.onLine` (which only reports a link, not that our service is up — it would
@@ -302,7 +288,6 @@
 				bind:this={helpButton}
 				onclick={(e) => {
 					dismissHelpHint();
-					checkFile();
 					showHelpMenu = !showHelpMenu;
 					// A keyboard press (Enter/Space) has no pointer position: put focus in the menu.
 					if (showHelpMenu && e.detail === 0) focusHelpItem('first');
@@ -358,7 +343,7 @@
 							role="menuitem"
 							data-testid="open-handbook"
 							onclick={() => {
-								window.open('/handbook.html', '_blank');
+								window.open(HANDBOOK_URL, '_blank');
 							}}>Open handbook</button
 						>
 					{/if}
@@ -373,7 +358,9 @@
 					>
 				</div>
 			{/if}
-			{#if helpHint.visible && !showHelpMenu}
+			{#if helpHint.visible && !showHelpMenu && !appState.showDisplayPanel}
+				<!-- Not while the Data panel is open: the callout sits where the panel opens and
+				     covered its contents (UX review 2026-12-18, D12). The ? keeps its halo. -->
 				<!-- One-time coach mark for new users, anchored to the ? button. Shown by
 				     helpHint.svelte.js when the start screen closes; any engagement (the X,
 				     the tour button, or opening Help itself) ends it permanently. -->

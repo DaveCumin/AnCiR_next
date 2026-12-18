@@ -181,7 +181,7 @@ test('a new node on a recorded time column: midnight, 16 h, 7 days; change, undo
 }) => {
 	await loadSession(page, '/e2e-npcra-london.json', fixture());
 	await page.locator('.np-trigger').click();
-	await page.getByPlaceholder('Search nodes').fill('Nonparametric');
+	await page.getByLabel('Search nodes').fill('Nonparametric');
 	await page.locator('.np-item', { hasText: 'Nonparametric RA' }).first().click();
 	const node = page.locator('.workflow-node-wrapper[data-node-id^="tableprocess_"]');
 	await expect(node).toHaveCount(1);

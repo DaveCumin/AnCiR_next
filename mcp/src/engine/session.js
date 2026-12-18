@@ -33,6 +33,7 @@ import { applyAutoBinSize } from '$lib/tableProcesses/binSizeAuto.svelte.js';
 import { applyAutoUnit } from '$lib/tableProcesses/unitAuto.svelte.js';
 import { applyAutoDataFormat } from '$lib/tableProcesses/dataFormatAuto.svelte.js';
 import { applyAutoPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
+import { applyAutoFixedPeriod } from '$lib/tableProcesses/fixedPeriodAuto.svelte.js';
 import { joinOutKeys } from '$lib/utils/joinPairing.js';
 import { timeZoneSource, readsWallClockText } from '$lib/core/columnTimeZone.js';
 import { columnRefParamsOf } from '$lib/core/columnRefParams.js';
@@ -675,7 +676,8 @@ function columnZoneInfo(col) {
  * to the record span, the bin size the median sampling interval, and a Rayleigh test called
  * without a `unit` the unit its angle columns are most likely in (utils/angleUnit.js), and a
  * node with phase outputs called without a `phaseReference` clock time of day on a time x
- * (phaseReferenceAuto.svelte.js; hours after the first sample on a number x), and Categorical
+ * (phaseReferenceAuto.svelte.js; hours after the first sample on a number x), a Cosinor called
+ * without `useFixedPeriod` a fixed period on a time x (fixedPeriodAuto.svelte.js), and Categorical
  * tests called without a `dataFormat` the layout of its two columns (dataFormatAuto.svelte.js).
  *
  * A supplied value always wins. An explicit `null` counts as omitted, as in the Worker's draft
@@ -699,6 +701,7 @@ export function fillOmittedArgs(entry, args) {
 		applyAutoPeriodRange(args, xCol);
 		applyAutoBinSize(args, xCol);
 		applyAutoPhaseReference(args, xCol);
+		applyAutoFixedPeriod(args, xCol);
 	}
 	if (args.unitAuto) {
 		const yCols = (Array.isArray(args.yIN) ? args.yIN : [args.yIN])

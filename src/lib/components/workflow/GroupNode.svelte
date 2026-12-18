@@ -57,9 +57,16 @@
 		commitNodeRename('group', group, next);
 	}
 
-	function deleteGroup(e) {
+	// Ungroup: the columns stay, each as its own data node (nothing is deleted). Undoable.
+	function ungroup(e) {
 		e.stopPropagation();
 		if (group) removeGroup(group.id);
+	}
+
+	// Delete: the data itself (the group and its columns). WorkflowEditor asks first.
+	function deleteGroup(e) {
+		e.stopPropagation();
+		dispatch('delete');
 	}
 
 	function toggleCollapsed(e) {
@@ -278,13 +285,25 @@
 		</div>
 		<span class="sources-count" title="Source count">{sourceColumns.length}</span>
 		<NodeNoteButton nodeId={node.id} />
+		{#if sourceColumnIds.length > 1}
+			<button
+				class="group-btn hit-target"
+				type="button"
+				onmousedown={stopPointer}
+				onclick={ungroup}
+				{@attach tooltip('Ungroup columns (each becomes its own node; nothing is deleted)')}
+				aria-label="Ungroup columns"
+			>
+				<Icon name="split" width={12} height={12} />
+			</button>
+		{/if}
 		<button
-			class="group-close"
+			class="group-btn group-close hit-target"
 			type="button"
 			onmousedown={stopPointer}
 			onclick={deleteGroup}
-			title="Delete group"
-			aria-label="Delete group">✕</button
+			{@attach tooltip('Delete this data')}
+			aria-label="Delete this data">✕</button
 		>
 	</div>
 
@@ -492,7 +511,10 @@
 		color: rgba(0, 0, 0, 0.6);
 	}
 
-	.group-close {
+	.group-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -501,7 +523,7 @@
 		padding: 0 2px;
 		line-height: 1;
 	}
-	.group-close:hover {
+	.group-btn:hover {
 		color: rgba(0, 0, 0, 0.9);
 	}
 

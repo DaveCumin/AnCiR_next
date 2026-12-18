@@ -231,6 +231,23 @@
 		return `PNG, ${Math.round(job.width * job.scale)} × ${Math.round(job.height * job.scale)} px at ${at} dpi`;
 	}
 
+	// The W x H fields are the plot's size on screen (96 dpi), not the file's: a 500 x 250
+	// plot saved at 300 dpi with its title is a 1563 x 900 px PNG. Say so beside the fields
+	// (UX review 2026-12-18, D12), from the job the preview built.
+	const fileSizeNote = $derived.by(() => {
+		const job = previewJobs[0];
+		if (!job || !currentSize) return '';
+		const titled = job.height > currentSize.height;
+		if (job.format === 'svg') {
+			return titled ? 'The file is a little taller: the title sits above the plot.' : '';
+		}
+		const w = Math.round(job.width * job.scale);
+		const h = Math.round(job.height * job.scale);
+		const dpiNow = Math.round(job.scale * 96);
+		if (w === job.width && h === job.height && !titled) return '';
+		return `Saved image: ${w} × ${h} px (this size at ${dpiNow} dpi${titled ? ', plus the title' : ''}).`;
+	});
+
 	const caption = $derived.by(() => {
 		if (!previewJobs.length) return 'Nothing to preview: the selected plots are not on screen.';
 		const first = describe(previewJobs[0]);
@@ -483,7 +500,7 @@
 				<legend>Size</legend>
 				{#if showDims && currentSize}
 					<div class="dims-row">
-						<label class="unit-field" title="Width of the plot, in canvas pixels">
+						<label class="unit-field" title="Width of the plot on screen, in pixels">
 							<span class="dim-name">W</span>
 							<input
 								type="number"
@@ -499,7 +516,7 @@
 							/>
 						</label>
 						<span class="dims-times" aria-hidden="true">×</span>
-						<label class="unit-field" title="Height of the plot, in canvas pixels">
+						<label class="unit-field" title="Height of the plot on screen, in pixels">
 							<span class="dim-name">H</span>
 							<input
 								type="number"
@@ -517,6 +534,7 @@
 						<span class="unit">px</span>
 					</div>
 					<p class="physical-size">{physicalText}</p>
+					{#if fileSizeNote}<p class="hint file-size">{fileSizeNote}</p>{/if}
 					<label class="check-row">
 						<input type="checkbox" bind:checked={lockAspect} />
 						Lock aspect

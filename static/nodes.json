@@ -14,7 +14,12 @@
         "raster",
         "activity",
         "days",
-        "circadian"
+        "circadian",
+        "daily rhythm",
+        "day by day",
+        "time of day",
+        "onset",
+        "temperature"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -569,7 +574,16 @@
         "points",
         "dots",
         "correlation",
-        "relationship"
+        "relationship",
+        "line graph",
+        "line chart",
+        "graph",
+        "chart",
+        "time series",
+        "over time",
+        "trace",
+        "temperature",
+        "activity"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -1031,7 +1045,15 @@
         "mean",
         "24h",
         "diurnal",
-        "educed"
+        "educed",
+        "average day",
+        "daily profile",
+        "time of day",
+        "daily rhythm",
+        "typical day",
+        "hour of day",
+        "temperature",
+        "activity"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -1638,7 +1660,16 @@
         "amplitude",
         "mesor",
         "sine",
-        "cosine"
+        "cosine",
+        "daily rhythm",
+        "peak time",
+        "time of peak",
+        "time of day",
+        "circadian",
+        "24 h",
+        "p-value",
+        "temperature",
+        "activity"
       ],
       "hideFromPalette": false,
       "inputs": [
@@ -1676,7 +1707,8 @@
         },
         {
           "name": "useFixedPeriod",
-          "default": false
+          "default": false,
+          "follows": "true on a time x (a fixed period, so the p-value and CIs are reported), false on a number x"
         },
         {
           "name": "fixedPeriod",
@@ -4292,7 +4324,13 @@
         "lomb-scargle",
         "chi-squared",
         "circadian",
-        "tau"
+        "tau",
+        "daily rhythm",
+        "is there a rhythm",
+        "cycle length",
+        "autocorrelation",
+        "temperature",
+        "activity"
       ],
       "hideFromPalette": false,
       "inputs": [

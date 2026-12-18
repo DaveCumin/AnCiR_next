@@ -109,6 +109,22 @@
 	const gridCols = $derived(facetGrid.cols);
 	const gridRows = $derived(facetGrid.rows);
 	// Cell size inside the preview panel, and the scale to fit each child into it.
+	// Nothing to draw yet: an empty plot drew a bare axis with one "0.000000" tick, and gave no
+	// hint of what to do (UX review 2026-12-18, D12). The plot stays mounted (hidden) so
+	// anything it registers on mount still runs; the box says what it needs instead.
+	// A series counts once its measured column (y, or a one-column plot's `column`) is wired;
+	// one with only an x drew an empty y axis the same way.
+	const measureWired = (d) => {
+		const m = d?.y ?? d?.column;
+		if (!m || typeof m !== 'object' || !('refId' in m)) return true;
+		const ref = m.refId;
+		return ref != null && ref !== '' && Number(ref) >= 0;
+	};
+	const nothingWired = $derived(
+		Array.isArray(plot?.plot?.data) &&
+			!plot.plot.data.some(measureWired) &&
+			!(plot.plot.overlays?.length > 0)
+	);
 	const cellW = $derived(inner.w / gridCols);
 	const cellH = $derived(inner.h / gridRows);
 	function childScale(child) {
@@ -174,6 +190,8 @@
 				     size and scaled to fit, which shrinks the text along with the plot. -->
 				<div
 					class="plot-preview-inner"
+					class:hidden-empty={nothingWired}
+					aria-hidden={nothingWired ? 'true' : undefined}
 					{@attach laysOutToBox ? fitPaddingToView : null}
 					style={laysOutToBox
 						? `width:${inner.w}px; height:${inner.h}px;`
@@ -184,6 +202,10 @@
 					     hidden compute host does not run a second one. -->
 					<ComputeClaim computeKey={computeKey('plot', plot.id)} />
 				</div>
+
+				{#if nothingWired}
+					<p class="plot-empty-hint">Wire a column into the input marked * to draw this plot.</p>
+				{/if}
 
 				{#snippet failed(error, reset)}
 					<div class="plot-failed" role="alert">
@@ -240,6 +262,24 @@
 	}
 
 	.plot-preview-inner {
+		pointer-events: none;
+	}
+
+	.plot-preview-inner.hidden-empty {
+		visibility: hidden;
+	}
+
+	.plot-empty-hint {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: var(--space-3);
+		text-align: center;
+		font-size: var(--font-sm);
+		color: var(--color-text-muted);
 		pointer-events: none;
 	}
 

@@ -56,7 +56,7 @@ test('colour a series by the hour of day of a wired time column', async ({ page 
 	await svg.click({ position: { x: 5, y: 5 } });
 	await page.waitForTimeout(400);
 	if (!(await page.locator('text=Properties').first().isVisible())) {
-		await page.mouse.click(1483, 443); // the panel's open tab on the right edge
+		await page.getByRole('button', { name: 'Open control panel' }).click();
 	}
 	await page.getByRole('tab', { name: 'Data' }).click();
 	await page.waitForTimeout(500);
@@ -180,7 +180,7 @@ test('a hysteresis loop with a coloured line that breaks at a gap', async ({ pag
 	await svg.click({ position: { x: 5, y: 5 } });
 	await page.waitForTimeout(400);
 	if (!(await page.locator('text=Properties').first().isVisible())) {
-		await page.mouse.click(1483, 443);
+		await page.getByRole('button', { name: 'Open control panel' }).click();
 	}
 	await page.getByRole('tab', { name: 'Data' }).click();
 	await page.waitForTimeout(500);
@@ -209,7 +209,7 @@ async function openData(page, svg) {
 	await svg.click({ position: { x: 5, y: 5 } });
 	await page.waitForTimeout(400);
 	if (!(await page.locator('text=Properties').first().isVisible())) {
-		await page.mouse.click(1483, 443); // the panel's open tab on the right edge
+		await page.getByRole('button', { name: 'Open control panel' }).click();
 	}
 	await page.getByRole('tab', { name: 'Data' }).click();
 	await page.waitForTimeout(500);

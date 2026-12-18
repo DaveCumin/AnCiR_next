@@ -136,4 +136,42 @@ describe('AiPrompt: partial-success gate', () => {
 		expect(container.querySelector('.gate')).toBeNull();
 		expect(nav).toHaveLength(0);
 	});
+
+	// UX review 2026-12-18 (D10): "Couldn't build that session. LLM error 503" after 67 s.
+	it('a busy service reads as plain words with Try again; the code stays under Technical details', async () => {
+		const busyErr = Object.assign(
+			new Error('The AI service is busy right now. Please try again in a minute.'),
+			{ detail: 'HTTP 502\nLLM error 503', retryable: true }
+		);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		buildNlSession.mockRejectedValueOnce(busyErr);
+		const { container, getByText } = render(AiPrompt, { showModal: true });
+		await build(container, getByText);
+
+		await waitFor(() => expect(container.querySelector('.error')).not.toBeNull());
+		const box = container.querySelector('.error');
+		expect(box.querySelector('.error-message').textContent).toBe(
+			'The AI service is busy right now. Please try again in a minute.'
+		);
+		const details = box.querySelector('details');
+		expect(details.open).toBe(false);
+		expect(details.textContent).toContain('LLM error 503');
+		expect(warn).toHaveBeenCalled();
+
+		buildNlSession.mockResolvedValueOnce({ sessionUrl: SESSION_URL, errors: [], warnings: [] });
+		await fireEvent.click(getByText('Try again'));
+		await waitFor(() => expect(nav).toHaveLength(1));
+		expect(buildNlSession).toHaveBeenCalledTimes(2);
+		warn.mockRestore();
+	});
+
+	it('offers no Try again for a failure retrying cannot fix', async () => {
+		buildNlSession.mockRejectedValueOnce(
+			Object.assign(new Error('That API key was rejected by the provider.'), { retryable: false })
+		);
+		const { container, getByText, queryByText } = render(AiPrompt, { showModal: true });
+		await build(container, getByText);
+		await waitFor(() => expect(container.querySelector('.error')).not.toBeNull());
+		expect(queryByText('Try again')).toBeNull();
+	});
 });

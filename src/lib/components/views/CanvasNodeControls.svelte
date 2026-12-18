@@ -27,6 +27,7 @@
 	import { computeOwner, computeKey } from '$lib/core/computeOwners.svelte.js';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import { unknownAnalysisText } from '$lib/core/unknownNode.js';
+	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
 
 	// Prefix for the ids that tie a visible label to its picker.
 	const uid = $props.id();
@@ -193,7 +194,7 @@
 					labelledby="{uid}-inputs"
 					multiple
 					value={inIN}
-					excludeColIds={producerCols.map((c) => c.id)}
+					owner={proc}
 					placeholder="Add input column…"
 					onChange={(v) => setProcessInputs(proc, v)}
 				/>
@@ -208,7 +209,7 @@
 				>
 					<!-- Function binding (no-op setter): declares the ownership chain for the node's
 					     own bind:value={p.args...}; p is mutated in place, never reassigned. -->
-					<PComp bind:p={() => proc, () => {}} />
+					<NodeOwner owner={proc}><PComp bind:p={() => proc, () => {}} /></NodeOwner>
 				</ErrorBoundary>
 			</div>
 		{:else}
@@ -241,7 +242,7 @@
 					context={`showing the "${node.label ?? node.tpName}" analysis`}
 					title="This analysis couldn't be shown."
 				>
-					<TPComp bind:p={() => node.tpObj, () => {}} />
+					<NodeOwner owner={node.tpObj}><TPComp bind:p={() => node.tpObj, () => {}} /></NodeOwner>
 				</ErrorBoundary>
 			</div>
 		{:else}

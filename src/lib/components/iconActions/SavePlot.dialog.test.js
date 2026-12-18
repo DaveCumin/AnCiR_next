@@ -119,6 +119,24 @@ describe('SavePlot dialog', () => {
 		expect(document.querySelector('button.link-btn')).not.toBeNull();
 	});
 
+	it('says what size the saved image will be beside the screen-size fields', async () => {
+		// UX review 2026-12-18 D12: the fields said 500 x 250 px and the file was 1563 x 900.
+		mountPlot(1, 'Activity', 0, { w: 500, h: 250 });
+		render(SavePlot, { props: { open: true, Id: [1] } });
+		await waitFor(() =>
+			expect(document.querySelector('.file-size')?.textContent).toMatch(
+				/^Saved image: \d+ × \d+ px \(this size at \d+ dpi, plus the title\)\.$/
+			)
+		);
+		const [, w] = document.querySelector('.file-size').textContent.match(/(\d+) ×/);
+		// The note names the same size the preview caption does.
+		expect(caption()).toContain(`${w} ×`);
+		await fireEvent.click(byLabel('Include title'));
+		await waitFor(() =>
+			expect(document.querySelector('.file-size')?.textContent).not.toMatch(/title/)
+		);
+	});
+
 	it('updates the preview and caption when the format changes', async () => {
 		mountPlot(1, 'Activity');
 		render(SavePlot, { props: { open: true, Id: [1] } });

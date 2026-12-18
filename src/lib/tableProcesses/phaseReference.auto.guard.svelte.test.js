@@ -505,7 +505,8 @@ describe('the Cosinor card explains its empty rows and hides the repeats', () =>
 
 	it('free period: no H1 rows; one line says why the p-value and CI rows are empty', async () => {
 		const { container } = await load(session());
-		const tp = await newNode('Cosinor', { xIN: TIME, yIN: [ACT] });
+		// A new Cosinor on clock time starts on the fixed period (U36): untick it, as a user would.
+		const tp = await newNode('Cosinor', { xIN: TIME, yIN: [ACT] }, { useFixedPeriod: false });
 		await until(() => Number.isFinite(out(tp, 'acrophase')));
 		await until(() => !!rowText(container, tp, 'p-value'));
 		for (const label of H1_ROWS) expect(rowText(container, tp, label), label).toBeNull();

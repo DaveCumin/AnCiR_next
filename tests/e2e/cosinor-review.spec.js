@@ -108,7 +108,7 @@ const port = (page, nodeId, dir, name) =>
 /** Add a node from the palette; returns its node id and card. Nothing is wired yet. */
 async function addNode(page, name) {
 	await page.locator('.np-trigger').click();
-	await page.getByPlaceholder('Search nodes').fill(name);
+	await page.getByLabel('Search nodes').fill(name);
 	await page.locator('.np-item', { hasText: name }).first().click();
 	const node = page.locator('.workflow-node-wrapper[data-node-id^="tableprocess_"]');
 	await expect(node).toHaveCount(1);
@@ -191,21 +191,50 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 
 	await wire(page, nodeId, TIME_ID, ACT_ID);
 	await expect.poll(async () => (await args(page)).phaseReference).toBe('clock');
-	expect(await args(page)).toMatchObject({ phaseReferenceAuto: true, useFixedPeriod: false });
+	// UX review 2026-12-18 U36: a new Cosinor on a time x fits a fixed 24 h period, so the
+	// p-value and the intervals are there without finding "Use fixed period".
+	expect(await args(page)).toMatchObject({
+		phaseReferenceAuto: true,
+		useFixedPeriod: true,
+		fixedPeriod: 24,
+		fixedPeriodAuto: true
+	});
 	await expect(node.locator('.metric-row').first()).toBeVisible();
 	await expect
 		.poll(async () => row(await metricRows(node), 'Acrophase (clock time, h)')?.value ?? '')
 		.toMatch(CLOCK);
+	await expect.poll(async () => row(await metricRows(node), 'p-value')?.value ?? '–').not.toBe('–');
 
-	const rows = await metricRows(node);
+	const fixed = await metricRows(node);
 	// Item 7: the reference is in the row's label, and the value reads as a clock does.
-	const acro = row(rows, 'Acrophase (clock time, h)');
+	const acro = row(fixed, 'Acrophase (clock time, h)');
 	const [, hh, mm, dec] = /^(\d\d):(\d\d) (\d+\.\d\d)$/.exec(acro.value);
 	expect(Math.abs(Number(hh) + Number(mm) / 60 - Number(dec))).toBeLessThan(0.02);
-	// The rhythm peaks around 14:00 on the clock (6 h after the 08:00 start).
-	expect(Number(dec)).toBeGreaterThan(11);
-	expect(Number(dec)).toBeLessThan(17);
-	expect(row(rows, 'Bathyphase (clock time, h)').value).toMatch(CLOCK);
+	expect(row(fixed, 'Bathyphase (clock time, h)').value).toMatch(CLOCK);
+	expect(row(fixed, 'Acrophase CI low (clock time, h)').value).toMatch(CLOCK);
+	await expect(node).not.toContainText('need a fixed period');
+	expectRowsFit(fixed);
+	await shot(node, '2-cosinor-fixed-node');
+
+	panel = await openPanel(page, nodeId);
+	await expect(panel).toContainText(
+		/H1 Acrophase \(time of peak, clock time\): \d\d:\d\d \(\d+\.\d\d h\)/
+	);
+	await expect(panel).toContainText(/\[CI: \d\d:\d\d to \d\d:\d\d\]/);
+	await expect(panel).not.toContainText('No p-value or confidence intervals');
+	await expectNoOverflow(panel);
+	await shot(panel, '2-cosinor-fixed-panel');
+
+	// Unticking "Use fixed period" is the user's choice, and the free fit explains its dashes.
+	await panel.getByRole('checkbox', { name: 'Use fixed period' }).uncheck();
+	await expect.poll(async () => row(await metricRows(node), 'p-value')?.value ?? '').toBe('–');
+	expect(await args(page)).toMatchObject({ useFixedPeriod: false, fixedPeriodAuto: false });
+	const rows = await metricRows(node);
+	// The free fit finds the rhythm's own period: it peaks around 14:00 on the clock (6 h after
+	// the 08:00 start). (The fixed 24 h fit above puts it later, at the 24 h phase.)
+	const freeAcro = /^(\d\d):(\d\d) (\d+\.\d\d)$/.exec(row(rows, 'Acrophase (clock time, h)').value);
+	expect(Number(freeAcro[3])).toBeGreaterThan(11);
+	expect(Number(freeAcro[3])).toBeLessThan(17);
 	// Item 8: the three H1 rows only repeat the rows above with one curve; they are left out.
 	expect(rows.map((r) => r.name).filter((n) => n.startsWith('H1 '))).toEqual([]);
 	await expect(node).toContainText('Metrics (13)');
@@ -220,8 +249,6 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 	);
 	await shot(node, '1-cosinor-free-node');
 	expectRowsFit(rows);
-
-	panel = await openPanel(page, nodeId);
 	await expect(panel).toContainText(
 		/Acrophase \(time of peak, clock time\): \d\d:\d\d \(\d+\.\d\d h\)/
 	);
@@ -232,21 +259,11 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 	await expectNoOverflow(panel);
 	await shot(panel, '1-cosinor-free-panel');
 
-	// Ticking "Use fixed period" gives the p-value and the intervals, and the notes go.
+	// Ticking it again brings the p-value and the intervals back, and the notes go.
 	await panel.getByRole('checkbox', { name: 'Use fixed period' }).check();
 	await expect.poll(async () => row(await metricRows(node), 'p-value')?.value ?? '–').not.toBe('–');
-	const fixed = await metricRows(node);
-	expect(row(fixed, 'Acrophase CI low (clock time, h)').value).toMatch(CLOCK);
 	await expect(node).not.toContainText('need a fixed period');
 	await expect(panel).not.toContainText('No p-value or confidence intervals');
-	await expect(panel).toContainText(
-		/H1 Acrophase \(time of peak, clock time\): \d\d:\d\d \(\d+\.\d\d h\)/
-	);
-	await expect(panel).toContainText(/\[CI: \d\d:\d\d to \d\d:\d\d\]/);
-	expectRowsFit(fixed);
-	await expectNoOverflow(panel);
-	await shot(node, '2-cosinor-fixed-node');
-	await shot(panel, '2-cosinor-fixed-panel');
 
 	// Choosing "Since first sample" is the user's: the label says so, the clock reading goes.
 	await panel.locator('select', { hasText: 'Clock time of day' }).selectOption('start');
@@ -305,6 +322,8 @@ test('item 4: a free period found on 1.5 days is marked as indicative', async ({
 	const { nodeId, node } = await addNode(page, 'Cosinor');
 	await wire(page, nodeId, TIME_ID, ACT_ID);
 	const panel = await openPanel(page, nodeId);
+	// A new node on a time x fits a fixed 24 h period (U36); this is about the free fit.
+	await panel.getByRole('checkbox', { name: 'Use fixed period' }).uncheck();
 	const warn = panel.locator('.warn', { hasText: 'Short recording' });
 	await expect(warn).toHaveCount(1);
 	await expect(warn).toContainText(

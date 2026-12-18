@@ -543,6 +543,17 @@ export const appConsts = $state({
 	}
 });
 
+/** Width of the control panel's edge strip, which holds its open/close button (beside the
+ *  open panel, or alone on the right edge when it is closed). The canvas and workspace stop
+ *  short of it, so the button never covers their content and their menus never slide under it. */
+export const CONTROL_PANEL_STRIP = 24;
+
+/** Pixels the control panel takes from the right of the window: its strip, plus the panel
+ *  when it is open. */
+export function controlPanelInset() {
+	return CONTROL_PANEL_STRIP + (appState.showControlPanel ? appState.widthControlPanel : 0);
+}
+
 function initialiseCurrentTab(showDisplayPanel, showControlPanel) {
 	if (!showDisplayPanel && !showControlPanel) return 'null';
 	return 'data';

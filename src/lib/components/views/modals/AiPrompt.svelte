@@ -26,6 +26,18 @@
 	let prompt = $state('');
 	let busy = $state(false);
 	let error = $state('');
+	// The technical side of the last failure (status codes, the provider's text), kept out of the
+	// message and shown only under "Technical details". And whether Retry could help.
+	let errorDetail = $state('');
+	let canRetry = $state(false);
+
+	/** Show a failure: plain words up front, the technical record folded away and in the console. */
+	function showError(e) {
+		error = e?.message ?? String(e);
+		errorDetail = e?.detail ?? '';
+		canRetry = e?.retryable === true;
+		if (errorDetail) console.warn('[AnCiR] AI service:', errorDetail);
+	}
 
 	// Is there anything to edit? An empty canvas can only be built on.
 	const hasSession = $derived(
@@ -84,6 +96,8 @@
 
 	function reset() {
 		error = '';
+		errorDetail = '';
+		canRetry = false;
 		busy = false;
 		pending = null;
 		// Don't leave a key sitting in memory once the dialog is closed.
@@ -117,6 +131,8 @@
 
 		busy = true;
 		error = '';
+		errorDetail = '';
+		canRetry = false;
 		pending = null;
 		try {
 			// Send llm{} only if the user actually filled it in.
@@ -162,8 +178,9 @@
 			}
 			load(res.sessionUrl);
 		} catch (e) {
-			// Never fail silently — the message from the Worker is the useful part.
-			error = e?.message ?? String(e);
+			// Never fail silently: plain words, a Retry when trying again could help, and the
+			// technical detail folded away (utils/nlSession.js NlError).
+			showError(e);
 			busy = false;
 		}
 	}
@@ -388,8 +405,18 @@
 	     and you shouldn't have to switch back to Prompt to find the Build button. -->
 	{#if error}
 		<div class="error" role="alert">
-			<strong>Couldn't build that session.</strong>
-			<pre>{error}</pre>
+			<p class="error-message">{error}</p>
+			{#if canRetry}
+				<button class="secondary retry" disabled={busy || !prompt.trim()} onclick={submit}>
+					Try again
+				</button>
+			{/if}
+			{#if errorDetail}
+				<details class="error-detail">
+					<summary>Technical details</summary>
+					<pre>{errorDetail}</pre>
+				</details>
+			{/if}
 		</div>
 	{/if}
 
@@ -548,6 +575,22 @@
 		margin: var(--space-3) 0;
 		font-size: var(--font-sm);
 		color: var(--color-error);
+	}
+	.error-message {
+		margin: 0;
+		white-space: pre-wrap;
+	}
+	.error .retry {
+		margin-top: var(--space-3);
+	}
+	.error-detail {
+		margin-top: var(--space-3);
+		color: var(--color-text-muted);
+	}
+	.error-detail summary {
+		display: list-item;
+		cursor: pointer;
+		font-size: var(--font-xs);
 	}
 	.error pre {
 		margin: var(--space-1) 0 0;

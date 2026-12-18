@@ -15,6 +15,7 @@ import Navbar from './Navbar.svelte';
 import { helpHint, _resetHelpHintForTests } from '$lib/core/helpHint.svelte.js';
 import { ENGAGED_KEY } from '$lib/utils/firstRun.js';
 import { tourState } from '$lib/core/tourRunner.svelte.js';
+import { appState } from '$lib/core/core.svelte.js';
 
 // happy-dom has no fetch failure tolerance for the handbook HEAD probe; stub it.
 beforeEach(() => {
@@ -44,6 +45,22 @@ describe('first-run coach mark', () => {
 		expect(screen.getByText('New here?')).toBeTruthy();
 		expect(screen.getByText('Take a tour, or find help and examples here any time.')).toBeTruthy();
 		expect(screen.getByTestId('nav-help').classList.contains('hint-halo')).toBe(true);
+	});
+
+	it('steps aside while the Data panel is open (it sat over the panel), halo kept', async () => {
+		render(Navbar);
+		helpHint.visible = true;
+		appState.showDisplayPanel = true;
+		try {
+			await vi.waitFor(() =>
+				expect(screen.getByTestId('nav-help').classList.contains('hint-halo')).toBe(true)
+			);
+			expect(screen.queryByTestId('help-callout')).toBeNull();
+			appState.showDisplayPanel = false;
+			await vi.waitFor(() => expect(screen.getByTestId('help-callout')).toBeTruthy());
+		} finally {
+			appState.showDisplayPanel = false;
+		}
 	});
 
 	it('dismisses permanently from the X', async () => {

@@ -88,7 +88,11 @@ async function importFile(page, name, text) {
 /** Add a node from the palette, select it, and return its control panel. */
 async function addNode(page, name) {
 	await page.locator('.np-trigger').click();
-	await page.locator('.palette-menu').getByText(name, { exact: true }).click();
+	// The family tile: a common node is also listed under "Common" at the top.
+	await page
+		.locator('.palette-menu [data-testid^="palette-item-"]')
+		.getByText(name, { exact: true })
+		.click();
 	const node = page
 		.locator('.workflow-node-wrapper')
 		.filter({ has: page.locator('.node-label, .tp-header', { hasText: name }) })

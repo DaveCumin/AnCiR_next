@@ -23,6 +23,28 @@ const nodeTitle = (node) =>
 const isRef = (id) => typeof id === 'number' && id >= 0;
 
 /**
+ * The quantity an axis of per-input outputs shows, or '' to leave the axis on its automatic
+ * title. A per-input output is named "<quantity>: <input>" ("Period (h): Temperature (°C)"),
+ * which as an axis title put a temperature unit on a period axis (UX review 2026-12-18, D11).
+ * The legend (or the title) names the input; the axis needs only the quantity. Set only when
+ * every series' output carries the same quantity this way.
+ *
+ * @param {Array<[number, number]>} pairs  [output column id, the input column id it is for]
+ */
+function quantityLabel(pairs) {
+	let label = null;
+	for (const [outId, inId] of pairs) {
+		const name = colName(outId);
+		const suffix = `: ${colName(inId)}`;
+		if (!name.endsWith(suffix) || name.length === suffix.length) return '';
+		const q = name.slice(0, -suffix.length);
+		if (label == null) label = q;
+		else if (label !== q) return '';
+	}
+	return label ?? '';
+}
+
+/**
  * Nodes that fold their input onto a single period: the output X is a phase-within-one-day
  * axis, while the input X is elapsed time across the whole record. Same unit (hours),
  * different quantity — so the raw series must NOT be overlaid on the profile. In the shipped
@@ -293,14 +315,21 @@ function foldedProfileViz(tp, entry, out, yINs) {
 	const xOut = out[entry.xOutKey];
 	if (!isRef(xOut)) return null;
 	const series = [];
+	const pairs = [];
 	for (const yId of yINs) {
 		const yOut = out[entry.yOutKeyPrefix + yId];
 		if (isRef(yOut)) {
 			series.push({ x: xOut, y: yOut, label: colName(yId), kind: 'line', colour: OUT_COLOUR });
+			pairs.push([yOut, yId]);
 		}
 	}
 	if (!series.length) return null;
-	return { type: 'scatterplot', title: `${nodeTitle(tp)}: ${FOLDED_PROFILE.get(tp.name)}`, series };
+	return {
+		type: 'scatterplot',
+		title: `${nodeTitle(tp)}: ${FOLDED_PROFILE.get(tp.name)}`,
+		series,
+		yLabel: quantityLabel(pairs)
+	};
 }
 
 /**
@@ -320,15 +349,23 @@ function rhythmicityViz(tp, entry, out, yINs) {
 	if (!primary?.x || !primary?.y) return null;
 
 	const series = [];
+	const pairs = [];
 	for (const yId of yINs) {
 		const xOut = out[`${yId}_${primary.x}`];
 		const yOut = out[`${yId}_${primary.y}`];
 		if (isRef(xOut) && isRef(yOut)) {
 			series.push({ x: xOut, y: yOut, label: colName(yId), kind: 'line', colour: OUT_COLOUR });
+			pairs.push([xOut, yOut, yId]);
 		}
 	}
 	if (!series.length) return null;
-	return { type: 'scatterplot', title: `${nodeTitle(tp)}: ${primary.y} vs ${primary.x}`, series };
+	return {
+		type: 'scatterplot',
+		title: `${nodeTitle(tp)}: ${primary.y} vs ${primary.x}`,
+		series,
+		xLabel: quantityLabel(pairs.map(([x, , yId]) => [x, yId])),
+		yLabel: quantityLabel(pairs.map(([, y, yId]) => [y, yId]))
+	};
 }
 
 function tableFallback(tp, yINs) {
@@ -346,8 +383,13 @@ function processViz(proc) {
 	return { type: 'tableplot', title: `${nodeTitle(proc)}: values`, columnRefs: refs };
 }
 
-function scatterInner(series) {
+function scatterInner(series, { xLabel = '', yLabel = '' } = {}) {
 	return {
+		// Axis titles: the quantity, when the spec names it (empty keeps the automatic title).
+		...(xLabel ? { xAxis: { label: xLabel } } : {}),
+		...(yLabel ? { yAxisLeft: { label: yLabel } } : {}),
+		// One series needs no legend: the title names it, and a legend box only covers data.
+		...(series.length === 1 ? { legend: { show: false, position: 'best' } } : {}),
 		data: series.map((s) => ({
 			x: { refId: s.x },
 			y: { refId: s.y },
@@ -367,7 +409,7 @@ function scatterInner(series) {
 export function plotDataFromSpec(spec, { x, y, width = 420, height = 300, sourceNodeId = null }) {
 	if (!spec) return null;
 	let inner;
-	if (spec.type === 'scatterplot') inner = scatterInner(spec.series);
+	if (spec.type === 'scatterplot') inner = scatterInner(spec.series, spec);
 	else if (spec.type === 'boxplot')
 		inner = {
 			data: [{ x: { refId: spec.box.x }, y: { refId: spec.box.y } }],

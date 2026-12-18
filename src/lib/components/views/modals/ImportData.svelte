@@ -4885,7 +4885,7 @@
 	{#snippet button()}
 		<div class="dialog-button-container">
 			{#if canConfirmImport()}
-				<button id="confirmImport" class="dialog-button" onclick={confirmImport}
+				<button id="confirmImport" class="dialog-button primary" onclick={confirmImport}
 					>{enspireMultiplatePayload ? 'Proceed import' : 'Confirm import'}</button
 				>
 			{/if}

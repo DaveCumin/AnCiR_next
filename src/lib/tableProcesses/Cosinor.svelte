@@ -56,6 +56,7 @@
 	import { applyPhaseReference, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
+	import { newFixedPeriodArgs } from '$lib/tableProcesses/fixedPeriodAuto.svelte.js';
 	import { clockCacheKey } from '$lib/core/columnTimeZone.js';
 	import {
 		resolveOutputX,
@@ -202,7 +203,11 @@
 		defaults,
 		// Only a new node's period range follows its x (periodRangeAuto.svelte.js).
 		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
-		newNodeArgs: withNewPhaseReference(newPeriodRangeArgs),
+		// ... and whether it fits a fixed period: 24 h on a time column (fixedPeriodAuto.svelte.js).
+		newNodeArgs: (explicit = {}) => ({
+			...withNewPhaseReference(newPeriodRangeArgs)(explicit),
+			...newFixedPeriodArgs(explicit)
+		}),
 		func: cosinor,
 		columnIdFields: { scalar: ['xIN'], array: ['yIN'] },
 		xOutKey: 'cosinorx',
@@ -1080,6 +1085,10 @@
 	import PhaseReferenceSelect from '$lib/components/inputs/PhaseReferenceSelect.svelte';
 	import { clockHHMM, formatClockHours } from '$lib/utils/clockTimeFormat.js';
 	import { usePhaseReferenceAuto } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
+	import {
+		useFixedPeriodAuto,
+		stopFollowingFixedPeriod
+	} from '$lib/tableProcesses/fixedPeriodAuto.svelte.js';
 
 	let { p = $bindable(), hideInputs = false } = $props();
 	// Every stored-value button here is one entry per node, however many copies of this
@@ -1134,6 +1143,8 @@
 	let xIN_col = $derived.by(() => (p.args.xIN >= 0 ? getColumnById(p.args.xIN) : null));
 	// A new node reports clock time on a time x until the user picks a reference.
 	usePhaseReferenceAuto(p, () => xIN_col);
+	// ... and fits a fixed 24 h period on a time x (a p-value and CIs) until the user chooses.
+	useFixedPeriodAuto(p, () => xIN_col);
 	let outputX_col = $derived.by(() => {
 		const id = outputXColumnId(p.args);
 		return id >= 0 ? getColumnById(id) : null;
@@ -1478,7 +1489,11 @@
 	<div class="control-input-horizontal">
 		<div class="control-input">
 			<label>
-				<input type="checkbox" bind:checked={p.args.useFixedPeriod} />
+				<input
+					type="checkbox"
+					bind:checked={p.args.useFixedPeriod}
+					onchange={() => stopFollowingFixedPeriod(p.args)}
+				/>
 				Use fixed period
 			</label>
 		</div>

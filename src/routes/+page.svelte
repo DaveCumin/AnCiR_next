@@ -1047,6 +1047,16 @@
 		background-color: var(--color-hover);
 	}
 
+	/* The dialog's main action: filled, white label (--color-accent-fill is 5.28:1 under white). */
+	:global(button.dialog-button.primary) {
+		background-color: var(--color-accent-fill);
+		color: white;
+	}
+
+	:global(button.dialog-button.primary:hover) {
+		background-color: color-mix(in srgb, var(--color-accent-fill) 88%, black);
+	}
+
 	/* space filler */
 	:global(.div-line) {
 		height: 1px;

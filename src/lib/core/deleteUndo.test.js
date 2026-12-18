@@ -243,6 +243,24 @@ describe('notes, groups and composites', () => {
 		expect(core.groups[0].sourceColumnIds).toEqual([b.id, a.id]);
 	});
 
+	it('deleting a data node deletes its columns too, as one step undo restores exactly', () => {
+		// UX review 2026-12-18 D9: the data node's ✕ said "Delete group" but only ungrouped.
+		const a = dataColumn('a');
+		const b = dataColumn('b');
+		const gid = createGroup({ name: 'G' });
+		core.groups[0].sourceColumnIds = [a.id, b.id];
+		const plot = tablePlot([a.id]);
+		history.clear();
+		const before = graphState();
+		M.deleteGroupWithData(gid);
+		expect(core.groups).toHaveLength(0);
+		expect(core.data.map((c) => c.id)).toEqual([]);
+		expect(plot.plot.columnRefs).not.toContain(a.id);
+		expect(history.undoCount).toBe(1);
+		history.undo();
+		expect(graphState()).toEqual(before);
+	});
+
 	it('an uncombined composite comes back with its members and interface', () => {
 		const cid = createComposite({
 			memberIds: ['tableprocess_1', 'tableprocess_2'],
