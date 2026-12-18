@@ -6,6 +6,8 @@
 	import { columnNamer } from '$lib/core/columnLabels.js';
 	import { commitNodeRename } from '$lib/core/nodeNaming.js';
 	import { controlLabel, labelledBy } from './controlLabel.js';
+	import { nodeOwner } from '$lib/core/nodeOwner.js';
+	import { makeCycleCheck } from '$lib/core/wiringCycles.js';
 
 	let {
 		onChange = () => {},
@@ -29,8 +31,16 @@
 		// The id of the visible label that names this picker (the trigger is then read as
 		// "<label>, <selected column>"). Defaults to the enclosing <ControlInput
 		// associate={false}>'s label; Column passes it for the plot series rows.
-		labelledby = null
+		labelledby = null,
+		// The node this picker feeds (a TableProcess or free process). Defaults to the node
+		// whose editor it sits in (core/nodeOwner.js). Its own outputs, and anything computed
+		// from them, are left out: wiring them in would make a loop (core/wiringCycles.js).
+		owner = undefined
 	} = $props();
+
+	const ownerFromEditor = nodeOwner();
+	const loops = $derived(makeCycleCheck(owner === undefined ? ownerFromEditor() : owner));
+	const excluded = (id) => excludeColIds.includes(id) || loops(id);
 
 	const ownLabel = controlLabel();
 	const triggerId = $props.id();
@@ -58,7 +68,7 @@
 						const cell = plotData[d][key];
 						if (cell instanceof Column) {
 							const colId = cell.id;
-							if (!seenIds.has(colId) && !excludeColIds.includes(colId)) {
+							if (!seenIds.has(colId) && !excluded(colId)) {
 								seenIds.add(colId);
 								plotChildren.push({ key: `c:${colId}`, label: shown(cell), value: colId });
 							}
@@ -78,7 +88,7 @@
 		for (const group of core.groups) {
 			const children = [];
 			for (const colId of group.sourceColumnIds ?? []) {
-				if (excludeColIds.includes(colId)) continue;
+				if (excluded(colId)) continue;
 				if (seenIds.has(colId)) continue;
 				const col = getColumnById(colId);
 				if (!col) continue;
@@ -97,7 +107,7 @@
 			const children = [];
 			for (const colId of Object.values(proc.args?.out ?? {})) {
 				if (typeof colId !== 'number' || colId < 0) continue;
-				if (excludeColIds.includes(colId) || seenIds.has(colId)) continue;
+				if (excluded(colId) || seenIds.has(colId)) continue;
 				const col = getColumnById(colId);
 				if (!col) continue;
 				seenIds.add(colId);
@@ -120,7 +130,7 @@
 			const children = [];
 			for (const col of core.data ?? []) {
 				if (col.producerNodeId !== procNodeId || col.refId != null || col.data != null) continue;
-				if (excludeColIds.includes(col.id) || seenIds.has(col.id)) continue;
+				if (excluded(col.id) || seenIds.has(col.id)) continue;
 				seenIds.add(col.id);
 				children.push({ key: `c:${col.id}`, label: shown(col), value: col.id });
 			}
@@ -137,7 +147,7 @@
 		// under a single "Data" heading rather than one group per single column.
 		const orphanCols = [];
 		for (const col of core.data ?? []) {
-			if (excludeColIds.includes(col.id)) continue;
+			if (excluded(col.id)) continue;
 			if (seenIds.has(col.id)) continue;
 			seenIds.add(col.id);
 			orphanCols.push({ key: `c:${col.id}`, label: shown(col), value: col.id });

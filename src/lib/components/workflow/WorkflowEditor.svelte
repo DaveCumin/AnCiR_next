@@ -16,7 +16,8 @@
 		createOrphanProcess,
 		replaceColumnRefs,
 		deleteOperationNode,
-		pushObj
+		pushObj,
+		controlPanelInset
 	} from '$lib/core/core.svelte.js';
 	import { untrack, tick } from 'svelte';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
@@ -127,6 +128,8 @@
 	} from './keyboardWiring.js';
 	import { portLabel } from './portLabels.js';
 	import { getNodeName } from '$lib/core/nodeNaming.js';
+	import NodeOwner from './NodeOwner.svelte';
+	import { makeCycleCheck, CYCLE_REFUSAL } from '$lib/core/wiringCycles.js';
 
 	// `addDataPrompt`: +page asks for the empty-session prompt only once the start screen is out of
 	// the way (startVisibility.js), so the two never stack.
@@ -1236,6 +1239,11 @@
 	// Bound to the picker's ColumnSelector: a colId array (multi ports) or a
 	// single colId (single ports). Seeded from the port's current wiring on open.
 	let portPickerValue = $state(-1);
+	// The node the open port picker feeds: its own results are left out of the list.
+	const portPickerOwner = $derived.by(() => {
+		const n = portPicker && allNodes.find((x) => x.id === portPicker.nodeId);
+		return n ? nodeLogicOwner(n) : null;
+	});
 	// The port a keyboard-opened picker returns focus to when it closes.
 	let pickerReturnFocus = null;
 	$effect(() => {
@@ -1798,7 +1806,7 @@
 	});
 
 	// Right offset to avoid the ControlPanel when present (only relevant for inline mode).
-	const rightPx = $derived.by(() => (appState.showControlPanel ? appState.widthControlPanel : 0));
+	const rightPx = $derived(controlPanelInset());
 
 	// --- Event handlers ---
 
@@ -2540,13 +2548,25 @@
 		mutationService.setPlotInner(plotObj.id, after);
 	}
 
-	// Target-side of a connection: wire an already-resolved source column (colId)
+	// Target-side of a connection: wire an already-resolved source column (colId)	/** The TableProcess or free process behind a canvas node, or null (plots, data nodes). */
+	function nodeLogicOwner(node) {
+		if (node?.type === 'tableprocess') return node.tpObj ?? null;
+		if (node?.type === 'process') return node.processObj ?? null;
+		return null;
+	}
+
 	// into a node's input port. Shared by the drag-connect path (applyConnection)
 	// and the right-click column picker (handlePortPick).
 	function connectColumnToInput(colId, toNodeId, toPort) {
 		if (colId < 0) return;
 		const target = allNodes.find((n) => n.id === toNodeId);
 		if (!target) return;
+		// No node takes its own results (or anything computed from them) as input: the wire
+		// would make a loop (core/wiringCycles.js).
+		if (makeCycleCheck(nodeLogicOwner(target))(colId)) {
+			addNotification(CYCLE_REFUSAL);
+			return;
+		}
 
 		// Column process input (dataflow model): only free (orphan) process nodes
 		// accept user-drawn input wires. Wiring a column into a free process input
@@ -4493,11 +4513,13 @@
 		};
 	}
 
-	/** Whether the input `port` accepts `wiring`: a Column Set bundle only feeds many-in ports
-	 *  (the one rule applyConnection enforces); anything else is applyConnection's to resolve. */
+	/** Whether the input `port` accepts `wiring`: not from the same node (a loop), and a Column
+	 *  Set bundle only feeds many-in ports; anything else is applyConnection's to resolve. */
 	function wireAccepts(wiring, port) {
 		const target = allNodes.find((n) => n.id === port.nodeId);
 		if (!target) return false;
+		// A node's own outputs never feed its inputs (connectColumnToInput refuses the loop).
+		if (nodeLogicOwner(target) && wiring.fromNodeId === port.nodeId) return false;
 		const fromNode = allNodes.find((n) => n.id === wiring.fromNodeId);
 		if (fromNode && isColumnSetOutput(fromNode, wiring.fromPort))
 			return portAcceptsColumnSet(target, port.port);
@@ -5101,7 +5123,9 @@
 										context={`showing the "${node.label ?? node.processObj?.name ?? 'process'}" process`}
 										title="This process couldn't be shown."
 									>
-										<PComp bind:p={() => node.processObj, () => {}} />
+										<NodeOwner owner={node.processObj}>
+											<PComp bind:p={() => node.processObj, () => {}} />
+										</NodeOwner>
 									</ErrorBoundary>
 								</div>
 							{/if}
@@ -5119,7 +5143,9 @@
 										context={`showing the "${node.label ?? node.tpName}" analysis`}
 										title="This analysis couldn't be shown."
 									>
-										<TPComp bind:p={() => node.tpObj, () => {}} />
+										<NodeOwner owner={node.tpObj}>
+											<TPComp bind:p={() => node.tpObj, () => {}} />
+										</NodeOwner>
 									</ErrorBoundary>
 								</div>
 							{/if}
@@ -5148,10 +5174,7 @@
 		{/if}
 	</div>
 
-	<div
-		class="zoom-controls"
-		style="right: calc({appState.showControlPanel ? appState.widthControlPanel : 0}px + 5px);"
-	>
+	<div class="zoom-controls" style="right: calc({rightPx}px + 5px);">
 		<button
 			type="button"
 			class="icon viewport-btn"
@@ -5245,6 +5268,7 @@
 		bind:value={portPickerValue}
 		anchor={{ x: portPicker.x, y: portPicker.y }}
 		placeholder="Connect a column…"
+		owner={portPickerOwner}
 		onChange={handlePortPickChoice}
 	/>
 {/if}

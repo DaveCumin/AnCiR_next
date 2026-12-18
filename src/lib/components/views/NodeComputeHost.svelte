@@ -86,6 +86,7 @@
 	import { appConsts, core } from '$lib/core/core.svelte.js';
 	import { hasComputeOwner } from '$lib/core/computeOwners.svelte.js';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
+	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
 
 	const GRACE_MS = 50;
 
@@ -131,7 +132,7 @@
 						<Comp theData={t.obj} which="compute" />
 					{:else}
 						<!-- Function binding (no-op setter): see CanvasNodeControls. -->
-						<Comp bind:p={() => t.obj, () => {}} />
+						<NodeOwner owner={t.obj}><Comp bind:p={() => t.obj, () => {}} /></NodeOwner>
 					{/if}
 				</ErrorBoundary>
 			</div>
