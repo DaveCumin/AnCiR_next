@@ -26,6 +26,7 @@ https://svelte.dev/playground/modal?version=5.33.7
 	import { fade } from 'svelte/transition';
 	import { canvasFileDrop } from '$lib/core/canvasFileDrop.js';
 	import FileDropOverlay from '$lib/components/reusables/FileDropOverlay.svelte';
+	import { modalStack, tourCard, pushModal } from '$lib/components/tour/tourCardHost.svelte.js';
 
 	let fileDrag = $state({ active: false, hint: null });
 
@@ -59,6 +60,15 @@ https://svelte.dev/playground/modal?version=5.33.7
 		if (!heading.id) heading.id = `${headingId}-heading`;
 		dialog.setAttribute('aria-labelledby', heading.id);
 	});
+
+	// While open, this dialog is on the modal stack; the topmost one hosts the tour card,
+	// since the page outside a modal dialog is inert (tourCardHost.svelte.js).
+	$effect(() => {
+		if (showModal) return pushModal(headingId);
+	});
+	const hostsTourCard = $derived(
+		!!tourCard.snippet && modalStack[modalStack.length - 1] === headingId
+	);
 
 	$effect(() => {
 		if (showModal && !dialog?.open) {
@@ -121,11 +131,18 @@ https://svelte.dev/playground/modal?version=5.33.7
 				<div class="dialog-container">
 					{#if header}<div class="modal-header" bind:this={headerEl}>{@render header()}</div>{/if}
 					{@render children?.()}
-					{@render button?.()}
 				</div>
 			</div>
+			<!-- The actions sit in a footer below the scrolling body, so the way forward
+			     ("Confirm import", "Download CSV") is always in view, however long the body. -->
+			{#if button}
+				<div class="modal-footer">{@render button()}</div>
+			{/if}
 			{#if fileDrag.active}
 				<FileDropOverlay hint={fileDrag.hint} />
+			{/if}
+			{#if hostsTourCard}
+				{@render tourCard.snippet()}
 			{/if}
 		</dialog>
 	</div>
@@ -170,24 +187,30 @@ https://svelte.dev/playground/modal?version=5.33.7
 	.backdrop {
 		pointer-events: auto;
 	}
-	.backdrop {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		background: rgba(255, 255, 255, 0);
-		backdrop-filter: blur(0px);
-	}
-
-	/* Apply backdrop effect when dialog is open */
-	.backdrop:not([hidden]) {
+	/* The dim-and-blur sits on the dialog's own ::backdrop, in the top layer, so it covers
+	   everything outside the dialog whatever its z-index (the "New here?" callout, the
+	   canvas chrome). The wrapper div only carries the fade transition. */
+	dialog::backdrop {
 		background: rgba(255, 255, 255, 0.8);
 		backdrop-filter: blur(2px);
 	}
 
 	.dialog-container {
 		margin: 0 20px 20px;
+	}
+
+	.modal-footer {
+		flex: none;
+		padding: var(--space-3) calc(1em + 20px);
+		border-top: 1px solid var(--color-lightness-90);
+		background: var(--surface-card);
+	}
+	/* A footer whose snippet has nothing to offer yet (no file chosen) takes no room. */
+	.modal-footer:not(:has(button)) {
+		display: none;
+	}
+	.modal-footer :global(button.dialog-button) {
+		margin-top: 0;
 	}
 
 	.modal-close {
