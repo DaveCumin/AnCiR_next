@@ -173,10 +173,14 @@
 		await tick();
 
 		try {
-			await importJson(jsonData, (detail) => {
-				progressDetail = detail;
-				appState.loadingState.loadingMsg = detail;
-			});
+			await importJson(
+				jsonData,
+				(detail) => {
+					progressDetail = detail;
+					appState.loadingState.loadingMsg = detail;
+				},
+				{ label: label ?? '' }
+			);
 			// What an autosaved copy of it is called (core/saveTarget.svelte.js).
 			setSessionLabel(displayName(label));
 			showModal = false;

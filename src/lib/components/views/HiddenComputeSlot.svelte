@@ -8,6 +8,7 @@
 	import { appConsts } from '$lib/core/core.svelte.js';
 	import { hasComputeOwner } from '$lib/core/computeOwners.svelte.js';
 	import { countOp } from '$lib/core/opCounts.js';
+	import { loadProgress } from '$lib/core/loadProgress.svelte.js';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
 
@@ -20,7 +21,9 @@
 		countOp('unclaimed');
 		return hasComputeOwner(key);
 	});
-	const waiting = $derived(claimed);
+	// While the canvas is still mounting a loaded session's cards a batch at a time, a node
+	// not mounted YET is not unclaimed: hidden instances wait until the reveal is done.
+	const waiting = $derived(claimed || loadProgress.revealing);
 
 	// Unclaimed for the whole grace period. A short gap (a panel remounting) mounts nothing:
 	// whichever instance mounts next picks up the node memo.

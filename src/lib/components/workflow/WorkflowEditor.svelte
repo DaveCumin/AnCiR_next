@@ -19,7 +19,7 @@
 		pushObj,
 		controlPanelInset
 	} from '$lib/core/core.svelte.js';
-	import { untrack, tick } from 'svelte';
+	import { untrack, tick, flushSync, onMount } from 'svelte';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import { store } from '$lib/core/localData.svelte.js';
 	import {
@@ -130,6 +130,13 @@
 	import { getNodeName } from '$lib/core/nodeNaming.js';
 	import NodeOwner from './NodeOwner.svelte';
 	import { makeCycleCheck, CYCLE_REFUSAL } from '$lib/core/wiringCycles.js';
+	import {
+		loadProgress,
+		registerSessionRevealer,
+		setLoadPhase,
+		setLoadDone,
+		yieldToBrowser
+	} from '$lib/core/loadProgress.svelte.js';
 
 	// `addDataPrompt`: +page asks for the empty-session prompt only once the start screen is out of
 	// the way (startVisibility.js), so the two never stack.
@@ -216,6 +223,71 @@
 	const allNodes = $derived.by(() => processGraph.nodes ?? []);
 
 	const changedNodeIds = $derived.by(() => new Set(getChangedNodeIds()));
+
+	// --- Session-load reveal (U32) ---
+	// A loaded session's nodes are mounted a few at a time rather than in one frame: mounting
+	// a large session at once froze the page for seconds with no progress (exemplar 37). While
+	// a load is reading, none of its nodes is drawn; then revealSession mounts the analyses and
+	// data nodes, then the plots, inside a time budget per turn, yielding to the browser between
+	// turns so the load indicator paints its counts. Every node ends up mounted, in the same
+	// positions and at the same zoom (the fit on load waits for the reveal), so what is drawn
+	// once the load settles is what an all-at-once mount drew. core/loadProgress.svelte.js.
+	const REVEAL_BUDGET_MS = 40;
+	// The ids in reveal order, and how many of them are mounted; null when not revealing.
+	let revealOrder = $state.raw(null);
+	let revealedUpTo = $state(0);
+	const drawnNodes = $derived.by(() => {
+		if (!loadProgress.revealing) return allNodes;
+		if (!revealOrder) return [];
+		const pending = new Set(revealOrder.slice(revealedUpTo));
+		return allNodes.filter((n) => !pending.has(n.id));
+	});
+
+	async function revealSession() {
+		// In the graph's own order (data, analyses, plots, then notes, groups and composites),
+		// as an all-at-once mount ran them: output columns an analysis or plot creates as it
+		// mounts take the next free ids, so the order decides the ids, and a different order
+		// would save the same session with renumbered columns.
+		const ids = untrack(() => allNodes).map((n) => ({ id: n.id, plot: n.type === 'plot' }));
+		const plotTotal = ids.filter((n) => n.plot).length;
+		const firstPlot = ids.findIndex((n) => n.plot);
+		revealOrder = ids.map((n) => n.id);
+		revealedUpTo = 0;
+		let analyses = 0;
+		let plots = 0;
+		setLoadPhase('analyses', firstPlot < 0 ? ids.length : firstPlot);
+		try {
+			while (revealedUpTo < ids.length) {
+				const t0 = performance.now();
+				// Mount one node at a time until the turn's budget is spent: a heavy node (a
+				// 600-column group, a plot of 100k points) ends its turn on its own.
+				while (revealedUpTo < ids.length && performance.now() - t0 < REVEAL_BUDGET_MS) {
+					const next = ids[revealedUpTo];
+					if (next.plot && plots === 0) {
+						setLoadDone(analyses);
+						setLoadPhase('plots', plotTotal);
+					}
+					if (next.plot) plots++;
+					else analyses++;
+					revealedUpTo++;
+					flushSync();
+				}
+				// Nodes after the last plot (notes, groups) count as finishing the plots step.
+				setLoadDone(plots > 0 ? plots : analyses);
+				await yieldToBrowser();
+			}
+		} finally {
+			revealOrder = null;
+		}
+	}
+
+	onMount(() =>
+		registerSessionRevealer(
+			revealSession,
+			// The settle pass below has run for the latest load (it skips an empty canvas).
+			() => allNodes.length === 0 || appState.settleLayoutRequest === appState.settleLayoutHandled
+		)
+	);
 
 	// --- Edge derivation split into topology + positioned ---
 
@@ -1738,13 +1810,16 @@
 	$effect(() => {
 		const req = appState.settleLayoutRequest;
 		const count = allNodes.length;
-		if (!req || count === 0) return;
+		if (!req || count === 0 || loadProgress.revealing) return;
 		untrack(() => {
 			if (req === appState.settleLayoutHandled) return;
 			const now = performance.now();
 			if (_settleWindowUntil === 0) _settleWindowUntil = now + 4000;
 			clearTimeout(_settleTimer);
 			const finish = () => {
+				// A load's nodes are still being mounted: settle and fit once they all are (the
+				// effect re-runs when the reveal ends, see the read below).
+				if (loadProgress.revealing) return;
 				settleOverlaps();
 				fitLoadedSession();
 				appState.settleLayoutHandled = req;
@@ -4979,7 +5054,7 @@
 				onEdgeHover={(edge) => (hoveredEdgeKey = edge ? edgeKeyFor(edge) : null)}
 			/>
 
-			{#each allNodes as node (node.id)}
+			{#each drawnNodes as node (node.id)}
 				{@const pos = stablePositions[node.id] ?? defaultPositions.positions[node.id]}
 				{@const isExpanded = SQUARED_KINDS.has(node.type) && !collapsedNodeIds.has(node.id)}
 				{@const compact = isCompact(node)}

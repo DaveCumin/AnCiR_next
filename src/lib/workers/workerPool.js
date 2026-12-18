@@ -139,6 +139,11 @@ export function _workersUnavailableReason() {
 	return _unavailable;
 }
 
+/** Compute tasks posted to a worker and not yet answered (the load indicator's settle test). */
+export function pendingComputeTasks() {
+	return _pending.size;
+}
+
 export function _poolState() {
 	if (!_slots) return { slots: [] };
 	return { slots: _slots.map((s) => ({ inflight: s.inflight })) };

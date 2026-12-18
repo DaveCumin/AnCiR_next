@@ -42,7 +42,6 @@
 	import { loadPlots } from '$lib/plots/plotMap.js';
 	import { loadTableProcesses } from '$lib/tableProcesses/tableProcessMap.js';
 	import { onMount, untrack } from 'svelte';
-	import { fade } from 'svelte/transition';
 
 	import { dev } from '$app/environment';
 	import { replaceState } from '$app/navigation';
@@ -64,7 +63,7 @@
 	import { TableProcess, reconcileAllTPSets } from '$lib/core/TableProcess.svelte';
 	import { reconcileChainRefs } from '$lib/core/chainRefs.js';
 
-	import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
+	import LoadProgress from '$lib/components/LoadProgress.svelte';
 	import { history } from '$lib/core/opHistory.svelte.js';
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { paramDiffWatcher } from '$lib/core/paramDiffWatcher.svelte.js';
@@ -312,7 +311,9 @@
 			appState.loadingState.isLoading = true;
 			appState.loadingState.loadingMsg = `Loading session from ${file.name}…`;
 			try {
-				await importJson(parsed, (msg) => (appState.loadingState.loadingMsg = msg));
+				await importJson(parsed, (msg) => (appState.loadingState.loadingMsg = msg), {
+					label: file.name
+				});
 			} catch (err) {
 				addNotification(
 					`Could not load "${file.name}": ${err?.message ?? err}\n\n` +
@@ -972,13 +973,8 @@
 <TourPicker />
 <TourOverlay />
 <Notifications />
-{#if appState.loadingState.isLoading}
-	<div class="backdrop" transition:fade={{ duration: 360 }}>
-		<div class="loading-container">
-			<LoadingSpinner message={appState.loadingState.loadingMsg} />
-		</div>
-	</div>
-{/if}
+<!-- Busy indicator: a session load's progress until it settles (U32), or a start-up step. -->
+<LoadProgress />
 
 <style>
 	:global(body) {
@@ -1777,25 +1773,5 @@
 
 	:global(.tableProcess-label span) {
 		color: #555;
-	}
-
-	.backdrop {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		background: rgba(255, 255, 255, 0.85);
-		backdrop-filter: blur(4px);
-		z-index: 9999;
-	}
-	.loading-container {
-		display: flex;
-		position: absolute;
-		justify-content: center;
-		align-items: center;
-		width: 100%;
-		height: 100vh;
-		z-index: 999999;
 	}
 </style>

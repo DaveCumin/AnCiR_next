@@ -24,6 +24,7 @@ import * as ProcessNode from '$lib/core/ProcessNode.svelte.js';
 import * as opCounts from '$lib/core/opCounts.js';
 import * as groupPortPositions from '$lib/components/workflow/groupPortPositions.svelte.js';
 import * as scrollFade from '$lib/utils/scrollFade.js';
+import * as loadProgress from '$lib/core/loadProgress.svelte.js';
 import * as markerRules from '$lib/plots/Actogram/markerRules.svelte.js';
 import * as plotMetricOutputs from '$lib/plots/plotMetricOutputs.svelte.js';
 
@@ -39,6 +40,7 @@ export const devModules = {
 	opCounts,
 	groupPortPositions,
 	scrollFade,
+	loadProgress,
 	markerRules,
 	plotMetricOutputs
 };

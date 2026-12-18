@@ -73,6 +73,7 @@
 	} from '$lib/components/plotbits/manualTicks.js';
 	import { untrack } from 'svelte';
 	import { countOp } from '$lib/core/opCounts.js';
+	import { noteLoadActivity } from '$lib/core/loadProgress.svelte.js';
 	import { commitAxisEdit } from '$lib/plots/axisEdits.js';
 	import { select } from 'd3-selection';
 	import { axisBottom, axisLeft, axisTop, axisRight } from 'd3-axis';
@@ -329,6 +330,7 @@
 
 	function drawAxis() {
 		countOp('axisRuns');
+		noteLoadActivity(); // a load is not settled while plots are still drawing
 
 		//Set a transition
 		// const t = transition().duration(10); //Doesn't look good without a similar transition for the line/points/etc... hard to do.
