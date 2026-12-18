@@ -13,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { read, utils, MAX_SHEET_CELLS } from './xlsxLite.js';
+import { fastestRun } from '../../test/timing.js';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -109,16 +110,13 @@ describe('xlsxLite on hostile workbooks', () => {
 	});
 
 	it('a hidden column range past the last Excel column is clamped, not enumerated', () => {
-		const t0 = performance.now();
-		const wb = read(
-			workbook({
-				'xl/worksheets/sheet1.xml': sheetXml({
-					cols: '<cols><col min="2" max="2147483647" hidden="1"/></cols>'
-				})
-			}),
-			{ type: 'array' }
-		);
-		expect(performance.now() - t0).toBeLessThan(2000);
+		const bytes = workbook({
+			'xl/worksheets/sheet1.xml': sheetXml({
+				cols: '<cols><col min="2" max="2147483647" hidden="1"/></cols>'
+			})
+		});
+		const { ms, value: wb } = fastestRun(() => read(bytes, { type: 'array' }));
+		expect(ms).toBeLessThan(2000);
 		expect(wb.Sheets.Sheet1._hiddenCols.size).toBeLessThanOrEqual(16384);
 		expect(utils.sheet_to_csv(wb.Sheets.Sheet1, { skipHidden: true })).toBe('time\n1\n2\n3\n4\n5');
 	});

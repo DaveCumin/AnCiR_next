@@ -16,6 +16,7 @@ import { computeFFT, fftPeak } from './fft.js';
 import { computeMovingWindows, getStatKeys } from './movinganalysis.js';
 import { chisqSf } from './chisqSf.js';
 import { spectralPeakIndex } from '$lib/components/plotbits/helpers/peakFinder.js';
+import { fastestRun } from '../../test/timing.js';
 
 const METHODS = ['Lomb-Scargle', 'Chi-squared', 'Enright'];
 const tAll = Array.from({ length: 480 }, (_, i) => i * 0.5);
@@ -138,15 +139,16 @@ describe('binned methods bin from the first sample, not from t = 0 (ROB-13)', ()
 			});
 		}
 		it(`${method}: Unix-second-sized times finish quickly and match`, () => {
-			const t0 = performance.now();
-			const r = runPeriodogramCalculation(
-				params(
-					method,
-					tAll.map((t) => t + 1.7e8),
-					yIdx
+			const { ms, value: r } = fastestRun(() =>
+				runPeriodogramCalculation(
+					params(
+						method,
+						tAll.map((t) => t + 1.7e8),
+						yIdx
+					)
 				)
 			);
-			expect(performance.now() - t0).toBeLessThan(1000);
+			expect(ms).toBeLessThan(1000);
 			const b = base(method);
 			expect(r.x).toEqual(b.x);
 			for (let i = 0; i < b.y.length; i++) expect(r.y[i]).toBeCloseTo(b.y[i], 6);

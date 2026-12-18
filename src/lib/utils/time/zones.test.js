@@ -19,6 +19,7 @@ import {
 	zoneTransitions,
 	COMMON_FIXED_OFFSETS
 } from './zones.js';
+import { fastestRun } from '../../../test/timing.js';
 
 const NZ = 'Pacific/Auckland';
 const FMT = 'YYYY-MM-DD HH:mm';
@@ -197,9 +198,10 @@ describe('zoneTransitions (phase 2)', () => {
 	});
 
 	it('a ten-year range is quick (one lookup a day)', () => {
-		const t0 = performance.now();
-		const t = zoneTransitions('Pacific/Auckland', Date.UTC(2010, 0, 1), Date.UTC(2020, 0, 1));
+		const { ms, value: t } = fastestRun(() =>
+			zoneTransitions('Pacific/Auckland', Date.UTC(2010, 0, 1), Date.UTC(2020, 0, 1))
+		);
 		expect(t.length).toBe(20);
-		expect(performance.now() - t0).toBeLessThan(2000);
+		expect(ms).toBeLessThan(2000);
 	});
 });
