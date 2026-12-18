@@ -252,10 +252,13 @@ function wrapRLines(lines) {
  * Nodes whose output is BAKED rather than re-run.
  *
  * Random and SimulatedData draw from the JS engine's seeded PRNG. Re-running them in another
- * language cannot reproduce that draw, so the exported script used to OVERWRITE the session's
- * real values with fresh ones — silently, on every run, with no warning. Measured on
+ * language once could not reproduce that draw, so the exported script used to OVERWRITE the
+ * session's real values with fresh ones — silently, on every run, with no warning. Measured on
  * demo-tp-random: the session holds 9.23, 3.33, 1.98, 9.49; two Python runs gave
- * 6.54/8.67/0.06/4.43 and 7.86/4.87/2.24/0.69.
+ * 6.54/8.67/0.06/4.43 and 7.86/4.87/2.24/0.69. Since C10 (2026-12-19) both runtimes draw the
+ * app's own seeded stream, but baking stays: the embedded values are the session's exact
+ * result, and Simulate Data's Gaussian noise goes through log and cos, which each platform
+ * rounds a little differently in the last bit.
  *
  * The session already carries what they produced — `rawData` holds each generated column
  * under its output id, which is how the app redraws it on load. So the fix is simply not to

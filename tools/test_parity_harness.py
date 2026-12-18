@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -153,10 +154,15 @@ def test_loosened_tolerances_are_explained():
 
 
 def test_known_divergences_name_a_port_bug():
+    """A known divergence is either a reproduced PORT BUG, or an OPEN DECISION that names the
+    vault's Known Issues item it waits on (e.g. "OPEN DECISION (C20, ...)"): a case where the
+    app itself may be the one that is wrong, so neither side is changed until it is decided."""
     for fx in FIXTURES["fixtures"]:
         for leg, why in (fx.get("knownDivergence") or {}).items():
             assert leg in ("python", "r"), f"{fx['id']}: knownDivergence leg {leg!r}"
-            assert "PORT BUG" in why, f"{fx['id']}: knownDivergence.{leg} must describe the bug"
+            decision = re.match(r"OPEN DECISION \([A-Z]+[0-9]+\b", why)
+            assert "PORT BUG" in why or decision, \
+                f"{fx['id']}: knownDivergence.{leg} must describe the bug or name the open decision"
 
 
 def test_absolute_tolerances_are_explained():

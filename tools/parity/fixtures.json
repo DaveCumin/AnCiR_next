@@ -6024,7 +6024,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-alpha-fraction",
-			"note": "Simulate Data with a short-day active fraction: alphaFraction 0.3 on a 24 h square wave sampled every 0.5 h for 3 days, so each cycle is active while t mod 24 < 7.2 (samples 0 to 7.0 h; until v81.11 the time was floored first, so the active phase ran to 7.5 h, t in [0, 8) h). A second section keeps the 0.5 default (key absent) at a 25 h period: active while t mod 25 < 12.5 (samples 0 to 12.0 h; it ran to 12.5 h, t in [0, 13) h, before). Noise is off: the Python port draws noise from numpy rather than the app's seeded minstd stream (exports bake this node's data), so only the noise-free rhythm can be compared. Time is not compared (JS writes ISO strings, Python epoch ms). There is no R port of this node (R exports bake it).",
+			"rFunc": "simulateddata",
+			"note": "Simulate Data with a short-day active fraction: alphaFraction 0.3 on a 24 h square wave sampled every 0.5 h for 3 days, so each cycle is active while t mod 24 < 7.2 (samples 0 to 7.0 h; until v81.11 the time was floored first, so the active phase ran to 7.5 h, t in [0, 8) h). A second section keeps the 0.5 default (key absent) at a 25 h period: active while t mod 25 < 12.5 (samples 0 to 12.0 h; it ran to 12.5 h, t in [0, 13) h, before). Noise is off here; the noise classes have their own fixtures (tp-simulateddata-noise-*), drawn from the app's seeded stream in all three languages since C10.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -6059,6 +6060,7 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-negative-phase",
+			"rFunc": "simulateddata",
 			"note": "A negative phase shift (the UI allows down to -50 h) with a long-day alphaFraction of 0.75. JS's % keeps the dividend's sign, so the early samples (t + phase < 0) all read as active; Python's % follows the divisor's sign and folded them into the cycle instead, until the port switched to math.fmod.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
@@ -6087,7 +6089,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-sine-trend",
-			"note": "The sine waveform (between 1 and the amplitude, peak a quarter period after the cycle start) with the one deterministic noise-list component, a linear trend counted from the start of the simulation and so continuous across the two sections; the second section is a clean square wave from an empty noise list. The random classes draw from different generators in JS (seeded minstd) and Python (numpy), so only their structure is mirrored and exports bake the app's values.",
+			"rFunc": "simulateddata",
+			"note": "The sine waveform (between 1 and the amplitude, peak a quarter period after the cycle start) with the one deterministic noise-list component, a linear trend counted from the start of the simulation and so continuous across the two sections; the second section is a clean square wave from an empty noise list. The random classes have their own fixtures (tp-simulateddata-noise-*).",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -6124,7 +6127,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-25h-default",
-			"note": "The exact active/rest boundary at the default active fraction (0.5, key absent) on periods whose half is not a whole hour, sampled every 0.25 h. 25 h: active while t mod 25 < 12.5, so 12.25 h is active and 12.5 h is rest (12.5 h each way; the old floor made it 13 h active, 12 h rest). 23.5 h with a 2.3 h phase shift: active while (t + 2.3) mod 23.5 < 11.75. The 24 h default (boundary 12 h, a whole hour) is unchanged sample for sample. Noise is off (see tp-simulateddata-alpha-fraction).",
+			"rFunc": "simulateddata",
+			"note": "The exact active/rest boundary at the default active fraction (0.5, key absent) on periods whose half is not a whole hour, sampled every 0.25 h. 25 h: active while t mod 25 < 12.5, so 12.25 h is active and 12.5 h is rest (12.5 h each way; the old floor made it 13 h active, 12 h rest). 23.5 h with a 2.3 h phase shift: active while (t + 2.3) mod 23.5 < 11.75. The 24 h default (boundary 12 h, a whole hour) is unchanged sample for sample. Noise is off.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -45203,10 +45207,6 @@
 		},
 		{
 			"id": "tp-sequencecolumn-step-zero",
-			"knownDivergence": {
-				"python": "PORT BUG (2026-12-18): tp_sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it (SequenceColumn.svelte: step === 0 returns invalid).",
-				"r": "PORT BUG (2026-12-18): the R sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it."
-			},
 			"kind": "tableProcess",
 			"jsName": "SequenceColumn",
 			"pyFunc": "sequencecolumn",
@@ -45219,10 +45219,6 @@
 		},
 		{
 			"id": "tp-sequencecolumn-time-step-zero",
-			"knownDivergence": {
-				"python": "PORT BUG (2026-12-18): tp_sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it (SequenceColumn.svelte: step === 0 returns invalid).",
-				"r": "PORT BUG (2026-12-18): the R sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it."
-			},
 			"kind": "tableProcess",
 			"jsName": "SequenceColumn",
 			"pyFunc": "sequencecolumn",
@@ -45257,9 +45253,6 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blanks",
-			"knownDivergence": {
-				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
@@ -45277,14 +45270,14 @@
 		{
 			"id": "col-filterbyothercol-number-blank-below",
 			"knownDivergence": {
-				"python": "PORT BUG (2026-12-18), app decision needed: the app compares a blank by-cell as Number(null) = 0, so 'by < 5' KEEPS that row; _proc_filterbyothercol reads it as missing and drops it. Either the app should drop blanks (then fix the app) or the port should follow it.",
-				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
+				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
+				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
 			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
 			"rFunc": "filterbyothercol",
-			"_comment": "by < 5 with a blank cell in the by column: whatever the app does with the blank (it compares Number(null)), the ports must do the same.",
+			"_comment": "by < 5 with a blank cell in the by column. The app compares Number(null) = 0 and keeps the row; both ports drop it. An open decision (C20), listed as a known divergence in both legs until it is made.",
 			"input": [1, 2, 3, 4],
 			"columns": { "by": { "type": "number", "values": [7, null, 3, 6] } },
 			"args": {
@@ -45293,10 +45286,6 @@
 		},
 		{
 			"id": "col-filterbyothercol-category",
-			"knownDivergence": {
-				"python": "PORT BUG (2026-12-18): _proc_filterbyothercol knows 'contains' and '!contains', but the app's operators are 'includes' and 'notincludes', so every category 'includes' condition drops every row.",
-				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
@@ -45315,10 +45304,6 @@
 		},
 		{
 			"id": "col-filterbyothercol-category-notincludes",
-			"knownDivergence": {
-				"python": "PORT BUG (2026-12-18): as col-filterbyothercol-category, 'notincludes' is not an operator the port knows, so it drops every row.",
-				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
@@ -45336,6 +45321,1541 @@
 					}
 				]
 			}
+		},
+		{
+			"id": "col-filterbyothercol-number-eq",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '==' (equal). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-ne",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '!=' (not equal). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "!=",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-gt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '>' (greater than). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-lt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '<' (less than). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-ge",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '>=' (at least, with a value equal to the limit). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">=",
+						"byColValue": 2.5
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-le",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, number by-column: '<=' (at most, with a value equal to the limit). No blank cells, so all three languages must agree exactly.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<=",
+						"byColValue": 2.5
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-includes",
+			"expectBlank": "A number has no includes, so every row is dropped: the blank output is the result.",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: 'includes' saved against a number column (the panel offers it only for categories, but a session can carry it after the column is changed). A number has no includes, so the app drops every row.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "includes",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-notincludes",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: 'notincludes' against a number column: a number has no includes, so the app keeps every row.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "notincludes",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-unknown-operator",
+			"expectBlank": "An unknown operator is false for every row, so the blank output is the result.",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: an operator the app does not know (compareValues' default) is false for every row, in both branches.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "~",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-value-coercion",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: the condition value goes through Number() as the app does: text '2.5' is 2.5, and a blank value (null, an emptied box) is 0.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4, 5, 2.5, -1, 0]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<",
+						"byColValue": "2.5"
+					},
+					{
+						"byColId": "@by",
+						"isOperator": ">=",
+						"byColValue": null
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-self",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: a condition on the input itself (byColId equals parentColId) reads the input's own values (x), not the column's stored data, which here differ on purpose.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"self": {
+					"type": "number",
+					"values": [50, 40, 30, 20, 10]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@self",
+						"isOperator": ">",
+						"byColValue": 2
+					}
+				],
+				"parentColId": "@self"
+			}
+		},
+		{
+			"id": "col-filterbyothercol-short-by-column",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: a by-column shorter than the input. The app's mask starts true and is only updated where the by-column has a cell, so the rows past its end are KEPT (the R port used to drop them).",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 9, 1]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": 5
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-skipped-conditions",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: conditions that are skipped: an unset column (-1), a column id that does not exist (9999) and an empty column. Only the last condition (by > 2) filters.",
+			"input": [1, 2, 3, 4],
+			"columns": {
+				"empty": {
+					"type": "number",
+					"values": []
+				},
+				"by": {
+					"type": "number",
+					"values": [1, 2, 3, 4]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": -1,
+						"isOperator": "==",
+						"byColValue": 0
+					},
+					{
+						"byColId": 9999,
+						"isOperator": "==",
+						"byColValue": 0
+					},
+					{
+						"byColId": "@empty",
+						"isOperator": "==",
+						"byColValue": 0
+					},
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: a time by-column compares its epoch milliseconds as numbers: keep rows at or after 2024-03-31 00:00 UTC.",
+			"input": [1, 2, 3, 4],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, 1711843200000, 1711850400000, 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": ">=",
+						"byColValue": 1711843200000
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-input",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: the filtered input is itself a category column (sameType: false), so kept rows keep their text and dropped rows are blank, in the input's own type.",
+			"input": ["a", "b", "c", "d"],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [1, 5, 2, 6]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-eq",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '==' \"dark\": exact text match; the null label and the empty label are not 'dark'.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": "dark"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-ne",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '!=' \"dark\": a null label is not equal to 'dark', so it is kept.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "!=",
+						"byColValue": "dark"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-includes",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: 'includes' \"light\": case-sensitive substring: 'Light' does not include 'light'; null never includes.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "includes",
+						"byColValue": "light"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-notincludes-all",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: 'notincludes' \"light\": the complement of includes; null and '' are kept.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "notincludes",
+						"byColValue": "light"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-includes-empty",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: 'includes' \"\": every text includes the empty string; the null label still does not.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "includes",
+						"byColValue": ""
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-includes-number",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: 'includes' 1: a number value is matched as its text (String(1) = '1'), so '10' includes it.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "includes",
+						"byColValue": 1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-eq-number",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '==' 10: loose equality with a number value: '10' == 10, and the text is read with Number().",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": 10
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-eq-zero",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '==' 0: the default value 0 (a condition added before any text is typed): '' == 0 is true in JS, null == 0 is false.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": 0
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-gt-text",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '>' \"l\": a relational operator saved against a category column: two texts compare by UTF-16 code unit, so 'light on' > 'l' but 'Light' and '10' are not; null compares as 0 against NaN, so false.",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": "l"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-le-number",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 operator coverage, category by-column: '<=' 9: a relational operator with a number value: cells read with Number(), so '' and null are 0 (kept), '10' is not <= 9, 'dark' is NaN (dropped).",
+			"input": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["light on", "dark", null, "lights off", "light", "Light", "", "10", "9"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<=",
+						"byColValue": 9
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-code-units",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20: text order is by UTF-16 code unit, not by code point or locale: the astral letter U+1D49C is the surrogate pair D835 DC9C, so it sorts BEFORE the fullwidth A (U+FF21); 'Z' sorts before 'a'.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"by": {
+					"type": "category",
+					"values": ["z", "é", "𝒜", "Ａ", "Z"]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<",
+						"byColValue": "Ａ"
+					},
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": "Z"
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-equals-zero",
+			"knownDivergence": {
+				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
+				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
+			},
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank-cell case with '== 0': the app reads each blank (null) as 0 and keeps it; the ports read it as missing and drop it. The genuine 0 is kept by all three.",
+			"input": [1, 2, 3, 4],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, null]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": 0
+					}
+				]
+			}
+		},
+		{
+			"id": "tp-sequencecolumn-tenths",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: values are Number((start + i * step).toFixed(10)), so 0.1 steps read 0.3, not 0.30000000000000004. Compared exactly (tolerance 0): the ports summed without rounding and agreed only to the last bit.",
+			"inputs": [],
+			"args": {
+				"seqType": "number",
+				"start": 0,
+				"step": 0.1,
+				"count": 30,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-sequencecolumn-fixed-tie",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: toFixed(10) rounds an exact tie away from zero: 2^-11 = 0.00048828125 reads 0.0004882813 (half-even rounding would give ...812), and the negative steps mirror it. Compared exactly (tolerance 0).",
+			"inputs": [],
+			"args": {
+				"seqType": "number",
+				"start": 0,
+				"step": -0.00048828125,
+				"count": 4,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-sequencecolumn-count-zero",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: the count is Math.max(1, floor(count)), so a count of 0 (or a blank count) still makes one value; the ports refused it.",
+			"inputs": [],
+			"args": {
+				"seqType": "number",
+				"start": 7,
+				"step": 1,
+				"count": 0,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"recordValid": true
+		},
+		{
+			"id": "tp-sequencecolumn-count-blank",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: a blank count (null, an emptied box) is Number(null) = 0, so one value, as count 0.",
+			"inputs": [],
+			"args": {
+				"seqType": "number",
+				"start": 7,
+				"step": 1,
+				"count": null,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"recordValid": true
+		},
+		{
+			"id": "tp-sequencecolumn-count-fraction",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: a fractional count is floored (3.9 makes 3 values).",
+			"inputs": [],
+			"args": {
+				"seqType": "number",
+				"start": 1,
+				"step": 2,
+				"count": 3.9,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"]
+		},
+		{
+			"id": "tp-sequencecolumn-time-fractional-ms",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "C20: a time step whose milliseconds are not whole: 1e-7 h is 0.36 ms, so the instants are start + 0, 0.36, 0.72, 1.08 and 1.44 ms, and new Date() cuts each to a whole millisecond toward zero (0, 0, 0, 1, 1). Time outputs compare exactly.",
+			"inputs": [],
+			"args": {
+				"seqType": "time",
+				"startTime": 1711836000000,
+				"stepHours": 1e-7,
+				"count": 5,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"]
+		},
+		{
+			"id": "tp-simulateddata-noise-uniform",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: uniform noise in both modes and the legacy single-component form (noiseEnabled / noiseMode / noiseAmplitude), from the app's seeded minstd stream: one uniform per sample in sample order. Exact (no transcendental functions), and the times (whole milliseconds) are compared too.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 7,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 5
+							},
+							{
+								"type": "uniform",
+								"mode": "multiply",
+								"amplitude": 1.5
+							}
+						]
+					},
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmAmplitude": 40,
+						"noiseEnabled": true,
+						"noiseMode": "add",
+						"noiseAmplitude": 3
+					},
+					{
+						"duration_hours": 12,
+						"rhythmPeriod_hours": 24,
+						"rhythmAmplitude": 40
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["time", "values"]
+		},
+		{
+			"id": "tp-simulateddata-noise-gaussian-seed-1",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: white Gaussian noise (Box-Muller on two uniforms, no cached spare) added and multiplied, seed 1.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 1,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 8
+							},
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.05
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-gaussian-seed-2024",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: white Gaussian noise (Box-Muller on two uniforms, no cached spare) added and multiplied, seed 2024.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 2024,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 8
+							},
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.05
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-coloured",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: red (AR(1), correlation time 3 h and 0 h), pink (1/f, octave-spaced AR(1) terms) and random-walk noise, each drawing its whole series in list order.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 99,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "ar1",
+								"sd": 6,
+								"tau_hours": 3
+							},
+							{
+								"type": "ar1",
+								"sd": 2,
+								"tau_hours": 0
+							},
+							{
+								"type": "pink",
+								"sd": 4
+							},
+							{
+								"type": "randomwalk",
+								"sd": 1.5
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-artefacts",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: spikes (uniform per sample against rate * dt / 24), gaps (a start draw, then an exponential duration from a second draw; blank values) and a linear trend, with Gaussian noise between them so the stream order matters.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 31337,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "spikes",
+								"ratePerDay": 4,
+								"amplitude": 80
+							},
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 3
+							},
+							{
+								"type": "gaps",
+								"ratePerDay": 1.5,
+								"duration_hours": 3
+							},
+							{
+								"type": "trend",
+								"slopePerDay": -6
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-poisson",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: Poisson counts drawn during the apply pass (Knuth's product method below a mean of 30, a rounded normal above), so the draws interleave with the samples; counts are compared exactly as numbers. A second section multiplies by Gaussian noise first.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 5,
+				"sections": [
+					{
+						"duration_hours": 36,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 12,
+						"noise": [
+							{
+								"type": "poisson"
+							}
+						]
+					},
+					{
+						"duration_hours": 36,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 60,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.2
+							},
+							{
+								"type": "poisson"
+							}
+						],
+						"waveform": "sine"
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-seed-rules",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: Simulate Data's own seed rule (simulateSignal.js normalizeSeed): 0 is 12345, not createSeededRNG's 2147483646. Uniform noise, so exact.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 0,
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-simulateddata-seed-text",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: a seed that is not a number is 12345 too; a negative fractional seed (tp-simulateddata-seed-negative) is truncated and folded. Uniform noise, so exact.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": "abc",
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-simulateddata-seed-negative",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: a negative fractional seed (-41.7) is truncated to -41 and folded into [1, 2147483646].",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": -41.7,
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-random-uniform-seed-1",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: uniform draws offset + u * multiply from createSeededRNG(1), each rounded with toFixed(2). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 60,
+				"offset": 5,
+				"multiply": 10,
+				"seed": 1,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-uniform-seed-2024",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: uniform draws offset + u * multiply from createSeededRNG(2024), each rounded with toFixed(2). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 60,
+				"offset": 5,
+				"multiply": 10,
+				"seed": 2024,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-uniform-negative-scale",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a negative multiply flips the range (offset + u * -4), and the negative values round away from zero as toFixed does. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 40,
+				"offset": 1,
+				"multiply": -4,
+				"seed": 77,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-seed-7",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: @stdlib normal(offset, |multiply|) on the minstd stream (the improved ziggurat, its MT19937 seeded from one minstd draw), seed 7; 2000 draws reach the wedge and tail branches. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 2000,
+				"offset": 100,
+				"multiply": -15,
+				"seed": 7,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-seed-99999",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: @stdlib normal(offset, |multiply|) on the minstd stream (the improved ziggurat, its MT19937 seeded from one minstd draw), seed 99999; 2000 draws reach the wedge and tail branches. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 2000,
+				"offset": 100,
+				"multiply": -15,
+				"seed": 99999,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-zero-sd",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a Gaussian with multiply 0 is the offset every time (no draws). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 5,
+				"offset": 3.456,
+				"multiply": 0,
+				"seed": 1,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-seed-3",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: offset + an exponential with mean |multiply| (@stdlib: -ln(1 - u) * mean, with @stdlib's ln), seed 3. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 200,
+				"offset": 1,
+				"multiply": 5,
+				"seed": 3,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-seed-42",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: offset + an exponential with mean |multiply| (@stdlib: -ln(1 - u) * mean, with @stdlib's ln), seed 42. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 200,
+				"offset": 1,
+				"multiply": 5,
+				"seed": 42,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-zero-mean",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: an exponential with mean 0 is the offset every time. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 4,
+				"offset": -2,
+				"multiply": 0,
+				"seed": 3,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: Bernoulli 0/1 outcomes, a success when the uniform draw is below p = 0.3. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 100,
+				"offset": 0,
+				"multiply": 10,
+				"seed": 11,
+				"distribution": "bernoulli",
+				"probability": 0.3,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli-clamped",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: p above 1 is clamped to 1 (every outcome 1). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 10,
+				"seed": 11,
+				"distribution": "bernoulli",
+				"probability": 1.7,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli-text-p",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a probability that is not a number is 0.5. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 30,
+				"seed": 12,
+				"distribution": "bernoulli",
+				"probability": "abc",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-seed-text",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a seed that is not a number is 1 for Random (createSeededRNG's rule), so this matches tp-random-uniform-seed-1's first 10 values. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 10,
+				"offset": 5,
+				"multiply": 10,
+				"seed": "abc",
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-n-fraction",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: N is Math.max(0, Math.trunc(Number(N) || 0)), so 7.9 makes 7 values. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 7.9,
+				"offset": 0,
+				"multiply": 1,
+				"seed": 5,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-n-zero",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: N 0 makes nothing and the node is invalid. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 0,
+				"offset": 0,
+				"multiply": 1,
+				"seed": 5,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0,
+			"recordValid": true
+		},
+		{
+			"id": "util-stdlib-normal-12345",
+			"kind": "pureUtil",
+			"jsFn": "stdlibNormalSequence",
+			"pyFunc": "stdlib_normal_sequence",
+			"rFunc": "stdlib_normal_sequence",
+			"input": {
+				"u": [0]
+			},
+			"argRefs": ["u"],
+			"jsArgs": [3000, 12345, 0, 1],
+			"pyArgs": [3000, 12345, 0, 1],
+			"compareArrays": ["values"],
+			"tolerance": 0,
+			"note": "C10: the first 3000 unrounded draws of @stdlib normal.factory(0, 1, { prng: createSeededRNG(12345) }) (the Random node's Gaussian branch): improved ziggurat, MT19937 block index seeded from one minstd draw, @stdlib ln and exp in the tables, wedges and tail. Exact (tolerance 0) in Python and R."
+		},
+		{
+			"id": "util-stdlib-normal-seed-1",
+			"kind": "pureUtil",
+			"jsFn": "stdlibNormalSequence",
+			"pyFunc": "stdlib_normal_sequence",
+			"rFunc": "stdlib_normal_sequence",
+			"input": {
+				"u": [0]
+			},
+			"argRefs": ["u"],
+			"jsArgs": [3000, 1, 3, 2],
+			"pyArgs": [3000, 1, 3, 2],
+			"compareArrays": ["values"],
+			"tolerance": 0,
+			"note": "C10: as util-stdlib-normal-12345 with seed 1, mean 3 and SD 2 (mu + sigma * z). Exact (tolerance 0)."
 		}
 	]
 }

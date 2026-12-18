@@ -247,7 +247,13 @@ build_cp_columns <- function(fx, rec) {
     spec <- rec$inputs[[nm]]
     id <- next_id; next_id <- next_id + 1
     ref_to_id[[nm]] <- id
-    raw_data[[as.character(id)]] <- unwrap_input(spec)
+    # A category column keeps its text (a JSON null becomes NA), as in run_tp_fixture:
+    # unwrap_input would read every label as a number (NA), which hid that the R
+    # FilterByOtherCol compared categories as numbers.
+    raw_data[[as.character(id)]] <- if (identical(spec$type, "category"))
+      vapply(spec$values, function(e) if (is.null(e)) NA_character_ else as.character(e),
+             character(1), USE.NAMES = FALSE)
+      else unwrap_input(spec)
     cols[[as.character(id)]] <- new_column(id = id, name = nm,
       type = if (!is.null(spec$type)) spec$type else "number", data = id)
   }

@@ -29,8 +29,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { core, appConsts, appState, outputCoreAsJson } from '$lib/core/core.svelte.js';
-import { Column } from '$lib/core/Column.svelte';
-import { Plot } from '$lib/core/Plot.svelte';
+import { Column, resetColumnIdCounter } from '$lib/core/Column.svelte';
+import { Plot, resetPlotIdCounter } from '$lib/core/Plot.svelte';
 import { loadPlots } from '$test/plotRegistry.js';
 import { exportColumnLabels } from '$lib/core/columnLabels.js';
 import { exportSeriesColours } from '$lib/core/exportSeriesColours.js';
@@ -695,6 +695,12 @@ const CASES = {
 };
 
 function buildFixture() {
+	// Ids restart, so every build gives the same column and plot ids whichever test ran one
+	// before it (the fixture holds ids; under --sequence.shuffle a second build used to number
+	// on from the first and read as a stale fixture).
+	resetCore();
+	resetColumnIdCounter();
+	resetPlotIdCounter();
 	const cases = [];
 	for (const [name, build] of Object.entries(CASES)) {
 		resetCore();

@@ -233,7 +233,10 @@ describe('STAT-7 / SPEC-12: per-lag p-values on independent autocorrelated serie
 		const a = Array.from({ length: 300 }, () => gauss(r));
 		const b = Array.from({ length: 300 }, () => gauss(r));
 		const c = crossCorrelation(a, b, { maxLag: 5 });
-		if (c.arOrder === 0) expect(c.pwR).toEqual(c.r);
+		// The claim is about order 0, so the seed must really give order 0 (a conditional here
+		// passed without checking anything whenever the AIC picked another order).
+		expect(c.arOrder).toBe(0);
+		expect(c.pwR).toEqual(c.r);
 		expect(Number.isFinite(c.familywiseP)).toBe(true);
 	});
 });

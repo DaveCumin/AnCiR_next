@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mannWhitneyExactP, mannWhitneyUsesExact } from './mannWhitneyExact.js';
+import { fastestRun } from '../../test/timing.js';
 
 // The exact distribution itself (independent of the switching rule), far outside the sizes
 // the rule admits too. Reference: scipy 1.18 exact two-sided p, min(1, 2 * _MWU(n1, n2).sf(max(U1, U2))), the value
@@ -129,11 +130,13 @@ describe('mannWhitneyExactP precision against exact integer arithmetic', () => {
 		expect(worst).toBeLessThan(1e-14);
 	});
 
-	// About 60 000 additions; the bound is loose so a busy CI machine does not flake it.
+	// About 60 000 additions; the bound is loose, and the fastest of three batches counts, so a
+	// busy machine does not flake it.
 	it('49 v 49 at the centre takes under 5 ms per call', () => {
-		const t0 = performance.now();
-		for (let i = 0; i < 200; i++) mannWhitneyExactP(1200, 49, 49);
-		expect((performance.now() - t0) / 200).toBeLessThan(5);
+		const { ms } = fastestRun(() => {
+			for (let i = 0; i < 200; i++) mannWhitneyExactP(1200, 49, 49);
+		});
+		expect(ms / 200).toBeLessThan(5);
 	});
 });
 

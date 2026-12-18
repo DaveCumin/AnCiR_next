@@ -56,10 +56,15 @@ describe('node cards read the row geometry from nodeRows.js', () => {
 			expect(src).not.toMatch(/const\s+(PORT_H|HEADER_H)\s*=\s*\d/);
 			const css = src.slice(src.indexOf('<style>'));
 			// Row strips, input rows, series headers and port rows: all one row tall.
+			let rows = 0;
 			for (const sel of ['.row-strip', '.in-row', '.port-row', '.series-header']) {
 				const m = css.match(new RegExp(`\\n\\t${sel.replace('.', '\\.')} \\{([^}]*)\\}`));
-				if (m) expect(m[1], `${file} ${sel}`).toMatch(/height: var\(--node-row-h\)/);
+				if (!m) continue; // not every card has every kind of row
+				rows++;
+				expect(m[1], `${file} ${sel}`).toMatch(/height: var\(--node-row-h\)/);
 			}
+			// Each card has at least one row rule, so the loop really checked something.
+			expect(rows, `${file}: no row rule found (selectors renamed?)`).toBeGreaterThan(0);
 			// Headers: the shared header height.
 			const header = css.match(/\n\t\.(node-header|tp-header|group-header) \{([^}]*)\}/);
 			expect(header?.[2], `${file} header`).toMatch(/height: var\(--node-header-h\)/);

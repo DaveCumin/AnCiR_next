@@ -60,9 +60,9 @@ describe('registry drives everything', () => {
 	});
 
 	it('every enum field declares its default as a legal value', () => {
-		for (const field of FIGURE_STYLE_FIELDS) {
-			if (field.values) expect(field.values).toContain(field.default);
-		}
+		const enums = FIGURE_STYLE_FIELDS.filter((field) => field.values);
+		expect(enums.length).toBeGreaterThan(0);
+		for (const field of enums) expect(field.values).toContain(field.default);
 	});
 
 	it('ROLE_RATIOS covers every role resolveStyle emits', () => {

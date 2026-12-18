@@ -8,6 +8,7 @@ import {
 	snScale,
 	qnScale
 } from './robustScale.js';
+import { fastestRun } from '../../test/timing.js';
 
 // The naive definitions, exactly as the analysis book computes them
 // (ANALYSIS_BOOK/figures/ch04_preprocessing_figs.py, the worked example): the n x n matrix of
@@ -160,10 +161,10 @@ describe('Sn and Qn: the fast algorithms equal the naive definition', () => {
 	it('handles a 20 000 point column quickly (no n x n matrix)', () => {
 		const rand = mulberry32(3);
 		const x = Array.from({ length: 20000 }, () => rand() * 100);
-		const t0 = performance.now();
-		const sn = snScale(x);
-		const qn = qnScale(x);
-		const ms = performance.now() - t0;
+		const {
+			ms,
+			value: [sn, qn]
+		} = fastestRun(() => [snScale(x), qnScale(x)]);
 		// For U(0, 100) both estimate the SD, 100 / sqrt(12) = 28.9, to within a few percent.
 		expect(sn).toBeGreaterThan(27);
 		expect(sn).toBeLessThan(31);
