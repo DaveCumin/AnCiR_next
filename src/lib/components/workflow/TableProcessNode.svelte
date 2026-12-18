@@ -12,7 +12,7 @@
 	// store, not Group-specific) so WorkflowEditor.getPortAnchorY anchors wires
 	// on the right row even when a preview expands it.
 	import { formatCellNumber } from '$lib/utils/formatNumber.js';
-	import { onDestroy, tick, createEventDispatcher } from 'svelte';
+	import { onDestroy, createEventDispatcher } from 'svelte';
 	import Editable from '$lib/components/reusables/Editable.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { columnTypeMeta } from '$lib/utils/columnTypeIcon.js';
@@ -30,6 +30,8 @@
 	import NodeNoteButton from './NodeNoteButton.svelte';
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import { tooltip } from '$lib/utils/tooltip.js';
+	import { countOp } from '$lib/core/opCounts.js';
+	import { readLayoutSoon, cancelLayoutRead } from '$lib/utils/layoutReads.js';
 	import { setGroupPortY, clearGroupPortPositions } from './groupPortPositions.svelte.js';
 	import { NODE_ROW_CSS_VARS, nodeRowCentreY } from './nodeRows.js';
 	import {
@@ -253,54 +255,79 @@
 	const rowPortEls = $state({});
 	const bundlePortEls = $state({});
 
-	function nodeLocalCenterY(el) {
-		if (!el || !cardEl) return 0;
-		const elR = el.getBoundingClientRect();
-		const cardR = cardEl.getBoundingClientRect();
-		const cardH = cardEl.offsetHeight || cardR.height;
-		const scale = cardR.height && cardH ? cardR.height / cardH : 1;
-		return (elR.top + elR.height / 2 - cardR.top) / (scale || 1);
-	}
-
-	function publishPositions() {
+	// Each port's centre in node-local px, measured in the page's batched layout-read pass
+	// (utils/layoutReads.js): the card once, then every port, then the writes. It used to
+	// measure the card again for every port, after a tick of its own per node, so a session
+	// load laid the page out once per port (9,314 times in one load of exemplar 37, P13).
+	const portReader = {};
+	function measurePorts() {
 		if (!node) return;
-
+		let cardTop = 0;
+		let scale = 1;
+		if (cardEl?.isConnected) {
+			const cardR = cardEl.getBoundingClientRect();
+			const cardH = cardEl.offsetHeight || cardR.height;
+			cardTop = cardR.top;
+			scale = (cardR.height && cardH ? cardR.height / cardH : 1) || 1;
+		}
+		const at = (el) => {
+			countOp('layoutReads');
+			if (!cardEl?.isConnected) return 0;
+			const r = el.getBoundingClientRect();
+			return (r.top + r.height / 2 - cardTop) / scale;
+		};
+		const ys = [];
 		for (let i = 0; i < inputPorts.length; i++) {
 			const name = inputPorts[i].name;
 			const el = inPortEls[name];
-			if (el) setGroupPortY(node.id, name, nodeLocalCenterY(el));
-			else setGroupPortY(node.id, name, nodeRowCentreY(i));
+			ys.push([name, el ? at(el) : nodeRowCentreY(i)]);
 		}
 		for (let i = 0; i < outputColumns.length; i++) {
 			const { colId, port } = outputColumns[i];
 			const el = rowPortEls[colId];
-			if (el) setGroupPortY(node.id, port, nodeLocalCenterY(el));
-			else setGroupPortY(node.id, port, nodeRowCentreY(i));
+			ys.push([port, el ? at(el) : nodeRowCentreY(i)]);
 		}
 		for (let i = 0; i < bundleOutputs.length; i++) {
 			const name = bundleOutputs[i].name;
 			const el = bundlePortEls[name];
-			if (el) setGroupPortY(node.id, name, nodeLocalCenterY(el));
-			else setGroupPortY(node.id, name, nodeRowCentreY(outputColumns.length + i));
+			ys.push([name, el ? at(el) : nodeRowCentreY(outputColumns.length + i)]);
 		}
+		const id = node.id;
+		return () => {
+			for (const [name, y] of ys) setGroupPortY(id, name, y);
+		};
 	}
+	const publishSoon = () => readLayoutSoon(portReader, measurePorts);
 
+	// What moves the ports, as one value: the effect re-publishes when it changes, not when
+	// the derived lists are merely rebuilt with the same content.
+	const portLayoutKey = $derived(
+		[
+			node?.id,
+			inputPorts.map((p) => p.name).join(','),
+			outputColumns
+				.map((c) => `${c.colId}:${c.port}:${rowExpanded[c.colId] ? 'e' : 'c'}`)
+				.join(','),
+			bundleOutputs.map((b) => b.name).join(','),
+			metricsOpen,
+			visibleMetricColumns.length
+		].join('|')
+	);
 	$effect(() => {
-		// Re-publish on any layout-relevant change.
-		void inputPorts.length;
-		void outputColumns.length;
-		void bundleOutputs.length;
-		void metricsOpen;
-		void visibleMetricColumns.length;
-		const _track = outputColumns.map((c) => `${c.colId}|${rowExpanded[c.colId] ? 'e' : 'c'}`);
-		void _track;
-		(async () => {
-			await tick();
-			publishPositions();
-		})();
+		void portLayoutKey;
+		publishSoon();
+	});
+	// Anything else that resizes the card (a name wrapping to two lines, a result arriving)
+	// moves the ports below it.
+	$effect(() => {
+		if (!cardEl || typeof ResizeObserver === 'undefined') return;
+		const ro = new ResizeObserver(publishSoon);
+		ro.observe(cardEl);
+		return () => ro.disconnect();
 	});
 
 	onDestroy(() => {
+		cancelLayoutRead(portReader);
 		if (node) clearGroupPortPositions(node.id);
 	});
 

@@ -10,10 +10,15 @@
 // clipped text.
 //
 // Re-evaluates on scroll, when the box resizes, and when its content changes
-// size (a section expanding, a select switching to options with more fields).
+// size (a section expanding, a select switching to options with more fields). Except
+// on scroll, the measuring is batched with the page's other layout reads (layoutReads.js).
+
+import { countOp } from '$lib/core/opCounts.js';
+import { readLayoutSoon, cancelLayoutRead } from './layoutReads.js';
 
 /** Which edges of `el` have content hidden past them. */
 export function scrollEdges(el) {
+	countOp('layoutReads');
 	const maxY = el.scrollHeight - el.clientHeight;
 	const maxX = el.scrollWidth - el.clientWidth;
 	// 1px slack: fractional layouts leave the scroll offset a hair short of max.
@@ -67,17 +72,29 @@ export function scrollFade({ label } = {}) {
 				}
 			}
 		};
-		const update = () => {
+		// Measure, then apply what was measured (reads before writes, see layoutReads.js).
+		const measure = () => {
+			if (!el.isConnected) return;
 			const edges = scrollEdges(el);
-			for (const edge in FLAGS) setFlag(el, FLAGS[edge], edges[edge]);
-			setFocusable(el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1);
+			const overflows =
+				el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1;
+			return () => {
+				for (const edge in FLAGS) setFlag(el, FLAGS[edge], edges[edge]);
+				setFocusable(overflows);
+			};
 		};
-		update();
+		// At once while the user scrolls (the layout is current then). Everything else (the
+		// first look, a resize, content changing) queues one read for the next batched pass,
+		// so a load mounting hundreds of boxes lays the page out once, not once per box per
+		// change (P13).
+		const update = () => measure()?.();
+		const updateSoon = () => readLayoutSoon(el, measure);
+		updateSoon();
 		el.addEventListener('scroll', update, { passive: true });
 
 		let ro = null;
 		if (typeof ResizeObserver !== 'undefined') {
-			ro = new ResizeObserver(update);
+			ro = new ResizeObserver(updateSoon);
 			ro.observe(el);
 			for (const child of el.children) ro.observe(child);
 		}
@@ -87,12 +104,14 @@ export function scrollFade({ label } = {}) {
 		if (typeof MutationObserver !== 'undefined') {
 			mo = new MutationObserver(() => {
 				if (ro) for (const child of el.children) ro.observe(child);
-				update();
+				updateSoon();
 			});
 			mo.observe(el, { childList: true, subtree: true });
 		}
 
 		return () => {
+			cancelLayoutRead(el);
+			el.removeAttribute('data-scroll-fade');
 			el.removeEventListener('scroll', update);
 			ro?.disconnect();
 			mo?.disconnect();
