@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { configDefaults } from 'vitest/config';
 import { writeSidecar as writePythonSidecar } from './scripts/buildPythonExport.mjs';
 import { writeSidecar as writeRSidecar } from './scripts/buildRExport.mjs';
 
@@ -149,6 +150,10 @@ export default defineConfig({
 			'scripts/**/*.{test,spec}.{js,mjs}',
 			'mcp/test/guard.*.test.js'
 		],
+		// Except guard.engine-math (about 87 s, the slowest file by far): it runs in the MCP
+		// workspace's suite instead (the release gate's MCP step names it), so the gate runs it
+		// once and this suite stays quick. `cd mcp && npm test` runs it too.
+		exclude: [...configDefaults.exclude, 'mcp/test/guard.engine-math.test.js'],
 		coverage: {
 			provider: 'v8',
 			reporter: ['text', 'json', 'html'],

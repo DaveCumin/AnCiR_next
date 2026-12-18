@@ -84,10 +84,13 @@ export const VERSION_ONLY_FILES = ['package.json', 'src/lib/core/core.svelte.js'
 
 /**
  * The MCP workspace's suite (mcp/package.json `test`), run in mcp/. The engine vitest leaves out
- * the registry-wide guard files: the root suite (step 3) already ran them.
+ * the registry-wide guard files: the root suite (step 3) already ran them, all but
+ * guard.engine-math, which the root suite leaves out (vite.config.js `exclude`, about 87 s) so
+ * it runs here, once.
  */
 export const MCP_TEST_STEPS = [
 	['npx', ['vitest', 'run', '--exclude', 'test/guard.*.test.js']],
+	['npx', ['vitest', 'run', 'test/guard.engine-math.test.js']],
 	['npm', ['run', 'emit:test']],
 	['npm', ['run', 'worker:test']]
 ];
