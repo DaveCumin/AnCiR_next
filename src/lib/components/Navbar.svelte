@@ -16,7 +16,7 @@
 	import AiPrompt from './views/modals/AiPrompt.svelte';
 	import { NL_CONFIGURED, checkNlHealth } from '$lib/utils/nlSession.js';
 	import { helpHint, dismissHelpHint, hideHelpHint } from '$lib/core/helpHint.svelte.js';
-	import { handbookReachable, HANDBOOK_URL } from '$lib/utils/handbookLink.js';
+	import { handbookAvailable, HANDBOOK_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 	import { menuKeyAction, menuIndex, menuItems } from '$lib/utils/menuKeys.js';
 
@@ -58,7 +58,8 @@
 		focusHelpItem(action);
 	}
 
-	let exists = $state(false);
+	// The Help menu's Handbook item, when this build ships the handbook (utils/handbookLink.js).
+	const exists = handbookAvailable();
 
 	// For the New session shortcut's label: the same platform test +page's key handler uses.
 	const isMac =
@@ -71,10 +72,6 @@
 	// Save as only differs from Save where there is a save dialog (Chromium). Elsewhere both
 	// download, so a second button would be a duplicate.
 	const canSaveAs = supportsSaveDialog();
-
-	async function checkFile() {
-		exists = await handbookReachable();
-	}
 
 	// The AI button needs a reachable Worker, so ask it rather than trusting
 	// `navigator.onLine` (which only reports a link, not that our service is up — it would
@@ -291,7 +288,6 @@
 				bind:this={helpButton}
 				onclick={(e) => {
 					dismissHelpHint();
-					checkFile();
 					showHelpMenu = !showHelpMenu;
 					// A keyboard press (Enter/Space) has no pointer position: put focus in the menu.
 					if (showHelpMenu && e.detail === 0) focusHelpItem('first');

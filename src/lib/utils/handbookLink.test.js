@@ -1,51 +1,38 @@
 // @ts-nocheck
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// Fresh module per test: the answer is cached for the session.
+// Fresh module per test, with or without the offline download's file:// address.
 async function load({ offline = false } = {}) {
 	vi.resetModules();
 	vi.doMock('$lib/start/offline.js', () => ({ isOfflineFile: () => offline }));
 	return import('./handbookLink.js');
 }
 
-describe('handbookReachable', () => {
-	let fetchSpy;
-	beforeEach(() => {
-		fetchSpy = vi.spyOn(globalThis, 'fetch');
-	});
+describe('handbookAvailable', () => {
 	afterEach(() => {
-		fetchSpy.mockRestore();
+		vi.unstubAllEnvs();
 		vi.doUnmock('$lib/start/offline.js');
+		vi.restoreAllMocks();
 	});
 
-	it('asks once per session with a HEAD request', async () => {
-		fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
-		const { handbookReachable, HANDBOOK_URL } = await load();
-		expect(await handbookReachable()).toBe(true);
-		expect(await handbookReachable()).toBe(true);
-		expect(fetchSpy).toHaveBeenCalledTimes(1);
-		expect(fetchSpy).toHaveBeenCalledWith(HANDBOOK_URL, { method: 'HEAD' });
-	});
-
-	it('a missing handbook is false', async () => {
-		fetchSpy.mockResolvedValue(new Response(null, { status: 404 }));
-		const { handbookReachable } = await load();
-		expect(await handbookReachable()).toBe(false);
-	});
-
-	it('a failed request is not remembered: the next call asks again', async () => {
-		fetchSpy.mockRejectedValueOnce(new TypeError('offline'));
-		fetchSpy.mockResolvedValueOnce(new Response(null, { status: 200 }));
-		const { handbookReachable } = await load();
-		expect(await handbookReachable()).toBe(false);
-		expect(await handbookReachable()).toBe(true);
-		expect(fetchSpy).toHaveBeenCalledTimes(2);
-	});
-
-	it('the offline download (file://) never asks', async () => {
-		const { handbookReachable } = await load({ offline: true });
-		expect(await handbookReachable()).toBe(false);
+	it('a build that ships the handbook offers it, without asking the server', async () => {
+		vi.stubEnv('VITE_HANDBOOK_SHIPPED', 'true');
+		const fetchSpy = vi.spyOn(globalThis, 'fetch');
+		const { handbookAvailable } = await load();
+		expect(handbookAvailable()).toBe(true);
 		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it('a build without the handbook (a dev server, a plain vite build) does not', async () => {
+		vi.stubEnv('VITE_HANDBOOK_SHIPPED', '');
+		const { handbookAvailable } = await load();
+		expect(handbookAvailable()).toBe(false);
+	});
+
+	it('the offline download (file://) has none, whatever the build', async () => {
+		vi.stubEnv('VITE_HANDBOOK_SHIPPED', 'true');
+		const { handbookAvailable } = await load({ offline: true });
+		expect(handbookAvailable()).toBe(false);
 	});
 
 	it('links the method guide by its handbook section id', async () => {

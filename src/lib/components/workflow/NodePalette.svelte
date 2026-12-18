@@ -18,7 +18,7 @@
 		buildPaletteItems,
 		COMMON_NODE_TYPES
 	} from './paletteSearch.js';
-	import { handbookReachable, CHOOSING_METHOD_URL } from '$lib/utils/handbookLink.js';
+	import { handbookAvailable, CHOOSING_METHOD_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 
 	// Icons known to exist on disk in src/lib/icons/. Used as the safety net
@@ -224,18 +224,9 @@
 		return common.length ? [{ family: 'Common', nodes: common }, ...families] : families;
 	});
 
-	// "Not sure? Choosing a method" opens the handbook's guide, when there is a handbook.
-	let handbookThere = $state(false);
-	$effect(() => {
-		if (!showMenu || handbookThere) return;
-		let live = true;
-		handbookReachable().then((ok) => {
-			if (live) handbookThere = ok;
-		});
-		return () => {
-			live = false;
-		};
-	});
+	// "Not sure which to use? Choosing a method" opens the handbook's guide, when this build
+	// ships the handbook.
+	const handbookThere = handbookAvailable();
 
 	// Focus the search input whenever the popover opens.
 	$effect(() => {
