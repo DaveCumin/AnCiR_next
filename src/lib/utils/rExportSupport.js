@@ -26,7 +26,9 @@ import { R_IMPLEMENTED, R_COLUMN_PROCESSES } from '$lib/_parity/runtimeCoverage.
  * the node. Nothing has to reproduce a draw, in any language.
  *
  * That also fixed a real defect on the Python side, which had been re-running the generators
- * against an UNSEEDED RNG and silently writing different data on every run.
+ * against an UNSEEDED RNG and silently writing different data on every run. (Both runtimes
+ * have since ported the two nodes on the app's seeded stream, C10, and the parity harness
+ * checks them; the exporters still bake.)
  *
  * Kept as an empty list rather than deleted: it is the natural home for a future node that
  * genuinely cannot be baked, and its absence would make that node's exclusion look accidental.

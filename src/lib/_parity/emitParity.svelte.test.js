@@ -71,6 +71,7 @@ import { isInvalidValue } from '$lib/utils/stats.js';
 import { runPeriodogramCalculation, binOrigin } from '$lib/utils/periodogram.js';
 import { validPairs } from '$lib/utils/validPairs.js';
 import { binData } from '$lib/components/plotbits/helpers/wrangleData.js';
+import stdlibNormal from '@stdlib/random-base-normal';
 import { migrateLegacyEnrightBins } from '$lib/core/enrightBinMigration.js';
 import { createSeededRNG, permutationTest } from '$lib/utils/permutationTest.js';
 import { studentizedRangeSf, studentizedRangeQuantile } from '$lib/utils/studentizedRange.js';
@@ -226,6 +227,13 @@ const PURE_UTIL_FNS = {
 	seededSequence: (_unused, n, seed) => {
 		const rng = createSeededRNG(seed);
 		return { values: Array.from({ length: n }, () => rng()) };
+	},
+	// The first n draws of @stdlib normal.factory(mu, sigma, { prng: createSeededRNG(seed) }),
+	// the Random node's Gaussian branch before its 2-decimal rounding (C10): the improved
+	// ziggurat seeds an MT19937 from one minstd draw and uses @stdlib's own ln and exp.
+	stdlibNormalSequence: (_unused, n, seed, mu = 0, sigma = 1) => {
+		const draw = stdlibNormal.factory(mu, sigma, { prng: createSeededRNG(seed) });
+		return { values: Array.from({ length: n }, () => draw()) };
 	},
 	// The first `count` permutations of 0..n-1 the fit nodes' permutation test draws, read off
 	// the real permutationTest (its fit function records each permuted y; the first call is

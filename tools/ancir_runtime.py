@@ -5647,71 +5647,132 @@ def _sim_noise_components(sec):
     noise = sec.get('noise')
     if isinstance(noise, list):
         return [c for c in noise if isinstance(c, dict) and c.get('type') in _SIM_NOISE_TYPES]
-    if not sec.get('noiseEnabled', True):
+    # JS `??`: a saved null reads as absent too.
+    if not (True if sec.get('noiseEnabled') is None else sec.get('noiseEnabled')):
         return []
-    mode = 'multiply' if sec.get('noiseMode', 'multiply') == 'multiply' else 'add'
-    return [{'type': 'uniform', 'mode': mode, 'amplitude': sec.get('noiseAmplitude', 1)}]
+    mode = 'multiply' if sec.get('noiseMode') in (None, 'multiply') else 'add'
+    amp = sec.get('noiseAmplitude')
+    return [{'type': 'uniform', 'mode': mode, 'amplitude': 1 if amp is None else amp}]
 
 
-def _sim_ar1(rng, n, phi):
-    """Stationary unit-variance AR(1) with lag-one correlation phi."""
-    out = np.empty(n)
-    innov = math.sqrt(1.0 - phi * phi)
-    z = rng.standard_normal(n)
-    x = 0.0
-    for i in range(n):
-        x = z[i] if i == 0 else phi * x + innov * z[i]
-        out[i] = x
-    return out
+def _sim_normalize_seed(seed):
+    """simulateSignal.js normalizeSeed: into [1, 2147483646]; 0 or non-numeric is 12345 (this
+    differs from createSeededRNG's rule, which maps 0 to 2147483646 and NaN to 1)."""
+    n = _js_number(seed) if seed is not None else float('nan')
+    if not math.isfinite(n) or math.trunc(n) == 0:
+        return 12345
+    n = int(math.trunc(n))
+    return ((((n - 1) % _MINSTD_MAX) + _MINSTD_MAX) % _MINSTD_MAX) + 1
+
+
+class _SimStream:
+    """simulateSignal.js's draws: uniform() is minstd-shuffle's normalized draw (SeededRNG, the
+    app's stream bit for bit) and gaussian() Box-Muller on two uniforms with no cached spare.
+    The uniforms are the app's exactly. Box-Muller uses log, cos and sqrt; sqrt is exact
+    everywhere, but log and cos come from the platform (V8, SpiderMonkey, JavaScriptCore and
+    libm each round a few results differently in the last bit), so a Gaussian value can differ
+    from the app's by one unit in the last place, as it can between two browsers."""
+
+    def __init__(self, seed):
+        self.uniform = SeededRNG(_sim_normalize_seed(seed))
+
+    def gaussian(self):
+        u1 = self.uniform()
+        u2 = self.uniform()
+        return math.sqrt(-2 * math.log(1 - u1)) * math.cos(2 * math.pi * u2)
 
 
 def _sim_draw_component(c, n, dt, rng):
-    """One component's series for a section (simulateSignal.js drawComponent)."""
+    """One component's series for a section (simulateSignal.js drawComponent), drawn in the
+    app's order from the app's stream."""
     t = c['type']
+    uniform, gaussian = rng.uniform, rng.gaussian
     if t == 'uniform':
-        return rng.random(n) * _sim_num(c.get('amplitude'), 1.0)
+        a = _sim_num(c.get('amplitude'), 1.0)
+        return [uniform() * a for _ in range(n)]
     if t == 'gaussian':
-        return rng.standard_normal(n) * abs(_sim_num(c.get('sd'), 0.0))
+        sd = abs(_sim_num(c.get('sd'), 0.0))
+        return [gaussian() * sd for _ in range(n)]
     if t == 'ar1':
+        # Stationary AR(1): lag-one correlation exp(-dt / tau), marginal SD `sd`.
+        sd = abs(_sim_num(c.get('sd'), 0.0))
         tau = _sim_num(c.get('tau_hours'), 0.0)
         phi = math.exp(-dt / tau) if tau > 0 else 0.0
-        return _sim_ar1(rng, n, phi) * abs(_sim_num(c.get('sd'), 0.0))
+        innov = math.sqrt(1 - phi * phi)
+        out, x = [], 0.0
+        for i in range(n):
+            x = gaussian() if i == 0 else phi * x + innov * gaussian()
+            out.append(x * sd)
+        return out
     if t == 'pink':
+        sd = abs(_sim_num(c.get('sd'), 0.0))
         terms = min(20, max(1, math.ceil(math.log2(max(2, n)))))
-        total = np.zeros(n)
+        out = [0.0] * n
         for k in range(1, terms + 1):
-            total += _sim_ar1(rng, n, math.exp(-1.0 / (2.0 ** k)))
-        return total * (abs(_sim_num(c.get('sd'), 0.0)) / math.sqrt(terms))
+            phi = math.exp(-1 / math.pow(2, k))
+            innov = math.sqrt(1 - phi * phi)
+            x = 0.0
+            for i in range(n):
+                x = gaussian() if i == 0 else phi * x + innov * gaussian()
+                out[i] += x
+        scale = sd / math.sqrt(terms)
+        return [v * scale for v in out]
     if t == 'randomwalk':
-        steps = rng.standard_normal(n) * abs(_sim_num(c.get('sd'), 0.0)) * math.sqrt(dt)
-        steps[0:1] = 0.0
-        return np.cumsum(steps)
+        step_sd = abs(_sim_num(c.get('sd'), 0.0)) * math.sqrt(dt)
+        out, x = [], 0.0
+        for i in range(n):
+            if i > 0:
+                x += gaussian() * step_sd
+            out.append(x)
+        return out
     if t == 'spikes':
-        p = min(1.0, max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt / 24.0)
-        return np.where(rng.random(n) < p, _sim_num(c.get('amplitude'), 0.0), 0.0)
+        p = min(1.0, (max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt) / 24)
+        a = _sim_num(c.get('amplitude'), 0.0)
+        return [a if uniform() < p else 0 for _ in range(n)]
     if t == 'gaps':
-        p = min(1.0, max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt / 24.0)
+        # True = missing. A gap starts with probability rate * dt / 24 per sample and lasts
+        # an exponential time with the given mean (at least one sample).
+        p = min(1.0, (max(0.0, _sim_num(c.get('ratePerDay'), 0.0)) * dt) / 24)
         mean = max(0.0, _sim_num(c.get('duration_hours'), 0.0))
-        out = np.zeros(n, dtype=bool)
-        remaining = 0
+        out, remaining = [], 0
         for i in range(n):
             if remaining > 0:
-                out[i] = True
+                out.append(True)
                 remaining -= 1
-            elif rng.random() < p:
-                hours = -math.log(1.0 - rng.random()) * mean
+            elif uniform() < p:
+                hours = -math.log(1 - uniform()) * mean
                 remaining = max(1, math.ceil(hours / dt)) - 1
-                out[i] = True
+                out.append(True)
+            else:
+                out.append(False)
         return out
     return None  # trend and poisson draw nothing up front
 
 
+def _sim_poisson(lam, rng):
+    """simulateSignal.js poissonDraw: Knuth's product method below 30, the rounded normal
+    limit (Math.round: halves go up) above."""
+    if not (lam > 0):
+        return 0
+    if lam < 30:
+        limit = math.exp(-lam)
+        k = 0
+        prod = rng.uniform()
+        while prod > limit:
+            k += 1
+            prod *= rng.uniform()
+        return k
+    x = lam + math.sqrt(lam) * rng.gaussian()
+    r = math.floor(x)  # Math.round: the nearest integer, a half going up
+    return max(0, r + 1 if x - r >= 0.5 else r)
+
+
 def tp_simulateddata(args, cols, raw_data, _sv):
     """Mirror of src/lib/utils/simulateSignal.js: a square or sine wave per section with the
-    section's noise components applied in list order. Same structure and distributions as the
-    app, drawn from numpy's generator rather than the app's minstd stream, so the values are
-    not the app's values: exported scripts carry the app's simulated data baked in and only
-    reach this function when that is missing."""
+    section's noise components applied in list order, drawn from the app's own seeded minstd
+    stream in the app's order (one stream per simulation, sections in order, each component's
+    whole series in list order, value-dependent draws during the apply pass), so the values are
+    the app's (see _SimStream for the last-bit caveat on Gaussian draws)."""
     # startTime may be epoch ms OR an ISO string (JS does new Date(startTime)).
     _st = args.get('startTime', 0)
     try:
@@ -5725,7 +5786,7 @@ def tp_simulateddata(args, cols, raw_data, _sv):
 
     sim_time, sim_vals = [], []
     current_time = 0.0
-    rng = np.random.default_rng()
+    rng = _SimStream(args.get('seed'))
     for sec in sections if sp > 0 else []:
         duration = float(sec.get('duration_hours', 0))
         period = float(sec.get('rhythmPeriod_hours', 24))
@@ -5766,11 +5827,12 @@ def tp_simulateddata(args, cols, raw_data, _sv):
                 elif t == 'trend':
                     v = v + _sim_num(c.get('slopePerDay'), 0.0) * (current_time + offsets[s]) / 24.0
                 elif t == 'poisson':
-                    v = float(rng.poisson(v)) if v > 0 else 0.0
+                    v = _sim_poisson(v, rng)
                 elif t == 'gaps':
                     if d[s]:
                         v = None
-            sim_time.append(start_time + (current_time + offsets[s]) * 3600000)
+            # The app writes ISO text, so each instant is cut to a whole millisecond.
+            sim_time.append(_js_date_ms(start_time + (current_time + offsets[s]) * 3600000))
             sim_vals.append(v)
         current_time += duration
 
@@ -7261,6 +7323,190 @@ def seeded_sequence(_unused, n, seed):
     """Parity surface: the first n draws of createSeededRNG(seed) (first argument unused)."""
     rng = SeededRNG(seed)
     return {'values': [rng() for _ in range(int(n))]}
+
+
+# --- @stdlib normal draws (C10) ----------------------------------------------------------
+#
+# The Random node's Gaussian branch is @stdlib/random-base-normal fed the node's minstd
+# stream: normal.factory(mu, sigma, { prng }) builds @stdlib/random-base-improved-ziggurat,
+# which takes ONE minstd draw at creation to seed an MT19937 (floor(1 + UINT32_MAX * u)) and
+# then, per normal, draws its uniforms from minstd and its 7-bit block index from the
+# MT19937. Its tables and wedge tests use @stdlib's own ln and exp (FreeBSD msun), not the
+# platform's, so they are ported here line for line: every step is plain IEEE double
+# arithmetic, so the draws are the app's bit for bit. Versions: random-base-normal 0.2.2,
+# random-base-improved-ziggurat 0.2.2, random-base-mt19937 0.2.3, math-base-special-ln and
+# -exp 0.2.5 (node_modules/.pnpm).
+
+import struct as _struct
+
+
+def _f64_high_word(x):
+    return _struct.unpack('>Q', _struct.pack('>d', x))[0] >> 32
+
+
+def _f64_set_high_word(x, hw):
+    bits = _struct.unpack('>Q', _struct.pack('>d', x))[0]
+    return _struct.unpack('>d', _struct.pack('>Q', ((hw & 0xFFFFFFFF) << 32) | (bits & 0xFFFFFFFF)))[0]
+
+
+_LN2_HI = 6.93147180369123816490e-01
+_LN2_LO = 1.90821492927058770002e-10
+
+
+def stdlib_ln(x):
+    """@stdlib/math-base-special-ln (FreeBSD e_log.c)."""
+    if x == 0.0:
+        return -math.inf
+    if math.isnan(x) or x < 0.0:
+        return math.nan
+    hx = _f64_high_word(x)
+    k = 0
+    if hx < 0x00100000:
+        k -= 54
+        x *= 1.80143985094819840000e+16
+        hx = _f64_high_word(x)
+    if hx >= 0x7ff00000:
+        return x + x
+    k += (hx >> 20) - 1023
+    hx &= 0x000fffff
+    i = (hx + 0x95f64) & 0x100000
+    x = _f64_set_high_word(x, hx | (i ^ 0x3ff00000))
+    k += i >> 20
+    f = x - 1.0
+    if (0x000fffff & (2 + hx)) < 3:
+        if f == 0.0:
+            if k == 0:
+                return 0.0
+            return (k * _LN2_HI) + (k * _LN2_LO)
+        R = f * f * (0.5 - (0.33333333333333333 * f))
+        if k == 0:
+            return f - R
+        return (k * _LN2_HI) - ((R - (k * _LN2_LO)) - f)
+    s = f / (2.0 + f)
+    z = s * s
+    i = hx - 0x6147a
+    w = z * z
+    j = 0x6b851 - hx
+    t1 = w * (0.3999999999940942 + (w * (0.22222198432149784 + (w * 0.15313837699209373))))
+    t2 = z * (0.6666666666666735 + (w * (0.2857142874366239 + (w * (0.1818357216161805 + (w * 0.14798198605116586))))))
+    i |= j
+    R = t2 + t1
+    if i > 0:
+        hfsq = 0.5 * f * f
+        if k == 0:
+            return f - (hfsq - (s * (hfsq + R)))
+        return (k * _LN2_HI) - (hfsq - ((s * (hfsq + R)) + (k * _LN2_LO)) - f)
+    if k == 0:
+        return f - (s * (f - R))
+    return (k * _LN2_HI) - (((s * (f - R)) - (k * _LN2_LO)) - f)
+
+
+def stdlib_exp(x):
+    """@stdlib/math-base-special-exp (FreeBSD e_exp.c)."""
+    if math.isnan(x) or x == math.inf:
+        return x
+    if x == -math.inf:
+        return 0.0
+    if x > 7.09782712893383973096e+02:
+        return math.inf
+    if x < -7.45133219101941108420e+02:
+        return 0.0
+    if -3.725290298461914e-09 < x < 3.725290298461914e-09:
+        return 1.0 + x
+    k = math.trunc((1.44269504088896338700e+00 * x) - 0.5) if x < 0.0 \
+        else math.trunc((1.44269504088896338700e+00 * x) + 0.5)
+    hi = x - (k * _LN2_HI)
+    lo = k * _LN2_LO
+    r = hi - lo
+    t = r * r
+    c = r - (t * (0.16666666666666602 + (t * (-0.0027777777777015593 + (t * (0.00006613756321437934 + (t * (-0.0000016533902205465252 + (t * 4.1381367970572385e-8)))))))))
+    y = 1.0 - (lo - ((r * c) / (2.0 - c)) - hi)
+    return math.ldexp(y, k)
+
+
+class StdlibMT19937:
+    """@stdlib/random-base-mt19937 seeded with one integer (init_genrand): call for a uint32."""
+
+    def __init__(self, seed):
+        mt = [0] * 624
+        mt[0] = seed & 0xFFFFFFFF
+        for i in range(1, 624):
+            s = mt[i - 1] ^ (mt[i - 1] >> 30)
+            mt[i] = ((s * 1812433253) + i) & 0xFFFFFFFF
+        self.mt = mt
+        self.i = 624
+
+    def _twist(self):
+        mt = self.mt
+        for i in range(624):
+            w = (mt[i] & 0x80000000) | (mt[(i + 1) % 624] & 0x7fffffff)
+            mt[i] = mt[(i + 397) % 624] ^ (w >> 1) ^ (0x9908b0df if w & 1 else 0)
+
+    def __call__(self):
+        if self.i >= 624:
+            self._twist()
+            self.i = 0
+        r = self.mt[self.i]
+        self.i += 1
+        r ^= r >> 11
+        r ^= (r << 7) & 0x9d2c5680
+        r ^= (r << 15) & 0xefc60000
+        r ^= r >> 18
+        return r & 0xFFFFFFFF
+
+
+_ZIG_V = 9.91256303526217e-3
+_ZIG_R_TAIL = 3.442619855899
+
+
+def _ziggurat_tables():
+    f = stdlib_exp(-0.5 * _ZIG_R_TAIL * _ZIG_R_TAIL)
+    X = [_ZIG_V / f, _ZIG_R_TAIL]
+    for i in range(2, 128):
+        X.append(math.sqrt(-2.0 * stdlib_ln((_ZIG_V / X[i - 1]) + f)))
+        f = stdlib_exp(-0.5 * X[i] * X[i])
+    X.append(0.0)
+    return X, [X[i + 1] / X[i] for i in range(len(X) - 1)]
+
+
+_ZIG_X, _ZIG_R = _ziggurat_tables()
+
+
+def stdlib_normal_factory(mu, sigma, randu):
+    """normal.factory(mu, sigma, { prng: randu }): returns the draw function (mu + sigma * z)."""
+    randi = StdlibMT19937(math.floor(1.0 + (4294967295 * randu())))
+    X, R = _ZIG_X, _ZIG_R
+
+    def randn():
+        while True:
+            u = (2.0 * randu()) - 1.0
+            i = randi() & 127
+            if abs(u) < R[i]:
+                return u * X[i]
+            if i == 0:
+                negative = u < 0.0
+                while True:
+                    x = stdlib_ln(randu()) / _ZIG_R_TAIL
+                    y = stdlib_ln(randu())
+                    if not (-2.0 * y < x * x):
+                        break
+                return x - _ZIG_R_TAIL if negative else _ZIG_R_TAIL - x
+            x = u * X[i]
+            x2 = x * x
+            f0 = stdlib_exp(-0.5 * ((X[i] * X[i]) - x2))
+            f1 = stdlib_exp(-0.5 * ((X[i + 1] * X[i + 1]) - x2))
+            if f1 + (randu() * (f0 - f1)) < 1.0:
+                return x
+
+    return lambda: mu + (sigma * randn())
+
+
+def stdlib_normal_sequence(_unused, n, seed, mu=0.0, sigma=1.0):
+    """Parity surface: the first n draws of normal.factory(mu, sigma, { prng:
+    createSeededRNG(seed) }), as the Random node's Gaussian branch makes them before
+    rounding."""
+    draw = stdlib_normal_factory(float(mu), float(sigma), SeededRNG(seed))
+    return {'values': [draw() for _ in range(int(n))]}
 
 
 # --- Permutation test (utils/permutationTest.js, fitFunction.js fitPermutationPValue) ----
@@ -8808,22 +9054,54 @@ def _moving_fft_stats(tw, yw, args):
 
 # --- Random ---
 
-def tp_random(args, cols, raw_data, _sv):
-    n = int(args.get('N', args.get('rows', 100)))
-    offset = float(args.get('offset', 0.0))
-    mult = float(args.get('multiply', 1.0))
-    dist = args.get('distribution', 'uniform')
-    # NOTE: JS Random uses a seeded @stdlib minstd PRNG; this port uses an
-    # unseeded RNG, so output is NOT bit-identical. demo-tp-random is excluded
-    # from session parity as non-deterministic (see test_session_parity.py).
-    rng = np.random.default_rng()
+def _js_arg_number(args, key):
+    """JS Number(args[key]): a missing key is undefined, so NaN; a saved null is 0."""
+    return _js_number(args[key]) if key in args else float('nan')
+
+
+def _random_generator(args):
+    """Random.svelte makeDistributionGenerator: one minstd stream from the node's seed
+    (createSeededRNG's normalizeSeed: a non-numeric seed is 1) behind the chosen distribution,
+    drawn exactly as the app's @stdlib factories draw it."""
+    rng = SeededRNG(_js_arg_number(args, 'seed'))
+    dist = args.get('distribution') or 'uniform'
+    offset = _js_arg_number(args, 'offset')
+    if dist == 'gaussian':
+        sigma = abs(_js_arg_number(args, 'multiply'))
+        if not math.isfinite(sigma) or sigma == 0:
+            return lambda: offset
+        return stdlib_normal_factory(offset, sigma, rng)
+    if dist == 'exponential':
+        mean = abs(_js_arg_number(args, 'multiply'))
+        if not math.isfinite(mean) or mean == 0:
+            return lambda: offset
+        lam = 1 / mean
+        # @stdlib/random-base-exponential: -ln(1 - u) / lambda, with @stdlib's ln.
+        return lambda: offset + (-stdlib_ln(1.0 - rng()) / lam)
     if dist == 'bernoulli':
-        p = min(1.0, max(0.0, float(args.get('probability', 0.5))))
-        vals = (rng.random(n) < p).astype(float).tolist()
-    else:
-        vals = (offset + rng.random(n) * mult).tolist()
-    _set_col(raw_data, cols, _out_id(args, 'result'), vals, type_='number')
-    return n > 0
+        raw_p = _js_arg_number(args, 'probability')
+        p = min(1.0, max(0.0, raw_p)) if math.isfinite(raw_p) else 0.5
+        return lambda: 1.0 if rng() < p else 0.0
+    # @stdlib/random-base-uniform(0, 1) returns the draw itself (1 * r + (1 - r) * 0).
+    scale = _js_arg_number(args, 'multiply')
+    return lambda: offset + rng() * scale
+
+
+def tp_random(args, cols, raw_data, _sv):
+    """Random.svelte random: N draws (Math.max(0, Math.trunc(Number(N) || 0))), each
+    Number(draw.toFixed(2)), from the node's seeded minstd stream, so the values are the app's
+    own (uniform, Gaussian, exponential and Bernoulli; see _random_generator). An empty result
+    is a category column, as in the app."""
+    n_raw = _js_arg_number(args, 'N' if 'N' in args or 'rows' not in args else 'rows')
+    n = max(0, math.trunc(n_raw)) if math.isfinite(n_raw) else 0
+    draw = _random_generator(args)
+    vals = []
+    for _ in range(n):
+        v = draw()
+        vals.append(float(_js_fixed(v, 2)) if math.isfinite(v) and abs(v) < 1e21 else v)
+    _set_col(raw_data, cols, _out_id(args, 'result'), vals,
+             type_='number' if vals else 'category')
+    return len(vals) > 0
 
 
 # --- RectangularWave ---

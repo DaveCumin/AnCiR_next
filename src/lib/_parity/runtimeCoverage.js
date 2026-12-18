@@ -116,10 +116,12 @@ export const R_IMPLEMENTED = [
 	'normalitytest',
 	'populationcosinor',
 	'prewhitening',
+	'random',
 	'rayleightest',
 	'rectangularwave',
 	'rhythmicityanalysis',
 	'sequencecolumn',
+	'simulateddata',
 	'smootheddata',
 	'storedvaluegroup',
 	'sort',
@@ -129,6 +131,19 @@ export const R_IMPLEMENTED = [
 	'trendfit',
 	'widetolong'
 ];
+
+/**
+ * Analyses with no R port, written down so the coverage report is honest (I16): the R export
+ * refuses a session holding one (rExportSupport.js), and nothing else would list them.
+ *
+ * - crossing: not ported yet (Python has it). Q5 (`reportAt: start|end`) is still open, so it
+ *   waits for that decision.
+ *
+ * Random and SimulatedData left this list on 2026-12-19 (C10): both now draw the app's seeded
+ * minstd stream in R. Every JS analysis must be in R_IMPLEMENTED, here, or NOT_APPLICABLE; the
+ * guard fails otherwise, and when an entry here gets ported.
+ */
+export const R_GAPS = ['crossing'];
 
 /**
  * Column processes the R port implements, keyed as the runtime registers them.
@@ -212,6 +227,7 @@ export const R_PURE_UTILS = [
 	'seeded_sequence',
 	'sequence_limit',
 	'shapiro_wilk',
+	'stdlib_normal_sequence',
 	'studentized_range',
 	'tukey_kramer_of',
 	'weighted_circular_mean',

@@ -7,6 +7,7 @@ import {
 	PYTHON_COLUMN_ORPHANS,
 	NOT_APPLICABLE,
 	R_IMPLEMENTED,
+	R_GAPS,
 	R_PURE_UTILS,
 	R_COLUMN_PROCESSES,
 	tpKey,
@@ -169,6 +170,29 @@ describe('R runtime coverage', () => {
 		expect(undeclared, `in the runtime but undeclared: ${undeclared}`).toEqual([]);
 	});
 
+	it('lists every analysis it does not implement as a known gap', () => {
+		// The R side of PYTHON_GAPS: without it the R port's missing analyses (Crossing, and
+		// Random and SimulatedData until C10) appeared in no list, so coverage read as complete.
+		const missing = jsKeys.filter(
+			(k) => !R_IMPLEMENTED.includes(k) && !R_GAPS.includes(k) && !NOT_APPLICABLE.includes(k)
+		);
+		expect(
+			missing,
+			`These JS analyses have no R port and are not in R_GAPS.\n` +
+				`Port them, or add them to R_GAPS with intent.\n  ${missing.join('\n  ')}`
+		).toEqual([]);
+	});
+
+	it('lists only real, still-missing analyses as R gaps', () => {
+		const notReal = R_GAPS.filter((k) => !jsKeys.includes(k));
+		expect(notReal, `R_GAPS names analyses that do not exist: ${notReal}`).toEqual([]);
+		const nowImplemented = R_GAPS.filter((k) => keys.includes(k));
+		expect(
+			nowImplemented,
+			`These are implemented now: remove them from R_GAPS: ${nowImplemented}`
+		).toEqual([]);
+	});
+
 	it('does not implement anything it forgot to declare', () => {
 		// Keeps the declared list the single description of R's reach, so the parity leg and
 		// the docs cannot quietly disagree with the runtime.
@@ -196,8 +220,7 @@ describe('every node a runtime implements has a parity fixture', () => {
 	/** Nodes with no fixture in any language, each with its reason. May shrink, never grow. */
 	const NO_FIXTURE = {
 		blankcolumn: 'Enter Data: holds the values typed into it, no computation to compare',
-		columnset: 'a recognised no-op in both runtimes (writes nothing)',
-		random: 'Known Issues C10: the ports do not draw the app random numbers'
+		columnset: 'a recognised no-op in both runtimes (writes nothing)'
 	};
 	/** R-implemented nodes with no R fixture. May shrink, never grow. */
 	const NO_R_FIXTURE = {};

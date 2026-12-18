@@ -7285,6 +7285,179 @@ seeded_sequence <- function(unused, n, seed) {
   list(values = vapply(seq_len(n), function(i) rng(), numeric(1)))
 }
 
+# --- @stdlib normal draws (C10), as the Python port (stdlib_normal_factory) ----------------
+# The Random node's Gaussian branch: normal.factory(mu, sigma, { prng: minstd }) builds the
+# improved ziggurat, which takes ONE minstd draw to seed an MT19937 (floor(1 + UINT32_MAX * u))
+# and per normal draws its uniforms from minstd and its 7-bit block index from the MT19937. Its
+# tables and wedge tests use @stdlib's own ln and exp (FreeBSD msun), ported here line for line
+# so every step is the same IEEE double arithmetic as the app's. uint32 arithmetic is done on
+# doubles in 16-bit halves (R's bitw* functions are signed 32-bit).
+.f64_high_word <- function(x) {
+  b <- as.integer(writeBin(as.double(x), raw(), endian = "big")[1:4])
+  ((b[1] * 256 + b[2]) * 256 + b[3]) * 256 + b[4]
+}
+.f64_set_high_word <- function(x, hw) {
+  b <- writeBin(as.double(x), raw(), endian = "big")
+  b[1:4] <- as.raw(c(hw %/% 16777216, (hw %/% 65536) %% 256, (hw %/% 256) %% 256, hw %% 256))
+  readBin(b, "double", n = 1, endian = "big")
+}
+.LN2_HI <- 6.93147180369123816490e-01
+.LN2_LO <- 1.90821492927058770002e-10
+stdlib_ln <- function(x) {
+  if (x == 0) return(-Inf)
+  if (is.nan(x) || x < 0) return(NaN)
+  hx <- .f64_high_word(x)
+  k <- 0
+  if (hx < 0x00100000) {
+    k <- k - 54
+    x <- x * 1.80143985094819840000e+16
+    hx <- .f64_high_word(x)
+  }
+  if (hx >= 0x7ff00000) return(x + x)
+  k <- k + (hx %/% 1048576) - 1023
+  hx <- bitwAnd(as.integer(hx), 0x000fffffL)
+  i <- bitwAnd(hx + 0x95f64L, 0x100000L)
+  x <- .f64_set_high_word(x, bitwOr(hx, bitwXor(i, 0x3ff00000L)))
+  k <- k + i %/% 1048576
+  f <- x - 1
+  if (bitwAnd(0x000fffffL, 2L + hx) < 3) {
+    if (f == 0) {
+      if (k == 0) return(0)
+      return((k * .LN2_HI) + (k * .LN2_LO))
+    }
+    R <- f * f * (0.5 - (0.33333333333333333 * f))
+    if (k == 0) return(f - R)
+    return((k * .LN2_HI) - ((R - (k * .LN2_LO)) - f))
+  }
+  s <- f / (2 + f)
+  z <- s * s
+  i <- hx - 0x6147aL
+  w <- z * z
+  j <- 0x6b851L - hx
+  t1 <- w * (0.3999999999940942 + (w * (0.22222198432149784 + (w * 0.15313837699209373))))
+  t2 <- z * (0.6666666666666735 + (w * (0.2857142874366239 + (w * (0.1818357216161805 +
+        (w * 0.14798198605116586))))))
+  i <- bitwOr(i, j)
+  R <- t2 + t1
+  if (i > 0) {
+    hfsq <- 0.5 * f * f
+    if (k == 0) return(f - (hfsq - (s * (hfsq + R))))
+    return((k * .LN2_HI) - (hfsq - ((s * (hfsq + R)) + (k * .LN2_LO)) - f))
+  }
+  if (k == 0) return(f - (s * (f - R)))
+  (k * .LN2_HI) - (((s * (f - R)) - (k * .LN2_LO)) - f)
+}
+stdlib_exp <- function(x) {
+  if (is.nan(x) || x == Inf) return(x)
+  if (x == -Inf) return(0)
+  if (x > 7.09782712893383973096e+02) return(Inf)
+  if (x < -7.45133219101941108420e+02) return(0)
+  if (x > -3.725290298461914e-09 && x < 3.725290298461914e-09) return(1 + x)
+  k <- if (x < 0) trunc((1.44269504088896338700e+00 * x) - 0.5)
+       else trunc((1.44269504088896338700e+00 * x) + 0.5)
+  hi <- x - (k * .LN2_HI)
+  lo <- k * .LN2_LO
+  r <- hi - lo
+  t <- r * r
+  c <- r - (t * (0.16666666666666602 + (t * (-0.0027777777777015593 + (t * (0.00006613756321437934 +
+       (t * (-0.0000016533902205465252 + (t * 4.1381367970572385e-8)))))))))
+  y <- 1 - (lo - ((r * c) / (2 - c)) - hi)
+  y * 2^k  # ldexp: exact for the normal results the ziggurat asks for
+}
+
+# uint32 helpers on doubles (vectorised).
+.u32_xor <- function(a, b) bitwXor(a %/% 65536, b %/% 65536) * 65536 + bitwXor(a %% 65536, b %% 65536)
+.u32_and <- function(a, b) bitwAnd(a %/% 65536, b %/% 65536) * 65536 + bitwAnd(a %% 65536, b %% 65536)
+.u32_mul <- function(a, m) {  # a * m mod 2^32, m < 2^31
+  ((((a %/% 65536) * m) %% 65536) * 65536 + (a %% 65536) * m) %% 4294967296
+}
+
+# @stdlib/random-base-mt19937 seeded with one integer (init_genrand): returns the uint32 draw.
+stdlib_mt19937 <- function(seed) {
+  mt <- numeric(624)
+  mt[1] <- seed %% 4294967296
+  for (i in 2:624) {
+    s <- .u32_xor(mt[i - 1], mt[i - 1] %/% 1073741824)
+    mt[i] <- (.u32_mul(s, 1812433253) + (i - 1)) %% 4294967296
+  }
+  idx <- 624
+  twist_block <- function(rows, src) {
+    nxt <- ifelse(rows == 624, 1, rows + 1)
+    w <- (mt[rows] %/% 2147483648) * 2147483648 + mt[nxt] %% 2147483648
+    mag <- ifelse(w %% 2 == 1, 0x9908b0df, 0)
+    .u32_xor(.u32_xor(mt[src], w %/% 2), mag)
+  }
+  twist <- function() {
+    # The twist runs in place in order; each block below reads only values already final.
+    r <- 1:227;   mt[r] <<- twist_block(r, r + 397)
+    r <- 228:454; mt[r] <<- twist_block(r, r - 227)
+    r <- 455:623; mt[r] <<- twist_block(r, r - 227)
+    mt[624] <<- twist_block(624, 397)
+  }
+  function() {
+    if (idx >= 624) { twist(); idx <<- 0 }
+    idx <<- idx + 1
+    r <- mt[idx]
+    r <- .u32_xor(r, r %/% 2048)
+    r <- .u32_xor(r, .u32_and((r * 128) %% 4294967296, 0x9d2c5680))
+    r <- .u32_xor(r, .u32_and((r * 32768) %% 4294967296, 0xefc60000))
+    .u32_xor(r, r %/% 262144)
+  }
+}
+
+.ZIG_V <- 9.91256303526217e-3
+.ZIG_R_TAIL <- 3.442619855899
+.ziggurat_tables <- local({
+  tables <- NULL
+  function() {
+    if (is.null(tables)) {
+      f <- stdlib_exp(-0.5 * .ZIG_R_TAIL * .ZIG_R_TAIL)
+      X <- c(.ZIG_V / f, .ZIG_R_TAIL)
+      for (i in 3:128) {
+        X[i] <- sqrt(-2 * stdlib_ln((.ZIG_V / X[i - 1]) + f))
+        f <- stdlib_exp(-0.5 * X[i] * X[i])
+      }
+      X <- c(X, 0)
+      tables <<- list(X = X, R = X[-1] / X[-length(X)])
+    }
+    tables
+  }
+})
+
+# normal.factory(mu, sigma, { prng: randu }): the draw function (mu + sigma * z).
+stdlib_normal_factory <- function(mu, sigma, randu) {
+  randi <- stdlib_mt19937(floor(1 + (4294967295 * randu())))
+  tb <- .ziggurat_tables(); X <- tb$X; R <- tb$R
+  randn <- function() {
+    repeat {
+      u <- (2 * randu()) - 1
+      i <- randi() %% 128 + 1  # 1-based block
+      if (abs(u) < R[i]) return(u * X[i])
+      if (i == 1) {
+        negative <- u < 0
+        repeat {
+          x <- stdlib_ln(randu()) / .ZIG_R_TAIL
+          y <- stdlib_ln(randu())
+          if (!(-2 * y < x * x)) break
+        }
+        return(if (negative) x - .ZIG_R_TAIL else .ZIG_R_TAIL - x)
+      }
+      x <- u * X[i]
+      x2 <- x * x
+      f0 <- stdlib_exp(-0.5 * ((X[i] * X[i]) - x2))
+      f1 <- stdlib_exp(-0.5 * ((X[i + 1] * X[i + 1]) - x2))
+      if (f1 + (randu() * (f0 - f1)) < 1) return(x)
+    }
+  }
+  function() mu + (sigma * randn())
+}
+
+# Parity surface: the first n draws of normal.factory(mu, sigma, { prng: createSeededRNG(seed) }).
+stdlib_normal_sequence <- function(unused, n, seed, mu = 0, sigma = 1) {
+  draw <- stdlib_normal_factory(as.numeric(mu), as.numeric(sigma), seeded_rng(seed))
+  list(values = vapply(seq_len(n), function(i) draw(), numeric(1)))
+}
+
 # Permutation test (utils/permutationTest.js, fitFunction.js fitPermutationPValue), as the
 # Python port fit_permutation_pvalue: the fit nodes' perm_pvalue (Cosinor, Rectangular wave,
 # Double logistic, Fit waveform model) and Fit waveform model's permstats_<y>. The app draws
@@ -9791,8 +9964,258 @@ tp_groupcomparison <- function(args, env) {
 #
 # SequenceColumn and BlankColumn look like "generator" nodes and are NOT: neither draws from
 # a PRNG. A sequence is start + i*step and a blank column is a constant fill, so both
-# reproduce exactly in any language. Only Random and SimulatedData need the JS PRNG, and only
-# those are out of scope for R.
+# reproduce exactly in any language. Random and SimulatedData do draw, from the app's seeded
+# minstd stream (seeded_rng), and are ported below (C10).
+
+# ---------------------------------------------------------------------------
+# Random and SimulatedData (C10): the two nodes that draw from the app's seeded generator.
+# ---------------------------------------------------------------------------
+#
+# Both draw from the minstd-shuffle stream (seeded_rng, the exact port of the app's), so the
+# values are the app's. As in the Python port (tp_random, tp_simulateddata).
+
+# JS Number(args[[key]]): a missing key is undefined, so NaN; a saved null is 0.
+.js_arg_number <- function(args, key) if (key %in% names(args)) .js_number(args[[key]]) else NaN
+
+# Number(x.toFixed(digits)) for any x (toFixed prints a non-finite or huge x as String(x)).
+.js_round_fixed <- function(x, digits) {
+  if (!is.finite(x) || abs(x) >= 1e21) x else .js_to_fixed_number(x, digits)
+}
+
+# Random.svelte makeDistributionGenerator: the chosen distribution behind one minstd stream
+# (createSeededRNG's seed rule: a non-numeric seed is 1), drawn as the @stdlib factories draw.
+.random_generator <- function(args) {
+  rng <- seeded_rng(.js_arg_number(args, "seed"))
+  dist <- if (is.null(args$distribution)) "uniform" else args$distribution
+  offset <- .js_arg_number(args, "offset")
+  if (identical(dist, "gaussian")) {
+    sigma <- abs(.js_arg_number(args, "multiply"))
+    if (!is.finite(sigma) || sigma == 0) return(function() offset)
+    return(stdlib_normal_factory(offset, sigma, rng))
+  }
+  if (identical(dist, "exponential")) {
+    mean <- abs(.js_arg_number(args, "multiply"))
+    if (!is.finite(mean) || mean == 0) return(function() offset)
+    lambda <- 1 / mean
+    # @stdlib/random-base-exponential: -ln(1 - u) / lambda, with @stdlib's ln.
+    return(function() offset + (-stdlib_ln(1 - rng()) / lambda))
+  }
+  if (identical(dist, "bernoulli")) {
+    raw_p <- .js_arg_number(args, "probability")
+    p <- if (is.finite(raw_p)) min(1, max(0, raw_p)) else 0.5
+    return(function() if (rng() < p) 1 else 0)
+  }
+  # @stdlib/random-base-uniform(0, 1) returns the draw itself.
+  scale <- .js_arg_number(args, "multiply")
+  function() offset + rng() * scale
+}
+
+# Random.svelte random: N draws (Math.max(0, Math.trunc(Number(N) || 0))), each
+# Number(draw.toFixed(2)). An empty result is a category column, as in the app.
+tp_random <- function(args, env) {
+  n_raw <- .js_arg_number(args, if ("N" %in% names(args) || !("rows" %in% names(args))) "N" else "rows")
+  n <- if (is.finite(n_raw)) max(0, trunc(n_raw)) else 0
+  draw <- .random_generator(args)
+  vals <- vapply(seq_len(n), function(i) .js_round_fixed(draw(), 2L), numeric(1))
+  set_col(env, env$cols, out_id(args, "result"), vals,
+          type = if (length(vals)) "number" else "category")
+  length(vals) > 0
+}
+
+# simulateSignal.js normalizeSeed: 0 or non-numeric is 12345 (createSeededRNG's rule differs).
+.sim_normalize_seed <- function(seed) {
+  n <- if (is.null(seed)) NaN else .js_number(seed)
+  if (!is.finite(n) || trunc(n) == 0) return(12345)
+  n <- trunc(n); M <- 2147483646
+  ((((n - 1) %% M) + M) %% M) + 1
+}
+.sim_num <- function(v, fallback) {
+  if (is.null(v) || (is.character(v) && !nzchar(v))) return(fallback)
+  n <- .js_number(v)
+  if (is.finite(n)) n else fallback
+}
+.sim_active_fraction <- function(a) {
+  if (is.null(a) || (is.character(a) && !nzchar(a))) return(0.5)
+  n <- .js_number(a)
+  if (!is.finite(n)) return(0.5)
+  min(0.99, max(0.01, n))
+}
+.SIM_NOISE_TYPES <- c("gaussian", "uniform", "ar1", "pink", "randomwalk", "trend", "poisson",
+                      "spikes", "gaps")
+.sim_noise_components <- function(sec) {
+  if (is.list(sec$noise)) {
+    return(Filter(function(c) is.list(c) && is.character(c$type) &&
+                    c$type %in% .SIM_NOISE_TYPES, sec$noise))
+  }
+  enabled <- if (is.null(sec$noiseEnabled)) TRUE else isTRUE(sec$noiseEnabled)
+  if (!enabled) return(list())
+  mode <- if (is.null(sec$noiseMode) || identical(sec$noiseMode, "multiply")) "multiply" else "add"
+  list(list(type = "uniform", mode = mode,
+            amplitude = if (is.null(sec$noiseAmplitude)) 1 else sec$noiseAmplitude))
+}
+# One component's series for a section (simulateSignal.js drawComponent), in the app's order.
+# Box-Muller uses log, cos and sqrt: sqrt is exact everywhere, log and cos come from the
+# platform, so a Gaussian value can differ from the app's in the last bit (as between browsers).
+.sim_draw_component <- function(c, n, dt, uniform, gaussian) {
+  t <- c$type
+  if (t == "uniform") {
+    a <- .sim_num(c$amplitude, 1)
+    return(vapply(seq_len(n), function(i) uniform() * a, numeric(1)))
+  }
+  if (t == "gaussian") {
+    sd <- abs(.sim_num(c$sd, 0))
+    return(vapply(seq_len(n), function(i) gaussian() * sd, numeric(1)))
+  }
+  ar1 <- function(phi) {
+    innov <- sqrt(1 - phi * phi)
+    out <- numeric(n); x <- 0
+    for (i in seq_len(n)) {
+      x <- if (i == 1) gaussian() else phi * x + innov * gaussian()
+      out[i] <- x
+    }
+    out
+  }
+  if (t == "ar1") {
+    sd <- abs(.sim_num(c$sd, 0))
+    tau <- .sim_num(c$tau_hours, 0)
+    return(ar1(if (tau > 0) exp(-dt / tau) else 0) * sd)
+  }
+  if (t == "pink") {
+    sd <- abs(.sim_num(c$sd, 0))
+    terms <- min(20, max(1, ceiling(log2(max(2, n)))))
+    out <- numeric(n)
+    for (k in seq_len(terms)) out <- out + ar1(exp(-1 / 2^k))
+    return(out * (sd / sqrt(terms)))
+  }
+  if (t == "randomwalk") {
+    step_sd <- abs(.sim_num(c$sd, 0)) * sqrt(dt)
+    out <- numeric(n); x <- 0
+    for (i in seq_len(n)) {
+      if (i > 1) x <- x + gaussian() * step_sd
+      out[i] <- x
+    }
+    return(out)
+  }
+  if (t == "spikes") {
+    p <- min(1, (max(0, .sim_num(c$ratePerDay, 0)) * dt) / 24)
+    a <- .sim_num(c$amplitude, 0)
+    return(vapply(seq_len(n), function(i) if (uniform() < p) a else 0, numeric(1)))
+  }
+  if (t == "gaps") {
+    p <- min(1, (max(0, .sim_num(c$ratePerDay, 0)) * dt) / 24)
+    mean <- max(0, .sim_num(c$duration_hours, 0))
+    out <- logical(n); remaining <- 0
+    for (i in seq_len(n)) {
+      if (remaining > 0) {
+        out[i] <- TRUE; remaining <- remaining - 1
+      } else if (uniform() < p) {
+        hours <- -log(1 - uniform()) * mean
+        remaining <- max(1, ceiling(hours / dt)) - 1
+        out[i] <- TRUE
+      }
+    }
+    return(out)
+  }
+  NULL  # trend and poisson draw nothing up front
+}
+# poissonDraw: Knuth's product method below 30, the rounded normal limit (Math.round) above.
+.sim_poisson <- function(lambda, uniform, gaussian) {
+  if (!isTRUE(lambda > 0)) return(0)
+  if (lambda < 30) {
+    limit <- exp(-lambda); k <- 0; prod <- uniform()
+    while (prod > limit) { k <- k + 1; prod <- prod * uniform() }
+    return(k)
+  }
+  x <- lambda + sqrt(lambda) * gaussian()
+  r <- floor(x)
+  max(0, if (x - r >= 0.5) r + 1 else r)
+}
+# JS x % y (C fmod): exact, with the dividend's sign. Binary long division: each step takes
+# the largest y * 2^k not above the rest, and that subtraction is exact (Sterbenz).
+.js_remainder <- function(x, y) {
+  if (!is.finite(x) || !is.finite(y) || y == 0) return(if (is.finite(x) && is.infinite(y)) x else NaN)
+  ax <- abs(x); ay <- abs(y)
+  while (ax >= ay) {
+    k <- ay
+    while (k * 2 <= ax) k <- k * 2
+    ax <- ax - k
+  }
+  if (x < 0) -ax else ax
+}
+
+# new Date(startTime).getTime() for epoch ms or ISO text (NaN when it does not parse).
+.sim_start_ms <- function(v) {
+  if (is.null(v)) return(NaN)
+  if (is.numeric(v)) return(as.numeric(v))
+  t <- sub("Z$", "", as.character(v))
+  p <- as.POSIXct(t, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
+  if (is.na(p)) p <- as.POSIXct(t, format = "%Y-%m-%d", tz = "UTC")
+  if (is.na(p)) NaN else round(as.numeric(p) * 1000)
+}
+
+# SimulatedData (utils/simulateSignal.js): a square or sine wave per section with the
+# section's noise components applied in list order, drawn from the app's stream in the app's
+# order (one stream per simulation, sections in order, each component's whole series in list
+# order, value-dependent draws during the apply pass). Times are epoch ms, cut to whole ms as
+# the app's ISO text is. A start time that does not parse falls back to now, as in the app.
+tp_simulateddata <- function(args, env) {
+  start_ms <- .sim_start_ms(args$startTime)
+  if (!is.finite(start_ms)) start_ms <- floor(as.numeric(Sys.time()) * 1000)
+  sp <- .js_number(args$samplingPeriod_hours)
+  step <- if (is.finite(sp) && sp > 0) sp else NULL
+  uniform <- seeded_rng(.sim_normalize_seed(args$seed))
+  gaussian <- function() {
+    u1 <- uniform(); u2 <- uniform()
+    sqrt(-2 * log(1 - u1)) * cos(2 * pi * u2)
+  }
+  times <- numeric(0); values <- list()
+  current <- 0
+  for (sec in if (!is.null(step) && is.list(args$sections)) args$sections else list()) {
+    duration <- as.numeric(sec$duration_hours)
+    period <- as.numeric(sec$rhythmPeriod_hours)
+    phase <- if (is.null(sec$rhythmPhase_hours)) 0 else as.numeric(sec$rhythmPhase_hours)
+    if (!length(phase) || is.na(phase) || phase == 0) phase <- 0
+    amplitude <- as.numeric(sec$rhythmAmplitude)
+    sine <- identical(sec$waveform, "sine")
+    active_until <- period * .sim_active_fraction(sec$alphaFraction)
+    offsets <- numeric(0); clean <- numeric(0)
+    i <- 0
+    while (i < duration) {
+      offsets <- c(offsets, i)
+      shifted <- i + phase
+      clean <- c(clean, if (sine) 1 + (amplitude - 1) * (0.5 + 0.5 * sin((2 * pi * shifted) / period))
+                        # JS %: the remainder keeps the dividend's sign (R's %% the divisor's).
+                        else if (.js_remainder(shifted, period) < active_until) amplitude
+                        else 1)
+      i <- i + step
+    }
+    n <- length(clean)
+    comps <- .sim_noise_components(sec)
+    series <- lapply(comps, .sim_draw_component, n = n, dt = step, uniform = uniform,
+                     gaussian = gaussian)
+    for (s in seq_len(n)) {
+      v <- clean[s]
+      for (k in seq_along(comps)) {
+        if (is.null(v)) break
+        c <- comps[[k]]; d <- series[[k]]
+        v <- switch(c$type,
+          uniform = if (identical(c$mode, "multiply")) d[s] * v else v + d[s],
+          gaussian = if (identical(c$mode, "multiply")) v * (1 + d[s]) else v + d[s],
+          ar1 = , pink = , randomwalk = , spikes = v + d[s],
+          trend = v + (.sim_num(c$slopePerDay, 0) * (current + offsets[s])) / 24,
+          poisson = .sim_poisson(v, uniform, gaussian),
+          gaps = if (d[s]) NULL else v)
+      }
+      times <- c(times, trunc(start_ms + (current + offsets[s]) * 3600000))
+      values[[length(values) + 1]] <- if (is.null(v)) NA_real_ else v
+    }
+    current <- current + duration
+  }
+  set_col(env, env$cols, out_id(args, "time"), times, type = "time")
+  set_col(env, env$cols, out_id(args, "values"), as.numeric(unlist(values)), type = "number")
+  length(times) > 0
+}
+
 
 # SequenceColumn.svelte MAX_SEQUENCE_LENGTH: the longest sequence (a guard against a mistyped
 # count). Past it nothing is made and the same warning as the app's is given.
@@ -10040,6 +10463,7 @@ PURE_UTIL_MAP <- list(
   sequence_limit = sequence_limit,
   tukey_kramer_of = tukey_kramer_of,
   seeded_sequence = seeded_sequence,
+  stdlib_normal_sequence = stdlib_normal_sequence,
   permutation_orders = permutation_orders,
   lomb_scargle_periodogram = lomb_scargle_periodogram,
   ls_false_alarm_levels = ls_false_alarm_levels,
@@ -11255,9 +11679,11 @@ TABLE_PROCESS_MAP = list(
   normalitytest = tp_normalitytest,
   populationcosinor = tp_populationcosinor,
   rayleightest = tp_rayleightest,
+  random = tp_random,
   rhythmicityanalysis = tp_rhythmicityanalysis,
   rectangularwave = tp_rectangularwave,
   sequencecolumn = tp_sequencecolumn,
+  simulateddata = tp_simulateddata,
   smootheddata = tp_smootheddata,
   storedvaluegroup = tp_storedvaluegroup,
   surrogatetest = tp_surrogatetest,

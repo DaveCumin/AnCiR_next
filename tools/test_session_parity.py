@@ -161,11 +161,11 @@ def iter_sessions():
             yield f.stem, f
 
 
-# Sessions not compared, because the ports do not draw the app's random numbers (Known Issues
-# C10): Random's Python port calls numpy's default_rng, and the noisy Simulate Data in
-# learn-hidden-rhythm uses numpy's generator where the app draws from its seeded @stdlib
-# minstd stream (utils/simulateSignal.js). Each entry stays until its node is in parity.
-NONDETERMINISTIC = {"demo-tp-random", "learn-hidden-rhythm"}
+# Sessions not compared because a port cannot reproduce the app's random draws. EMPTY since
+# 2026-12-19 (C10): Random and Simulate Data both draw the app's seeded minstd stream in the
+# ports (tp_random, tp_simulateddata), so demo-tp-random and learn-hidden-rhythm are compared
+# like every other session. Kept, with its guard below, so an entry needs a stated reason.
+NONDETERMINISTIC = set()
 
 ATOL = 1e-12
 
@@ -213,7 +213,7 @@ def _canonical_name(name):
 
 def check_session(sid, path, js_results, verbose=False):
     if sid in NONDETERMINISTIC:
-        return {"status": "skip", "reason": "non-deterministic (unseeded RNG)", "diffs": []}
+        return {"status": "skip", "reason": "listed in NONDETERMINISTIC", "diffs": []}
     js = js_results.get(sid)
     # A session with no JS record (a new demo since the emitter last ran) or one whose JS run
     # failed is an error, not a skip: it used to pass silently, so a JS node that threw was
@@ -313,7 +313,7 @@ try:
     @pytest.mark.parametrize("sid,path", _SESSIONS, ids=[s for s, _ in _SESSIONS])
     def test_session_parity(sid, path, _js_results):
         if sid in NONDETERMINISTIC:
-            pytest.skip("Known Issues C10: the port does not draw the app's random numbers")
+            pytest.skip("listed in NONDETERMINISTIC (see its comment for the reason)")
         r = check_session(sid, path, _js_results)
         assert r["status"] == "match", (
             f"{sid}: {r['status']} {r.get('reason', '')} errors={r.get('errors')} "

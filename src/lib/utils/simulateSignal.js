@@ -2,9 +2,10 @@
 // with any number of noise and artefact components stacked on top.
 //
 // Import-free apart from the seeded PRNG, so the node (SimulatedData.svelte), the MCP emitter
-// (mcp/src/emit/generators.js) and tests all run this one implementation. The Python runtime
-// (tools/ancir_runtime.py, tp_simulateddata) mirrors the structure with numpy's generator:
-// exports bake the simulated values, so only the app's numbers are ever analysed.
+// (mcp/src/emit/generators.js) and tests all run this one implementation. The Python and R
+// runtimes (tp_simulateddata in tools/ancir_runtime.py and .R) port it draw for draw from the
+// same seeded minstd stream (C10); exports still bake the simulated values, so only the app's
+// own numbers are ever analysed.
 //
 // Reproducibility: one minstd stream per simulation. Sections are generated in order; within a
 // section each noise component draws its whole series in list order, then the components are

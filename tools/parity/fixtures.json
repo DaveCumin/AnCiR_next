@@ -6024,7 +6024,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-alpha-fraction",
-			"note": "Simulate Data with a short-day active fraction: alphaFraction 0.3 on a 24 h square wave sampled every 0.5 h for 3 days, so each cycle is active while t mod 24 < 7.2 (samples 0 to 7.0 h; until v81.11 the time was floored first, so the active phase ran to 7.5 h, t in [0, 8) h). A second section keeps the 0.5 default (key absent) at a 25 h period: active while t mod 25 < 12.5 (samples 0 to 12.0 h; it ran to 12.5 h, t in [0, 13) h, before). Noise is off: the Python port draws noise from numpy rather than the app's seeded minstd stream (exports bake this node's data), so only the noise-free rhythm can be compared. Time is not compared (JS writes ISO strings, Python epoch ms). There is no R port of this node (R exports bake it).",
+			"rFunc": "simulateddata",
+			"note": "Simulate Data with a short-day active fraction: alphaFraction 0.3 on a 24 h square wave sampled every 0.5 h for 3 days, so each cycle is active while t mod 24 < 7.2 (samples 0 to 7.0 h; until v81.11 the time was floored first, so the active phase ran to 7.5 h, t in [0, 8) h). A second section keeps the 0.5 default (key absent) at a 25 h period: active while t mod 25 < 12.5 (samples 0 to 12.0 h; it ran to 12.5 h, t in [0, 13) h, before). Noise is off here; the noise classes have their own fixtures (tp-simulateddata-noise-*), drawn from the app's seeded stream in all three languages since C10.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -6059,6 +6060,7 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-negative-phase",
+			"rFunc": "simulateddata",
 			"note": "A negative phase shift (the UI allows down to -50 h) with a long-day alphaFraction of 0.75. JS's % keeps the dividend's sign, so the early samples (t + phase < 0) all read as active; Python's % follows the divisor's sign and folded them into the cycle instead, until the port switched to math.fmod.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
@@ -6087,7 +6089,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-sine-trend",
-			"note": "The sine waveform (between 1 and the amplitude, peak a quarter period after the cycle start) with the one deterministic noise-list component, a linear trend counted from the start of the simulation and so continuous across the two sections; the second section is a clean square wave from an empty noise list. The random classes draw from different generators in JS (seeded minstd) and Python (numpy), so only their structure is mirrored and exports bake the app's values.",
+			"rFunc": "simulateddata",
+			"note": "The sine waveform (between 1 and the amplitude, peak a quarter period after the cycle start) with the one deterministic noise-list component, a linear trend counted from the start of the simulation and so continuous across the two sections; the second section is a clean square wave from an empty noise list. The random classes have their own fixtures (tp-simulateddata-noise-*).",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -6124,7 +6127,8 @@
 			"inputs": [],
 			"compareOutputs": ["values"],
 			"id": "tp-simulateddata-25h-default",
-			"note": "The exact active/rest boundary at the default active fraction (0.5, key absent) on periods whose half is not a whole hour, sampled every 0.25 h. 25 h: active while t mod 25 < 12.5, so 12.25 h is active and 12.5 h is rest (12.5 h each way; the old floor made it 13 h active, 12 h rest). 23.5 h with a 2.3 h phase shift: active while (t + 2.3) mod 23.5 < 11.75. The 24 h default (boundary 12 h, a whole hour) is unchanged sample for sample. Noise is off (see tp-simulateddata-alpha-fraction).",
+			"rFunc": "simulateddata",
+			"note": "The exact active/rest boundary at the default active fraction (0.5, key absent) on periods whose half is not a whole hour, sampled every 0.25 h. 25 h: active while t mod 25 < 12.5, so 12.25 h is active and 12.5 h is rest (12.5 h each way; the old floor made it 13 h active, 12 h rest). 23.5 h with a 2.3 h phase shift: active while (t + 2.3) mod 23.5 < 11.75. The 24 h default (boundary 12 h, a whole hour) is unchanged sample for sample. Noise is off.",
 			"args": {
 				"startTime": "2024-06-01T00:00:00.000Z",
 				"seed": 7,
@@ -46119,6 +46123,739 @@
 				}
 			},
 			"compareOutputs": ["result"]
+		},
+		{
+			"id": "tp-simulateddata-noise-uniform",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: uniform noise in both modes and the legacy single-component form (noiseEnabled / noiseMode / noiseAmplitude), from the app's seeded minstd stream: one uniform per sample in sample order. Exact (no transcendental functions), and the times (whole milliseconds) are compared too.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 7,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 5
+							},
+							{
+								"type": "uniform",
+								"mode": "multiply",
+								"amplitude": 1.5
+							}
+						]
+					},
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmAmplitude": 40,
+						"noiseEnabled": true,
+						"noiseMode": "add",
+						"noiseAmplitude": 3
+					},
+					{
+						"duration_hours": 12,
+						"rhythmPeriod_hours": 24,
+						"rhythmAmplitude": 40
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["time", "values"]
+		},
+		{
+			"id": "tp-simulateddata-noise-gaussian-seed-1",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: white Gaussian noise (Box-Muller on two uniforms, no cached spare) added and multiplied, seed 1.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 1,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 8
+							},
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.05
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-gaussian-seed-2024",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: white Gaussian noise (Box-Muller on two uniforms, no cached spare) added and multiplied, seed 2024.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 2024,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 8
+							},
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.05
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-coloured",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: red (AR(1), correlation time 3 h and 0 h), pink (1/f, octave-spaced AR(1) terms) and random-walk noise, each drawing its whole series in list order.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 99,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "ar1",
+								"sd": 6,
+								"tau_hours": 3
+							},
+							{
+								"type": "ar1",
+								"sd": 2,
+								"tau_hours": 0
+							},
+							{
+								"type": "pink",
+								"sd": 4
+							},
+							{
+								"type": "randomwalk",
+								"sd": 1.5
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-artefacts",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: spikes (uniform per sample against rate * dt / 24), gaps (a start draw, then an exponential duration from a second draw; blank values) and a linear trend, with Gaussian noise between them so the stream order matters.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 31337,
+				"sections": [
+					{
+						"duration_hours": 48,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "spikes",
+								"ratePerDay": 4,
+								"amplitude": 80
+							},
+							{
+								"type": "gaussian",
+								"mode": "add",
+								"sd": 3
+							},
+							{
+								"type": "gaps",
+								"ratePerDay": 1.5,
+								"duration_hours": 3
+							},
+							{
+								"type": "trend",
+								"slopePerDay": -6
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-noise-poisson",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: Poisson counts drawn during the apply pass (Knuth's product method below a mean of 30, a rounded normal above), so the draws interleave with the samples; counts are compared exactly as numbers. A second section multiplies by Gaussian noise first.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 5,
+				"sections": [
+					{
+						"duration_hours": 36,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 12,
+						"noise": [
+							{
+								"type": "poisson"
+							}
+						]
+					},
+					{
+						"duration_hours": 36,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 60,
+						"noise": [
+							{
+								"type": "gaussian",
+								"mode": "multiply",
+								"sd": 0.2
+							},
+							{
+								"type": "poisson"
+							}
+						],
+						"waveform": "sine"
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"],
+			"tolerance": 1e-12,
+			"toleranceWhy": "Box-Muller's log and cos come from the platform: V8, SpiderMonkey, JavaScriptCore and C libm round a few results differently in the last bit, so Gaussian-based values agree to about 1e-15 relative, not bit for bit; the tolerance is 1e-12 for that reason. The uniform draws, their order and every count are exact."
+		},
+		{
+			"id": "tp-simulateddata-seed-rules",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: Simulate Data's own seed rule (simulateSignal.js normalizeSeed): 0 is 12345, not createSeededRNG's 2147483646. Uniform noise, so exact.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": 0,
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-simulateddata-seed-text",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: a seed that is not a number is 12345 too; a negative fractional seed (tp-simulateddata-seed-negative) is truncated and folded. Uniform noise, so exact.",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": "abc",
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-simulateddata-seed-negative",
+			"kind": "tableProcess",
+			"jsName": "SimulatedData",
+			"pyFunc": "simulateddata",
+			"rFunc": "simulateddata",
+			"_comment": "C10: a negative fractional seed (-41.7) is truncated to -41 and folded into [1, 2147483646].",
+			"inputs": [],
+			"args": {
+				"startTime": "2024-06-01T00:00:00.000Z",
+				"samplingPeriod_hours": 0.5,
+				"seed": -41.7,
+				"sections": [
+					{
+						"duration_hours": 24,
+						"rhythmPeriod_hours": 24,
+						"rhythmPhase_hours": 0,
+						"rhythmAmplitude": 100,
+						"noise": [
+							{
+								"type": "uniform",
+								"mode": "add",
+								"amplitude": 10
+							}
+						]
+					}
+				],
+				"out": {
+					"time": -1,
+					"values": -1
+				}
+			},
+			"compareOutputs": ["values"]
+		},
+		{
+			"id": "tp-random-uniform-seed-1",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: uniform draws offset + u * multiply from createSeededRNG(1), each rounded with toFixed(2). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 60,
+				"offset": 5,
+				"multiply": 10,
+				"seed": 1,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-uniform-seed-2024",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: uniform draws offset + u * multiply from createSeededRNG(2024), each rounded with toFixed(2). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 60,
+				"offset": 5,
+				"multiply": 10,
+				"seed": 2024,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-uniform-negative-scale",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a negative multiply flips the range (offset + u * -4), and the negative values round away from zero as toFixed does. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 40,
+				"offset": 1,
+				"multiply": -4,
+				"seed": 77,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-seed-7",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: @stdlib normal(offset, |multiply|) on the minstd stream (the improved ziggurat, its MT19937 seeded from one minstd draw), seed 7; 2000 draws reach the wedge and tail branches. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 2000,
+				"offset": 100,
+				"multiply": -15,
+				"seed": 7,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-seed-99999",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: @stdlib normal(offset, |multiply|) on the minstd stream (the improved ziggurat, its MT19937 seeded from one minstd draw), seed 99999; 2000 draws reach the wedge and tail branches. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 2000,
+				"offset": 100,
+				"multiply": -15,
+				"seed": 99999,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-gaussian-zero-sd",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a Gaussian with multiply 0 is the offset every time (no draws). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 5,
+				"offset": 3.456,
+				"multiply": 0,
+				"seed": 1,
+				"distribution": "gaussian",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-seed-3",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: offset + an exponential with mean |multiply| (@stdlib: -ln(1 - u) * mean, with @stdlib's ln), seed 3. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 200,
+				"offset": 1,
+				"multiply": 5,
+				"seed": 3,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-seed-42",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: offset + an exponential with mean |multiply| (@stdlib: -ln(1 - u) * mean, with @stdlib's ln), seed 42. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 200,
+				"offset": 1,
+				"multiply": 5,
+				"seed": 42,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-exponential-zero-mean",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: an exponential with mean 0 is the offset every time. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 4,
+				"offset": -2,
+				"multiply": 0,
+				"seed": 3,
+				"distribution": "exponential",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: Bernoulli 0/1 outcomes, a success when the uniform draw is below p = 0.3. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 100,
+				"offset": 0,
+				"multiply": 10,
+				"seed": 11,
+				"distribution": "bernoulli",
+				"probability": 0.3,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli-clamped",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: p above 1 is clamped to 1 (every outcome 1). Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 10,
+				"seed": 11,
+				"distribution": "bernoulli",
+				"probability": 1.7,
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-bernoulli-text-p",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a probability that is not a number is 0.5. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 30,
+				"seed": 12,
+				"distribution": "bernoulli",
+				"probability": "abc",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-seed-text",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: a seed that is not a number is 1 for Random (createSeededRNG's rule), so this matches tp-random-uniform-seed-1's first 10 values. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 10,
+				"offset": 5,
+				"multiply": 10,
+				"seed": "abc",
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-n-fraction",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: N is Math.max(0, Math.trunc(Number(N) || 0)), so 7.9 makes 7 values. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 7.9,
+				"offset": 0,
+				"multiply": 1,
+				"seed": 5,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-random-n-zero",
+			"kind": "tableProcess",
+			"jsName": "Random",
+			"pyFunc": "random",
+			"rFunc": "random",
+			"_comment": "C10: N 0 makes nothing and the node is invalid. Compared exactly (tolerance 0): every value is the app's to the last bit.",
+			"inputs": [],
+			"args": {
+				"N": 0,
+				"offset": 0,
+				"multiply": 1,
+				"seed": 5,
+				"distribution": "uniform",
+				"out": {
+					"result": -1
+				}
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0,
+			"recordValid": true
+		},
+		{
+			"id": "util-stdlib-normal-12345",
+			"kind": "pureUtil",
+			"jsFn": "stdlibNormalSequence",
+			"pyFunc": "stdlib_normal_sequence",
+			"rFunc": "stdlib_normal_sequence",
+			"input": {
+				"u": [0]
+			},
+			"argRefs": ["u"],
+			"jsArgs": [3000, 12345, 0, 1],
+			"pyArgs": [3000, 12345, 0, 1],
+			"compareArrays": ["values"],
+			"tolerance": 0,
+			"note": "C10: the first 3000 unrounded draws of @stdlib normal.factory(0, 1, { prng: createSeededRNG(12345) }) (the Random node's Gaussian branch): improved ziggurat, MT19937 block index seeded from one minstd draw, @stdlib ln and exp in the tables, wedges and tail. Exact (tolerance 0) in Python and R."
+		},
+		{
+			"id": "util-stdlib-normal-seed-1",
+			"kind": "pureUtil",
+			"jsFn": "stdlibNormalSequence",
+			"pyFunc": "stdlib_normal_sequence",
+			"rFunc": "stdlib_normal_sequence",
+			"input": {
+				"u": [0]
+			},
+			"argRefs": ["u"],
+			"jsArgs": [3000, 1, 3, 2],
+			"pyArgs": [3000, 1, 3, 2],
+			"compareArrays": ["values"],
+			"tolerance": 0,
+			"note": "C10: as util-stdlib-normal-12345 with seed 1, mean 3 and SD 2 (mu + sigma * z). Exact (tolerance 0)."
 		}
 	]
 }

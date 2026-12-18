@@ -1177,14 +1177,15 @@ wired hour column), `col-removetrend-expoffset-negative` (y crossing 0),
 
 ## Nodes and fixtures the R port does not claim
 
-Analyses without an R implementation (`R_IMPLEMENTED` in `runtimeCoverage.js`): `Crossing`,
-`Random`, `SimulatedData` (the last two are baked into the session). The 54 fixtures with no
+Analyses without an R implementation (`R_GAPS` in `runtimeCoverage.js`, guarded against
+`R_IMPLEMENTED`): `Crossing`. `Random` and `SimulatedData` were ported on 2026-12-19 (C10) and
+have R fixtures (exports still bake their output). The fixtures with no
 `rFunc`: the correlogram and actogram plot-data rows (`correlogram-data-*` 6, `actogram-data-*` 11) and the Periodogram plot's `session-migration-*` 2 (R exports no plots), `util-kde-*` 2, `util-meansem-*` 2, `tp-cosinor-addons-fixed24`,
 `util-chisquare-gof`, `util-chisquare-independence`, `util-logistic-*` 3 (pure-util call
 shape; the R logistic kernel is covered by the `tp-logistic*` fixtures), `util-cwt-peak-scale`,
 `util-fisher-exact-*` 6, `util-cramers-v-*` 4, `util-fisher-conditional-or-*` 6,
-`tp-cosinor-fixed-ci-short-record`, `tp-groupcomparison-kruskal-epsilon`, the three
-`tp-simulateddata-*` and the three `tp-crossing-*`.
+`tp-cosinor-fixed-ci-short-record`, `tp-groupcomparison-kruskal-epsilon` and the three
+`tp-crossing-*`.
 
 ## End-to-end session parity
 
@@ -1214,8 +1215,9 @@ swallows a JS throw, which would leave that node's stored outputs in place.)
 Four knobs in `test_session_parity.py` keep this honest rather than papering over
 real differences:
 
-- `NONDETERMINISTIC` — sessions whose JS output uses an unseeded RNG
-  (`demo-tp-random`, `learn-hidden-rhythm`); not parity-checkable.
+- `NONDETERMINISTIC`: sessions a port cannot reproduce because of random draws. Empty since
+  2026-12-19 (C10): Random and Simulate Data draw the app's seeded minstd stream in both
+  ports, so `demo-tp-random` and `learn-hidden-rhythm` are compared like the rest.
 - `SESSION_TOLERANCE` — relaxed **relative** tolerance for analyses where JS and
   Python use _different numerical implementations_. Each is investigated and
   explained, not hand-waved (see below).
