@@ -126,21 +126,20 @@ describe('deleting a source column removes the outputs derived from it', () => {
 	it("does not mistake Split's <yId>_<segment> keys for a per-Y output", () => {
 		// Split names its outputs the other way round, so "799_1" ends with "_1" and a
 		// bare suffix test would delete another series' first segment when column 1 goes.
+		// The segment number here is the id of a real column (`tail`), so the deletion below
+		// always happens. (It used to look for column 1 and skip when absent, which it always
+		// was after the first test, and under --sequence.shuffle column 1 could be `other`
+		// itself; test review 2026-12-18.)
 		const other = mkCol('hive B', [1, 2, 3]);
-		const seg = mkCol('hive B segment 1', [1, 2, 3]);
-		const victim = mkCol('unrelated', [7]);
-		const tp = mkTP(1, [other.id], { [other.id + '_1']: seg.id });
+		const tail = mkCol('unrelated', [7]);
+		const seg = mkCol('hive B segment', [1, 2, 3]);
+		const key = other.id + '_' + tail.id;
+		const tp = mkTP(1, [other.id], { [key]: seg.id });
 
-		removeColumn(victim.id);
-		expect(getColumnById(seg.id), "Split's segment must survive").toBeTruthy();
-
-		// And the same key must survive deletion of the column whose id it ENDS with.
-		const one = core.data.find((c) => c.id === 1);
-		if (one) {
-			removeColumn(1);
-			expect(getColumnById(seg.id), 'still not a per-Y output of column 1').toBeTruthy();
-			expect(tp.args.out[other.id + '_1']).toBe(seg.id);
-		}
+		removeColumn(tail.id);
+		expect(getColumnById(tail.id)).toBeFalsy();
+		expect(getColumnById(seg.id), 'not a per-Y output of the deleted column').toBeTruthy();
+		expect(tp.args.out[key]).toBe(seg.id);
 	});
 
 	it('still matches a real per-Y key whose prefix has letters', () => {

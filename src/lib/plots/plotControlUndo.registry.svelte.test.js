@@ -318,7 +318,9 @@ async function auditType(type, prepare = null) {
 }
 
 const RESULTS = {};
-describe('every plot control panel edit is one exact undo step', () => {
+// { shuffle: false }: the last tests read what the per-type tests above recorded, so this
+// block must run in file order (it failed under --sequence.shuffle; test review 2026-12-18).
+describe('every plot control panel edit is one exact undo step', { shuffle: false }, () => {
 	it.each(PLOT_TYPES)(
 		'%s',
 		async (type) => {

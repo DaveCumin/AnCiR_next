@@ -76,130 +76,148 @@ function cosinorOutHeader(key) {
 const AMPLITUDE_HEADER = cosinorOutHeader('amplitude');
 const MESOR_HEADER = cosinorOutHeader('mesor');
 
-describe.runIf(HAVE_PYTHON)('exported Python scripts execute (tools/.venv)', () => {
-	const session = fixtureSession();
-	const modes = [
-		['single inline', {}, 'session.py', 'session_output'],
-		['split inline', { split: true, version: '72.22-test' }, 'analysis.py', 'analysis_output'],
-		[
-			'split + CSV data',
-			{ split: true, dataAsCsv: true, version: '72.22-test' },
-			'analysis.py',
-			'analysis_output'
-		]
-	];
-	const results = {};
+// { shuffle: false }: later tests here compare what earlier ones recorded, so they run in file
+// order (they failed under --sequence.shuffle; test review 2026-12-18).
+describe.runIf(HAVE_PYTHON)(
+	'exported Python scripts execute (tools/.venv)',
+	{ shuffle: false },
+	() => {
+		const session = fixtureSession();
+		const modes = [
+			['single inline', {}, 'session.py', 'session_output'],
+			['split inline', { split: true, version: '72.22-test' }, 'analysis.py', 'analysis_output'],
+			[
+				'split + CSV data',
+				{ split: true, dataAsCsv: true, version: '72.22-test' },
+				'analysis.py',
+				'analysis_output'
+			]
+		];
+		const results = {};
 
-	for (const [label, opts, entry, outDir] of modes) {
-		it(`${label} runs to completion and reproduces the session's cosinor fit`, () => {
-			const files = sessionToPythonFiles(session, PY_RUNTIME, opts);
-			if (opts.dataAsCsv) {
-				expect(files.map((f) => f.name)).toContain('session_data.csv');
-			}
-			const { dir, res } = runExport(files, PYTHON, entry);
-			expect(res.error).toBeUndefined();
-			expect(res.status, `${res.error?.message ?? ''}\nstderr:\n${res.stderr}`).toBe(0);
-			const out = readFileSync(join(dir, outDir, 'columns_after_tables.csv'), 'utf8');
-			results[label] = out;
-			// Key numbers match what the app computed (stored in the session).
-			expect(scalarFromCsv(out, AMPLITUDE_HEADER)).toBeCloseTo(SESSION_AMPLITUDE, 9);
-			expect(scalarFromCsv(out, MESOR_HEADER)).toBeCloseTo(SESSION_MESOR, 9);
-			// The injected category column round-tripped (via CSV where enabled).
-			expect(out.split('\n')[0]).toContain('label');
-			expect(out).toContain('setB');
+		for (const [label, opts, entry, outDir] of modes) {
+			it(`${label} runs to completion and reproduces the session's cosinor fit`, () => {
+				const files = sessionToPythonFiles(session, PY_RUNTIME, opts);
+				if (opts.dataAsCsv) {
+					expect(files.map((f) => f.name)).toContain('session_data.csv');
+				}
+				const { dir, res } = runExport(files, PYTHON, entry);
+				expect(res.error).toBeUndefined();
+				expect(res.status, `${res.error?.message ?? ''}\nstderr:\n${res.stderr}`).toBe(0);
+				const out = readFileSync(join(dir, outDir, 'columns_after_tables.csv'), 'utf8');
+				results[label] = out;
+				// Key numbers match what the app computed (stored in the session).
+				expect(scalarFromCsv(out, AMPLITUDE_HEADER)).toBeCloseTo(SESSION_AMPLITUDE, 9);
+				expect(scalarFromCsv(out, MESOR_HEADER)).toBeCloseTo(SESSION_MESOR, 9);
+				// The injected category column round-tripped (via CSV where enabled).
+				expect(out.split('\n')[0]).toContain('label');
+				expect(out).toContain('setB');
+			}, 240_000);
+		}
+
+		it('all three shapes produce byte-identical results', () => {
+			expect(results['split inline']).toBe(results['single inline']);
+			expect(results['split + CSV data']).toBe(results['single inline']);
+		});
+
+		it('a version-skewed helper file warns on stderr but still runs', () => {
+			const files = sessionToPythonFiles(session, PY_RUNTIME, {
+				split: true,
+				version: '72.22-test'
+			});
+			const helpers = files.find((f) => f.name === 'ancir_helpers.py');
+			helpers.text = helpers.text.replace(
+				'ANCIR_HELPERS_VERSION = "72.22-test"',
+				'ANCIR_HELPERS_VERSION = "0.0-other"'
+			);
+			const { res } = runExport(files, PYTHON, 'analysis.py');
+			expect(res.status).toBe(0);
+			expect(res.stderr).toContain('WARNING');
+			expect(res.stderr).toContain('0.0-other');
 		}, 240_000);
 	}
-
-	it('all three shapes produce byte-identical results', () => {
-		expect(results['split inline']).toBe(results['single inline']);
-		expect(results['split + CSV data']).toBe(results['single inline']);
-	});
-
-	it('a version-skewed helper file warns on stderr but still runs', () => {
-		const files = sessionToPythonFiles(session, PY_RUNTIME, {
-			split: true,
-			version: '72.22-test'
-		});
-		const helpers = files.find((f) => f.name === 'ancir_helpers.py');
-		helpers.text = helpers.text.replace(
-			'ANCIR_HELPERS_VERSION = "72.22-test"',
-			'ANCIR_HELPERS_VERSION = "0.0-other"'
-		);
-		const { res } = runExport(files, PYTHON, 'analysis.py');
-		expect(res.status).toBe(0);
-		expect(res.stderr).toContain('WARNING');
-		expect(res.stderr).toContain('0.0-other');
-	}, 240_000);
-});
+);
 
 // REPORTED (v82.53 export work): the in-app export never called export_plot_data, so it
 // wrote no plot-data CSVs (the numbers a periodogram, FFT, correlogram, actogram or
 // scalogram derives) while the CLI exporter, which it is meant to mirror, did. The same
 // session through the CLI and through every in-app shape must write the same files, byte
 // for byte, in the session's display zone (the actogram folds its rows in it).
-describe.runIf(HAVE_PYTHON)('exported Python scripts write the plot-data CSVs (as the CLI)', () => {
-	const ZONE = 'Pacific/Auckland';
-	function plotSession() {
-		const s = JSON.parse(
-			readFileSync(
-				join(ROOT, 'static', 'sessions', 'demos', 'demo-workflow-free-running.json'),
-				'utf8'
-			)
-		);
-		s.appState = { ...(s.appState ?? {}), displayTimezone: ZONE };
-		return s;
-	}
-	/** { name: text } of every plot-data CSV in `dir`. */
-	function plotCsvs(dir) {
-		return Object.fromEntries(
-			readdirSync(dir)
-				.filter((f) => /^plot_.*_data\.csv$/.test(f))
-				.sort()
-				.map((f) => [f, readFileSync(join(dir, f), 'utf8')])
-		);
-	}
+// { shuffle: false }: later tests here compare what earlier ones recorded, so they run in file
+// order (they failed under --sequence.shuffle; test review 2026-12-18).
+describe.runIf(HAVE_PYTHON)(
+	'exported Python scripts write the plot-data CSVs (as the CLI)',
+	{ shuffle: false },
+	() => {
+		const ZONE = 'Pacific/Auckland';
+		function plotSession() {
+			const s = JSON.parse(
+				readFileSync(
+					join(ROOT, 'static', 'sessions', 'demos', 'demo-workflow-free-running.json'),
+					'utf8'
+				)
+			);
+			s.appState = { ...(s.appState ?? {}), displayTimezone: ZONE };
+			return s;
+		}
+		/** { name: text } of every plot-data CSV in `dir`. */
+		function plotCsvs(dir) {
+			return Object.fromEntries(
+				readdirSync(dir)
+					.filter((f) => /^plot_.*_data\.csv$/.test(f))
+					.sort()
+					.map((f) => [f, readFileSync(join(dir, f), 'utf8')])
+			);
+		}
 
-	let cli = null;
-	it('the CLI writes one per calculating plot (the reference)', () => {
-		const dir = mkdtempSync(join(tmpdir(), 'ancir-export-exec-'));
-		tempDirs.push(dir);
-		writeFileSync(join(dir, 'in.json'), JSON.stringify(plotSession()));
-		const emit = spawnSync(
-			PYTHON,
-			[join(ROOT, 'tools', 'ancir_to_python.py'), join(dir, 'in.json'), '-o', 'session.py'],
-			{ cwd: dir, encoding: 'utf8', timeout: 180_000 }
-		);
-		expect(emit.status, emit.stderr).toBe(0);
-		const run = spawnSync(PYTHON, ['session.py'], { cwd: dir, encoding: 'utf8', timeout: 180_000 });
-		expect(run.status, run.stderr).toBe(0);
-		cli = plotCsvs(join(dir, 'session_output'));
-		// The actogram and the periodogram; the table plot computes nothing.
-		expect(Object.keys(cli)).toHaveLength(2);
-		expect(Object.keys(cli).join()).toMatch(/Actogram/i);
-		for (const text of Object.values(cli)) expect(text.split('\n').length).toBeGreaterThan(3);
-	}, 240_000);
-
-	for (const [label, opts, entry, outDir] of [
-		['single inline', {}, 'session.py', 'session_output'],
-		['split + CSV data', { split: true, dataAsCsv: true }, 'analysis.py', 'analysis_output']
-	]) {
-		it(`${label}: the same files, byte for byte`, () => {
-			const files = sessionToPythonFiles(plotSession(), PY_RUNTIME, opts);
-			// The zone the pipeline hands export_plot_data, as the script sees it. In split mode
-			// the helpers' DISPLAY_TIMEZONE is another module's global, so the script binds its own.
-			const main = files.find((f) => f.name === entry);
-			main.text += '\nprint("[zone]", DISPLAY_TIMEZONE)\n';
-			const { dir, res } = runExport(files, PYTHON, entry);
-			expect(res.status, `${res.error?.message ?? ''}\nstderr:\n${res.stderr}`).toBe(0);
-			expect(res.stdout).toContain(`[zone] ${ZONE}`);
-			expect(res.stdout).toContain('[ancir-plotdata] wrote');
-			expect(cli).not.toBeNull();
-			expect(plotCsvs(join(dir, outDir))).toEqual(cli);
+		let cli = null;
+		it('the CLI writes one per calculating plot (the reference)', () => {
+			const dir = mkdtempSync(join(tmpdir(), 'ancir-export-exec-'));
+			tempDirs.push(dir);
+			writeFileSync(join(dir, 'in.json'), JSON.stringify(plotSession()));
+			const emit = spawnSync(
+				PYTHON,
+				[join(ROOT, 'tools', 'ancir_to_python.py'), join(dir, 'in.json'), '-o', 'session.py'],
+				{ cwd: dir, encoding: 'utf8', timeout: 180_000 }
+			);
+			expect(emit.status, emit.stderr).toBe(0);
+			const run = spawnSync(PYTHON, ['session.py'], {
+				cwd: dir,
+				encoding: 'utf8',
+				timeout: 180_000
+			});
+			expect(run.status, run.stderr).toBe(0);
+			cli = plotCsvs(join(dir, 'session_output'));
+			// The actogram and the periodogram; the table plot computes nothing.
+			expect(Object.keys(cli)).toHaveLength(2);
+			expect(Object.keys(cli).join()).toMatch(/Actogram/i);
+			for (const text of Object.values(cli)) expect(text.split('\n').length).toBeGreaterThan(3);
 		}, 240_000);
-	}
-});
 
-describe.runIf(HAVE_R)('exported R scripts execute (Rscript)', () => {
+		for (const [label, opts, entry, outDir] of [
+			['single inline', {}, 'session.py', 'session_output'],
+			['split + CSV data', { split: true, dataAsCsv: true }, 'analysis.py', 'analysis_output']
+		]) {
+			it(`${label}: the same files, byte for byte`, () => {
+				const files = sessionToPythonFiles(plotSession(), PY_RUNTIME, opts);
+				// The zone the pipeline hands export_plot_data, as the script sees it. In split mode
+				// the helpers' DISPLAY_TIMEZONE is another module's global, so the script binds its own.
+				const main = files.find((f) => f.name === entry);
+				main.text += '\nprint("[zone]", DISPLAY_TIMEZONE)\n';
+				const { dir, res } = runExport(files, PYTHON, entry);
+				expect(res.status, `${res.error?.message ?? ''}\nstderr:\n${res.stderr}`).toBe(0);
+				expect(res.stdout).toContain(`[zone] ${ZONE}`);
+				expect(res.stdout).toContain('[ancir-plotdata] wrote');
+				expect(cli).not.toBeNull();
+				expect(plotCsvs(join(dir, outDir))).toEqual(cli);
+			}, 240_000);
+		}
+	}
+);
+
+// { shuffle: false }: later tests here compare what earlier ones recorded, so they run in file
+// order (they failed under --sequence.shuffle; test review 2026-12-18).
+describe.runIf(HAVE_R)('exported R scripts execute (Rscript)', { shuffle: false }, () => {
 	const session = fixtureSession();
 	const modes = [
 		['single inline', {}, 'session.R', 'session_output'],

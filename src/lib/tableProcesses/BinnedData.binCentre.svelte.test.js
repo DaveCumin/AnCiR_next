@@ -301,8 +301,10 @@ describe('a binned series starts at the start of its first bin', () => {
 	// from the raw series, so every output must be the same from either, in both references.
 	for (const phaseReference of ['start', 'clock']) {
 		for (const xType of ['time', 'number']) {
+			// No clock on a number x. (This used to be a test that returned before asserting
+			// anything, so it passed as a check it never made; test review 2026-12-18.)
+			if (xType === 'number' && phaseReference === 'clock') continue;
 			it(`Nonparametric RA and Average Profile read the same from raw and binned (${xType} x, ${phaseReference})`, () => {
-				if (xType === 'number' && phaseReference === 'clock') return; // no clock on a number x
 				const mk = xType === 'time' ? timeCol : numCol;
 				const rawX = mk(LATE);
 				const rawY = numCol(LATE_SINE);

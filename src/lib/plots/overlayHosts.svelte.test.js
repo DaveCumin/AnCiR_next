@@ -983,11 +983,15 @@ describe('fft: vertical positions are periods, drawn at 1/p on a frequency axis 
 		expect(rules).toHaveLength(2);
 		const h = [...rules].find((r) => num(r, 'y1') === num(r, 'y2'));
 		close(num(h, 'y1'), inner.padding.top + ys(2));
-		// The magnitude axis is drawn with the same scale.
-		const tick2 = [...container.querySelectorAll('.axis-left .tick')].find(
-			(t) => t.textContent.trim() === '2'
-		);
-		if (tick2) expect(Math.abs(tickXY(tick2)[1] - ys(2))).toBeLessThanOrEqual(0.5);
+		// The magnitude axis is drawn with the same scale: every tick sits at its value. (This
+		// looked for a tick labelled 2, which a log axis does not draw, so it never ran; test
+		// review 2026-12-18.)
+		const ticks = [...container.querySelectorAll('.axis-left .tick')];
+		expect(ticks.length).toBeGreaterThan(2);
+		for (const t of ticks) {
+			const v = Number(t.textContent.trim());
+			expect(Math.abs(tickXY(t)[1] - ys(v)), `tick ${v}`).toBeLessThanOrEqual(0.5);
+		}
 	});
 
 	it('a horizontal mark at or below 0 on a log axis is not drawn (no NaN coordinates)', () => {

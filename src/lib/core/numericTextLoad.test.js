@@ -45,7 +45,14 @@ const sourceColumns = (json) =>
 	);
 
 describe('sessions that already store numbers load unchanged (pin)', () => {
-	it.each(shippedSessions())('%s: every source column saves back byte for byte', async (p) => {
+	// Only sessions with saved source data: one built entirely by nodes (Simulate Data,
+	// Sequence, Random) has nothing to compare, and its test passed having asserted nothing
+	// (test review 2026-12-18).
+	const withSources = shippedSessions().filter((p) => sourceColumns(read(p)).length > 0);
+	it('most shipped sessions carry source data (guards an empty list)', () => {
+		expect(withSources.length).toBeGreaterThanOrEqual(shippedSessions().length - 10);
+	});
+	it.each(withSources)('%s: every source column saves back byte for byte', async (p) => {
 		const file = read(p);
 		await importJson(read(p));
 		const saved = JSON.parse(outputCoreAsJson());

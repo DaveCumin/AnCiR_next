@@ -25,10 +25,14 @@ function mkCol(id, name, data, type = 'number') {
 	mockColumns[id] = { id, name, type, getData: () => data, getDataHash: JSON.stringify(data) };
 	return id;
 }
+// A fresh id per process, as the app gives each node: the compute memo is keyed on the node
+// id, so with id 1 everywhere a test that ran after another on the same data (possible under
+// --sequence.shuffle) was told nothing had changed and never computed (test review 2026-12-18).
+let nextProcessId = 1;
 function mkProcess(over = {}) {
 	// Reactive, as the app's table process is: the panel shows its results once p.args.valid.
 	const p = $state({
-		id: 1,
+		id: nextProcessId++,
 		name: 'GroupComparison',
 		warnings: [],
 		args: {
@@ -131,11 +135,18 @@ describe('two matched columns', () => {
 		const { container, queryByTestId } = render(GroupComparison, {
 			props: { p, hideInputs: true }
 		});
-		await settle();
-		expect(text(container)).toMatch(/Welch t-test: t\(/);
+		// Wait for each result rather than a fixed number of ticks: run first in the file (as
+		// --sequence.shuffle can), the first compute took longer than settle() allows (test
+		// review 2026-12-18).
+		await vi.waitFor(() => expect(text(container)).toMatch(/Welch t-test: t\(/), {
+			timeout: 10_000,
+			interval: 20
+		});
 		p.args.design = 'paired';
-		await settle();
-		expect(text(container)).toMatch(/Paired t-test: t\(/);
+		await vi.waitFor(() => expect(text(container)).toMatch(/Paired t-test: t\(/), {
+			timeout: 10_000,
+			interval: 20
+		});
 		expect(queryByTestId('paired-hint')).toBeNull();
 		// The paired design offers its own two methods, and no post-hoc switch.
 		const options = [...container.querySelectorAll('option')].map((o) => o.textContent.trim());

@@ -111,8 +111,17 @@ describe('every axis of every plot type: each setting is one undo step', () => {
 		expect(withAxes.length).toBeGreaterThanOrEqual(9);
 	});
 
-	it.each(PLOT_TYPES)('%s', async (type) => {
+	// Plot types with no AxisClass axis (matrix, polar, table and the CWT's canvas axes) had a
+	// test each that asserted nothing; they are pinned here instead (test review 2026-12-18).
+	const NO_AXES = ['circularphase', 'correlationheatmap', 'cwt', 'pairsplot', 'tableplot'];
+	it('only the axis-free plot types are left out', () => {
+		const without = PLOT_TYPES.filter((t) => !Object.keys(axesOf(sessionPlot(t).plot)).length);
+		expect(without.sort()).toEqual(NO_AXES);
+	});
+
+	it.each(PLOT_TYPES.filter((t) => !NO_AXES.includes(t)))('%s', async (type) => {
 		const plot = sessionPlot(type);
+		expect(Object.keys(axesOf(plot.plot)).length, `${type} axes`).toBeGreaterThan(0);
 		for (const [field, axis] of Object.entries(axesOf(plot.plot))) {
 			expect(locateAxis(axis)).toEqual({ plot, field });
 			const before = JSON.parse(JSON.stringify(axis));

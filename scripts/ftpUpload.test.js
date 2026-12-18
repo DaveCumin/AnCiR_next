@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { planUploads } from './ftpUpload.mjs';
 
 // Runs the real script as a child process against a FAKE curl placed first on PATH, in a temp
@@ -133,7 +134,25 @@ describe('ftpUpload: the run', () => {
 	});
 
 	it('an unresolvable host fails before any transfer, naming the host', () => {
-		const r = run(['single.js'], { ...CREDS, FTP_HOST: 'no-such-host.invalid' });
+		// The resolver is stubbed to fail at once (a preload in the child): a real lookup of a
+		// .invalid name took 30 s on a loaded machine and timed the test out (test review
+		// 2026-12-18). The script's own handling of the failure is what is under test.
+		const preload = join(dir, 'failDns.mjs');
+		writeFileSync(
+			preload,
+			`import dns from 'node:dns/promises';
+import { syncBuiltinESMExports } from 'node:module';
+dns.lookup = async (host) => {
+	throw Object.assign(new Error('getaddrinfo ENOTFOUND ' + host), { code: 'ENOTFOUND' });
+};
+syncBuiltinESMExports();
+`
+		);
+		const r = run(['single.js'], {
+			...CREDS,
+			FTP_HOST: 'no-such-host.invalid',
+			NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`
+		});
 		expect(r.code).toBe(1);
 		expect(r.out).toMatch(/could not resolve no-such-host\.invalid/);
 		expect(calls()).toEqual([]);

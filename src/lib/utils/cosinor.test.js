@@ -23,26 +23,29 @@ function syntheticData(step = 0.5, duration = 96) {
 }
 
 describe('fitCosineCurves', () => {
-	it('recovers amplitude within 5% for synthetic 24h signal', () => {
+	// The data are an exact cosine (no noise), so the fit recovers it to rounding. The bounds
+	// were 5% and 1% (test review 2026-12-18), loose enough to pass a fit that had drifted.
+	it('recovers the amplitude and phase of a noise-free 24 h cosine', () => {
 		const { t, y } = syntheticData();
 		const result = fitCosineCurves(t, y, 1);
-		const amp = result.parameters.cosines[0].amplitude;
-		expect(Math.abs(amp - 2.0) / 2.0).toBeLessThan(0.05);
+		const c = result.parameters.cosines[0];
+		expect(c.amplitude).toBeCloseTo(2, 9);
+		expect(c.phase).toBeCloseTo(0.5, 9);
 	});
 
-	it('recovers period within 1%', () => {
+	it('recovers the period', () => {
 		const { t, y } = syntheticData();
 		const result = fitCosineCurves(t, y, 1);
 		// frequency = 2π/period  →  period = 2π/frequency
 		const freq = result.parameters.cosines[0].frequency;
 		const recoveredPeriod = (2 * Math.PI) / freq;
-		expect(Math.abs(recoveredPeriod - 24) / 24).toBeLessThan(0.01);
+		expect(recoveredPeriod).toBeCloseTo(24, 9);
 	});
 
-	it('achieves R² > 0.99 for clean synthetic data', () => {
+	it('achieves R² of 1 for clean synthetic data', () => {
 		const { t, y } = syntheticData();
 		const result = fitCosineCurves(t, y, 1);
-		expect(result.rSquared).toBeGreaterThan(0.99);
+		expect(result.rSquared).toBeCloseTo(1, 12);
 	});
 
 	it('throws if t and x have different lengths', () => {
@@ -198,10 +201,10 @@ describe('fitCosineCurves — additional edge cases', () => {
 		expect(() => fitCosineCurves(t, y, 1, { initialGuess: [1, 2, 3] })).toThrow();
 	});
 
-	it('recovers the offset (mesor) close to 5', () => {
+	it('recovers the offset (mesor) of 5', () => {
 		const { t, y } = syntheticData();
 		const result = fitCosineCurves(t, y, 1);
-		expect(result.parameters.O).toBeCloseTo(5, 0);
+		expect(result.parameters.O).toBeCloseTo(5, 9);
 	});
 
 	it('residuals are small and fitted+residuals reconstruct the data', () => {

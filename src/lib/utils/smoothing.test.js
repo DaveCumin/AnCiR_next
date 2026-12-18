@@ -160,7 +160,10 @@ describe('whittakerEilers', () => {
 	});
 
 	it('higher lambda produces smoother output (smaller 2nd differences)', () => {
-		const noisy = sineSignal(40, 1, 8).map((v) => v + (Math.random() - 0.5) * 0.1);
+		// Seeded noise (was Math.random, so each run tested different data).
+		let seed = 12345;
+		const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+		const noisy = sineSignal(40, 1, 8).map((v) => v + (rand() - 0.5) * 0.1);
 		const lessSmooth = whittakerEilers(noisy, 1, 2);
 		const moreSmooth = whittakerEilers(noisy, 1000, 2);
 

@@ -45,6 +45,7 @@ beforeEach(() => {
 	core.groups.length = 0;
 	core.composites.length = 0;
 	core.chainRefs = [];
+	core.nodeLayout = {};
 	core.rawData = new Map();
 	history.clear();
 });
@@ -153,6 +154,23 @@ describe('deleting an analysis node (ROB-3 / UI-2)', () => {
 		expect(history.undoCount).toBe(steps + 1);
 		history.undo();
 		expect(graphState()).toEqual(before);
+	});
+
+	// graphPatch carries the canvas position of a node that comes back, because the canvas
+	// prunes a deleted node's layout entry. Mutation check (test review 2026-12-18): dropping
+	// that failed no test.
+	it('undo puts the node back where it was on the canvas, even after the canvas pruned it', () => {
+		const { tp1, plot } = analysisChain();
+		core.nodeLayout = {
+			[`tableprocess_${tp1.id}`]: { x: 420, y: 160, w: 240, h: 180 },
+			[`plot_${plot.id}`]: { x: 900, y: 40 }
+		};
+		deleteOperationNode({ type: 'tableprocess', tpObj: tp1 });
+		// What the canvas does once the node is gone.
+		delete core.nodeLayout[`tableprocess_${tp1.id}`];
+		history.undo();
+		expect(core.nodeLayout[`tableprocess_${tp1.id}`]).toEqual({ x: 420, y: 160, w: 240, h: 180 });
+		expect(core.nodeLayout[`plot_${plot.id}`]).toEqual({ x: 900, y: 40 });
 	});
 
 	it('the op form (removeFreeTableProcess) scrubs and restores downstream references too', () => {

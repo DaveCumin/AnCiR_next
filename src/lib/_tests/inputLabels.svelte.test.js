@@ -138,5 +138,5 @@ describe('node results that hold column names', () => {
 		// Describe data, Normality test, Correlation, Logistic regression and Wide To Long demos
 		// at least.
 		expect(checked).toBeGreaterThanOrEqual(5);
-	});
+	}, 60_000); // every demo session: about 1 s alone, 6.9 s (over the 5 s default) under a loaded full run
 });

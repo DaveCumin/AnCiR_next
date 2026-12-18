@@ -10,7 +10,7 @@
  * exact shapes the three consumer nodes persist (FormulaColumn tokens, BlankColumn
  * storedValueRefs, StoredValueGroup groups[].keys), so what is migrated is what the app wrote.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { migrateFacetChildren } from './facetMigration.js';
@@ -43,6 +43,11 @@ const formula = (id, keys) => ({
 	name: 'FormulaColumn',
 	args: { tokens: keys.map((key) => ({ type: 'stored', key })), out: {} }
 });
+
+// Several tests spy on console.info without restoring it; a second spyOn then returned the
+// same spy with the earlier calls, so "called once" depended on test order (it failed under
+// --sequence.shuffle; test review 2026-12-18).
+afterEach(() => vi.restoreAllMocks());
 
 describe('parse and scan', () => {
 	it('parses the four legacy prefixes, longest first', () => {

@@ -8,7 +8,7 @@
 // The first series keeps the column's colour; the later one takes the next unused palette
 // colour, preferring one no other column has claimed. A pick still wins, and a saved
 // session's picks are kept.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { getPaletteColor } from '$lib/components/inputs/ColourPicker.svelte';
 import { STYLE_SLOTS } from './legacyAutoColours.js';
 import { pinAppearance, plotAutoColours } from './appearanceIdentity.js';
@@ -59,7 +59,14 @@ function plotOf(type, cols, extra = []) {
 	}
 }
 
-describe('series colours are unique within a plot', () => {
+// { shuffle: false }: the last tests read what the per-type tests above recorded, so this
+// block must run in file order (it failed under --sequence.shuffle; test review 2026-12-18).
+describe('series colours are unique within a plot', { shuffle: false }, () => {
+	// Other tests here pin columns' palette slots; each test starts with none pinned.
+	beforeEach(() => {
+		core.seriesAppearance = {};
+	});
+
 	it('covers the plot types', () => expect(PLOTS.length).toBeGreaterThanOrEqual(12));
 
 	for (const type of PLOTS) {

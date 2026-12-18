@@ -34,24 +34,27 @@ vi.mock('$lib/core/core.svelte', () => ({
 	appState: fakeAppState,
 	pushObj: (obj) => fakeCore.data.push(obj)
 }));
-vi.mock('$lib/core/Process.svelte', () => ({
-	Process: class {
-		static fromJSON(json) {
-			const p = new this();
-			Object.assign(p, json);
-			return p;
-		}
-		constructor() {
-			this.id = Math.random();
-			this.args = {};
-		}
-		doProcess(out) {
-			return out;
-		}
-	},
-	nextLinkedGroupId: () => 1,
-	getLinkedProcesses: () => []
-}));
+vi.mock('$lib/core/Process.svelte', () => {
+	let mockProcessId = 0;
+	return {
+		Process: class {
+			static fromJSON(json) {
+				const p = new this();
+				Object.assign(p, json);
+				return p;
+			}
+			constructor() {
+				this.id = ++mockProcessId; // deterministic (was Math.random)
+				this.args = {};
+			}
+			doProcess(out) {
+				return out;
+			}
+		},
+		nextLinkedGroupId: () => 1,
+		getLinkedProcesses: () => []
+	};
+});
 
 // Minimal stubs for Scatterplot's heavyweight plotbit imports so the
 // module can load in a test context without pulling in d3 + UI deps.
