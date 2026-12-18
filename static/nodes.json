@@ -1676,7 +1676,8 @@
         },
         {
           "name": "useFixedPeriod",
-          "default": false
+          "default": false,
+          "follows": "true on a time x (a fixed period, so the p-value and CIs are reported), false on a number x"
         },
         {
           "name": "fixedPeriod",

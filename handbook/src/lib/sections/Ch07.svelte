@@ -487,7 +487,8 @@
 				Choose the mode:
 				<ul>
 					<li>
-						<strong>Use fixed period</strong> (Halberg cosinor): enter the
+						<strong>Use fixed period</strong> (Halberg cosinor; a new node with a time column as x
+						starts here, at 24 h): enter the
 						<strong>Period (h)</strong>
 						(use 24 h, or your estimated τ from the periodogram; see the warning above about testing at
 						a period chosen from the same data) and the
@@ -507,7 +508,8 @@
 						<strong>Surrogate Test</strong> node using block or AR(1) surrogates.
 					</li>
 					<li>
-						<strong>Free period:</strong> leave <strong>Use fixed period</strong> unticked and set
+						<strong>Free period:</strong> untick <strong>Use fixed period</strong> (a new node on a
+						number x starts unticked) and set
 						<strong>N cosine curves</strong>
 						= 1 to fit a single sinusoid with optimised period and phase. N &gt; 1 fits multiple overlapping
 						cosines. <strong>Min period</strong> and <strong>Max period</strong> (1 to 30 h for a new
