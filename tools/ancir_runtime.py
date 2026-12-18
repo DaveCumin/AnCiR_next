@@ -5000,10 +5000,91 @@ def _proc_normalize(x, args, _cols):
     return list(x)
 
 
+def _js_loose_equal(a, b):
+    """JS `a == b` for the primitives a column cell or a condition value can hold (null,
+    boolean, number, string): null equals only null; two strings compare as text; any other
+    pair compares as numbers after JS Number() (so '5' == 5 and '' == 0, and NaN equals
+    nothing)."""
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, str) and isinstance(b, str):
+        return a == b
+    return _js_number(a) == _js_number(b)
+
+
+def _js_less_than(a, b):
+    """JS `a < b` (IsLessThan) for the same primitives: two strings compare by UTF-16 code
+    units; anything else as numbers after Number() (null is 0), and a NaN side is False.
+    Returns None for JS's undefined (a NaN side), which every relational operator reads as
+    False."""
+    if isinstance(a, str) and isinstance(b, str):
+        return a.encode('utf-16-be') < b.encode('utf-16-be')
+    na, nb = _js_number(a), _js_number(b)
+    if math.isnan(na) or math.isnan(nb):
+        return None
+    return na < nb
+
+
+def _js_text_of(v):
+    """JS String(v) for a condition value: 'null', 'true'/'false', a number's shortest form."""
+    if v is None:
+        return 'null'
+    if isinstance(v, (bool, np.bool_)):
+        return 'true' if v else 'false'
+    if isinstance(v, (int, np.integer)):
+        return str(int(v))
+    if isinstance(v, (float, np.floating)):
+        return _js_number_to_string(float(v))
+    return str(v)
+
+
+def _filter_compare(value, op, target):
+    """FilterByOtherCol.svelte compareValues: JS operator semantics on the raw values (the
+    category branch hands it the cells and the condition value as they are; the number
+    branch hands it two numbers). 'includes' / 'notincludes' read a string cell's text
+    (String.prototype.includes); any other cell has no includes, so 'includes' is False and
+    'notincludes' True. An unknown operator is False."""
+    if op == '==':
+        return _js_loose_equal(value, target)
+    if op == '!=':
+        return not _js_loose_equal(value, target)
+    if op == '<':
+        return _js_less_than(value, target) is True
+    if op == '>':
+        return _js_less_than(target, value) is True
+    if op == '<=':
+        r = _js_less_than(target, value)
+        return r is False
+    if op == '>=':
+        r = _js_less_than(value, target)
+        return r is False
+    if op == 'includes':
+        return isinstance(value, str) and _js_text_of(target) in value
+    if op == 'notincludes':
+        return not (isinstance(value, str) and _js_text_of(target) in value)
+    return False
+
+
+def _filter_by_number(v):
+    """The by-cell of a number (or time) column as the port compares it. The app compares
+    Number(cell), which reads a blank cell (null, '' or whitespace) as 0, so 'by < 5' keeps a
+    row with no by value. The ports read a blank as missing (NaN: every comparison False
+    except '!='), as they always have. Which is right is an open decision (C20 in the vault's
+    Known Issues; parity fixture col-filterbyothercol-number-blank-below is the recorded
+    divergence); change only this function when it is decided."""
+    return float('nan') if _js_invalid(v) else _js_number(v)
+
+
 def _proc_filterbyothercol(x, args, cols):
-    # Mirrors JS filterbyothercol: a running all-True mask is AND-ed with each
-    # condition, then values are KEPT where the mask is true (null otherwise).
-    conditions = args.get('conditions', [])
+    """FilterByOtherCol.svelte filterbyothercol: a running all-True mask is AND-ed with each
+    condition, then values are KEPT where the mask holds (None otherwise), so rows keep their
+    alignment. A condition is skipped when its column is unset (-1), unknown or empty. The
+    column is looked up first even when it is the input itself (byColId == parentColId), whose
+    cells are then x. A category column compares the raw cells with the raw condition value;
+    any other column compares Number(cell) with Number(value). Rows past the end of a shorter
+    by-column are kept, as the app's mask starts True and is only updated where the by-column
+    has a cell."""
+    conditions = args.get('conditions') or []
     if not conditions:
         return list(x)
     n = len(x)
@@ -5013,29 +5094,21 @@ def _proc_filterbyothercol(x, args, cols):
         by_id = cond.get('byColId', -1)
         if by_id == -1:
             continue
-        if by_id == parent:
-            by = x  # condition references the column itself
-        else:
-            by_col = cols.get(by_id)
-            if by_col is None:
-                continue
-            by = by_col.get_data()
-        if not by:
+        by_col = cols.get(by_id)
+        if by_col is None:
             continue
-        op = cond.get('isOperator', '==')
+        by = list(x) if by_id == parent else by_col.get_data()
+        if by is None or len(by) == 0:
+            continue
+        op = cond.get('isOperator')
         val = cond.get('byColValue')
-        for i in range(n):
-            b = by[i] if i < len(by) else None
-            try:
-                fb, fval = float(b), float(val)
-                cmp = {'==': fb == fval, '!=': fb != fval,
-                       '<': fb < fval, '>': fb > fval,
-                       '<=': fb <= fval, '>=': fb >= fval}.get(op, False)
-            except (TypeError, ValueError):
-                sb, sv = str(b), str(val)
-                cmp = {'==': sb == sv, '!=': sb != sv,
-                       'contains': sv in sb, '!contains': sv not in sb}.get(op, False)
-            mask[i] = mask[i] and cmp
+        if by_col.type == 'category':
+            for i in range(min(n, len(by))):
+                mask[i] = mask[i] and _filter_compare(by[i], op, val)
+        else:
+            target = _js_number(val)
+            for i in range(min(n, len(by))):
+                mask[i] = mask[i] and _filter_compare(_filter_by_number(by[i]), op, target)
     return [x[i] if mask[i] else None for i in range(n)]
 
 
@@ -9140,26 +9213,53 @@ def sequence_limit(_unused, count):
     return {'allowed': 0 if w else 1, 'warning': w or ''}
 
 
+def _sequence_count(args):
+    """SequenceColumn.svelte sequenceCount: Math.max(1, Math.floor(Number(count))), NaN when
+    the count is not a number (Math.max passes NaN through). `rows` is the legacy key."""
+    v = args.get('count', args.get('rows', 100))
+    c = _js_number(v)
+    return float('nan') if math.isnan(c) else max(1.0, float(math.floor(c)))
+
+
+def _js_date_ms(ms):
+    """new Date(ms).getTime(): TimeClip truncates a fractional instant toward zero."""
+    return float(math.trunc(ms))
+
+
 def tp_sequencecolumn(args, cols, raw_data, _sv):
+    """SequenceColumn.svelte sequencecolumn. A count past MAX_SEQUENCE_LENGTH empties the output
+    and is refused; a step of 0 (number or time) is refused and writes nothing, so the output
+    keeps what it held. Number values are Number((start + i * step).toFixed(10)); time values
+    are the instants of new Date(start + i * stepMs), so a fractional millisecond is cut."""
     kind = args.get('seqType', args.get('kind', 'number'))
-    n = int(args.get('count', args.get('rows', 100)))
-    too_long = sequence_limit_warning(n)
+    is_time = kind == 'time'
+    n = _sequence_count(args)
+    out_id = _out_id(args, 'result')
+    too_long = sequence_limit_warning(int(n)) if math.isfinite(n) else None
     if too_long:
         # The app shows this on the node and empties the output.
         print(f'WARNING: Sequence Column: {too_long}', file=sys.stderr)
+        _set_col(raw_data, cols, out_id, [], type_='time' if is_time else 'number')
         return False
-    start = float(args.get('start', 0.0))
-    step = float(args.get('step', args.get('stepHours', 1.0)))
-    out_id = _out_id(args, 'result')
-    if kind == 'time':
-        base_ms = float(args.get('startTime', args.get('startMs', 0.0)))
-        step_hours = float(args.get('stepHours', args.get('step', 1.0)))
-        data = [base_ms + i * step_hours * 3600000 for i in range(n)]
-        _set_col(raw_data, cols, out_id, data, type_='time', time_format=None)
-    else:
-        data = [start + i * step for i in range(n)]
+    count = int(n) if math.isfinite(n) else 0
+    if not is_time:
+        start = _js_number(args.get('start', 0.0))
+        step = _js_number(args.get('step', args.get('stepHours', 1.0)))
+        if step == 0:
+            return False
+        data = []
+        for i in range(count):
+            v = start + i * step
+            data.append(float(_js_fixed(v, 10)) if math.isfinite(v) and abs(v) < 1e21 else v)
         _set_col(raw_data, cols, out_id, data, type_='number')
-    return n > 0
+    else:
+        base_ms = _js_number(args.get('startTime', args.get('startMs', 0.0)))
+        step_ms = _js_number(args.get('stepHours', args.get('step', 1.0))) * 3600000
+        if step_ms == 0:
+            return False
+        data = [_js_date_ms(base_ms + i * step_ms) for i in range(count)]
+        _set_col(raw_data, cols, out_id, data, type_='time', time_format=None)
+    return len(data) > 0
 
 
 # --- SmoothedData ---

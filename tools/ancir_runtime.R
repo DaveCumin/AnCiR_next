@@ -7134,6 +7134,92 @@ cp_outlierremoval <- function(x, args, cols, raw_data) {
   else out
 }
 
+# FilterByOtherCol (processes/FilterByOtherCol.svelte), as the Python port has it. The app's
+# compareValues works on JS values, so the helpers below give JS's == and < on the primitives
+# a cell or a condition value can hold: NULL / NA (JS null), logical, number and text.
+.fbo_cell <- function(v) {
+  if (is.list(v)) v <- if (length(v) == 1) v[[1]] else NULL
+  if (is.null(v) || length(v) != 1) return(NULL)
+  if (is.numeric(v) && is.nan(v)) return(v)
+  if (is.na(v)) NULL else v
+}
+# JS String(v) for a condition value: "null", "true"/"false", a number's shortest form.
+.js_text_of <- function(v) {
+  if (is.null(v)) return("null")
+  if (is.logical(v)) return(if (v) "true" else "false")
+  if (is.character(v)) return(v)
+  if (is.nan(v)) return("NaN")
+  if (is.infinite(v)) return(if (v > 0) "Infinity" else "-Infinity")
+  if (v == 0) return("0")
+  # Shortest digits that read back as v, then ECMA-262 Number::toString's layout: positional
+  # for exponents -7 < e < 21, exponential outside.
+  for (d in 1:17) {
+    s <- sprintf("%.*e", d - 1, abs(v))
+    if (as.numeric(s) == abs(v)) break
+  }
+  mant <- gsub("\\.", "", sub("e.*$", "", s))
+  mant <- sub("0+$", "", mant)
+  if (!nzchar(mant)) mant <- "0"
+  e <- as.integer(sub("^.*e", "", s)) + 1L
+  k <- nchar(mant)
+  out <- if (k <= e && e <= 21) paste0(mant, strrep("0", e - k))
+         else if (0 < e && e <= 21) paste0(substr(mant, 1, e), ".", substr(mant, e + 1, k))
+         else if (-6 < e && e <= 0) paste0("0.", strrep("0", -e), mant)
+         else paste0(substr(mant, 1, 1), if (k > 1) paste0(".", substr(mant, 2, k)) else "",
+                     "e", if (e - 1 >= 0) "+" else "-", abs(e - 1))
+  if (v < 0) paste0("-", out) else out
+}
+# UTF-16 code units of a string (JS compares strings by code unit, not by R's locale collation).
+.utf16_units <- function(s) {
+  cp <- utf8ToInt(enc2utf8(s))
+  hi <- cp > 0xFFFF
+  if (!any(hi)) return(cp)
+  unlist(lapply(cp, function(c) if (c > 0xFFFF)
+    c(0xD800 + (c - 0x10000) %/% 1024, 0xDC00 + (c - 0x10000) %% 1024) else c))
+}
+.js_loose_equal <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+  if (is.character(a) && is.character(b)) return(identical(enc2utf8(a), enc2utf8(b)))
+  na <- .js_number(a); nb <- .js_number(b)
+  !is.nan(na) && !is.nan(nb) && na == nb
+}
+# JS a < b (IsLessThan): TRUE, FALSE, or NA for JS's undefined (a NaN side).
+.js_less_than <- function(a, b) {
+  if (is.character(a) && is.character(b)) {
+    ua <- .utf16_units(a); ub <- .utf16_units(b)
+    m <- min(length(ua), length(ub))
+    d <- which(ua[seq_len(m)] != ub[seq_len(m)])
+    return(if (length(d)) ua[d[1]] < ub[d[1]] else length(ua) < length(ub))
+  }
+  na <- .js_number(a); nb <- .js_number(b)
+  if (is.nan(na) || is.nan(nb)) NA else na < nb
+}
+.filter_compare <- function(value, op, target) {
+  has <- function() is.character(value) && grepl(.js_text_of(target), value, fixed = TRUE)
+  switch(if (is.character(op) && length(op) == 1) op else "",
+    "==" = .js_loose_equal(value, target),
+    "!=" = !.js_loose_equal(value, target),
+    "<" = isTRUE(.js_less_than(value, target)),
+    ">" = isTRUE(.js_less_than(target, value)),
+    "<=" = isFALSE(.js_less_than(target, value)),
+    ">=" = isFALSE(.js_less_than(value, target)),
+    "includes" = has(),
+    "notincludes" = !has(),
+    FALSE)
+}
+# The by-cell of a number (or time) column as the port compares it. The app compares
+# Number(cell), which reads a blank cell (null, "" or whitespace) as 0, so "by < 5" keeps a row
+# with no by value; the ports read a blank as missing (NaN: every comparison FALSE except
+# "!="). Which is right is an open decision (C20 in the vault's Known Issues; parity fixture
+# col-filterbyothercol-number-blank-below is the recorded divergence); change only this.
+.filter_by_number <- function(v) if (.js_invalid(v)) NaN else .js_number(v)
+
+# A running all-TRUE mask is AND-ed with each condition, then values are KEPT where the mask
+# holds and blanked (NA) elsewhere, keeping row alignment and the input's own type. A
+# condition is skipped when its column is unset (-1), unknown or empty. The column is looked up
+# first even when it is the input itself (byColId == parentColId), whose cells are then x. A
+# category column compares raw cells with the raw condition value; any other column
+# Number(cell) with Number(value). Rows past the end of a shorter by-column are kept.
 cp_filterbyothercol <- function(x, args, cols, raw_data) {
   conditions <- args$conditions
   if (is.null(conditions) || !length(conditions)) return(x)
@@ -7142,25 +7228,27 @@ cp_filterbyothercol <- function(x, args, cols, raw_data) {
   parent <- args$parentColId
   for (cond in conditions) {
     by_id <- if (is.null(cond$byColId)) -1 else cond$byColId
-    if (by_id == -1) next
-    by <- if (!is.null(parent) && identical(by_id, parent)) {
-      suppressWarnings(as.numeric(unlist(x, use.names = FALSE)))
+    if (identical(as.numeric(by_id), -1)) next
+    bc <- cols[[as.character(by_id)]]
+    if (is.null(bc)) next
+    by <- if (!is.null(parent) && isTRUE(as.numeric(by_id) == as.numeric(parent))) x
+          else col_data(bc, cols, raw_data)
+    if (is.null(by) || !length(by)) next
+    op <- cond$isOperator
+    val <- .fbo_cell(cond$byColValue)
+    m <- min(n, length(by))
+    if (identical(bc$type, "category")) {
+      for (i in seq_len(m)) if (mask[i]) mask[i] <- .filter_compare(.fbo_cell(by[[i]]), op, val)
     } else {
-      bc <- cols[[as.character(by_id)]]
-      if (is.null(bc)) next
-      suppressWarnings(as.numeric(unlist(col_data(bc, cols, raw_data), use.names = FALSE)))
+      target <- .js_number(val)
+      for (i in seq_len(m)) {
+        if (mask[i]) mask[i] <- .filter_compare(.filter_by_number(.fbo_cell(by[[i]])), op, target)
+      }
     }
-    op <- cond$operator
-    val <- suppressWarnings(as.numeric(cond$value))
-    cmp <- switch(as.character(op),
-      ">" = by > val, "<" = by < val, ">=" = by >= val, "<=" = by <= val,
-      "!=" = by != val, by == val)
-    cmp[is.na(cmp)] <- FALSE
-    mask <- mask & c(cmp, rep(FALSE, max(0, n - length(cmp))))[seq_len(n)]
   }
-  # Values are KEPT where the mask holds and blanked elsewhere — again preserving row
-  # alignment rather than compacting the column.
-  ifelse(mask, suppressWarnings(as.numeric(unlist(x, use.names = FALSE))), NA_real_)
+  out <- x
+  out[!mask] <- NA
+  out
 }
 
 # ---------------------------------------------------------------------------
@@ -9725,33 +9813,63 @@ sequence_limit <- function(unused, count) {
   list(allowed = if (is.null(w)) 1 else 0, warning = if (is.null(w)) "" else w)
 }
 
+# Number.prototype.toFixed(digits) read back as a number, for a finite x below 1e21: the
+# exact binary value rounded half away from zero (sprintf rounds the exact value correctly, so
+# only an exact tie needs care; a tie at `digits` places has at most digits + 1 fractional
+# decimal digits, so x * 2^(digits + 1) is a whole number and printing digits + 1 is exact).
+.js_to_fixed_number <- function(x, digits) {
+  if (!is.finite(x) || abs(x) >= 1e21) return(x)
+  scaled <- x * 2^(digits + 1)
+  if (scaled == trunc(scaled)) {
+    s <- sprintf("%.*f", digits + 1L, abs(x))
+    if (endsWith(s, "5")) {
+      r <- as.numeric(sprintf("%.*f", digits, abs(x) + 10^-(digits + 1)))
+      return(if (x < 0) -r else r)
+    }
+  }
+  as.numeric(sprintf("%.*f", digits, x))
+}
+
+# SequenceColumn.svelte sequencecolumn (as the Python port). The count is
+# Math.max(1, Math.floor(Number(count))) (NaN, so nothing, when it is not a number). A count
+# past MAX_SEQUENCE_LENGTH empties the output and is refused; a step of 0 (number or time) is
+# refused and writes nothing, so the output keeps what it held. Number values are
+# Number((start + i * step).toFixed(10)); time values the instants of new Date(start + i *
+# stepMs), so a fractional millisecond is cut toward zero.
 tp_sequencecolumn <- function(args, env) {
   kind <- if (!is.null(args$seqType)) args$seqType
           else if (!is.null(args$kind)) args$kind else "number"
-  n <- as.numeric(if (!is.null(args$count)) args$count
-                  else if (!is.null(args$rows)) args$rows else 100)
-  n <- if (is.finite(n)) floor(n) else NA
-  if (is.na(n) || n <= 0) return(FALSE)
-  too_long <- sequence_limit_warning(n)
+  is_time <- identical(kind, "time")
+  # A saved null count is present (Number(null) = 0, so one value), not absent.
+  c0 <- .js_number(if ("count" %in% names(args)) args$count
+                   else if (!is.null(args$rows)) args$rows else 100)
+  n <- if (is.nan(c0)) NaN else max(1, floor(c0))
+  oid <- out_id(args, "result")
+  too_long <- if (is.nan(n)) NULL else sequence_limit_warning(n)
   if (!is.null(too_long)) {
     # The app shows this on the node and empties the output.
     warning(paste0("Sequence Column: ", too_long), call. = FALSE)
+    set_col(env, env$cols, oid, numeric(0), type = if (is_time) "time" else "number")
     return(FALSE)
   }
-  oid <- out_id(args, "result")
-  if (identical(kind, "time")) {
-    base_ms <- as.numeric(if (!is.null(args$startTime)) args$startTime
+  i <- if (is.nan(n)) numeric(0) else seq_len(n) - 1
+  if (is_time) {
+    base_ms <- .js_number(if (!is.null(args$startTime)) args$startTime
                           else if (!is.null(args$startMs)) args$startMs else 0)
-    step_h <- as.numeric(if (!is.null(args$stepHours)) args$stepHours
-                         else if (!is.null(args$step)) args$step else 1)
-    set_col(env, env$cols, oid, base_ms + (seq_len(n) - 1) * step_h * 3600000, type = "time")
+    step_ms <- .js_number(if (!is.null(args$stepHours)) args$stepHours
+                          else if (!is.null(args$step)) args$step else 1) * 3600000
+    if (isTRUE(step_ms == 0)) return(FALSE)
+    vals <- trunc(base_ms + i * step_ms)
+    set_col(env, env$cols, oid, vals, type = "time")
   } else {
-    start <- as.numeric(if (is.null(args$start)) 0 else args$start)
-    step <- as.numeric(if (!is.null(args$step)) args$step
+    start <- .js_number(if (is.null(args$start)) 0 else args$start)
+    step <- .js_number(if (!is.null(args$step)) args$step
                        else if (!is.null(args$stepHours)) args$stepHours else 1)
-    set_col(env, env$cols, oid, start + (seq_len(n) - 1) * step, type = "number")
+    if (isTRUE(step == 0)) return(FALSE)
+    vals <- vapply(start + i * step, .js_to_fixed_number, numeric(1), digits = 10L)
+    set_col(env, env$cols, oid, vals, type = "number")
   }
-  TRUE
+  length(vals) > 0
 }
 
 tp_blankcolumn <- function(args, env) {
