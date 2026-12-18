@@ -19,6 +19,7 @@
 	import { removeGroup } from '$lib/core/core.svelte.js';
 	import { markSessionEdited } from '$lib/core/unsavedChanges.svelte.js';
 	import { getColumnById } from '$lib/core/Column.svelte';
+	import { liveGroupSources } from '$lib/core/groupSources.js';
 	import { commitColumnRename } from '$lib/core/columnLabels.js';
 	import { commitNodeRename } from '$lib/core/nodeNaming.js';
 	import { tooltip } from '$lib/utils/tooltip.js';
@@ -43,9 +44,8 @@
 	const group = $derived(node.groupObj);
 	const sourceColumnIds = $derived(group?.sourceColumnIds ?? []);
 	const collapsed = $derived(group?.collapsed === true);
-	const sourceColumns = $derived(
-		sourceColumnIds.map((id) => ({ id, col: getColumnById(id) })).filter((entry) => !!entry.col)
-	);
+	// The columns that exist, each once (core/groupSources.js): the rows are keyed by id.
+	const sourceColumns = $derived(liveGroupSources(group, getColumnById));
 	// Warnings about each row's own data (e.g. a time column whose times repeat), by column id.
 	const rowWarnings = $derived(
 		Object.fromEntries(sourceColumns.map(({ id, col }) => [id, columnWarnings(col).join('\n')]))
@@ -276,7 +276,7 @@
 				onCommit={renameGroup}
 			/>
 		</div>
-		<span class="sources-count" title="Source count">{sourceColumnIds.length}</span>
+		<span class="sources-count" title="Source count">{sourceColumns.length}</span>
 		<NodeNoteButton nodeId={node.id} />
 		<button
 			class="group-close"

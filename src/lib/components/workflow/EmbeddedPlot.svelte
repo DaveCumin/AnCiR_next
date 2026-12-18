@@ -224,6 +224,21 @@
 		position: relative;
 	}
 
+	/* Text laid out at its own size, whatever the canvas zoom. Under the canvas's CSS scale
+	   Chromium lays SVG text out with a font hinted for the ZOOMED size, so a tick label's box
+	   (getBoundingClientRect, and getBBox too) is quantised differently at each zoom: 6 screen
+	   px at zoom 0.72 is 8.33 user units, not the 8 it is at zoom 1. The axis title's offset
+	   (Axis.svelte) and the node's padding floor (viewBox.js fitViewPadding) are measured from
+	   those boxes, so they depended on the zoom the plot was LAST drawn at: demo-process-add,
+	   measured at zoom 1 on load, re-measured 1 px shorter at 0.72 after any edit, and its
+	   automatic Y min moved from -2.26228 to -2.23883 and stayed there when the edit was
+	   cancelled (tests/e2e/plot-limit-entry.spec.js). geometricPrecision makes the text use
+	   its unscaled metrics, so every measure is the same at any zoom. Node views only: the
+	   workspace and exports draw at zoom 1, where nothing changes. */
+	.plot-preview-panel :global(svg) {
+		text-rendering: geometricPrecision;
+	}
+
 	.plot-preview-inner {
 		pointer-events: none;
 	}

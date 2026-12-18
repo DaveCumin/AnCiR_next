@@ -346,6 +346,7 @@
 	import { separatorKeyValue } from '$lib/utils/separatorKeys.js';
 	import { allPanels } from '$lib/core/facetPanels.svelte.js';
 	import { plotColumnIds } from '$lib/core/seriesChannelRefs.js';
+	import { liveGroupSources } from '$lib/core/groupSources.js';
 	import {
 		listNodeResultTables,
 		nodeResultTableTitle,
@@ -507,7 +508,10 @@
 		const seen = new Set();
 		return roHeaders.map((h, i) => {
 			const key = String(h ?? '');
-			const unique = seen.has(key) ? `${key}#${i}` : key;
+			// A repeat gets its position appended, and more if a header already reads like that
+			// ("a", "a#2", "a" once gave "a#2" twice), so every key is unique by construction.
+			let unique = key;
+			for (let k = 0; seen.has(unique); k++) unique = k === 0 ? `${key}#${i}` : `${key}#${i}#${k}`;
 			seen.add(unique);
 			return unique;
 		});
@@ -732,6 +736,12 @@
 		} else {
 			theData.addColumn(colId);
 		}
+	}
+
+	// A group's columns as the picker lists them: the ones that exist, each once (a saved
+	// group can name an id twice, or a column that is gone; core/groupSources.js).
+	function groupSourceIds(group) {
+		return liveGroupSources(group, getColumnById).map((s) => s.id);
 	}
 
 	// The columns a plot in the picker shows (seriesChannelRefs, the one list): a Table's
@@ -965,11 +975,12 @@
 								<input
 									type="checkbox"
 									aria-label={`All columns of ${group.name}`}
-									checked={(group.sourceColumnIds ?? []).every((cid) => isColumnSelected(cid))}
+									checked={groupSourceIds(group).every((cid) => isColumnSelected(cid))}
 									onclick={(e) => {
 										e.stopPropagation();
-										const all = (group.sourceColumnIds ?? []).every((cid) => isColumnSelected(cid));
-										for (const cid of group.sourceColumnIds ?? []) {
+										const ids = groupSourceIds(group);
+										const all = ids.every((cid) => isColumnSelected(cid));
+										for (const cid of ids) {
 											if (all) {
 												if (isColumnSelected(cid)) toggleColumnSelection(cid);
 											} else {
@@ -1001,18 +1012,15 @@
 						</summary>
 
 						<div class="tree-children">
-							{#each group.sourceColumnIds ?? [] as colId (colId)}
-								{@const col = getColumnById(colId)}
-								{#if col}
-									<label class="tree-item-child">
-										<input
-											type="checkbox"
-											checked={isColumnSelected(colId)}
-											onchange={() => toggleColumnSelection(colId)}
-										/>
-										<span class="tree-name">{columnDisplayName(col)}</span>
-									</label>
-								{/if}
+							{#each liveGroupSources(group, getColumnById) as { id: colId, col } (colId)}
+								<label class="tree-item-child">
+									<input
+										type="checkbox"
+										checked={isColumnSelected(colId)}
+										onchange={() => toggleColumnSelection(colId)}
+									/>
+									<span class="tree-name">{columnDisplayName(col)}</span>
+								</label>
 							{/each}
 						</div>
 					</details>
