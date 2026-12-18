@@ -108,17 +108,29 @@ describe('every node', () => {
 });
 
 describe('defaults that depend on the x (as a new node in the app)', () => {
-	it('a free-period Cosinor on a time x searches 1 to 30 h', async () => {
-		const r = await session('defaults-cos-t').runTableProcess('Cosinor', {
+	it('a new Cosinor on a time x fits a fixed period, so it reports a p-value (U36)', async () => {
+		const r = await session('defaults-cos-fixed').runTableProcess('Cosinor', {
 			xIN: 't',
 			yIN: ['v']
 		});
-		// A new Cosinor fits one free cosine curve with no Ncurves given, as in the app.
+		// As in the app: a new node on a clock-time x starts on the fixed 24 h period.
+		expect(r.valid, r.error).toBe(true);
+		expect(tpArgs(r)).toMatchObject({ useFixedPeriod: true, fixedPeriodAuto: true, Ncurves: 1 });
+	});
+
+	it('a free-period Cosinor on a time x searches 1 to 30 h', async () => {
+		const r = await session('defaults-cos-t').runTableProcess('Cosinor', {
+			xIN: 't',
+			yIN: ['v'],
+			useFixedPeriod: false
+		});
+		// A creator that names useFixedPeriod keeps it; the free fit gets the new-node range.
 		expect(r.valid, r.error).toBe(true);
 		expect(tpArgs(r)).toMatchObject({
 			...NEW_NODE_TIME_PERIOD_RANGE,
 			periodRangeAuto: true,
 			useFixedPeriod: false,
+			fixedPeriodAuto: false,
 			Ncurves: 1
 		});
 	});
