@@ -289,7 +289,24 @@ const meta = new Map([
 		'Cosinor',
 		{
 			family: 'Fitting',
-			keywords: ['rhythm', 'fit', 'acrophase', 'amplitude', 'mesor', 'sine', 'cosine', 'daily rhythm', 'peak time', 'time of peak', 'time of day', 'circadian', '24 h', 'p-value', 'temperature', 'activity'], // search-only synonyms; never rendered
+			keywords: [
+				'rhythm',
+				'fit',
+				'acrophase',
+				'amplitude',
+				'mesor',
+				'sine',
+				'cosine',
+				'daily rhythm',
+				'peak time',
+				'time of peak',
+				'time of day',
+				'circadian',
+				'24 h',
+				'p-value',
+				'temperature',
+				'activity'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'node-cosinor',
 			description: 'Fit a cosinor model (period, amplitude, acrophase) to the column.'
 		}
@@ -339,7 +356,20 @@ const meta = new Map([
 		'RhythmicityAnalysis',
 		{
 			family: 'Analysis',
-			keywords: ['period', 'periodogram', 'lomb-scargle', 'chi-squared', 'circadian', 'tau', 'daily rhythm', 'is there a rhythm', 'cycle length', 'autocorrelation', 'temperature', 'activity'], // search-only synonyms; never rendered
+			keywords: [
+				'period',
+				'periodogram',
+				'lomb-scargle',
+				'chi-squared',
+				'circadian',
+				'tau',
+				'daily rhythm',
+				'is there a rhythm',
+				'cycle length',
+				'autocorrelation',
+				'temperature',
+				'activity'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'node-periodogram',
 			description: 'Run rhythmicity statistics over the column.'
 		}
@@ -567,7 +597,22 @@ const meta = new Map([
 		'scatterplot',
 		{
 			family: 'Plots',
-			keywords: ['xy', 'points', 'dots', 'correlation', 'relationship', 'line graph', 'line chart', 'graph', 'chart', 'time series', 'over time', 'trace', 'temperature', 'activity'], // search-only synonyms; never rendered
+			keywords: [
+				'xy',
+				'points',
+				'dots',
+				'correlation',
+				'relationship',
+				'line graph',
+				'line chart',
+				'graph',
+				'chart',
+				'time series',
+				'over time',
+				'trace',
+				'temperature',
+				'activity'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'scatterplot',
 			description:
 				'Scatterplot of one column versus another, with reference lines and shaded bands (wired or typed) from its Overlays tab.'
@@ -577,7 +622,18 @@ const meta = new Map([
 		'actogram',
 		{
 			family: 'Plots',
-			keywords: ['double plot', 'raster', 'activity', 'days', 'circadian', 'daily rhythm', 'day by day', 'time of day', 'onset', 'temperature'], // search-only synonyms; never rendered
+			keywords: [
+				'double plot',
+				'raster',
+				'activity',
+				'days',
+				'circadian',
+				'daily rhythm',
+				'day by day',
+				'time of day',
+				'onset',
+				'temperature'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'actogram',
 			description: 'Actogram (double-plotted activity over days).'
 		}
@@ -696,7 +752,22 @@ const meta = new Map([
 		'AverageProfile',
 		{
 			family: 'Analysis',
-			keywords: ['fold', 'waveform', 'mean', '24h', 'diurnal', 'educed', 'average day', 'daily profile', 'time of day', 'daily rhythm', 'typical day', 'hour of day', 'temperature', 'activity'], // search-only synonyms; never rendered
+			keywords: [
+				'fold',
+				'waveform',
+				'mean',
+				'24h',
+				'diurnal',
+				'educed',
+				'average day',
+				'daily profile',
+				'time of day',
+				'daily rhythm',
+				'typical day',
+				'hour of day',
+				'temperature',
+				'activity'
+			], // search-only synonyms; never rendered
 			nodeIcon: 'average-profile',
 			description:
 				'Average daily profile: fold a series onto one period and show the per-bin mean (± SEM).'
