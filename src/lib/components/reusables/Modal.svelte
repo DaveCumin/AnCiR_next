@@ -69,6 +69,10 @@ https://svelte.dev/playground/modal?version=5.33.7
 	const hostsTourCard = $derived(
 		!!tourCard.snippet && modalStack[modalStack.length - 1] === headingId
 	);
+	// During a tour the dialog opens and closes without the fade: a fading dialog kept its copy
+	// of the tour card (and its Next and Back buttons) in the page for the fade's 360 ms while
+	// TourOverlay already showed the card again, so the page had two.
+	const fadeMs = $derived(tourCard.snippet ? 0 : 360);
 
 	$effect(() => {
 		if (showModal && !dialog?.open) {
@@ -87,7 +91,7 @@ https://svelte.dev/playground/modal?version=5.33.7
 </script>
 
 {#if showModal}
-	<div class="backdrop" transition:fade={{ duration: 360 }}>
+	<div class="backdrop" transition:fade={{ duration: fadeMs }}>
 		<!-- The dialog is in the top layer visually but still a DOM descendant of
 		     wherever it was mounted, so its clicks, pointer-downs and wheel events would
 		     bubble into the host (a canvas that deselects on click, pans on pointerdown
@@ -114,7 +118,7 @@ https://svelte.dev/playground/modal?version=5.33.7
 			onpointerdown={(e) => e.stopPropagation()}
 			onwheel={(e) => e.stopPropagation()}
 			{@attach acceptFiles}
-			transition:fade={{ duration: 360 }}
+			transition:fade={{ duration: fadeMs }}
 		>
 			<!-- The close button sits in its own bar above the scrolling body, so a long dialog
 			     scrolls BELOW it and never under it (it used to be position: fixed over the
