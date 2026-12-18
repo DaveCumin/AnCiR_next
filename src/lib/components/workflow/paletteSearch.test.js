@@ -62,11 +62,13 @@ describe('paletteHaystack', () => {
 });
 
 describe('nodeMeta keywords coverage', () => {
-	it('every nodeMeta entry has 3-8 non-empty keywords, none duplicating the entry key', () => {
+	// Up to 16: the nodes a newcomer reaches for first also carry the everyday phrases they type
+	// ("line graph", "average day", "time of day"; UX review 2026-12-18, U37).
+	it('every nodeMeta entry has 3-16 non-empty keywords, none duplicating the entry key', () => {
 		for (const [key, entry] of meta.entries()) {
 			expect(Array.isArray(entry.keywords), `${key} missing keywords[]`).toBe(true);
 			expect(entry.keywords.length, `${key} keyword count`).toBeGreaterThanOrEqual(3);
-			expect(entry.keywords.length, `${key} keyword count`).toBeLessThanOrEqual(8);
+			expect(entry.keywords.length, `${key} keyword count`).toBeLessThanOrEqual(16);
 			for (const kw of entry.keywords) {
 				expect(typeof kw, `${key} keyword type`).toBe('string');
 				expect(kw.trim().length, `${key} empty keyword`).toBeGreaterThan(0);

@@ -12,7 +12,13 @@
 	import { openImportData } from '$lib/core/dataSourceActions.js';
 	import { newGroupPosition } from '$lib/core/canvasPlacement.js';
 	import { tooltip } from '$lib/utils/tooltip.js';
-	import { filterPaletteItems } from './paletteSearch.js';
+	import {
+		filterPaletteItems,
+		queryWords,
+		buildPaletteItems,
+		COMMON_NODE_TYPES
+	} from './paletteSearch.js';
+	import { handbookReachable, CHOOSING_METHOD_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 
 	// Icons known to exist on disk in src/lib/icons/. Used as the safety net
@@ -155,80 +161,17 @@
 	let query = $state('');
 
 	// ---- Build the flat list of palette items ---------------------------
-	const allItems = $derived.by(() => {
-		const items = [];
-		// Import-from-file source. Not a registered table process (the import flow
-		// is a modal), so it's injected here so users can always reach it from the
-		// Sources family alongside Simulate / Sequence / Blank.
-		items.push({
-			type: 'import-file',
-			kind: 'import',
-			displayName: 'Import file',
-			family: 'Sources',
-			nodeIcon: resolveIcon('add-file'),
-			description: 'Import data from a CSV, Excel or AWD file on your computer.',
-			keywords: ['load', 'open', 'upload', 'csv', 'excel', 'awd', 'data']
-		});
-		for (const [key, entry] of appConsts.processMap.entries()) {
-			items.push({
-				type: key,
-				kind: 'process',
-				displayName: entry.displayName || key,
-				family: entry.family || 'Other',
-				nodeIcon: resolveIcon(entry.nodeIcon),
-				description: entry.description || '',
-				keywords: entry.keywords || []
-			});
-		}
-		for (const [key, entry] of appConsts.tableProcessMap.entries()) {
-			if (entry.hideFromPalette) continue;
-			items.push({
-				type: key,
-				kind: 'tableProcess',
-				displayName: entry.displayName || key,
-				family: entry.family || 'Other',
-				nodeIcon: resolveIcon(entry.nodeIcon),
-				description: entry.description || '',
-				keywords: entry.keywords || []
-			});
-		}
-		for (const [key, entry] of appConsts.plotMap.entries()) {
-			if (entry.hideFromPalette) continue;
-			items.push({
-				type: key,
-				kind: 'plot',
-				displayName: entry.displayName || key,
-				family: entry.family || 'Plots',
-				nodeIcon: resolveIcon(entry.nodeIcon),
-				description: entry.description || '',
-				keywords: entry.keywords || []
-			});
-		}
-		// Annotation node — pure-canvas Note, no data behaviour.
-		items.push({
-			type: 'note',
-			kind: 'note',
-			displayName: 'Note',
-			family: 'Other',
-			nodeIcon: resolveIcon('edit-value'),
-			description: 'Standalone canvas note. Free-form text annotation.',
-			keywords: ['comment', 'label', 'text', 'sticky', 'annotate']
-		});
-		// Visual-container node — group/box that data nodes can be dragged into.
-		items.push({
-			type: 'group',
-			kind: 'group',
-			displayName: 'Group',
-			family: 'Other',
-			nodeIcon: resolveIcon('layer'),
-			description:
-				'A visual container. Drag data nodes into it to group them; drag out to release.',
-			keywords: ['container', 'box', 'organise', 'organize', 'frame']
-		});
-		return items.sort(
-			(a, b) => a.family.localeCompare(b.family) || a.displayName.localeCompare(b.displayName)
-		);
-	});
+	// Built in paletteSearch.js (buildPaletteItems), where the search tests read the same list.
+	const allItems = $derived(
+		buildPaletteItems(
+			{
+				processMap: appConsts.processMap,
+				tableProcessMap: appConsts.tableProcessMap,
+				plotMap: appConsts.plotMap
+			},
+			resolveIcon
+		)
+	);
 
 	// Matching lives in paletteSearch.js (testable in isolation). It includes the
 	// hidden per-node `keywords` from nodeMeta.js — search-only, never rendered.
@@ -269,6 +212,30 @@
 	});
 
 	const hasNoResults = $derived(filteredItems.length === 0);
+	const searching = $derived(queryWords(query).length > 0);
+
+	// Search results are one list, best match first (paletteSearch.js ranks them); grouping by
+	// family would bury the best match under an earlier family. With no search, the common
+	// nodes come first under "Common", and every family follows.
+	const sections = $derived.by(() => {
+		if (searching) return [{ family: 'Best matches', nodes: filteredItems }];
+		const byType = new Map(allItems.map((it) => [it.type, it]));
+		const common = COMMON_NODE_TYPES.map((t) => byType.get(t)).filter(Boolean);
+		return common.length ? [{ family: 'Common', nodes: common }, ...families] : families;
+	});
+
+	// "Not sure? Choosing a method" opens the handbook's guide, when there is a handbook.
+	let handbookThere = $state(false);
+	$effect(() => {
+		if (!showMenu || handbookThere) return;
+		let live = true;
+		handbookReachable().then((ok) => {
+			if (live) handbookThere = ok;
+		});
+		return () => {
+			live = false;
+		};
+	});
 
 	// Focus the search input whenever the popover opens.
 	$effect(() => {
@@ -384,15 +351,24 @@
 					class="palette-search"
 					type="search"
 					bind:value={query}
-					placeholder="Search nodes, families, descriptions…"
+					placeholder="Search, e.g. daily rhythm or line graph"
 					aria-label="Search nodes"
 				/>
+				{#if handbookThere}
+					<p class="palette-help">
+						Not sure which to use?
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- handbook.html is a static file shipped in static/, not a SvelteKit route -->
+						<a href={CHOOSING_METHOD_URL} target="_blank" rel="noopener" onclick={closeMenu}
+							>Choosing a method</a
+						>
+					</p>
+				{/if}
 			</div>
 
 			{#if hasNoResults}
 				<div class="palette-empty">No nodes match "{query}".</div>
 			{:else}
-				{#each families as fam (fam.family)}
+				{#each sections as fam (fam.family)}
 					<section class="palette-family-block">
 						<div class="palette-family-header">{fam.family}</div>
 						<div class="palette-grid">
@@ -400,7 +376,9 @@
 								<button
 									type="button"
 									class="palette-tile np-item"
-									data-testid={`palette-item-${node.type}`}
+									data-testid={fam.family === 'Common'
+										? `palette-common-${node.type}`
+										: `palette-item-${node.type}`}
 									aria-label={node.description || node.displayName}
 									onclick={() => handlePick(node)}
 									{@attach tooltip(node.description || node.displayName, { anchor: 'element' })}
@@ -467,7 +445,9 @@
 		right: 0;
 		min-width: 340px;
 		max-width: 420px;
-		max-height: min(70vh, 36rem);
+		/* Ends above the canvas's zoom controls (bottom right, about 170 px tall), which are
+		   drawn over everything on the canvas: at 768 px high the list ran under them. */
+		max-height: min(36rem, calc(100vh - 250px));
 		overflow-y: auto;
 		background: var(--surface-card);
 		border: 1px solid var(--color-lightness-80);
@@ -516,6 +496,17 @@
 		padding: var(--space-5) var(--space-2);
 		font-size: 0.82rem;
 		color: var(--color-text-muted);
+	}
+
+	/* Under the search box, so it shows without scrolling the long list. */
+	.palette-help {
+		margin: var(--space-3) 0 0;
+		font-size: var(--font-sm);
+		color: var(--color-text-muted);
+	}
+
+	.palette-help a {
+		color: var(--color-accent-text);
 	}
 
 	.palette-family-block {

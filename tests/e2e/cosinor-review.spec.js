@@ -108,7 +108,7 @@ const port = (page, nodeId, dir, name) =>
 /** Add a node from the palette; returns its node id and card. Nothing is wired yet. */
 async function addNode(page, name) {
 	await page.locator('.np-trigger').click();
-	await page.getByPlaceholder('Search nodes').fill(name);
+	await page.getByLabel('Search nodes').fill(name);
 	await page.locator('.np-item', { hasText: name }).first().click();
 	const node = page.locator('.workflow-node-wrapper[data-node-id^="tableprocess_"]');
 	await expect(node).toHaveCount(1);

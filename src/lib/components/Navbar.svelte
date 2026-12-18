@@ -16,7 +16,7 @@
 	import AiPrompt from './views/modals/AiPrompt.svelte';
 	import { NL_CONFIGURED, checkNlHealth } from '$lib/utils/nlSession.js';
 	import { helpHint, dismissHelpHint, hideHelpHint } from '$lib/core/helpHint.svelte.js';
-	import { isOfflineFile } from '$lib/start/offline.js';
+	import { handbookReachable, HANDBOOK_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 	import { menuKeyAction, menuIndex, menuItems } from '$lib/utils/menuKeys.js';
 
@@ -73,18 +73,7 @@
 	const canSaveAs = supportsSaveDialog();
 
 	async function checkFile() {
-		// The offline download (file://) ships without the handbook, and a fetch from
-		// file:// fails noisily (WebKit reports it as an uncaught error).
-		if (isOfflineFile()) {
-			exists = false;
-			return;
-		}
-		try {
-			const res = await fetch('/handbook.html', { method: 'HEAD' });
-			exists = res.ok;
-		} catch {
-			exists = false;
-		}
+		exists = await handbookReachable();
 	}
 
 	// The AI button needs a reachable Worker, so ask it rather than trusting
@@ -358,7 +347,7 @@
 							role="menuitem"
 							data-testid="open-handbook"
 							onclick={() => {
-								window.open('/handbook.html', '_blank');
+								window.open(HANDBOOK_URL, '_blank');
 							}}>Open handbook</button
 						>
 					{/if}
