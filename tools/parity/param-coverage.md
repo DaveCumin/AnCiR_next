@@ -7,7 +7,7 @@ Which values of each analysis’s ENUMERABLE parameters (booleans, select option
 appear in any parity fixture. A value listed here is a branch that the JS, Python and R
 runtimes all claim to agree on and that nothing has ever compared.
 
-36 analyses have at least one fixture; 35 reach every enumerable value.
+48 analyses have at least one fixture; 47 reach every enumerable value.
 
 ## Values no fixture reaches
 
@@ -19,6 +19,15 @@ runtimes all claim to agree on and that nothing has ever compared.
 
 ## Fully covered
 
+- Add
+- EditValue
+- FilterByOtherCol
+- FrequencyFilter
+- Multiply
+- normalize
+- OutlierRemoval
+- RemoveTrend
+- Sub
 - AverageProfile
 - BinnedData
 - ChiSquared
@@ -39,9 +48,12 @@ runtimes all claim to agree on and that nothing has ever compared.
 - JoinData
 - LogisticRegression
 - LongToWide
+- MarkNonWear
 - MovingAnalysis
 - NonparametricRA
 - NormalityTest
+- PopulationCosinor
+- Prewhitening
 - RayleighTest
 - RectangularWave
 - RhythmicityAnalysis

@@ -28,7 +28,9 @@ const metricNames = (page) =>
 		[...document.querySelectorAll('.tp-card .metric-strip .editable-span')].map((el) => ({
 			text: el.textContent.trim(),
 			cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
-			rowH: el.closest('.metric-strip').getBoundingClientRect().height
+			// Layout height (canvas px): the bounding box is scaled by the canvas zoom, which a
+			// loaded example sets to fit its graph (0.72 here, so a 24 px row measured 17.3).
+			rowH: el.closest('.metric-strip').offsetHeight
 		}))
 	);
 

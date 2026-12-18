@@ -5,7 +5,16 @@
 //   2. lint fails (`pnpm run lint`: prettier --check + eslint), or
 //   3. the unit suite fails (`pnpm exec vitest run`, no flags), or
 //   4. the MCP workspace's suite fails (MCP_TEST_STEPS, run in mcp/: its engine vitest, the
-//      draft emitter's node tests and the Worker's node tests).
+//      draft emitter's node tests and the Worker's node tests), or
+//   5. the JS / Python / R parity harness fails (PARITY_STEPS: emit the JS records, then every
+//      pytest under tools/ and every tools/test_*.R).
+//
+// Parity joined the gate on 2026-12-18. The Python and R exports ship with every build (the
+// export sidecars in static/), and their contract is "identical to the app", but the harness
+// that checks it ran only by hand: a release could change an analysis in JS and ship ports that
+// no longer agreed. Measured cost: about 4 minutes (JS emit 40 s, pytest 130 s, R 70 s). It
+// needs the Python venv (tools/.venv) and Rscript; a machine without them fails here with a
+// message, and ANCIR_SKIP_PARITY_GATE=1 skips this step alone (loudly).
 //
 // The MCP suite joined the gate on 2026-12-03 (before, only mcp/test/guard.*.test.js ran here,
 // through the root vitest include): the Worker (`npm run mcp:deploy`) and the engine ship with
@@ -29,6 +38,7 @@
 // Overrides (deliberate cases only; each prints a loud warning):
 //   ANCIR_ALLOW_DIRTY_BUILD=1 npm run build   skip the clean-tree check (lint + tests still run)
 //   ANCIR_SKIP_BUILD_GATE=1   npm run build   skip the whole gate
+//   ANCIR_SKIP_PARITY_GATE=1  npm run build   skip only the parity step (no venv or Rscript)
 //
 // On CI (Cloudflare Pages sets CI=true and CF_PAGES=1) the gate is skipped, like the other
 // local release steps (see scripts/mcpRelease.mjs, scripts/genManifest.mjs): Pages builds a
@@ -80,6 +90,17 @@ export const MCP_TEST_STEPS = [
 	['npx', ['vitest', 'run', '--exclude', 'test/guard.*.test.js']],
 	['npm', ['run', 'emit:test']],
 	['npm', ['run', 'worker:test']]
+];
+
+/**
+ * The parity harness (package.json `parity:*`): the JS emitters write tools/parity/js_results.json
+ * and session_js_results.json, then pytest runs every tools/test_*.py (module and session parity,
+ * the Python plot exports) and runRTests.mjs every tools/test_*.R.
+ */
+export const PARITY_STEPS = [
+	['npm', ['run', 'parity:emit']],
+	['npm', ['run', 'parity:py']],
+	['npm', ['run', 'parity:r']]
 ];
 
 /** The build's first steps, run by the gate too so the freshness tests see this version. */
@@ -281,6 +302,30 @@ export function runGate({ run = defaultRun, env = process.env, log = console } =
 		}
 	}
 	log.log(`Release gate: MCP tests passed (${secs(t0)} s).`);
+
+	// 6. JS / Python / R parity.
+	if (truthy(env.ANCIR_SKIP_PARITY_GATE)) {
+		log.warn(
+			'Release gate: parity check SKIPPED because ANCIR_SKIP_PARITY_GATE is set. ' +
+				'The Python and R exports in this build are unchecked against the app.'
+		);
+	} else {
+		t0 = Date.now();
+		for (const [cmd, args] of PARITY_STEPS) {
+			const r = run(cmd, args);
+			if (r.status !== 0) {
+				log.error(
+					`Release gate FAILED: parity (\`${[cmd, ...args].join(' ')}\` exited ${r.status}, after ${secs(t0)} s).\n` +
+						'  Fix: make the Python / R ports agree with the app again (tools/README-parity.md).\n' +
+						'  Needs tools/.venv (python -m venv tools/.venv && tools/.venv/bin/pip install -r ' +
+						'tools/requirements.txt) and Rscript with jsonlite.\n' +
+						'  To skip this step on purpose: ANCIR_SKIP_PARITY_GATE=1 npm run build'
+				);
+				return 1;
+			}
+		}
+		log.log(`Release gate: parity passed (${secs(t0)} s).`);
+	}
 
 	log.log(`Release gate: passed in ${secs(started)} s. Building.`);
 	return 0;

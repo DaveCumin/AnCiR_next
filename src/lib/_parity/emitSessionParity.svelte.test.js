@@ -66,22 +66,36 @@ async function loadAndRun(session) {
 	for (const cd of session.data ?? []) pushObj(Column.fromJSON(cd));
 	// Reconstruct free table-process nodes (out ids preserved → no recompute in
 	// the constructor) then run each to completion in session order.
+	// Empty every analysis output before anything runs, as test_session_parity.py does on the
+	// Python side (blank_outputs). A saved session carries each output's last data, so a JS node
+	// that threw or wrote nothing here used to leave that snapshot in place, and the Python port
+	// was compared with the file rather than with the engine.
+	const byId = new Map(core.data.map((c) => [c.id, c]));
+	for (const tpj of session.tableProcesses ?? []) {
+		for (let oid of Object.values(tpj.args?.out ?? {})) {
+			if (oid && typeof oid === 'object') oid = oid.val;
+			const c = byId.get(oid);
+			if (c && core.rawData.has(c.data)) core.rawData.set(c.data, []);
+		}
+	}
 	for (const tpj of session.tableProcesses ?? []) {
 		core.tableProcesses.push(new TableProcess(tpj, null, tpj.id));
 	}
+	const errors = [];
 	for (const tp of core.tableProcesses) {
 		try {
 			await tp.doProcess();
-		} catch {
-			// record nothing extra; a throw here surfaces as empty outputs which the
-			// Python side will mismatch on — exactly what we want to see.
+		} catch (e) {
+			// Recorded, and test_session_parity.py fails the session on it: a JS node that
+			// throws has no output to compare the port with.
+			errors.push(`TP ${tp.name}: ${e?.message ?? e}`);
 		}
 	}
 	const cols = {};
 	for (const c of core.data) {
 		cols[c.id] = { type: c.type, name: c.name, values: safeArray(c.getData?.()) };
 	}
-	return cols;
+	return { columns: cols, errors };
 }
 
 describe.runIf(process.env.GEN_SESSION_PARITY)('emit session parity (JS)', () => {
@@ -99,7 +113,8 @@ describe.runIf(process.env.GEN_SESSION_PARITY)('emit session parity (JS)', () =>
 				const session = JSON.parse(readFileSync(join(dir, file), 'utf8'));
 				const sid = file.replace(/\.json$/, '');
 				try {
-					results[sid] = { ok: true, columns: await loadAndRun(session) };
+					const { columns, errors } = await loadAndRun(session);
+					results[sid] = { ok: errors.length === 0, columns, errors };
 				} catch (e) {
 					results[sid] = { ok: false, error: String(e?.message ?? e) };
 				}

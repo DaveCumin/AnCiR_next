@@ -1,6 +1,6 @@
 {
 	"_comment": "Language-neutral parity fixtures: each runs in BOTH the JS engine and ancir_runtime.py; outputs/results are compared within tolerance. The JS emitter is the single source of input DATA: 'generate' specs (seeded rhythm/groups/linear) are realised in JS and written into js_results.json so Python analyses identical arrays. Column refs in args use '@ref' tokens. tableProcess outputs compare by CANONICAL key (trailing _<id> stripped: cosinory_13 -> cosinory). tableProcessResult compares named fields of the single comparison. Add a fixture = add an entry. See tools/README-parity.md.",
-	"tolerance": 1e-6,
+	"tolerance": 1e-9,
 	"fixtures": [
 		{
 			"id": "col-add-5",
@@ -903,7 +903,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A correlogram of a BinnedData output on a TIME input: 1 h bins stepping 0.5 h (diffStep), so the x column's binWidth (1) is twice its spacing. The app takes the lag step from the column's binWidth; the Python export estimated it from the spacing (0.5).",
 			"binned": {
 				"binSize": 1,
@@ -931,7 +930,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "An imported 'bin' column (binWidth 0.75 h on a 0.5 h step, as the Enspire wells schema creates). The app's lag step is the binWidth, 0.75; the Python export used the spacing, 0.5.",
 			"generate": {
 				"seed": 103,
@@ -956,7 +954,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A plain NUMBER x starting at 5 h whose spacing cycles 1, 1, 1.05 h (within 10% of the median, so the index-shift path). The app's lag step was the MEAN spacing, (last - first) / (n - 1) = 1.0167 h, until SPEC-10 moved it to the median, 1 h, over hoursSinceStart (the offset itself changes nothing: the autocorrelation is shift-invariant). Since the lag window is set by time (correlogram.js rule 5), it ends at half the span, 238.9 / 2 h, so 119 steps: one more than n / 2 = 118 of the 236 rows, which capped it before.",
 			"generate": {
 				"seed": 107,
@@ -977,7 +974,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "Two series. The first is a TIME x whose spacing alternates 0.25 and 0.75 h (not uniform, so the time-pair path), with maxLag 30 h and minLag 2 h saved on the SERIES as the app saves them; the lag step is the upper median spacing, 0.25 h (96 spacings of 0.25 h against 95 of 0.75 h; SPEC-10, it was the mean spacing, 0.5 h, before), so the half-hour slots (k + 0.5 h) hold no pairs and are reported as missing (null; they read r = 0 before the empty-slot fix), and the Python export once read plot-level corrMaxLag / corrMinLag keys the app never writes. The second is a regular hourly time series on the auto lag range. The first series' saved maxLag of 30 h was capped at n / 2 steps, 96 x 0.25 = 24 h, before the lag window was set by time (correlogram.js rule 5); the user's 30 h now wins, so its rows run from 2 to 30 h.",
 			"generate": {
 				"seed": 109,
@@ -1008,7 +1004,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "Two series whose x has a missing END, no binWidth, so the lag step is the median interval of the valid times (SPEC-10; it was the mean spacing when this fixture was written). The first is a NUMBER x from 5 h, hourly, with the LAST time missing; the second a TIME x every 0.5 h with the FIRST time missing. The app used (t[n-1] - t[0]) / (n-1) over the raw rows and read the missing end as 0: the first series got a step of about -5/(n-1), negative, so the plot was blank, and the second a step of 0.5 * (n-2)/(n-1), so every lag was mislabelled. The step became (t_j - t_i) / (j - i) over the first and last VALID rows; since SPEC-10 it is the median interval, which skips missing rows by construction.",
 			"generate": {
 				"seed": 113,
@@ -1039,7 +1034,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramBands",
 			"pyFunc": "correlogram_bands",
-			"tolerance": 1e-12,
 			"note": "Decision 2026-11-01: a NEW correlogram series (it names only its columns) draws Bartlett's band, z sqrt((1 + 2 sum_{j<k} r_j^2) / N) with r_j the N-normalised ACF (the band statsmodels plot_acf draws; tools/test_correlogram_band.py pins it to statsmodels), missing at lag 0. Hourly 7 days, then a 30-minute series with a missing time.",
 			"generate": {
 				"seed": 131,
@@ -1069,7 +1063,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramBands",
 			"pyFunc": "correlogram_bands",
-			"tolerance": 1e-12,
 			"note": "A series saved before the band was a choice (it carries showConfidenceBounds, no bandMethod) keeps +/- z / sqrt(N) at every lag, N the y values present (a missing TIME still counts), z 1.96 at 95% and 2.576 at 99%.",
 			"generate": {
 				"seed": 137,
@@ -1103,7 +1096,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramBands",
 			"pyFunc": "correlogram_bands",
-			"tolerance": 1e-12,
 			"note": "The +/- z / sqrt(N - k) band uses the pairs behind each lag: on 0.25 / 0.75 h spacing (the slotted estimator) those are the pairs in each slot, and an empty slot has no band. 99%.",
 			"generate": {
 				"seed": 139,
@@ -1127,7 +1119,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramBands",
 			"pyFunc": "correlogram_bands",
-			"tolerance": 1e-12,
 			"note": "Bartlett's sum runs over every lag from 1, so a window narrowed by a min lag (6 h here, max 48 h) is banded from the correlogram computed from lag 0.",
 			"generate": {
 				"seed": 149,
@@ -1151,7 +1142,6 @@
 			"kind": "plotCompute",
 			"jsFn": "correlogramDownloadData",
 			"pyFunc": "correlogram_download_data",
-			"tolerance": 1e-9,
 			"note": "SPEC-10. A NUMBER x, hourly for 7 days, with the rows from 50 h to 62 h REMOVED (a recording gap with no rows), no binWidth. The plot's lag step was the mean spacing, (last - first) / (n - 1) = 167 / 155 = 1.077 h, so every lag slot sat off the hour and the dominant period read wrong; it is now the median interval, 1 h, as the Rhythmicity node's correlogram uses (computeAutocorrelation with binSize null). Since the lag window is set by time (correlogram.js rule 5), it ends at half the span, 167 / 2 h, so 83 h; n / 2 of the 156 rows stopped it at 78 h.",
 			"generate": {
 				"seed": 127,
@@ -1173,7 +1163,6 @@
 			"kind": "plotCompute",
 			"jsFn": "histogramDownloadData",
 			"pyFunc": "histogram_download_data",
-			"tolerance": 1e-12,
 			"note": "STAT-31: custom cut edges of unequal width, so the plot is on a DENSITY axis: each bin's value is count / (N * width), N every present value (30.0 is past the last edge: out of the bars, still in N and in the curve), the curve is the plain KDE density, and a last 'count' column carries the counts. Missing cells ('' and null) are left out; '4.25' is a number.",
 			"series": [
 				{
@@ -1234,7 +1223,6 @@
 			"kind": "plotCompute",
 			"jsFn": "histogramDownloadData",
 			"pyFunc": "histogram_download_data",
-			"tolerance": 1e-12,
 			"note": "Equal-width bins (uniform, width 0.5 from the automatic start): counts, and the curve scaled by N * width, as before STAT-31; no count column.",
 			"series": [
 				{
@@ -1257,7 +1245,6 @@
 			"kind": "plotCompute",
 			"jsFn": "histogramDownloadData",
 			"pyFunc": "histogram_download_data",
-			"tolerance": 1e-12,
 			"note": "STAT-31: one equal-width series and one with unequal cuts share the y axis, so BOTH are drawn as density (the equal one as count / (N * 1)); manual bandwidth on the second.",
 			"series": [
 				{
@@ -1480,7 +1467,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "Two series starting on different days, the second with a leading gap and a coarser step. The app folds BOTH at the earliest valid sample over all series, snapped to that day's midnight (4 March), so series 1's first bar lands in period 2, not period 1 of its own day.",
 			"periodHrs": 24,
 			"generate": {
@@ -1511,7 +1497,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "Display zone America/New_York: the first sample (03:40Z on 8 March) is 22:40 on 7 March there, so rows start at New York midnight on 7 March (05:00Z), not UTC midnight on 8 March. The record crosses the 10 March DST change, which must not move the rows.",
 			"periodHrs": 24,
 			"zone": "America/New_York",
@@ -1534,7 +1519,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "One series in UTC whose first sample is 06:20, not midnight, on a 0.3 h step that never lands on a row boundary, so every row's first and last bar is split at the boundary.",
 			"periodHrs": 24,
 			"generate": {
@@ -1556,7 +1540,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A number x axis starting at 5 h with 23.5 h rows: bars sit at the raw x (no start-of-day snap), split at multiples of 23.5.",
 			"periodHrs": 23.5,
 			"generate": {
@@ -1578,7 +1561,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A BinnedData node's output on a TIME input starting at midnight: the output is a time column of bin STARTS (epoch ms) carrying binWidth = binSize and originTime_ms = the input's first sample. binSize 1.5 h, so rows split bars at 0, 1.5, 3, ... and a bar straddles no boundary; the day boundary 24 h is a multiple.",
 			"periodHrs": 24,
 			"binned": {
@@ -1605,7 +1587,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "The same on an input whose first sample (the output's originTime_ms) is 06:20Z, in the America/New_York display zone: bars start at 06:20Z = 01:20 New York, 1.333 h into row 1, and are 1 h wide.",
 			"periodHrs": 24,
 			"zone": "America/New_York",
@@ -1633,7 +1614,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A BinnedData node's output on a NUMBER input starting at 5 h: a 'bin' column whose raw values are bin starts (5, 6, 7, ...) and whose getData is the centres. The actogram places bars at the raw starts, not the centres.",
 			"periodHrs": 24,
 			"binned": {
@@ -1660,7 +1640,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "An imported 'bin' column (as the Enspire multiplate wells schema creates) carrying binWidth 0.75 h on a 0.5 h step (so the bars are the column's binWidth wide, not the scanned step) and originTime_ms at 07:30Z, plotted with a time series whose first sample is 02:00Z. Its bars shift by the origin's time of day: raw start 0 lands at 7.5 h in row 1.",
 			"periodHrs": 24,
 			"generate": {
@@ -2033,6 +2012,7 @@
 		},
 		{
 			"id": "tp-rayleigh-timed-ww-off",
+			"expectBlank": "Watson-Williams off: the comparison outputs stay blank in every port.",
 			"kind": "tableProcess",
 			"jsName": "RayleighTest",
 			"pyFunc": "rayleightest",
@@ -2570,6 +2550,8 @@
 		},
 		{
 			"id": "util-normality-shapiro",
+			"toleranceWhy": "The p-value only: Python calls scipy.stats.shapiro, whose swilk routine works in single precision, and R's shapiro.test normalising transform differs from the app's Royston AS R94 in the 8th significant figure; W agrees (R to 3e-11). Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
+			"tolerance": 1e-6,
 			"kind": "pureUtil",
 			"jsFn": "shapiroWilk",
 			"pyFunc": "shapiro_wilk",
@@ -2581,12 +2563,11 @@
 			},
 			"valuesRef": "values",
 			"compareScalars": ["statistic", "pvalue", "n"],
-			"rFunc": "shapiro_wilk",
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "R's shapiro.test and the JS port both implement Royston AS R94 and agree on W to 2.8e-11; only the p-value's normalising transform differs, by 5.4e-8. That is a tail-approximation coefficient difference, not a disagreement about the statistic, so R is held to 1e-6 here while Python stays at the default."
+			"rFunc": "shapiro_wilk"
 		},
 		{
 			"id": "util-qq-points-normal",
+			"tolerance": 1e-7,
 			"kind": "pureUtil",
 			"jsFn": "qqPoints",
 			"pyFunc": "qq_points",
@@ -2615,7 +2596,6 @@
 			"pyArgs": [0.95],
 			"rFunc": "qq_points",
 			"compareArrays": ["theoretical", "sample", "linePar", "bandLo", "bandHi"],
-			"rTolerance": 1e-6,
 			"note": "Pins utils/qq.js qqPoints (Blom positions + Acklam quantile + quartile line + pointwise envelope) against scipy. scipy.stats.probplot defaults to Filliben positions, NOT Blom, so the Python side computes the positions explicitly — norm.ppf((arange(1,n+1)-0.375)/(n+0.25)) — matching the JS (and the Shapiro-Wilk m-value convention). Quartiles use np.quantile's default linear (type-7) interpolation, matching describeStats and utils/qq.js. The R side is a genuine third opinion: qnorm/dnorm rather than Acklam or ndtri, with the same explicit Blom positions (R's own ppoints() drops the 3/8 constant above n = 10) and quantile(type = 7). rTolerance 1e-6 (same order as the other Acklam-vs-exact fixtures, e.g. util-normality-shapiro): JS's normalQuantile is only accurate to ~1.15e-9, and dividing by dnorm(z) in the band SE amplifies that to ~1e-8 absolute in bandLo/bandHi — R's exact qnorm and scipy's exact ndtri agree with EACH OTHER far tighter than either does with JS's approximation, which is the expected shape of this disagreement, not a bug."
 		},
 		{
@@ -2916,6 +2896,7 @@
 		},
 		{
 			"id": "util-autocorrelation-no-peak-trend",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"note": "A trend with a little noise: the correlogram falls through zero and stays down, so there is no lobe and NO peak. Before 2026-12-07 it fell back to the largest non-zero-lag correlation (lag 1).",
 			"input": {
 				"t": [
@@ -3680,6 +3661,7 @@
 		},
 		{
 			"id": "util-logistic-fit",
+			"tolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "logisticRegression",
 			"pyFunc": "logistic_regression",
@@ -5411,6 +5393,7 @@
 		},
 		{
 			"id": "util-correlation-ci-0",
+			"tolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "correlationCI",
 			"pyFunc": "correlation_ci",
@@ -5425,6 +5408,7 @@
 		},
 		{
 			"id": "util-correlation-ci-1",
+			"tolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "correlationCI",
 			"pyFunc": "correlation_ci",
@@ -5439,6 +5423,7 @@
 		},
 		{
 			"id": "util-correlation-ci-2",
+			"tolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "correlationCI",
 			"pyFunc": "correlation_ci",
@@ -5453,6 +5438,7 @@
 		},
 		{
 			"id": "util-correlation-ci-3",
+			"tolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "correlationCI",
 			"pyFunc": "correlation_ci",
@@ -5526,6 +5512,8 @@
 		},
 		{
 			"id": "tp-normalitytest-shapiro",
+			"toleranceWhy": "The p-value only: Python calls scipy.stats.shapiro, whose swilk routine works in single precision, and R's shapiro.test normalising transform differs from the app's Royston AS R94 in the 8th significant figure; W agrees (R to 3e-11). Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
+			"tolerance": 1e-6,
 			"kind": "tableProcess",
 			"jsName": "NormalityTest",
 			"pyFunc": "normalitytest",
@@ -5556,12 +5544,12 @@
 				}
 			},
 			"compareOutputs": ["statistic", "pvalue", "n", "normal"],
-			"rFunc": "normalitytest",
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Same cause as util-normality-shapiro: R's shapiro.test and the JS port both implement Royston AS R94 and agree on W, but the p-value's normalising transform differs in the 8th significant figure. Surfaces here because the analysis reports the p-value. Python stays at the default tolerance."
+			"rFunc": "normalitytest"
 		},
 		{
 			"id": "tp-normalitytest-shapiro-n5000",
+			"toleranceWhy": "The p-value only: Python calls scipy.stats.shapiro, whose swilk routine works in single precision, and R's shapiro.test normalising transform differs from the app's Royston AS R94 in the 8th significant figure; W agrees (R to 3e-11). Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
+			"tolerance": 1e-6,
 			"kind": "tableProcess",
 			"jsName": "NormalityTest",
 			"pyFunc": "normalitytest",
@@ -5593,9 +5581,7 @@
 				}
 			},
 			"compareOutputs": ["statistic", "pvalue", "n", "normal"],
-			"rFunc": "normalitytest",
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "As tp-normalitytest-shapiro: R's shapiro.test p-value transform differs from the JS in the 8th significant figure; W agrees."
+			"rFunc": "normalitytest"
 		},
 		{
 			"id": "tp-normalitytest-shapiro-n5001",
@@ -5630,9 +5616,7 @@
 				}
 			},
 			"compareOutputs": ["statistic", "pvalue", "n", "normal"],
-			"rFunc": "normalitytest",
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "As tp-normalitytest-shapiro: R's shapiro.test p-value transform differs from the JS in the 8th significant figure; W agrees."
+			"rFunc": "normalitytest"
 		},
 		{
 			"id": "tp-normalitytest-dagostino",
@@ -5914,8 +5898,8 @@
 			},
 			"compareOutputs": ["coef", "se", "z", "pvalue", "oddsRatio"],
 			"rFunc": "logisticregression",
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "R fits with glm(family = binomial), an independent IRLS from the JS and statsmodels ones. Coefficients and odds ratios agree exactly; the standard errors, built from the final iteration's weights, differ by ~5e-9 once glm's epsilon is tightened to 1e-12 (at its 1e-8 default the gap is ~5e-5). That is the convergence limit of two separate implementations, not a formula disagreement. Python stays at the default tolerance."
+			"rTolerance": 1e-5,
+			"rToleranceWhy": "R fits with glm(family = binomial), an independent IRLS from the JS and statsmodels ones. Coefficients and odds ratios agree exactly; the standard errors, built from the final iteration's weights, differ by ~5e-9 once glm's epsilon is tightened to 1e-12 (at its 1e-8 default the gap is ~5e-5). That is the convergence limit of two separate implementations, not a formula disagreement. Python stays at the default tolerance. Measured 2026-12-18 under the relative comparison: R needs 1e-6 (the p-values are small, so the old absolute-below-1 rule hid this)."
 		},
 		{
 			"id": "tp-logisticregression-missing-outcome",
@@ -5998,8 +5982,8 @@
 				}
 			},
 			"compareOutputs": ["coef", "se", "z", "pvalue", "oddsRatio"],
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "As tp-logisticregression: R's glm IRLS and the JS IRLS agree on coefficients; standard errors differ at the ~1e-8 convergence limit."
+			"rTolerance": 1e-4,
+			"rToleranceWhy": "As tp-logisticregression: R's glm IRLS and the JS IRLS agree on coefficients; standard errors differ at the ~1e-8 convergence limit. Measured 2026-12-18 under the relative comparison: R needs 1e-5 (the p-values are small, so the old absolute-below-1 rule hid this)."
 		},
 		{
 			"id": "tp-interpolate-resample",
@@ -6169,6 +6153,7 @@
 		},
 		{
 			"id": "tp-cosinor-free-period",
+			"tolerance": 1e-7,
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -6199,9 +6184,7 @@
 					"acrophase": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory", "mesor", "acrophase"],
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares. They agree to ~1e-8 on the fitted parameters, which is inside 1e-6 but not the 1e-9 default."
+			"compareOutputs": ["cosinorx", "cosinory", "mesor", "acrophase"]
 		},
 		{
 			"id": "tp-cosinor-free-too-few-points",
@@ -6242,6 +6225,7 @@
 		},
 		{
 			"id": "tp-cosinor-free-period-range",
+			"tolerance": 1e-7,
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -6277,9 +6261,7 @@
 					"acrophase": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory", "period", "mesor", "acrophase"],
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R uses optim(L-BFGS-B), scipy trust-region least_squares, JS Levenberg-Marquardt; all reach the same bounded optimum to ~1e-8."
+			"compareOutputs": ["cosinorx", "cosinory", "period", "mesor", "acrophase"]
 		},
 		{
 			"id": "tp-cosinor-free-period-trend-bound",
@@ -6316,9 +6298,7 @@
 					"acrophase": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory", "period", "mesor", "acrophase"],
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit (see tp-cosinor-free-period-range)."
+			"compareOutputs": ["cosinorx", "cosinory", "period", "mesor", "acrophase"]
 		},
 		{
 			"id": "tp-cosinor-fixed-ci-undetermined",
@@ -7450,6 +7430,7 @@
 		},
 		{
 			"id": "tp-chisquared-goodness-negative-count",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "ChiSquared",
 			"pyFunc": "chisquared",
@@ -7479,6 +7460,7 @@
 		},
 		{
 			"id": "tp-chisquared-goodness-fractional-count",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "ChiSquared",
 			"pyFunc": "chisquared",
@@ -7536,6 +7518,7 @@
 		},
 		{
 			"id": "tp-correlation-auto-normal",
+			"tolerance": 1e-8,
 			"kind": "tableProcess",
 			"jsName": "Correlation",
 			"pyFunc": "correlation",
@@ -7604,6 +7587,7 @@
 		},
 		{
 			"id": "tp-correlation-auto-one-skewed",
+			"tolerance": 1e-8,
 			"kind": "tableProcess",
 			"jsName": "Correlation",
 			"pyFunc": "correlation",
@@ -7660,6 +7644,7 @@
 		},
 		{
 			"id": "tp-correlation-auto-jb-sample-sd",
+			"tolerance": 1e-8,
 			"kind": "tableProcess",
 			"jsName": "Correlation",
 			"pyFunc": "correlation",
@@ -9385,8 +9370,7 @@
 					"rmse": -1
 				}
 			},
-			"compareOutputs": ["rectwavex", "rectwavey", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey", "rmse"]
 		},
 		{
 			"id": "tp-rectangularwave-phase14",
@@ -9418,8 +9402,6 @@
 				}
 			},
 			"compareOutputs": ["rectwavex", "rectwavey", "r2", "rmse"],
-			"tolerance": 1e-6,
-			"toleranceWhy": "Both ports now run the app's own multi-start Levenberg-Marquardt (rectwave.js fitWithLM) rather than scipy/optim, so they land on the same optimum as the JS: Python agrees to 1e-10; R (vectorised normal equations, BLAS summation order) to within 1e-6. The model's flat, saturating surface was the reason for the old 1e-3, which only an independent optimiser needed.",
 			"rFunc": "rectangularwave"
 		},
 		{
@@ -9455,9 +9437,7 @@
 					"rmse": -1
 				}
 			},
-			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"],
-			"tolerance": 1e-6,
-			"toleranceWhy": "Both ports now run the app's own Levenberg-Marquardt in the (t1, u, T) coordinates (doublelogistic.js fitWithLM), so the fitted curve itself is compared pointwise, not only the fit quality. The old 1e-3 covered independent optimisers (scipy, optim) landing a sub-1% shift apart on the near-vertical edges."
+			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"]
 		},
 		{
 			"id": "col-outlierremoval-iqr",
@@ -9604,6 +9584,9 @@
 		},
 		{
 			"id": "col-removetrend-expoffset-negative",
+			"absTolerance": 1e-7,
+			"absToleranceWhy": "Detrended values are the data minus a fitted curve, so their error is set by the data's scale (about 1e2), not by their own: compared to 1e-7 absolute. Three different optimisers reach the same optimum to about 1e-9 relative in the curve.",
+			"toleranceWhy": "As col-removetrend-expoffset: three different iterative optimisers meet at the same optimum to about 1e-7 relative. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-08.",
 			"_comment": "Exponential + offset on the row index with y crossing zero (allowed: no log is taken; the plain exponential would refuse).",
 			"kind": "columnProcess",
 			"jsName": "RemoveTrend",
@@ -9835,7 +9818,6 @@
 			"jsFn": "chiSquaredPeriodogram",
 			"pyFunc": "chi_squared_periodogram",
 			"rFunc": "chi_squared_periodogram",
-			"tolerance": 1e-6,
 			"generate": {
 				"type": "rhythm",
 				"n": 336,
@@ -9878,7 +9860,6 @@
 			"jsFn": "chiSquaredPeriodogram",
 			"pyFunc": "chi_squared_periodogram",
 			"rFunc": "chi_squared_periodogram",
-			"tolerance": 1e-6,
 			"generate": {
 				"type": "rhythm",
 				"n": 336,
@@ -9921,7 +9902,6 @@
 			"jsFn": "chiSquaredPeriodogram",
 			"pyFunc": "chi_squared_periodogram",
 			"rFunc": "chi_squared_periodogram",
-			"tolerance": 1e-6,
 			"generate": {
 				"type": "rhythm",
 				"n": 336,
@@ -9964,7 +9944,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"generate": {
 				"type": "rhythm",
 				"n": 336,
@@ -10005,7 +9984,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"generate": {
 				"type": "rhythm",
 				"n": 1344,
@@ -10272,7 +10250,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Onset rule on one 15-min time series (tau 24.5 h). Rows fold at the UTC midnight before the first sample (start 06:30Z).",
 			"generate": {
 				"seed": 11,
@@ -10314,7 +10291,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "The onset rule of actogram-rule-onset on a series whose LAST timestamp is missing. The harmonic check filters its candidates by the record span, which was xData[last] - xData[0]; hoursSinceStart keeps the missing time as null and JS reads it as 0, so the span was about 0, no candidate survived and the check returned null (tau NaN). Both ports copied that. The span is now last PRESENT minus first PRESENT time in all three (harmonicCheck.js validEnds).",
 			"generate": {
 				"seed": 11,
@@ -10357,7 +10333,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Offset rule (N 2, M 4, 40th centile) on a NUMBER x axis starting at 3.25 h, with 23.5 h rows.",
 			"periodHrs": 23.5,
 			"generate": {
@@ -10401,7 +10376,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Two series whose onsets drift across the row boundary (tau 25.5 h forwards past midnight, tau 22.8 h backwards). Series 1 starts a day later, so it folds at series 0's start of day (the shared startTime).",
 			"generate": {
 				"seed": 13,
@@ -10451,7 +10425,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "A null gap that empties one row and cuts into its neighbours, plus a spike outside the active phase.",
 			"generate": {
 				"seed": 14,
@@ -10495,7 +10468,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "The four lock combinations on one series: fit/fit; fixed tau; fixed theta at reference day 3; both fixed from day 2 (the identity intercept = theta - (tau - P) * refDay).",
 			"generate": {
 				"seed": 15,
@@ -10594,7 +10566,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "A rule day range 3..9 scopes the fit; the series unticks day 5 inside it (r1). r2 has the same range and no per-series data.",
 			"generate": {
 				"seed": 16,
@@ -10678,7 +10649,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Series 1 is detached from r1 and carries its own block (fromRule r1, fitWithinRange, tau fixed, own ticks, centile 0 read as 50); series 0 has an unrelated own block that must not fill r1. Series 1 is also detached from r2 with no block, so r2 is all NaN there.",
 			"generate": {
 				"seed": 17,
@@ -10787,7 +10757,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Shipped rest-activity demo (plot 0, two hourly series, 7 days). r1 onset rule; line-only rules fixed at tau 12.3 h (2 tau wins), 47 h (tau/2 wins; 2 tau = 94 h is past half the 167 h record and is filtered out) and 24 h. The harmonicCheck.pin cases.",
 			"source": {
 				"session": "static/sessions/demos/demo-workflow-rest-activity.json",
@@ -10877,7 +10846,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Shipped split-rhythm demo (plot 51, two hourly series of 26 days, true periods 24.8 and 23.4 h): one onset rule over both series.",
 			"source": {
 				"session": "static/sessions/demos/demo-workflow-split-rhythm.json",
@@ -10910,7 +10878,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Line-only (manual) rules. r1 fits hand-placed points (two in one row: the later wins); on series 1 it has ONE point, so no line (NaN) but n = 1. r2 is fixed at tau 60 h: a line on series 0, but series 1 (2 days) has no harmonic candidate inside its record, so tau is NaN while phi is not. r3 has nothing to fit and nothing fixed: all NaN, n = 0.",
 			"generate": {
 				"seed": 18,
@@ -11016,7 +10983,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "An onset rule over a time series and an imported 'bin' column with originTime_ms at 07:30Z. The bin series folds at -rawBinStart0 + (startTime - originTime_ms) / 3.6e6, so its onsets sit at clock hours; the ports used -min(centres), half a bin and 7.5 h off.",
 			"generate": {
 				"seed": 73,
@@ -11070,7 +11036,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Display zone America/New_York: the first sample (03:30Z on 4 March) is 22:30 on 3 March there, so rows fold at New York midnight on 3 March (05:00Z), not at UTC midnight on 4 March. The record crosses the 10 March DST change, which must not move the rows.",
 			"zone": "America/New_York",
 			"generate": {
@@ -11385,6 +11350,7 @@
 		},
 		{
 			"id": "tp-formula-stored-missing",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "FormulaColumn",
 			"pyFunc": "formulacolumn",
@@ -11541,6 +11507,7 @@
 		},
 		{
 			"id": "tp-formula-literal-overflow",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "FormulaColumn",
 			"pyFunc": "formulacolumn",
@@ -12065,7 +12032,7 @@
 			},
 			"compareFields": ["valid", "difference"],
 			"tolerance": 0,
-			"rTolerance": 1e-12,
+			"rTolerance": 1e-14,
 			"rToleranceWhy": "R's mean() accumulates in long double and refines, so it can differ from the app's plain double sum in the last place; the point of this fixture is the Python port's order of addition."
 		},
 		{
@@ -12097,7 +12064,7 @@
 			},
 			"compareFields": ["valid", "ssBetween", "ssWithin"],
 			"tolerance": 0,
-			"rTolerance": 1e-12,
+			"rTolerance": 1e-14,
 			"rToleranceWhy": "R's mean() accumulates in long double and refines, so it can differ from the app's plain double sum in the last place; the point of this fixture is the Python port's order of addition."
 		},
 		{
@@ -13289,6 +13256,7 @@
 		},
 		{
 			"id": "tp-logistic-nonbinary-outcome",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "LogisticRegression",
 			"pyFunc": "logisticregression",
@@ -13322,9 +13290,7 @@
 					"outcome": -1
 				}
 			},
-			"compareOutputs": ["coef", "se", "pvalue", "fitted", "eta", "outcome"],
-			"rTolerance": 1e-5,
-			"rToleranceWhy": "R fits with glm(binomial), an independent IRLS. On these 18-row fits the standard errors (and so p) differ from the JS by up to ~1e-6 relative while coefficients agree to 1e-9: the convergence limit of two implementations (see tp-logisticregression). Python stays at the default tolerance."
+			"compareOutputs": ["coef", "se", "pvalue", "fitted", "eta", "outcome"]
 		},
 		{
 			"id": "tp-logistic-text-outcome",
@@ -13382,9 +13348,7 @@
 					"outcome": -1
 				}
 			},
-			"compareOutputs": ["coef", "se", "pvalue", "fitted", "eta", "outcome"],
-			"rTolerance": 1e-5,
-			"rToleranceWhy": "R fits with glm(binomial), an independent IRLS. On these 18-row fits the standard errors (and so p) differ from the JS by up to ~1e-6 relative while coefficients agree to 1e-9: the convergence limit of two implementations (see tp-logisticregression). Python stays at the default tolerance."
+			"compareOutputs": ["coef", "se", "pvalue", "fitted", "eta", "outcome"]
 		},
 		{
 			"id": "util-crosscorrelation-prewhitened-arrays",
@@ -14426,6 +14390,7 @@
 		},
 		{
 			"id": "plot-fft-gap-refused",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "plotCompute",
 			"jsFn": "computeFFT",
 			"pyFunc": "compute_fft",
@@ -14509,6 +14474,7 @@
 		},
 		{
 			"id": "plot-fft-offgrid-refused",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "plotCompute",
 			"jsFn": "computeFFT",
 			"pyFunc": "compute_fft",
@@ -14592,6 +14558,7 @@
 		},
 		{
 			"id": "plot-fft-too-many-missing",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "plotCompute",
 			"jsFn": "computeFFT",
 			"pyFunc": "compute_fft",
@@ -14825,9 +14792,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [null, null, null],
 			"pyArgs": [null, null, null],
-			"compareScalars": ["frequency", "period", "magnitude", "phase"],
-			"tolerance": 1e-7,
-			"toleranceWhy": "The refined peak is the argmax of a flat objective (golden-section to 1e-12 of the frequency). V8 Math.cos/sin (fdlibm) and the C library differ by an ulp, which moves the optimum by ~5e-11 in frequency and ~5e-9 relative in phase. Python and R agree with each other to the last digit."
+			"compareScalars": ["frequency", "period", "magnitude", "phase"]
 		},
 		{
 			"id": "util-fft-peak-band",
@@ -14907,6 +14872,7 @@
 		},
 		{
 			"id": "util-fft-peak-flat",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "pureUtil",
 			"jsFn": "fftPeakOf",
 			"pyFunc": "fft_peak_of",
@@ -14927,9 +14893,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [null, null, null],
 			"pyArgs": [null, null, null],
-			"compareScalars": ["frequency", "period", "magnitude", "phase"],
-			"tolerance": 1e-7,
-			"toleranceWhy": "The refined peak is the argmax of a flat objective (golden-section to 1e-12 of the frequency). V8 Math.cos/sin (fdlibm) and the C library differ by an ulp, which moves the optimum by ~5e-11 in frequency and ~5e-9 relative in phase. Python and R agree with each other to the last digit."
+			"compareScalars": ["frequency", "period", "magnitude", "phase"]
 		},
 		{
 			"id": "util-fft-regrid-gap-scalars",
@@ -15147,6 +15111,7 @@
 		},
 		{
 			"id": "util-fft-regrid-refused-grid",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "pureUtil",
 			"jsFn": "regridUniform",
 			"pyFunc": "regrid_uniform_summary",
@@ -16760,7 +16725,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"note": "Legendre & Legendre (Numerical Ecology, section 12.4.1) worked example of Enright's statistic: the series 2,2,4,7,10,5,2,5,8,4,1,2,5,9,6,3 gives A_p = 1.0951 at period 4 (complete rows) and 2.2708 at period 5 (a partial last row: column 1 has four values, the others three).",
 			"input": {
 				"t": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0],
@@ -16791,7 +16755,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"note": "15 min data at 15 min bins (one point per bin), 7 days, tau 23.6 h: A_p at every quarter-hour fold from 20 to 28 h.",
 			"generate": {
 				"type": "rhythm",
@@ -16833,7 +16796,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"note": "250 hourly points: every fold from 18 to 30 h has a partial last cycle, so the later columns hold one row fewer. Each column mean averages only the rows it has (Legendre & Legendre eq. 12.13).",
 			"generate": {
 				"type": "rhythm",
@@ -16874,7 +16836,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"note": "Hourly data at 0.25 h bins (three of every four bins empty), tau 24.5 h, folds every 0.25 h. Empty bins are missing, so a fold such as 24.5 h (98 bins) uses only its occupied columns and tests the half-hour period properly (SPEC-8: empty bins used to count as 0, and 24.5 h scored half its whole-hour neighbours).",
 			"generate": {
 				"type": "rhythm",
@@ -16915,7 +16876,6 @@
 			"jsFn": "enrightPeriodogram",
 			"pyFunc": "enright_periodogram",
 			"rFunc": "enright_periodogram",
-			"tolerance": 1e-9,
 			"note": "Irregular 30 min sampling with jitter and 35% of samples dropped, at 1 h bins: bins hold 0, 1 or 2 samples and columns hold different numbers of occupied bins. Bin means are folded; each column mean uses its occupied bins only, and A_p weights every occupied column equally.",
 			"input": {
 				"t": [
@@ -17841,8 +17801,7 @@
 					"rmse": -1
 				}
 			},
-			"compareOutputs": ["rectwavex", "rectwavey", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey", "r2", "rmse"]
 		},
 		{
 			"id": "tp-rectangularwave-rhythm-free",
@@ -17912,8 +17871,7 @@
 				"minPeriod": 20,
 				"maxPeriod": 28
 			},
-			"compareOutputs": ["rectwavey", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavey", "r2", "rmse"]
 		},
 		{
 			"id": "tp-rectangularwave-fixed-period",
@@ -17982,8 +17940,7 @@
 				},
 				"fixedPeriod": 23.6
 			},
-			"compareOutputs": ["rectwavey", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavey", "r2", "rmse"]
 		},
 		{
 			"id": "tp-doublelogistic-square-wave",
@@ -18052,8 +18009,7 @@
 				"fixPeriod": true,
 				"fixedPeriod": 24
 			},
-			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"]
 		},
 		{
 			"id": "tp-doublelogistic-free-period",
@@ -18123,8 +18079,7 @@
 				"minPeriod": 20,
 				"maxPeriod": 28
 			},
-			"compareOutputs": ["dlogy", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogy", "r2", "rmse"]
 		},
 		{
 			"id": "tp-fitfunction-rect-range",
@@ -18192,8 +18147,7 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "tp-fitfunction-dl-range",
@@ -18261,8 +18215,7 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "tp-crossing-time-persistence-hours",
@@ -18527,6 +18480,7 @@
 		},
 		{
 			"id": "tp-cosinor-perm-block-unavailable",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -18692,12 +18646,11 @@
 				"permutationStatistic": "rSquared",
 				"out": { "fitx": -1, "perm_pvalue": -1 }
 			},
-			"compareOutputs": ["perm_pvalue", "permstats_@y"],
-			"tolerance": 1e-9,
-			"toleranceWhy": "The permuted R squared values come from a different solve (normal equations by elimination in the app, one matrix solve for all permutations here): equal to about 1e-14. perm_pvalue is still exact."
+			"compareOutputs": ["perm_pvalue", "permstats_@y"]
 		},
 		{
 			"id": "tp-fitfunction-perm-rect-rmse",
+			"rTolerance": 1e-8,
 			"kind": "tableProcess",
 			"jsName": "FitFunction",
 			"pyFunc": "fitfunction",
@@ -18727,11 +18680,11 @@
 				"permutationStatistic": "rmse",
 				"out": { "fitx": -1, "perm_pvalue": -1 }
 			},
-			"compareOutputs": ["perm_pvalue", "permstats_@y"],
-			"tolerance": 1e-6
+			"compareOutputs": ["perm_pvalue", "permstats_@y"]
 		},
 		{
 			"id": "tp-cosinor-perm-off",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -18794,6 +18747,7 @@
 		},
 		{
 			"id": "tp-rectangularwave-perm-off",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "RectangularWave",
 			"pyFunc": "rectangularwave",
@@ -18824,6 +18778,7 @@
 		},
 		{
 			"id": "tp-doublelogistic-perm-off",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "DoubleLogistic",
 			"pyFunc": "doublelogistic",
@@ -18855,6 +18810,7 @@
 		},
 		{
 			"id": "tp-fitfunction-perm-off",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "FitFunction",
 			"pyFunc": "fitfunction",
@@ -19142,8 +19098,7 @@
 				},
 				"pgMethod": "Lomb-Scargle"
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_power"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_power"]
 		},
 		{
 			"id": "tp-rhythmicity-periodogram-chisq-weak-peak",
@@ -19184,8 +19139,7 @@
 					"stat_peak_pvalue": -1
 				}
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"]
 		},
 		{
 			"id": "tp-rhythmicity-periodogram-ls-peak-pvalue",
@@ -19226,8 +19180,7 @@
 					"stat_peak_pvalue": -1
 				}
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"]
 		},
 		{
 			"id": "tp-rhythmicity-periodogram-chisq-not-significant",
@@ -19268,8 +19221,7 @@
 					"stat_peak_pvalue": -1
 				}
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_power", "stat_peak_pvalue"]
 		},
 		{
 			"id": "util-movingwindows-periodogram-chisq",
@@ -19320,8 +19272,7 @@
 					"stepSize": 60
 				}
 			],
-			"compareArrays": ["starts", "peak_period", "peak_power", "peak_pvalue"],
-			"tolerance": 1e-7
+			"compareArrays": ["starts", "peak_period", "peak_power", "peak_pvalue"]
 		},
 		{
 			"id": "tp-rhythmicity-fft-stats",
@@ -19358,8 +19309,7 @@
 					"stat_peak_magnitude": -1
 				}
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_frequency", "stat_peak_magnitude"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_frequency", "stat_peak_magnitude"]
 		},
 		{
 			"id": "tp-rhythmicity-correlogram-biased",
@@ -19390,8 +19340,7 @@
 				"out": { "stat_peak_lag": -1, "stat_peak_correlation": -1 },
 				"corrBiased": true
 			},
-			"compareOutputs": ["stat_peak_lag", "stat_peak_correlation"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_lag", "stat_peak_correlation"]
 		},
 		{
 			"id": "plot-correlogram-rounded-steps",
@@ -19545,8 +19494,7 @@
 				"hideInputs": false,
 				"out": { "stat_peak_lag": -1, "stat_peak_correlation": -1 }
 			},
-			"compareOutputs": ["stat_peak_lag", "stat_peak_correlation"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_lag", "stat_peak_correlation"]
 		},
 		{
 			"id": "tp-fitfunction-rect-fixed-period-12",
@@ -19598,15 +19546,13 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "actogram-rule-asymmetric-template",
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "FIT-6: an ASYMMETRIC template (6 h before, 2 h after, 0.25 h bins) on onset and offset rules. The marker is the first bin of the new state, template start + N; the old midpoint offset (N + M)/2 moved it (M - N)/2 bins (here 2 h early).",
 			"periodHrs": 24,
 			"generate": {
@@ -19706,6 +19652,8 @@
 		},
 		{
 			"id": "util-tukey-kramer-unequal",
+			"rToleranceWhy": "R's studentized-range integral (ptukey) and the JS one agree to about 1e-8 relative on the simultaneous interval; measured 2026-12-18, Python agrees to 1e-9.",
+			"rTolerance": 1e-7,
 			"kind": "pureUtil",
 			"jsFn": "tukeyKramer",
 			"pyFunc": "tukey_kramer_of",
@@ -19736,9 +19684,6 @@
 				"ciHigh",
 				"significant"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "The simultaneous CI uses R qtukey, whose root search stops at about 1e-8 relative (the JS and Python solve on the log tail to 1e-13). Also: R uses ptukey/qtukey, accurate to about 1e-11 absolute in the upper tail (the JS and Python integrate the tail directly); 1e-9 here is relative plus absolute, so a p near 1e-9 compares in absolute terms.",
 			"note": "STAT-10: Tukey-Kramer post hoc on four groups of UNEQUAL size (6, 11, 8, 15). q = |diff| / sqrt(MSE/2 (1/n_a + 1/n_b)); pAdjusted is the studentized-range upper tail at (q, k = 4, df = N - k), integrated directly; pValue the per-comparison F(1, df) tail of q^2/2; simultaneous CI diff -/+ qcrit se. No Holm step (it used to Holm-adjust t-test p-values)."
 		},
 		{
@@ -19769,13 +19714,14 @@
 				"ciHigh",
 				"significant"
 			],
-			"tolerance": 1e-6,
 			"rTolerance": 1e-6,
 			"rToleranceWhy": "The simultaneous CI uses R qtukey, whose root search stops at about 1e-8 relative (the JS and Python solve on the log tail to 1e-13). Also: R uses ptukey/qtukey, accurate to about 1e-11 absolute in the upper tail (the JS and Python integrate the tail directly); 1e-9 here is relative plus absolute, so a p near 1e-9 compares in absolute terms.",
 			"note": "Tukey-Kramer with three unequal groups at alpha 0.01 (qcrit at 0.99)."
 		},
 		{
 			"id": "util-studentized-range-mid",
+			"rToleranceWhy": "R uses ptukey/qtukey, accurate to about 1e-7 here; the app and Python integrate the tail directly and agree to 1e-15. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-15, R to 1e-07.",
+			"rTolerance": 1e-6,
 			"kind": "pureUtil",
 			"jsFn": "studentizedRange",
 			"pyFunc": "studentized_range",
@@ -19785,11 +19731,11 @@
 				"v": [3.5, 3, 20, 0.95]
 			},
 			"argRefs": ["v"],
-			"compareScalars": ["sf", "quantile"],
-			"tolerance": 1e-6
+			"compareScalars": ["sf", "quantile"]
 		},
 		{
 			"id": "util-studentized-range-tiny-p",
+			"rTolerance": 1e-8,
 			"kind": "pureUtil",
 			"jsFn": "studentizedRange",
 			"pyFunc": "studentized_range",
@@ -19799,11 +19745,12 @@
 				"v": [12, 5, 40, 0.99]
 			},
 			"argRefs": ["v"],
-			"compareScalars": ["sf", "quantile"],
-			"tolerance": 1e-6
+			"compareScalars": ["sf", "quantile"]
 		},
 		{
 			"id": "util-studentized-range-k2",
+			"rToleranceWhy": "R uses ptukey/qtukey, accurate to about 1e-7 here; the app and Python integrate the tail directly and agree to 1e-15. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-15, R to 1e-07.",
+			"rTolerance": 1e-6,
 			"kind": "pureUtil",
 			"jsFn": "studentizedRange",
 			"pyFunc": "studentized_range",
@@ -19813,8 +19760,7 @@
 				"v": [4, 2, 10, 0.9]
 			},
 			"argRefs": ["v"],
-			"compareScalars": ["sf", "quantile"],
-			"tolerance": 1e-6
+			"compareScalars": ["sf", "quantile"]
 		},
 		{
 			"id": "tp-cosinor-time-origin-min",
@@ -20026,8 +19972,7 @@
 					"acrophase": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory", "acrophase"],
-			"tolerance": 1e-7
+			"compareOutputs": ["cosinorx", "cosinory", "acrophase"]
 		},
 		{
 			"id": "tp-cosinor-output-grid-time",
@@ -20250,8 +20195,7 @@
 					"cosinorx": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory"],
-			"tolerance": 1e-7
+			"compareOutputs": ["cosinorx", "cosinory"]
 		},
 		{
 			"id": "tp-cosinor-clock-reference",
@@ -20496,8 +20440,7 @@
 				"amplitude_ciHigh",
 				"rsquared",
 				"pvalue"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-cosinor-new-node-clock",
@@ -20744,8 +20687,7 @@
 				"amplitude_ciHigh",
 				"rsquared",
 				"pvalue"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-cosinor-multiharmonic",
@@ -20989,8 +20931,7 @@
 				"amplitude_ciHigh",
 				"rsquared",
 				"pvalue"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-cosinor-multiharmonic-clock",
@@ -21235,8 +21176,7 @@
 				"amplitude_ciHigh",
 				"rsquared",
 				"pvalue"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-cosinor-clock-numeric-x",
@@ -21306,8 +21246,7 @@
 				},
 				"phaseReference": "clock"
 			},
-			"compareOutputs": ["cosinorx", "acrophase", "bathyphase", "acrophase_h1"],
-			"tolerance": 1e-7
+			"compareOutputs": ["cosinorx", "acrophase", "bathyphase", "acrophase_h1"]
 		},
 		{
 			"id": "tp-cosinor-free-h1-ports",
@@ -21764,8 +21703,7 @@
 				"acrophase",
 				"amplitude_h1",
 				"acrophase_h1"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-fitfunction-cosinor-metrics-start",
@@ -21986,8 +21924,7 @@
 				"acrophase",
 				"amplitude_h1",
 				"acrophase_h1"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-fitfunction-rect-metrics-clock",
@@ -22212,8 +22149,7 @@
 				"acrophase",
 				"duty_cycle",
 				"kappa"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-fitfunction-dl-metrics-clock",
@@ -22443,8 +22379,7 @@
 				"k1",
 				"k2",
 				"duty_cycle"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-trendfit-time-origin",
@@ -22654,8 +22589,7 @@
 				},
 				"model": "linear"
 			},
-			"compareOutputs": ["trendx", "trendy", "r2", "rmse", "coef_slope", "coef_intercept"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy", "r2", "rmse", "coef_slope", "coef_intercept"]
 		},
 		{
 			"id": "tp-trendfit-output-grid-time",
@@ -22873,8 +22807,7 @@
 				},
 				"model": "linear"
 			},
-			"compareOutputs": ["trendx", "trendy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy"]
 		},
 		{
 			"id": "tp-fitfunction-rect-sine-curve",
@@ -22912,8 +22845,7 @@
 				"fixOmega": true,
 				"fixedPeriod": 24
 			},
-			"compareOutputs": ["r2", "mesor", "amplitude", "kappa"],
-			"tolerance": 1e-6
+			"compareOutputs": ["r2", "mesor", "amplitude", "kappa"]
 		},
 		{
 			"id": "tp-fitfunction-dl-sine-curve",
@@ -22951,8 +22883,7 @@
 				"fixPeriod": true,
 				"fixedPeriod": 24
 			},
-			"compareOutputs": ["r2", "mesor", "amplitude"],
-			"tolerance": 1e-5
+			"compareOutputs": ["r2", "mesor", "amplitude"]
 		},
 		{
 			"id": "util-movingwindows-rectfit-sine-curve",
@@ -22994,8 +22925,7 @@
 					"fixedPeriod": 24
 				}
 			],
-			"compareArrays": ["starts", "mesor", "amplitude", "period", "r2", "rmse"],
-			"tolerance": 1e-5
+			"compareArrays": ["starts", "mesor", "amplitude", "period", "r2", "rmse"]
 		},
 		{
 			"id": "tp-rectangularwave-output-grid-time",
@@ -23214,8 +23144,7 @@
 				"fixOmega": true,
 				"fixedPeriod": 24
 			},
-			"compareOutputs": ["rectwavex", "rectwavey"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey"]
 		},
 		{
 			"id": "tp-doublelogistic-output-grid-time",
@@ -23434,8 +23363,7 @@
 				"fixPeriod": true,
 				"fixedPeriod": 24
 			},
-			"compareOutputs": ["dlogx", "dlogy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy"]
 		},
 		{
 			"id": "tp-smoothed-time-origin",
@@ -23642,8 +23570,7 @@
 				"smootherType": "moving",
 				"movingAvgWindowSize": 5
 			},
-			"compareOutputs": ["smoothedx", "smoothedy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["smoothedx", "smoothedy"]
 		},
 		{
 			"id": "tp-npcra-clock-reference",
@@ -23974,8 +23901,7 @@
 				"lWindow": 5,
 				"phaseReference": "clock"
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-new-node-clock",
@@ -24308,8 +24234,7 @@
 				"phaseReferenceAuto": true,
 				"fullDays": true
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-start-reference",
@@ -24639,8 +24564,7 @@
 				"mWindow": 10,
 				"lWindow": 5
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-averageprofile-clock-reference",
@@ -24962,8 +24886,7 @@
 				"nBins": 12,
 				"phaseReference": "clock"
 			},
-			"compareOutputs": ["avgprofx", "avgprof"],
-			"tolerance": 1e-9
+			"compareOutputs": ["avgprofx", "avgprof"]
 		},
 		{
 			"id": "util-movingwindows-npcra-rolling-phase",
@@ -25045,8 +24968,7 @@
 					"npcraLWindow": 5
 				}
 			],
-			"compareArrays": ["starts", "IS", "IV", "RA", "M10", "L5", "M10onset"],
-			"tolerance": 1e-6
+			"compareArrays": ["starts", "IS", "IV", "RA", "M10", "L5", "M10onset"]
 		},
 		{
 			"id": "util-movingwindows-npcra-clock",
@@ -25130,8 +25052,7 @@
 					"clockOffsetHours": 7.25
 				}
 			],
-			"compareArrays": ["starts", "M10onset"],
-			"tolerance": 1e-6
+			"compareArrays": ["starts", "M10onset"]
 		},
 		{
 			"id": "util-movingwindows-cosinor-fixed-clock",
@@ -25225,11 +25146,11 @@
 				"r2",
 				"rmse",
 				"pvalue"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "util-movingwindows-cosinor-free",
+			"rTolerance": 1e-7,
 			"kind": "pureUtil",
 			"jsFn": "movingWindows",
 			"pyFunc": "moving_windows",
@@ -25306,7 +25227,7 @@
 				}
 			],
 			"compareArrays": ["starts", "C1_period", "C1_amplitude", "C1_acrophase", "r2", "rmse"],
-			"tolerance": 0.0001
+			"tolerance": 1e-8
 		},
 		{
 			"id": "util-movingwindows-rectfit-fixed",
@@ -25394,7 +25315,7 @@
 				"r2",
 				"rmse"
 			],
-			"tolerance": 1e-6
+			"tolerance": 1e-8
 		},
 		{
 			"id": "util-movingwindows-rectfit-negative-a",
@@ -25470,8 +25391,7 @@
 				"duty_cycle",
 				"r2",
 				"rmse"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "util-movingwindows-rectfit-free-clock",
@@ -25549,8 +25469,7 @@
 					"clockOffsetHours": 7.25
 				}
 			],
-			"compareArrays": ["starts", "period", "acrophase", "r2"],
-			"tolerance": 1e-5
+			"compareArrays": ["starts", "period", "acrophase", "r2"]
 		},
 		{
 			"id": "util-movingwindows-dl-periodic-free",
@@ -25626,8 +25545,7 @@
 					"dlPeriodic": true
 				}
 			],
-			"compareArrays": ["starts", "mesor", "amplitude", "onset", "offset", "period", "r2", "rmse"],
-			"tolerance": 1e-5
+			"compareArrays": ["starts", "mesor", "amplitude", "onset", "offset", "period", "r2", "rmse"]
 		},
 		{
 			"id": "util-movingwindows-trend-linear",
@@ -25704,8 +25622,7 @@
 					"trendModel": "linear"
 				}
 			],
-			"compareArrays": ["starts", "slope", "intercept", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareArrays": ["starts", "slope", "intercept", "r2", "rmse"]
 		},
 		{
 			"id": "tp-trendfit-exponential",
@@ -25751,8 +25668,7 @@
 					"rmse": -1
 				}
 			},
-			"compareOutputs": ["trendx", "trendy", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy", "r2", "rmse"]
 		},
 		{
 			"id": "tp-trendfit-logarithmic",
@@ -25798,8 +25714,7 @@
 					"rmse": -1
 				}
 			},
-			"compareOutputs": ["trendx", "trendy", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy", "r2", "rmse"]
 		},
 		{
 			"id": "tp-trendfit-exponential-offset",
@@ -25853,7 +25768,7 @@
 				}
 			},
 			"compareOutputs": ["trendx", "trendy", "r2", "rmse", "coef_a", "coef_b", "coef_c"],
-			"tolerance": 1e-6
+			"tolerance": 1e-7
 		},
 		{
 			"id": "tp-trendfit-polynomial",
@@ -25900,8 +25815,7 @@
 				},
 				"polyDegree": 3
 			},
-			"compareOutputs": ["trendx", "trendy", "r2", "rmse"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy", "r2", "rmse"]
 		},
 		{
 			"id": "tp-formula-acos",
@@ -25937,8 +25851,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-asin",
@@ -25974,8 +25887,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-atan",
@@ -26011,8 +25923,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-acosh",
@@ -26048,8 +25959,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-asinh",
@@ -26085,8 +25995,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-atanh",
@@ -26122,8 +26031,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-cbrt",
@@ -26159,8 +26067,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-cosh",
@@ -26196,8 +26103,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-sinh",
@@ -26233,8 +26139,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-tanh",
@@ -26270,8 +26175,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-expm1",
@@ -26307,8 +26211,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-log1p",
@@ -26344,8 +26247,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-log2",
@@ -26381,8 +26283,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-sign",
@@ -26589,8 +26490,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-atan2",
@@ -26639,8 +26539,7 @@
 					"result": -1
 				}
 			},
-			"compareOutputs": ["result"],
-			"tolerance": 1e-12
+			"compareOutputs": ["result"]
 		},
 		{
 			"id": "tp-formula-hypot",
@@ -26730,7 +26629,6 @@
 				}
 			},
 			"compareOutputs": ["result"],
-			"tolerance": 1e-12,
 			"rawInputs": true
 		},
 		{
@@ -28472,8 +28370,7 @@
 					"rmse_n": -1
 				}
 			},
-			"compareOutputs": ["r2", "rmse", "rmse_n"],
-			"tolerance": 1e-9
+			"compareOutputs": ["r2", "rmse", "rmse_n"]
 		},
 		{
 			"id": "util-movingwindows-cosinor-rmse-n",
@@ -28519,8 +28416,7 @@
 					"alpha": 0.05
 				}
 			],
-			"compareArrays": ["starts", "rmse", "rmse_n"],
-			"tolerance": 1e-9
+			"compareArrays": ["starts", "rmse", "rmse_n"]
 		},
 		{
 			"id": "tp-longtowide-plain",
@@ -28819,11 +28715,13 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["cosinorx", "cosinory", "resid"],
-			"tolerance": 1e-9
+			"compareOutputs": ["cosinorx", "cosinory", "resid"]
 		},
 		{
 			"id": "tp-cosinor-resid-free",
+			"absTolerance": 1e-7,
+			"absToleranceWhy": "Residuals are the data minus the free-period fit, so their error is set by the data's scale (about 20), not by their own (1e-3 here): compared to 1e-7 absolute (measured 2026-12-18: Python 3e-8, R 6e-8).",
+			"toleranceWhy": "Residuals of a free-period fit inherit the optimiser's stopping point. Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -28902,8 +28800,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["cosinorx", "resid"],
-			"tolerance": 1e-9
+			"compareOutputs": ["cosinorx", "resid"]
 		},
 		{
 			"id": "tp-rectangularwave-resid",
@@ -28940,8 +28837,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["rectwavex", "rectwavey", "resid"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey", "resid"]
 		},
 		{
 			"id": "tp-doublelogistic-resid",
@@ -28978,8 +28874,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["dlogx", "dlogy", "resid"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy", "resid"]
 		},
 		{
 			"id": "tp-fitfunction-resid-cosinor",
@@ -29019,8 +28914,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["fitx", "fity", "resid"],
-			"tolerance": 1e-9
+			"compareOutputs": ["fitx", "fity", "resid"]
 		},
 		{
 			"id": "tp-fitfunction-resid-rectangular",
@@ -29058,8 +28952,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["fitx", "fity", "resid"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity", "resid"]
 		},
 		{
 			"id": "tp-fitfunction-resid-doublelogistic",
@@ -29098,8 +28991,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["fitx", "fity", "resid"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity", "resid"]
 		},
 		{
 			"id": "tp-trendfit-resid-linear",
@@ -29135,8 +29027,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["trendx", "trendy", "resid"],
-			"tolerance": 1e-9
+			"compareOutputs": ["trendx", "trendy", "resid"]
 		},
 		{
 			"id": "tp-trendfit-resid-polynomial",
@@ -29173,8 +29064,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["trendx", "trendy", "resid"],
-			"tolerance": 1e-7
+			"compareOutputs": ["trendx", "trendy", "resid"]
 		},
 		{
 			"id": "tp-smoothed-resid",
@@ -29210,8 +29100,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["smoothedx", "smoothedy", "resid"],
-			"tolerance": 1e-9
+			"compareOutputs": ["smoothedx", "smoothedy", "resid"]
 		},
 		{
 			"id": "tp-rhythmicity-primary-periodogram",
@@ -29451,9 +29340,7 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity", "r2", "period", "mesor", "amplitude", "acrophase"],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim (L-BFGS-B), as for tp-cosinor-free-period."
+			"tolerance": 1e-7
 		},
 		{
 			"id": "tp-fitfunction-cosinor-free-two-points",
@@ -29532,8 +29419,7 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "tp-fitfunction-rect-too-few-points",
@@ -29728,8 +29614,7 @@
 					"cosinorx": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory"],
-			"tolerance": 1e-6
+			"compareOutputs": ["cosinorx", "cosinory"]
 		},
 		{
 			"id": "tp-cosinor-output-x-sequence-number-step",
@@ -29772,8 +29657,7 @@
 					"cosinorx": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory"],
-			"tolerance": 1e-6
+			"compareOutputs": ["cosinorx", "cosinory"]
 		},
 		{
 			"id": "tp-rectangularwave-output-x-sequence-time-default",
@@ -29813,8 +29697,7 @@
 					"rectwavey": -1
 				}
 			},
-			"compareOutputs": ["rectwavex", "rectwavey"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey"]
 		},
 		{
 			"id": "tp-rectangularwave-output-x-sequence-number-step",
@@ -29854,8 +29737,7 @@
 					"rectwavey": -1
 				}
 			},
-			"compareOutputs": ["rectwavex", "rectwavey"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey"]
 		},
 		{
 			"id": "tp-doublelogistic-output-x-sequence-time-default",
@@ -29895,8 +29777,7 @@
 					"dlogy": -1
 				}
 			},
-			"compareOutputs": ["dlogx", "dlogy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy"]
 		},
 		{
 			"id": "tp-doublelogistic-output-x-sequence-number-step",
@@ -29936,8 +29817,7 @@
 					"dlogy": -1
 				}
 			},
-			"compareOutputs": ["dlogx", "dlogy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy"]
 		},
 		{
 			"id": "tp-fitfunction-output-x-sequence-time-default",
@@ -29979,8 +29859,7 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "tp-fitfunction-output-x-sequence-number-step",
@@ -30022,8 +29901,7 @@
 					"fitx": -1
 				}
 			},
-			"compareOutputs": ["fitx", "fity"],
-			"tolerance": 1e-6
+			"compareOutputs": ["fitx", "fity"]
 		},
 		{
 			"id": "tp-trendfit-output-x-sequence-time-default",
@@ -30062,8 +29940,7 @@
 					"trendy": -1
 				}
 			},
-			"compareOutputs": ["trendx", "trendy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy"]
 		},
 		{
 			"id": "tp-trendfit-output-x-sequence-number-step",
@@ -30102,8 +29979,7 @@
 					"trendy": -1
 				}
 			},
-			"compareOutputs": ["trendx", "trendy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy"]
 		},
 		{
 			"id": "tp-cosinor-output-x-sequence-time-step-resid",
@@ -30146,8 +30022,7 @@
 				}
 			},
 			"perInputOut": ["resid_"],
-			"compareOutputs": ["cosinorx", "cosinory", "resid"],
-			"tolerance": 1e-6
+			"compareOutputs": ["cosinorx", "cosinory", "resid"]
 		},
 		{
 			"id": "tp-trendfit-output-x-sequence-number-default",
@@ -30182,8 +30057,7 @@
 					"trendy": -1
 				}
 			},
-			"compareOutputs": ["trendx", "trendy"],
-			"tolerance": 1e-6
+			"compareOutputs": ["trendx", "trendy"]
 		},
 		{
 			"id": "tp-cosinor-output-x-column-mode-explicit",
@@ -30222,8 +30096,7 @@
 					"cosinorx": -1
 				}
 			},
-			"compareOutputs": ["cosinorx", "cosinory"],
-			"tolerance": 1e-6
+			"compareOutputs": ["cosinorx", "cosinory"]
 		},
 		{
 			"id": "util-output-x-sequence-default-hourly",
@@ -31010,8 +30883,7 @@
 				"@{y}_power",
 				"stat_peak_period",
 				"stat_peak_power"
-			],
-			"tolerance": 1e-9
+			]
 		},
 		{
 			"id": "tp-rhythmicity-preprocess-chisq-order",
@@ -31077,8 +30949,7 @@
 				"rhythmicityy",
 				"stat_peak_period",
 				"stat_peak_pvalue"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-rhythmicity-preprocess-fft",
@@ -31128,8 +30999,7 @@
 				"rhythmicityy",
 				"stat_peak_period",
 				"stat_peak_magnitude"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-rhythmicity-preprocess-correlogram",
@@ -31183,15 +31053,13 @@
 				"rhythmicityy",
 				"stat_peak_lag",
 				"stat_peak_correlation"
-			],
-			"tolerance": 1e-9
+			]
 		},
 		{
 			"id": "actogram-data-start-time-earlier",
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A chosen start (startTimeIN, v82.23) 6 h BEFORE the automatic one (midnight 4 March UTC): every bar moves 6 h right in its row and the first row starts at 18:00 on 3 March.",
 			"periodHrs": 24,
 			"startTimeIN": "2024-03-03T18:00:00Z",
@@ -31214,7 +31082,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A chosen start AFTER the first sample, off the 0.3 h grid: the samples before it fall in negative periods and are left out, and the bar that straddles the start keeps only its part after it. Two series, so both fold at the one chosen start, in the New York display zone (a chosen start is an instant, so the zone does not move it).",
 			"periodHrs": 24,
 			"zone": "America/New_York",
@@ -31246,7 +31113,6 @@
 			"kind": "plotCompute",
 			"jsFn": "actogramDownloadData",
 			"pyFunc": "actogram_download_data",
-			"tolerance": 1e-9,
 			"note": "A 'bin' column only (no time series, so the automatic start is 0) with originTime_ms 07:30Z: a chosen start of 05:00Z shifts its bars by the origin's distance from it, 2.5 h (timeOfDayShift = (startTime - originMs) / 3.6e6).",
 			"periodHrs": 24,
 			"startTimeIN": "2024-03-04T05:00:00Z",
@@ -31273,7 +31139,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Marker rules on an actogram with a chosen start (startTimeIN) of 20:00Z on 3 March, not the automatic midnight of 4 March: every marker hour, the day numbers and the fitted line are read on the chosen frame (startTime is recorded and compared too).",
 			"startTimeIN": "2024-03-03T20:00:00Z",
 			"generate": {
@@ -31316,7 +31181,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Onset and offset rules on 0 / 1 data (rest 0, active 1, no noise; tau 24 h, onset 06:00Z). The non-zero 50th percentile is the active level itself, so no bin is above the threshold and the two-level window (two distinct values) counts at-or-above as active: every row reports the real onset (06:00) and offset (18:00), not a made-up marker 3 h into the window and not none.",
 			"generate": {
 				"seed": 11,
@@ -31380,7 +31244,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "The threshold-crossing and N-of-M onset rules (onsetUnwrap.js matchRunMarkers) beside the template, on a noisy 24.4 h record with a spike before one onset: threshold at the 50% percentile, 4-of-6 against a count of 20 (thresholdMode value), a 3-of-8 offset rule, and a threshold rule with phi fixed (its tau CI on n - 1 df). Every rule also carries tau's SE and 95% CI (lineFit.js slopeInterval) and the regression records them.",
 			"generate": {
 				"seed": 29,
@@ -31511,7 +31374,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Series 1 is detached from a threshold rule and carries its own block with the N-of-M rule (2 of 3, count threshold 15) and the tau CI fan on, so the block's own detection settings (marker_block_from_json) drive its outputs; series 0 is the rule's instance. A malformed saved detection on series 1's block for r2 ('bogus', minActiveBins 0, thresholdMode 'nope') falls back to the template defaults.",
 			"generate": {
 				"seed": 31,
@@ -31625,7 +31487,6 @@
 			"kind": "actogramMarkers",
 			"pyFunc": "actogram_plot_rule_outputs",
 			"rFunc": "actogram_plot_rule_outputs",
-			"tolerance": 1e-9,
 			"note": "Onset rule with a 100% centile on ordinary noisy data: the threshold is each window's top value and nothing is above it. The window has more than two distinct values, so the two-level at-or-above fallback does not apply: every row reports no marker rather than one N hours into the window.",
 			"generate": {
 				"seed": 11,
@@ -31690,7 +31551,7 @@
 				}
 			},
 			"compareOutputs": ["term", "coef", "oddsRatio", "ciLow", "ciHigh"],
-			"rTolerance": 1e-6,
+			"rTolerance": 1e-7,
 			"rToleranceWhy": "R fits with glm(binomial), an independent IRLS; the interval is built from its standard errors, which agree with the JS to ~5e-9 (see tp-logisticregression)."
 		},
 		{
@@ -31804,7 +31665,7 @@
 			},
 			"compareOutputs": ["term", "coef", "se", "pvalue", "ciLow", "ciHigh"],
 			"rTolerance": 1e-5,
-			"rToleranceWhy": "R glm(binomial) standard errors agree with the JS IRLS to ~1e-6 relative on a 58-row fit (see tp-logistic-missing-predictor)."
+			"rToleranceWhy": "R glm(binomial) standard errors agree with the JS IRLS to ~1e-6 relative on a 58-row fit (see tp-logistic-missing-predictor). Measured 2026-12-18 under the relative comparison: R needs 1e-6 (the p-values are small, so the old absolute-below-1 rule hid this)."
 		},
 		{
 			"id": "tp-logisticregression-too-few-rows",
@@ -31872,8 +31733,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"]
 		},
 		{
 			"id": "tp-movinganalysis-summary-time-aligned",
@@ -31906,8 +31766,7 @@
 				"summaryPercentile": 30,
 				"out": { "movex": -1 }
 			},
-			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"]
 		},
 		{
 			"id": "tp-movinganalysis-periodogram-chisq",
@@ -31948,8 +31807,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power", "@{y}_peak_pvalue"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power", "@{y}_peak_pvalue"]
 		},
 		{
 			"id": "tp-movinganalysis-periodogram-ls-peak-pvalue",
@@ -31990,8 +31848,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power", "@{y}_peak_pvalue"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power", "@{y}_peak_pvalue"]
 		},
 		{
 			"id": "tp-movinganalysis-periodogram-ls",
@@ -32028,8 +31885,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power"]
 		},
 		{
 			"id": "tp-movinganalysis-cosinor-fixed-clock",
@@ -32085,8 +31941,7 @@
 				"@{y}_rmse",
 				"@{y}_rmse_n",
 				"@{y}_pvalue"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-movinganalysis-cosinor-free",
@@ -32129,7 +31984,7 @@
 				"@{y}_r2",
 				"@{y}_rmse"
 			],
-			"tolerance": 0.0001,
+			"tolerance": 1e-7,
 			"toleranceWhy": "The ports fit the free cosinor with scipy least_squares / R optim, not the JS Levenberg-Marquardt (README: Remaining divergences); the kernel fixture util-movingwindows-cosinor-free uses the same 1e-4."
 		},
 		{
@@ -32176,8 +32031,7 @@
 				"@{y}_L5",
 				"@{y}_M10",
 				"@{y}_M10onset"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-movinganalysis-npcra",
@@ -32223,8 +32077,7 @@
 				"@{y}_L5",
 				"@{y}_M10",
 				"@{y}_M10onset"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-movinganalysis-fft",
@@ -32287,8 +32140,7 @@
 				"out": { "movex": -1 },
 				"corrBiased": true
 			},
-			"compareOutputs": ["movex", "@{y}_peak_lag", "@{y}_peak_correlation"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_peak_lag", "@{y}_peak_correlation"]
 		},
 		{
 			"id": "tp-movinganalysis-correlogram",
@@ -32320,8 +32172,7 @@
 				"corrBiased": false,
 				"out": { "movex": -1 }
 			},
-			"compareOutputs": ["movex", "@{y}_peak_lag", "@{y}_peak_correlation"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_peak_lag", "@{y}_peak_correlation"]
 		},
 		{
 			"id": "tp-movinganalysis-rectfit-fixed",
@@ -32414,7 +32265,7 @@
 				"@{y}_r2",
 				"@{y}_rmse"
 			],
-			"tolerance": 1e-6
+			"tolerance": 1e-8
 		},
 		{
 			"id": "tp-movinganalysis-doublelogistic",
@@ -32505,8 +32356,7 @@
 				"@{y}_period",
 				"@{y}_r2",
 				"@{y}_rmse"
-			],
-			"tolerance": 1e-5
+			]
 		},
 		{
 			"id": "tp-movinganalysis-trend-polynomial",
@@ -32542,8 +32392,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_c0", "@{y}_c1", "@{y}_c2", "@{y}_r2", "@{y}_rmse"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_c0", "@{y}_c1", "@{y}_c2", "@{y}_r2", "@{y}_rmse"]
 		},
 		{
 			"id": "tp-movinganalysis-preprocess",
@@ -32591,8 +32440,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"]
 		},
 		{
 			"id": "tp-movinganalysis-window-too-long",
@@ -32626,7 +32474,6 @@
 				}
 			},
 			"compareOutputs": ["movex", "@{y}_mean"],
-			"tolerance": 1e-9,
 			"recordValid": true
 		},
 		{
@@ -32666,8 +32513,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power"],
-			"tolerance": 1e-9
+			"compareOutputs": ["movex", "@{y}_peak_period", "@{y}_peak_power"]
 		},
 		{
 			"id": "tp-movinganalysis-trend-linear",
@@ -32702,8 +32548,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_slope", "@{y}_intercept", "@{y}_r2", "@{y}_rmse"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_slope", "@{y}_intercept", "@{y}_r2", "@{y}_rmse"]
 		},
 		{
 			"id": "tp-movinganalysis-trend-exponential",
@@ -32738,8 +32583,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_a", "@{y}_b", "@{y}_r2", "@{y}_rmse"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_a", "@{y}_b", "@{y}_r2", "@{y}_rmse"]
 		},
 		{
 			"id": "tp-movinganalysis-trend-logarithmic",
@@ -32774,8 +32618,7 @@
 					"movex": -1
 				}
 			},
-			"compareOutputs": ["movex", "@{y}_a", "@{y}_b", "@{y}_r2", "@{y}_rmse"],
-			"tolerance": 1e-7
+			"compareOutputs": ["movex", "@{y}_a", "@{y}_b", "@{y}_r2", "@{y}_rmse"]
 		},
 		{
 			"id": "tp-movinganalysis-rectfit-fixed-kappa-duty",
@@ -32870,8 +32713,7 @@
 				"@{y}_kappa",
 				"@{y}_r2",
 				"@{y}_rmse"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-movinganalysis-doublelogistic-fixed-k",
@@ -32968,8 +32810,7 @@
 				"@{y}_period",
 				"@{y}_r2",
 				"@{y}_rmse"
-			],
-			"tolerance": 1e-5
+			]
 		},
 		{
 			"id": "tp-movinganalysis-doublelogistic-single",
@@ -33059,8 +32900,7 @@
 				"@{y}_k2",
 				"@{y}_r2",
 				"@{y}_rmse"
-			],
-			"tolerance": 1e-5
+			]
 		},
 		{
 			"id": "tp-binneddata-preprocess-chain",
@@ -33115,7 +32955,6 @@
 				}
 			},
 			"compareOutputs": ["binnedx", "binnedy"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33159,7 +32998,6 @@
 				}
 			},
 			"compareOutputs": ["binnedx", "binnedy"],
-			"tolerance": 1e-7,
 			"kind": "tableProcess"
 		},
 		{
@@ -33216,7 +33054,6 @@
 			},
 			"perInputOut": ["resid_"],
 			"compareOutputs": ["cosinorx", "cosinory", "mesor", "amplitude", "resid"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33265,7 +33102,6 @@
 				}
 			},
 			"compareOutputs": ["cosinorx", "cosinory"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33315,7 +33151,6 @@
 			},
 			"perInputOut": ["resid_"],
 			"compareOutputs": ["fitx", "fity", "r2", "resid"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -33371,7 +33206,6 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity", "amplitude"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33426,7 +33260,6 @@
 			},
 			"perInputOut": ["resid_"],
 			"compareOutputs": ["dlogx", "dlogy", "r2", "resid"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -33481,7 +33314,6 @@
 			},
 			"perInputOut": ["resid_"],
 			"compareOutputs": ["rectwavex", "rectwavey", "r2", "resid"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -33535,7 +33367,6 @@
 			},
 			"perInputOut": ["resid_"],
 			"compareOutputs": ["trendx", "trendy", "r2", "coef_slope", "resid"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33803,7 +33634,6 @@
 				}
 			},
 			"compareOutputs": ["trendx", "trendy", "coef_a", "coef_b", "r2", "rmse"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -33842,7 +33672,6 @@
 				}
 			},
 			"compareOutputs": ["trendx", "trendy", "coef_c0", "coef_c1", "coef_c2"],
-			"tolerance": 1e-7,
 			"kind": "tableProcess"
 		},
 		{
@@ -33940,7 +33769,6 @@
 				}
 			},
 			"compareOutputs": ["cosinorx", "cosinory_@y", "cosinory_@z"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -34035,7 +33863,6 @@
 				}
 			},
 			"compareOutputs": ["rectwavex", "rectwavey_@y", "rectwavey_@z"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34132,7 +33959,6 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity_@y", "fity_@z"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -34184,7 +34010,6 @@
 				"fitted",
 				"outcome"
 			],
-			"tolerance": 1e-7,
 			"kind": "tableProcess"
 		},
 		{
@@ -34236,7 +34061,6 @@
 				"fitted",
 				"outcome"
 			],
-			"tolerance": 1e-7,
 			"kind": "tableProcess"
 		},
 		{
@@ -34447,7 +34271,6 @@
 				}
 			},
 			"compareOutputs": ["smoothedx", "smoothedy"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -34494,7 +34317,6 @@
 				}
 			},
 			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd"],
-			"tolerance": 1e-9,
 			"kind": "tableProcess"
 		},
 		{
@@ -34571,7 +34393,6 @@
 				}
 			},
 			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34614,7 +34435,6 @@
 				}
 			},
 			"compareOutputs": ["rectwavex", "rectwavey", "r2", "rmse"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34659,7 +34479,6 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity", "r2", "kappa", "duty_cycle"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34705,7 +34524,6 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity", "r2", "k1", "k2"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34750,7 +34568,6 @@
 				}
 			},
 			"compareOutputs": ["fitx", "fity", "r2"],
-			"tolerance": 1e-6,
 			"kind": "tableProcess"
 		},
 		{
@@ -34805,8 +34622,7 @@
 					"value_B": -1
 				}
 			},
-			"compareOutputs": ["time", "value_A", "value_B"],
-			"tolerance": 1e-9
+			"compareOutputs": ["time", "value_A", "value_B"]
 		},
 		{
 			"id": "tp-logisticregression-perfect-separation",
@@ -34842,8 +34658,7 @@
 				}
 			},
 			"compareOutputs": ["term", "coef", "se", "z", "pvalue", "oddsRatio", "ciLow", "ciHigh"],
-			"note": "Perfect separation (x <= 4 is always 0, x >= 5 always 1): the app's Newton loop does not converge and the app writes what it reached (slope about 44, se about 1.5e4, p near 1) with a \"did not converge\" warning. statsmodels and glm gave different artefacts (R slope 278 against 197 here), so both ports now mirror the app's loop whenever it does not converge.",
-			"tolerance": 1e-7
+			"note": "Perfect separation (x <= 4 is always 0, x >= 5 always 1): the app's Newton loop does not converge and the app writes what it reached (slope about 44, se about 1.5e4, p near 1) with a \"did not converge\" warning. statsmodels and glm gave different artefacts (R slope 278 against 197 here), so both ports now mirror the app's loop whenever it does not converge."
 		},
 		{
 			"id": "tz-utc-default",
@@ -35526,6 +35341,7 @@
 		},
 		{
 			"id": "tp-cosinor-free-two-curves",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-06, R to 1e-05.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -35793,6 +35609,7 @@
 		},
 		{
 			"id": "tp-cosinor-free-three-curves-clock",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -35931,12 +35748,11 @@
 				"acrophase_c3",
 				"bathyphase_c3"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares; they agree to ~1e-8 on the fitted parameters."
+			"tolerance": 1e-6
 		},
 		{
 			"id": "tp-fitfunction-cosinor-free-two-curves",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-06, R to 1e-05.",
 			"kind": "tableProcess",
 			"jsName": "FitFunction",
 			"pyFunc": "fitfunction",
@@ -36196,6 +36012,7 @@
 		},
 		{
 			"id": "tp-fitfunction-cosinor-free-three-curves-clock",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-08.",
 			"kind": "tableProcess",
 			"jsName": "FitFunction",
 			"pyFunc": "fitfunction",
@@ -36326,9 +36143,7 @@
 				"amplitude_c3",
 				"acrophase_c3"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares; they agree to ~1e-8 on the fitted parameters."
+			"tolerance": 1e-6
 		},
 		{
 			"id": "tp-cosinor-free-zero-curves",
@@ -36673,7 +36488,6 @@
 				"cosinory_@a",
 				"cosinory_@b"
 			],
-			"tolerance": 1e-9,
 			"recordValid": true
 		},
 		{
@@ -36734,6 +36548,7 @@
 		},
 		{
 			"id": "tp-cosinor-perm-unknown-statistic",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -36961,8 +36776,7 @@
 				"alpha": 0.05,
 				"out": { "fitx": -1 }
 			},
-			"compareOutputs": ["fitx", "fity_@a", "fity_@b", "resid_@a", "resid_@b"],
-			"tolerance": 1e-9
+			"compareOutputs": ["fitx", "fity_@a", "fity_@b", "resid_@a", "resid_@b"]
 		},
 		{
 			"id": "tp-trendfit-shared-curve-grid",
@@ -37148,8 +36962,7 @@
 				"model": "linear",
 				"out": { "trendx": -1 }
 			},
-			"compareOutputs": ["trendx", "trendy_@a", "trendy_@b", "resid_@a", "resid_@b"],
-			"tolerance": 1e-9
+			"compareOutputs": ["trendx", "trendy_@a", "trendy_@b", "resid_@a", "resid_@b"]
 		},
 		{
 			"id": "tp-doublelogistic-shared-curve-grid",
@@ -37337,8 +37150,7 @@
 				"fixedPeriod": 24,
 				"out": { "dlogx": -1 }
 			},
-			"compareOutputs": ["dlogx", "dlogy_@a", "dlogy_@b", "resid_@a", "resid_@b"],
-			"tolerance": 1e-6
+			"compareOutputs": ["dlogx", "dlogy_@a", "dlogy_@b", "resid_@a", "resid_@b"]
 		},
 		{
 			"id": "tp-rectangularwave-shared-curve-grid",
@@ -37526,8 +37338,7 @@
 				"outputX": -1,
 				"out": { "rectwavex": -1 }
 			},
-			"compareOutputs": ["rectwavex", "rectwavey_@a", "rectwavey_@b", "resid_@a", "resid_@b"],
-			"tolerance": 1e-6
+			"compareOutputs": ["rectwavex", "rectwavey_@a", "rectwavey_@b", "resid_@a", "resid_@b"]
 		},
 		{
 			"id": "tp-smoothed-shared-curve-grid",
@@ -37715,8 +37526,7 @@
 				"movingAvgType": "simple",
 				"out": { "smoothedx": -1 }
 			},
-			"compareOutputs": ["smoothedx", "smoothedy_@a", "smoothedy_@b", "resid_@a", "resid_@b"],
-			"tolerance": 1e-9
+			"compareOutputs": ["smoothedx", "smoothedy_@a", "smoothedy_@b", "resid_@a", "resid_@b"]
 		},
 		{
 			"id": "pure-periodogram-bins-offset-start",
@@ -37809,8 +37619,7 @@
 					"binSize": 1
 				}
 			],
-			"compareArrays": ["origin", "bins", "means", "counts"],
-			"tolerance": 1e-12
+			"compareArrays": ["origin", "bins", "means", "counts"]
 		},
 		{
 			"id": "pure-chisq-periodogram-offset-start",
@@ -38769,6 +38578,7 @@
 		},
 		{
 			"id": "tp-chisquared-groups-disjoint-refused",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "ChiSquared",
 			"pyFunc": "chisquared",
@@ -39206,6 +39016,7 @@
 		},
 		{
 			"id": "tp-chisquared-fisher-groups-disjoint-refused",
+			"expectBlank": "Every compared value is blank by design (see the note): the ports must write nothing here too.",
 			"kind": "tableProcess",
 			"jsName": "ChiSquared",
 			"pyFunc": "chisquared",
@@ -40341,8 +40152,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-days-midnight-start-reference",
@@ -40684,8 +40494,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-days-noon-numeric",
@@ -40947,8 +40756,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-days-refused",
@@ -41059,8 +40867,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-days-few-days-warning",
@@ -41322,8 +41129,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-npcra-days-clock-auckland",
@@ -42108,8 +41914,7 @@
 					"L5onset": -1
 				}
 			},
-			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"],
-			"tolerance": 1e-9
+			"compareOutputs": ["npcrax", "npcray", "IS", "IV", "RA", "M10", "L5", "M10onset", "L5onset"]
 		},
 		{
 			"id": "tp-cfi-days-midnight-london",
@@ -42446,8 +42251,7 @@
 					"RA": -1
 				}
 			},
-			"compareOutputs": ["CFI", "IS", "IV", "RA"],
-			"tolerance": 1e-9
+			"compareOutputs": ["CFI", "IS", "IV", "RA"]
 		},
 		{
 			"id": "tp-movinganalysis-npcra-days-midnight",
@@ -42793,8 +42597,7 @@
 				"@{y}_L5",
 				"@{y}_M10",
 				"@{y}_M10onset"
-			],
-			"tolerance": 1e-6
+			]
 		},
 		{
 			"id": "tp-columnfunctions-blanks-sd",
@@ -43203,8 +43006,7 @@
 				"m": [10, 10, 20, 50, 100, 119, 119, 1000, 1000, 5000, 5000, 5000, 5000, 5000, 2]
 			},
 			"argRefs": ["g", "m"],
-			"compareArrays": ["p"],
-			"tolerance": 1e-9
+			"compareArrays": ["p"]
 		},
 		{
 			"id": "util-fisher-g-threshold-table",
@@ -43218,8 +43020,7 @@
 				"m": [2, 10, 50, 119, 119, 1000, 5000]
 			},
 			"argRefs": ["alpha", "m"],
-			"compareArrays": ["g"],
-			"tolerance": 1e-12
+			"compareArrays": ["g"]
 		},
 		{
 			"id": "util-fft-signif-white",
@@ -43295,8 +43096,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [null, 0.05, "white", null, null],
 			"pyArgs": [null, 0.05, "white", null, null],
-			"compareScalars": ["ok", "m", "g", "p", "period", "threshold", "gThreshold"],
-			"tolerance": 1e-9
+			"compareScalars": ["ok", "m", "g", "p", "period", "threshold", "gThreshold"]
 		},
 		{
 			"id": "util-fft-signif-white-padded",
@@ -43372,8 +43172,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [0.002, 0.05, "white", null, null],
 			"pyArgs": [0.002, 0.05, "white", null, null],
-			"compareArrays": ["line"],
-			"tolerance": 1e-9
+			"compareArrays": ["line"]
 		},
 		{
 			"id": "util-fft-signif-red",
@@ -43461,8 +43260,7 @@
 				"redP",
 				"redPeriod",
 				"redConfidence"
-			],
-			"tolerance": 1e-9
+			]
 		},
 		{
 			"id": "util-fft-signif-red-line",
@@ -43538,8 +43336,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [0.002, 0.01, "red", null, null],
 			"pyArgs": [0.002, 0.01, "red", null, null],
-			"compareArrays": ["line"],
-			"tolerance": 1e-9
+			"compareArrays": ["line"]
 		},
 		{
 			"id": "util-fft-signif-red-fallback",
@@ -43627,8 +43424,7 @@
 				"redP",
 				"redPeriod",
 				"redConfidence"
-			],
-			"tolerance": 1e-9
+			]
 		},
 		{
 			"id": "util-fft-signif-gap-filled",
@@ -43716,8 +43512,7 @@
 				"redP",
 				"redPeriod",
 				"redConfidence"
-			],
-			"tolerance": 1e-9
+			]
 		},
 		{
 			"id": "util-fft-signif-too-short",
@@ -43730,8 +43525,7 @@
 			"argRefs": ["t", "y"],
 			"jsArgs": [null, 0.05, "white", null, null],
 			"pyArgs": [null, 0.05, "white", null, null],
-			"compareScalars": ["ok", "m", "g", "p"],
-			"tolerance": 1e-9
+			"compareScalars": ["ok", "m", "g", "p"]
 		},
 		{
 			"id": "tp-rhythmicity-fft-significance",
@@ -43779,8 +43573,7 @@
 				"stat_fisher_p",
 				"stat_red_lag1",
 				"stat_red_p"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "pure-ls-false-alarm-level",
@@ -43802,8 +43595,7 @@
 				]
 			},
 			"argRefs": ["alpha", "n", "timeVar", "fmax"],
-			"compareArrays": ["level"],
-			"tolerance": 1e-9
+			"compareArrays": ["level"]
 		},
 		{
 			"id": "pure-ls-red-noise-uneven",
@@ -43896,8 +43688,7 @@
 				]
 			},
 			"argRefs": ["t", "y", "freq"],
-			"compareArrays": ["n", "avgdt", "rhoRaw", "rho", "tau", "background", "level"],
-			"tolerance": 1e-7
+			"compareArrays": ["n", "avgdt", "rhoRaw", "rho", "tau", "background", "level"]
 		},
 		{
 			"id": "pure-ls-red-noise-negative",
@@ -43925,8 +43716,7 @@
 				"freq": [0.05, 0.1, 0.2, 0.3]
 			},
 			"argRefs": ["t", "y", "freq"],
-			"compareArrays": ["n", "avgdt", "rho", "tau", "background", "level"],
-			"tolerance": 1e-7
+			"compareArrays": ["n", "avgdt", "rho", "tau", "background", "level"]
 		},
 		{
 			"id": "tp-rhythmicity-periodogram-ls-threshold",
@@ -43968,8 +43758,7 @@
 					"stat_threshold_power": -1
 				}
 			},
-			"compareOutputs": ["stat_peak_period", "stat_peak_pvalue", "stat_threshold_power"],
-			"tolerance": 1e-7
+			"compareOutputs": ["stat_peak_period", "stat_peak_pvalue", "stat_threshold_power"]
 		},
 		{
 			"id": "tp-rhythmicity-periodogram-ls-red-noise",
@@ -44123,11 +43912,11 @@
 				"stat_fisher_p",
 				"stat_red_lag1",
 				"stat_red_p"
-			],
-			"tolerance": 1e-7
+			]
 		},
 		{
 			"id": "tp-cosinor-free-two-close-periods",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -44244,12 +44033,11 @@
 				"amplitude_c2",
 				"acrophase_c2"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares; they agree to ~1e-8 on the fitted parameters."
+			"tolerance": 1e-6
 		},
 		{
 			"id": "tp-fitfunction-cosinor-free-two-close-periods",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
 			"kind": "tableProcess",
 			"jsName": "FitFunction",
 			"pyFunc": "fitfunction",
@@ -44362,12 +44150,11 @@
 				"amplitude_c2",
 				"acrophase_c2"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares; they agree to ~1e-8 on the fitted parameters."
+			"tolerance": 1e-6
 		},
 		{
 			"id": "tp-cosinor-free-three-close-pair",
+			"toleranceWhy": "Nonlinear fit: the app, scipy (trust-region least_squares) and R (optim L-BFGS-B plus Gauss-Newton) stop on their own convergence rules near the same optimum. Measured 2026-12-18 (tools/parity/probe_tolerances.py): Python agrees to 1e-07, R to 1e-07.",
 			"kind": "tableProcess",
 			"jsName": "Cosinor",
 			"pyFunc": "cosinor",
@@ -44490,9 +44277,7 @@
 				"amplitude_c3",
 				"acrophase_c3"
 			],
-			"tolerance": 1e-6,
-			"rTolerance": 1e-6,
-			"rToleranceWhy": "Nonlinear fit: R reaches the optimum with optim(L-BFGS-B) + an analytic Jacobian, scipy with trust-region least_squares; they agree to ~1e-8 on the fitted parameters."
+			"tolerance": 1e-6
 		},
 		{
 			"id": "tp-prewhitening-two-rhythms",
@@ -45222,6 +45007,335 @@
 				}
 			},
 			"compareOutputs": ["observed", "pvalue"]
+		},
+		{
+			"id": "tp-columnfunctions-blanks-max",
+			"kind": "tableProcess",
+			"jsName": "ColumnFunctions",
+			"pyFunc": "columnfunctions",
+			"rFunc": "columnfunctions",
+			"_comment": "func 'max' (a parameter value no fixture reached before the 2026-12-18 coverage fix): the row-wise maximum over two columns, with blanks in either and a row blank in both.",
+			"inputs": [
+				{ "ref": "a", "type": "number", "values": [1, null, 3, -4, null, 6.5] },
+				{ "ref": "b", "type": "number", "values": [10, 2, null, -8, null, 6.25] }
+			],
+			"args": { "xsIN": ["@a", "@b"], "func": "max", "out": { "result": -1 } },
+			"compareOutputs": ["result"]
+		},
+		{
+			"id": "tp-cosinor-alpha01-ci",
+			"kind": "tableProcess",
+			"jsName": "Cosinor",
+			"pyFunc": "cosinor",
+			"rFunc": "cosinor",
+			"_comment": "alpha 0.01 (99% intervals; a value no fixture reached before 2026-12-18). A clear 24 h rhythm, so every interval is determined: the amplitude and acrophase limits use the 0.01 quantiles.",
+			"generate": {
+				"type": "rhythm",
+				"n": 96,
+				"period": 24,
+				"amp": 6,
+				"mesor": 30,
+				"phase": 7,
+				"noise": 4,
+				"seed": 4101,
+				"refs": { "x": "t", "y": "y" }
+			},
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"Ncurves": 1,
+				"useFixedPeriod": true,
+				"fixedPeriod": 24,
+				"nHarmonics": 1,
+				"alpha": 0.01,
+				"outputX": -1,
+				"out": {
+					"cosinorx": -1,
+					"amplitude": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"acrophase": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"amplitude",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"acrophase",
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-cosinor-alpha01-ci-undetermined",
+			"kind": "tableProcess",
+			"jsName": "Cosinor",
+			"pyFunc": "cosinor",
+			"rFunc": "cosinor",
+			"_comment": "alpha 0.01 against a rhythm whose zero-amplitude p lies between 0.01 and 0.05: significant at 5% but not at 1%, so at alpha 0.01 the acrophase interval is undetermined (NaN) in every port.",
+			"generate": {
+				"type": "rhythm",
+				"n": 48,
+				"period": 24,
+				"amp": 1.1,
+				"mesor": 20,
+				"phase": 7,
+				"noise": 2,
+				"seed": 4102,
+				"refs": { "x": "t", "y": "y" }
+			},
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"Ncurves": 1,
+				"useFixedPeriod": true,
+				"fixedPeriod": 24,
+				"nHarmonics": 1,
+				"alpha": 0.01,
+				"outputX": -1,
+				"out": {
+					"cosinorx": -1,
+					"acrophase_ciLow": -1,
+					"acrophase_ciHigh": -1,
+					"amplitude_ciLow": -1,
+					"amplitude_ciHigh": -1,
+					"pvalue": -1
+				}
+			},
+			"compareOutputs": [
+				"acrophase_ciLow",
+				"acrophase_ciHigh",
+				"amplitude_ciLow",
+				"amplitude_ciHigh",
+				"pvalue"
+			]
+		},
+		{
+			"id": "tp-fitfunction-perm-block",
+			"kind": "tableProcess",
+			"jsName": "FitFunction",
+			"pyFunc": "fitfunction",
+			"rFunc": "fitfunction",
+			"_comment": "permutationScheme 'block' (one-period blocks) for the Fit Function cosinor, a value no fixture reached before 2026-12-18. The blocks are drawn from the shared seeded generator, so the p-value is exact.",
+			"generate": {
+				"type": "rhythm",
+				"n": 336,
+				"dt": 0.5,
+				"period": 24,
+				"amp": 0.8,
+				"mesor": 20,
+				"phase": 6,
+				"noise": 5,
+				"seed": 4103,
+				"refs": { "x": "t", "y": "y" }
+			},
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"model": "cosinor",
+				"useFixedPeriod": true,
+				"fixedPeriod": 24,
+				"nHarmonics": 1,
+				"alpha": 0.05,
+				"permuteTest": true,
+				"nPermutations": 199,
+				"permutationSeed": 31,
+				"permutationScheme": "block",
+				"out": { "fitx": -1, "perm_pvalue": -1 }
+			},
+			"compareOutputs": ["perm_pvalue"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-rectangularwave-perm-block",
+			"kind": "tableProcess",
+			"jsName": "RectangularWave",
+			"pyFunc": "rectangularwave",
+			"rFunc": "rectangularwave",
+			"_comment": "permutationScheme 'block' for the rectangular wave, a value no fixture reached before 2026-12-18 (the shuffle twin is tp-rectangularwave-perm).",
+			"generate": {
+				"type": "rhythm",
+				"n": 96,
+				"period": 24,
+				"amp": 1,
+				"mesor": 20,
+				"phase": 6,
+				"noise": 5,
+				"seed": 905,
+				"refs": { "x": "t", "y": "y" }
+			},
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"outputX": -1,
+				"minPeriod": 20,
+				"maxPeriod": 28,
+				"permuteTest": true,
+				"nPermutations": 19,
+				"permutationSeed": 12345,
+				"permutationScheme": "block",
+				"out": { "rectwavex": -1, "perm_pvalue": -1 }
+			},
+			"compareOutputs": ["perm_pvalue"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-sequencecolumn-time",
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "seqType 'time' (a value no fixture reached before 2026-12-18): ten instants half an hour apart from 2024-03-30 22:00 UTC, read back as epoch ms. The app writes ISO text, the ports epoch ms; both read the same instants.",
+			"inputs": [],
+			"args": {
+				"seqType": "time",
+				"startTime": 1711836000000,
+				"stepHours": 0.5,
+				"count": 10,
+				"out": { "result": -1 }
+			},
+			"compareOutputs": ["result"],
+			"tolerance": 0
+		},
+		{
+			"id": "tp-sequencecolumn-step-zero",
+			"knownDivergence": {
+				"python": "PORT BUG (2026-12-18): tp_sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it (SequenceColumn.svelte: step === 0 returns invalid).",
+				"r": "PORT BUG (2026-12-18): the R sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it."
+			},
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "A step of 0 is refused (the app returns invalid and writes nothing), as is a time step of 0 hours (tp-sequencecolumn-time-step-zero).",
+			"inputs": [],
+			"args": { "seqType": "number", "start": 5, "step": 0, "count": 4, "out": { "result": -1 } },
+			"recordValid": true,
+			"compareOutputs": ["result"]
+		},
+		{
+			"id": "tp-sequencecolumn-time-step-zero",
+			"knownDivergence": {
+				"python": "PORT BUG (2026-12-18): tp_sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it (SequenceColumn.svelte: step === 0 returns invalid).",
+				"r": "PORT BUG (2026-12-18): the R sequencecolumn accepts a step of 0 and writes a constant column; the app refuses it."
+			},
+			"kind": "tableProcess",
+			"jsName": "SequenceColumn",
+			"pyFunc": "sequencecolumn",
+			"rFunc": "sequencecolumn",
+			"_comment": "A time step of 0 hours is refused, as a number step of 0 is.",
+			"inputs": [],
+			"args": {
+				"seqType": "time",
+				"startTime": 1711836000000,
+				"stepHours": 0,
+				"count": 4,
+				"out": { "result": -1 }
+			},
+			"recordValid": true,
+			"compareOutputs": ["result"]
+		},
+		{
+			"id": "col-removetrend-exponential",
+			"kind": "columnProcess",
+			"jsName": "RemoveTrend",
+			"pyFunc": "removetrend",
+			"rFunc": "removetrend",
+			"_comment": "model 'exponential' (y = a e^(b x), fitted on log y), a value no fixture reached before 2026-12-18: a positive decay with a wiggle, against a wired hour column.",
+			"input": [
+				100, 93.1, 85.2, 80.4, 74.9, 69.8, 63.5, 60.2, 55.7, 51.3, 48.4, 44.6, 41.9, 38.4, 36.1,
+				33.2
+			],
+			"columns": {
+				"xc": { "type": "number", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+			},
+			"args": { "xColId": "@xc", "model": "exponential" }
+		},
+		{
+			"id": "col-filterbyothercol-number-blanks",
+			"knownDivergence": {
+				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
+			},
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "The first Filter By Other Column fixture (2026-12-18; the node had none in any language). Two numeric conditions on another column, ANDed: by > 2 and by <= 8. A blank cell in the by column, and a value equal to each limit.",
+			"input": [10, 11, 12, 13, 14, 15, 16, 17],
+			"columns": { "by": { "type": "number", "values": [1, 2, 3, null, 8, 9, 5, 2.5] } },
+			"args": {
+				"conditions": [
+					{ "byColId": "@by", "isOperator": ">", "byColValue": 2, "parentColId": -1 },
+					{ "byColId": "@by", "isOperator": "<=", "byColValue": 8, "parentColId": -1 }
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-below",
+			"knownDivergence": {
+				"python": "PORT BUG (2026-12-18), app decision needed: the app compares a blank by-cell as Number(null) = 0, so 'by < 5' KEEPS that row; _proc_filterbyothercol reads it as missing and drops it. Either the app should drop blanks (then fix the app) or the port should follow it.",
+				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
+			},
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "by < 5 with a blank cell in the by column: whatever the app does with the blank (it compares Number(null)), the ports must do the same.",
+			"input": [1, 2, 3, 4],
+			"columns": { "by": { "type": "number", "values": [7, null, 3, 6] } },
+			"args": {
+				"conditions": [{ "byColId": "@by", "isOperator": "<", "byColValue": 5, "parentColId": -1 }]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category",
+			"knownDivergence": {
+				"python": "PORT BUG (2026-12-18): _proc_filterbyothercol knows 'contains' and '!contains', but the app's operators are 'includes' and 'notincludes', so every category 'includes' condition drops every row.",
+				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
+			},
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "Category conditions: keep rows whose label includes 'light' and is not 'lights off'. A null label in the by column.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"by": { "type": "category", "values": ["light on", "dark", null, "lights off", "light"] }
+			},
+			"args": {
+				"conditions": [
+					{ "byColId": "@by", "isOperator": "includes", "byColValue": "light", "parentColId": -1 },
+					{ "byColId": "@by", "isOperator": "!=", "byColValue": "lights off", "parentColId": -1 }
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-category-notincludes",
+			"knownDivergence": {
+				"python": "PORT BUG (2026-12-18): as col-filterbyothercol-category, 'notincludes' is not an operator the port knows, so it drops every row.",
+				"r": "PORT BUG (2026-12-18): cp_filterbyothercol reads cond$operator and cond$value, but the app saves isOperator and byColValue, so every condition errors (switch on NULL: 'EXPR must be a length 1 vector'); it also reads category columns as numbers."
+			},
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "'does not include' on a category column with a null label: the app keeps the null row (a missing label does not include the text).",
+			"input": [1, 2, 3, 4],
+			"columns": { "by": { "type": "category", "values": ["dark", null, "light", "dark"] } },
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "notincludes",
+						"byColValue": "light",
+						"parentColId": -1
+					}
+				]
+			}
 		}
 	]
 }

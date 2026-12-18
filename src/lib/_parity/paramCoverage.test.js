@@ -31,8 +31,14 @@ const { fixtures } = JSON.parse(readFileSync(join(repo, 'tools/parity/fixtures.j
 
 const used = valuesUsedByFixtures(fixtures);
 
-/** Analyses that have at least one fixture — the only ones coverage means anything for. */
-const covered = manifest.nodes.filter((n) => n.kind === 'tableProcess' && used.has(n.id));
+/**
+ * Analyses and column processes that have at least one fixture. Column processes (Normalize's
+ * method, Outlier Removal's rule, Remove Trend's model, Frequency Filter's type) were left out
+ * before 2026-12-18, so their branches were never checked at all.
+ */
+const covered = manifest.nodes.filter(
+	(n) => (n.kind === 'tableProcess' || n.kind === 'process') && used.has(n.id)
+);
 
 const resolveIdent = makeIdentResolver((rel) => {
 	const f = join(repo, 'src/lib', rel);
@@ -40,8 +46,15 @@ const resolveIdent = makeIdentResolver((rel) => {
 });
 
 function optionsFor(id) {
-	const file = join(repo, 'src/lib/tableProcesses', `${id}.svelte`);
-	return existsSync(file) ? selectOptions(readFileSync(file, 'utf8'), resolveIdent) : {};
+	// A column process's manifest id is its display key (`normalize` for Normalize.svelte).
+	const dirs = ['src/lib/tableProcesses', 'src/lib/processes'];
+	for (const dir of dirs) {
+		for (const name of [id, id[0].toUpperCase() + id.slice(1)]) {
+			const file = join(repo, dir, `${name}.svelte`);
+			if (existsSync(file)) return selectOptions(readFileSync(file, 'utf8'), resolveIdent);
+		}
+	}
+	throw new Error(`no component file for ${id}: the coverage check would see no options`);
 }
 
 /** { [analysis]: { [param]: missingValues[] } } for everything not yet reached. */

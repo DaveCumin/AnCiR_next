@@ -53,6 +53,11 @@ export default defineConfig({
 		include: ['test/**/*.{test,spec}.js'],
 		// AnCiR's reactive engine is a module singleton; run test files serially
 		// in a single worker so they don't fight over shared `core` state.
-		fileParallelism: false
+		fileParallelism: false,
+		// Most files load the registry with `beforeAll(ensureRegistry)`: the first one imports
+		// every node module (cold, 5 to 15 s on a loaded machine). Vitest's 10 s hook default
+		// failed two whole files (engine.dynamic-out, engine.plot-input-lists) when the machine
+		// was busy, 2026-12-18; files that load it with top-level await have no such limit.
+		hookTimeout: 120_000
 	}
 });

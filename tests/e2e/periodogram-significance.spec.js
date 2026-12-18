@@ -147,6 +147,10 @@ for (const width of [250, 200]) {
 		// demos were regenerated in v84.3), so its series reads white beside the new one.
 		const { panel, svg } = await openExample(page, width);
 		expect((await series(page)).background).toBe('white');
+		// The user sets the period axis to start at 1 h, below the 2 h Nyquist period of these
+		// hourly samples. (The automatic range never goes below the Nyquist period since v84.6,
+		// so without this the axis starts at 2 h and there is nothing below it to explain.)
+		await page.evaluate(() => (window.__core.plots[0].plot.periodlimsIN = [1, 30]));
 		await panel.getByRole('button', { name: 'Add a series' }).click();
 		await expect.poll(() => page.evaluate(() => window.__core.plots[0].plot.data.length)).toBe(2);
 		// Wire the new series to the same columns, as picking them in its selectors does.
@@ -160,13 +164,15 @@ for (const width of [250, 200]) {
 				return { background: d.background, curve: !!d.significanceCurve, bg: !!d.backgroundCurve };
 			});
 		await expect.poll(added).toEqual({ background: 'red', curve: true, bg: true });
-		// The display starts at 1 h, below the 2 h Nyquist period of these hourly samples. There
-		// the red curve was the alias of a long period (57.9 at 1.01 h, the alias of 101 h): it
-		// is now a gap, the curve starts at 2 h with no spike, and the Data tab says why.
+		// The display starts at 1 h (set above). Below the 2 h Nyquist period the red curve was
+		// the alias of a long period (57.9 at 1.01 h, the alias of 101 h): it is now a gap, the
+		// curve starts at 2 h with no spike, and the Data tab says why.
 		const curve = await page.evaluate(() => {
 			const d = window.__core.plots[0].plot.data[1];
 			return d.periodData.x.map((p, i) => [p, d.significanceCurve[i]]);
 		});
+		// Periods below 2 h are computed (else the gap check below checks nothing).
+		expect(curve.filter(([p]) => p < 2).length).toBeGreaterThan(0);
 		for (const [p, v] of curve) {
 			if (p < 2) expect(v ?? NaN).toBeNaN();
 			else if (p <= 30) expect(v).toBeLessThan(10);
