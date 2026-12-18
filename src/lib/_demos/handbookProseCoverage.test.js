@@ -136,6 +136,11 @@ const CONCEPT = {
 	'amplitude_c*': /further cosine curve/,
 	'acrophase_c*': /further cosine curve/,
 	'bathyphase_c*': /further cosine curve/,
+	// Cosinor with "Allow for autocorrelated errors (AR(1))" ticked (TODO A19).
+	ar1_phi: /autoregressive/,
+	ar1_phi_se: /standard error of phi|its standard error/,
+	loglik: /log-likelihood/,
+	aic: /\baic\b|Akaike/,
 	phase_angle: /phase angle|entrain/,
 	period: /period/,
 	// FitFunction's per-model parameter ports (v72.29): the rectangular wave's

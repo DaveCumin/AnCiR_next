@@ -1669,9 +1669,7 @@
         "24 h",
         "p-value",
         "temperature",
-        "activity",
-        "autocorrelation",
-        "AR(1)"
+        "activity"
       ],
       "hideFromPalette": false,
       "inputs": [
