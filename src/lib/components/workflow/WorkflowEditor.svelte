@@ -791,6 +791,15 @@
 		zoom = Math.max(fit.z, MIN_ZOOM);
 	}
 
+	/** A field with its menu open moved inside its node (ColumnSelector's `anchormoved`: rows
+	 *  were added above it). Pan by the same amount, so it stays where the user is looking
+	 *  and its menu stays beside it (UX review 2026-12-18, D7). */
+	function keepAnchorInPlace(e) {
+		const { dx = 0, dy = 0 } = e.detail ?? {};
+		panX -= dx;
+		panY -= dy;
+	}
+
 	/** Focus (Tab to a button inside a node off screen, a click that Playwright or the browser
 	 *  scrolls into view) can scroll the overflow:hidden viewport. Everything on the canvas
 	 *  moves by pan, and placement reads the pan, so a scroll is turned into the same pan: the
@@ -4907,6 +4916,7 @@
 		bind:this={canvasViewportEl}
 		class:panning={isPanning && !dragInfo}
 		onscroll={scrollToPan}
+		onanchormoved={keepAnchorInPlace}
 	>
 		<NodePalette
 			onSpawnColumnProcess={spawnColumnProcessFromPalette}

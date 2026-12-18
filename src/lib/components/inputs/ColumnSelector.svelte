@@ -218,7 +218,9 @@
 		const spaceBelow = window.innerHeight - r.bottom;
 		const openUp = spaceBelow < Math.min(dropdownMaxH, 200) && r.top > spaceBelow;
 		dropdownPos = {
-			top: openUp ? r.top : r.bottom,
+			// Never past the bottom of the window: a trigger pushed below it (a node grew while
+			// the menu was open) keeps its menu on screen, opening up from the window's edge.
+			top: openUp ? Math.min(r.top, window.innerHeight - 8) : r.bottom,
 			left: r.left,
 			width: r.width,
 			openUp
@@ -247,7 +249,43 @@
 		const onScrollOrResize = () => updateDropdownPos();
 		window.addEventListener('scroll', onScrollOrResize, true);
 		window.addEventListener('resize', onScrollOrResize);
+		// The trigger can move with no scroll or resize: ticking columns in a node adds rows
+		// above it, a neighbour grows, the canvas pans. The menu was left where it opened,
+		// drifting away from its field (UX review 2026-12-18, D7). Follow the trigger each
+		// frame while open; one rect read per frame, and a write only when it moved.
+		// Inside a canvas node, a move of the field WITHIN its node (rows added above it) is
+		// handed to the canvas as an `anchormoved` event, which pans by the same amount: the
+		// field stays under the pointer and the node grows around it.
+		let frame = 0;
+		let last = null;
+		let lastOffset = null;
+		const follow = () => {
+			frame = requestAnimationFrame(follow);
+			if (hideTrigger || !triggerEl) return;
+			const nodeEl = triggerEl.closest('.workflow-node-wrapper');
+			if (nodeEl) {
+				const n = nodeEl.getBoundingClientRect();
+				const t = triggerEl.getBoundingClientRect();
+				const offset = { x: t.left - n.left, y: t.top - n.top };
+				if (lastOffset && (offset.x !== lastOffset.x || offset.y !== lastOffset.y)) {
+					triggerEl.dispatchEvent(
+						new CustomEvent('anchormoved', {
+							bubbles: true,
+							detail: { dx: offset.x - lastOffset.x, dy: offset.y - lastOffset.y }
+						})
+					);
+				}
+				lastOffset = offset;
+			}
+			const r = triggerEl.getBoundingClientRect();
+			if (last && r.top === last.top && r.left === last.left && r.width === last.width) return;
+			const first = last == null;
+			last = { top: r.top, left: r.left, width: r.width };
+			if (!first) updateDropdownPos();
+		};
+		frame = requestAnimationFrame(follow);
 		return () => {
+			cancelAnimationFrame(frame);
 			window.removeEventListener('scroll', onScrollOrResize, true);
 			window.removeEventListener('resize', onScrollOrResize);
 		};
