@@ -16,7 +16,8 @@ function stub({
 	tests = 0,
 	gitStatus = 0,
 	sync = 0,
-	mcp = 0
+	mcp = 0,
+	parity = 0
 } = {}) {
 	const calls = [];
 	const run = (cmd, args, opts = {}) => {
@@ -32,6 +33,8 @@ function stub({
 		if (cmd === 'node' && args[0] === 'src/lib/utils/generateBuild.js') return { status: sync };
 		if (cmd === 'npm' && (args[1] === 'mcp:schema' || args[1] === 'manifest:gen'))
 			return { status: 0 };
+		if (cmd === 'npm' && args[1]?.startsWith('parity:'))
+			return { status: args[1] === 'parity:py' ? parity : 0 };
 		throw new Error(`unexpected command ${cmd} ${args.join(' ')}`);
 	};
 	const out = [];
@@ -58,9 +61,27 @@ describe('releaseGate', () => {
 			'pnpm exec vitest run',
 			'(mcp) npx vitest run --exclude test/guard.*.test.js',
 			'(mcp) npm run emit:test',
-			'(mcp) npm run worker:test'
+			'(mcp) npm run worker:test',
+			'npm run parity:emit',
+			'npm run parity:py',
+			'npm run parity:r'
 		]);
 		expect(s.text()).toMatch(/passed in/);
+	});
+
+	it('fails when the parity harness fails, and names the command', () => {
+		const s = stub({ parity: 1 });
+		expect(runGate({ run: s.run, env: {}, log: s.log })).toBe(1);
+		expect(s.text()).toMatch(/FAILED: parity \(`npm run parity:py`/);
+		expect(s.calls).not.toContain('npm run parity:r');
+	});
+
+	it('honours ANCIR_SKIP_PARITY_GATE (skips only the parity step, loudly)', () => {
+		const s = stub({ parity: 1 });
+		expect(runGate({ run: s.run, env: { ANCIR_SKIP_PARITY_GATE: '1' }, log: s.log })).toBe(0);
+		expect(s.calls.some((c) => c.startsWith('npm run parity'))).toBe(false);
+		expect(s.text()).toMatch(/parity check SKIPPED/);
+		expect(s.calls).toContain('(mcp) npm run worker:test');
 	});
 
 	it('syncs version-derived files before testing, and stops if a sync step fails', () => {
@@ -132,7 +153,10 @@ describe('releaseGate', () => {
 			'pnpm exec vitest run',
 			'(mcp) npx vitest run --exclude test/guard.*.test.js',
 			'(mcp) npm run emit:test',
-			'(mcp) npm run worker:test'
+			'(mcp) npm run worker:test',
+			'npm run parity:emit',
+			'npm run parity:py',
+			'npm run parity:r'
 		]);
 		expect(s.text()).toMatch(/clean-tree check SKIPPED/);
 	});

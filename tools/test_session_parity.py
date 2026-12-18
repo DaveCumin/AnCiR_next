@@ -36,7 +36,9 @@ JS_RESULTS = HERE / "parity" / "session_js_results.json"
 SESSION_DIRS = [ROOT / "static" / "sessions" / "demos",
                 ROOT / "static" / "sessions" / "classroom",
                 HERE / "parity" / "sessions"]
-TOL = 1e-6
+# Relative tolerance (absolute below 1). Was 1e-6; every session but the Shapiro-Wilk ones (see
+# SESSION_TOLERANCE) agrees to 1e-12 or better (probed 2026-12-18).
+TOL = 1e-9
 
 
 def _is_nan(v):
@@ -82,7 +84,16 @@ def compare_column(js_col, py_values, tol=TOL):
             continue
         if _is_nan(nx) or _is_nan(ny):
             return False, f"index {i}: {x!r} vs {y!r} (one NaN)"
-        if abs(nx - ny) > tol * max(1.0, abs(nx), abs(ny)):
+        # Relative, with a 1e-12 floor for values that should be 0 (as tools/test_parity.py).
+        # It was tol * max(1, |x|, |y|): ABSOLUTE below 1, so every p-value was compared to
+        # 1e-9 absolute and a small p could be wrong in its 4th significant figure and pass.
+        # A time column (epoch ms) compares exactly: relative 1e-9 of 1.7e12 ms is 1.7 s, and a
+        # port that moved every bin centre by a millisecond passed (mutation check, 2026-12-18).
+        if ctype == "time":
+            if nx != ny:
+                return False, f"index {i}: {nx!r} vs {ny!r} (time, diff {abs(nx - ny):.3e} ms)"
+            continue
+        if abs(nx - ny) > tol * max(abs(nx), abs(ny)) + ATOL:
             return False, f"index {i}: {nx!r} vs {ny!r} (diff {abs(nx - ny):.3e})"
     return True, ""
 
@@ -150,46 +161,37 @@ def iter_sessions():
             yield f.stem, f
 
 
-# Sessions whose JS output depends on an unseeded RNG (Random's seeded @stdlib
-# PRNG isn't ported; noisy SimulatedData uses Math.random) — not parity-checkable.
+# Sessions not compared, because the ports do not draw the app's random numbers (Known Issues
+# C10): Random's Python port calls numpy's default_rng, and the noisy Simulate Data in
+# learn-hidden-rhythm uses numpy's generator where the app draws from its seeded @stdlib
+# minstd stream (utils/simulateSignal.js). Each entry stays until its node is in parity.
 NONDETERMINISTIC = {"demo-tp-random", "learn-hidden-rhythm"}
 
-# Relaxed relative tolerance for analyses where JS and Python use *different*
-# numerical implementations, so bit-equality isn't expected. Each value is the
-# investigated residual, not a guess:
-#  - movinganalysis / rhythmicityanalysis: after lengthening the demos to 14-day
-#    inputs (7+ cycles/window), the periodogram peak PERIOD now matches exactly
-#    (the broad-peak argmax flip is gone). The ≤1% residual is a Lomb–Scargle peak
-#    POWER normalization difference between the JS and Python implementations.
-#  - rectangularwave: LM optimizer converges to the same-quality minimum
-#    (RMSE-vs-data 5.52 vs 5.54); ≤2.4% pointwise.
-#  - doublelogistic: fit converges to JS's exact minimum (a free-period init bug
-#    was fixed); residual is pure LM stopping-point precision (~1e-5 rel).
+ATOL = 1e-12
+
+# Looser relative tolerance where the ports cannot match the app exactly.
+# Each value is the measured residual rounded up one decade, not a guess. The former entries
+# (Moving Analysis 1%, Rhythmicity Analysis 2%, Rectangular Wave 5%, Double Logistic 1e-3) were
+# stale: all four agree to 1e-13 since the periodogram and optimiser ports were made exact, and
+# a 5% allowance would have hidden almost any regression there.
+#  - Shapiro-Wilk p-values: the Python port calls scipy.stats.shapiro, whose swilk routine
+#    works in single precision, so p differs from the app (double precision Royston AS R94)
+#    by up to 4e-8 absolute, and relatively more as p falls (measured 2026-12-18: 2e-4 at
+#    p = 2e-4, 1.2e-3 at p = 1.2e-6). Every session with a Normality Test.
 SESSION_TOLERANCE = {
-    "demo-tp-movinganalysis": 0.01,
-    "demo-tp-rhythmicityanalysis": 0.02,
-    "demo-tp-rectangularwave": 0.05,
-    "demo-tp-doublelogistic": 1e-3,
+    "demo-tp-normalitytest": 1e-2,
+    "demo-workflow-stats-eda": 1e-3,
+    "demo-workflow-stats-regression": 1e-3,
 }
 
-# Columns whose JS BASELINE is itself degenerate (a JS-engine headless
-# limitation, NOT a Python-port bug) — excluded from comparison, reason noted.
+# Columns whose JS BASELINE is itself degenerate (a headless JS limitation, not a port bug),
+# keyed by session and CANONICAL column name (the trailing `_<id>` suffix stripped, since demo
+# regeneration reassigns ids).
 #
-# Keyed by CANONICAL column name (the trailing `_<id>` suffix stripped), NOT by
-# numeric column id: ids are reassigned every time the demos are regenerated
-# (`GEN_DEMOS=1 …`), which silently invalidated an id-keyed list. Names are
-# stable; the `_<id>` suffix on TP outputs is stripped so it can't drift either.
-#
-#  - widetolong `time` (the WideToLong time output): stores raw epoch ms but is
-#    typed 'time', and JS get_data returns all-None (cannot re-parse numeric ms
-#    headless). The Python port emits the correct ms values, so we skip the
-#    comparison rather than mark Python wrong.
-#
-# (The former filterbyothercol `y` skip was removed 2026-07-02: it no longer
-# diverges, so keeping it would mask a real regression.)
-SKIP_COLUMNS = {
-    "demo-tp-widetolong": {"time"},
-}
+# EMPTY since 2026-12-18. Wide To Long's `time` output (JS used to read it back as all-None) now
+# reads its epoch ms in JS and matches the port, so the skip was hiding a column that passes.
+# (The filterbyothercol `y` skip was removed 2026-07-02 for the same reason.)
+SKIP_COLUMNS = {}
 
 
 # Columns whose JS value is a MONTE CARLO quantity drawn from a PRNG the runtime does not
@@ -213,8 +215,17 @@ def check_session(sid, path, js_results, verbose=False):
     if sid in NONDETERMINISTIC:
         return {"status": "skip", "reason": "non-deterministic (unseeded RNG)", "diffs": []}
     js = js_results.get(sid)
-    if js is None or not js.get("ok"):
-        return {"status": "skip", "reason": "no JS result", "diffs": []}
+    # A session with no JS record (a new demo since the emitter last ran) or one whose JS run
+    # failed is an error, not a skip: it used to pass silently, so a JS node that threw was
+    # never compared at all.
+    if js is None:
+        return {"status": "error", "reason": "no JS result (re-run the session emitter)",
+                "diffs": []}
+    if not js.get("ok"):
+        return {"status": "error", "reason": f"JS run failed: {js.get('error') or js.get('errors')}",
+                "diffs": [], "errors": js.get("errors") or [js.get("error")]}
+    if not js.get("columns"):
+        return {"status": "error", "reason": "JS recorded no columns", "diffs": []}
     session = json.loads(path.read_text())
     try:
         cols, raw, errors = run_session(session)
@@ -282,6 +293,44 @@ def main(argv):
     print("\nsummary:", ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     return 0 if counts.get("mismatch", 0) == 0 and counts.get("tp-error", 0) == 0 \
         and counts.get("error", 0) == 0 else 1
+
+
+# pytest entry point: one test per session, so `pytest tools/` runs the whole-session check too.
+# It used to be a script only, wired into no npm script and no test run.
+try:
+    import pytest
+
+    _SESSIONS = list(iter_sessions())
+
+    @pytest.fixture(scope="module")
+    def _js_results():
+        if not JS_RESULTS.exists():
+            pytest.fail("tools/parity/session_js_results.json is missing; run "
+                        "GEN_SESSION_PARITY=1 npx vitest run "
+                        "src/lib/_parity/emitSessionParity.svelte.test.js")
+        return json.loads(JS_RESULTS.read_text())
+
+    @pytest.mark.parametrize("sid,path", _SESSIONS, ids=[s for s, _ in _SESSIONS])
+    def test_session_parity(sid, path, _js_results):
+        if sid in NONDETERMINISTIC:
+            pytest.skip("Known Issues C10: the port does not draw the app's random numbers")
+        r = check_session(sid, path, _js_results)
+        assert r["status"] == "match", (
+            f"{sid}: {r['status']} {r.get('reason', '')} errors={r.get('errors')} "
+            f"diffs={r.get('diffs', [])[:4]}")
+
+    def test_every_session_was_emitted(_js_results):
+        """The JS record covers exactly the sessions on disk (no stale or missing ids)."""
+        on_disk = {s for s, _ in _SESSIONS}
+        assert on_disk - set(_js_results) == set(), "sessions with no JS record"
+        assert set(_js_results) - on_disk == set(), "JS records for sessions no longer on disk"
+
+    def test_tolerance_entries_are_real_sessions():
+        on_disk = {s for s, _ in _SESSIONS}
+        for table in (NONDETERMINISTIC, SESSION_TOLERANCE, SKIP_COLUMNS, MONTE_CARLO_COLUMNS):
+            assert set(table) <= on_disk, f"entries for sessions that do not exist: {set(table) - on_disk}"
+except ImportError:  # pragma: no cover
+    pass
 
 
 if __name__ == "__main__":

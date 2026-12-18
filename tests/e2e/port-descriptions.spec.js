@@ -42,8 +42,11 @@ test.beforeEach(async ({ page }) => {
 
 test('hovering a port shows what it expects, without covering the dot', async ({ page }) => {
 	const xIn = page.locator('.port-dot[data-port-dir="in"][data-port-name="xIN"]').first();
+	// hover() waits until the dot has stopped moving. A mouse move to a box read straight after
+	// the load could land where the dot was before the canvas settled, and no tooltip showed
+	// (failed 1 run in 2 with 4 workers, 2026-12-18).
+	await xIn.hover();
 	const dot = await xIn.boundingBox();
-	await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
 	const tip = page.locator('.app-tooltip');
 	await expect(tip).toBeVisible();
 	await expect(tip).toHaveText(

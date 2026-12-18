@@ -33,6 +33,7 @@ if (!file.exists(js_path)) {
 }
 
 fixtures <- fromJSON(fixtures_path, simplifyVector = FALSE)
+DEFAULT_TOL <- if (!is.null(fixtures$tolerance)) fixtures$tolerance else 1e-9
 if (!is.null(fixtures$fixtures)) fixtures <- fixtures$fixtures
 js <- fromJSON(js_path, simplifyVector = FALSE)
 
@@ -51,8 +52,8 @@ decode_inf <- function(v) {
 }
 js <- decode_inf(js)
 
-# Default tolerance matches the Python leg's; a fixture may set its own.
-DEFAULT_TOL <- 1e-9
+# Default tolerance: fixtures.json's top-level `tolerance`, the same default the Python leg
+# reads (it was a separate 1e-9 here while Python used 1e-6). A fixture may set its own.
 
 # The emitter records each input as {type, values} rather than a bare array, so that a
 # fixture can say how a column was built as well as what it held. Only the values matter
@@ -88,8 +89,13 @@ cmp_scalar <- function(got, want, tol) {
   if (is.na(got) && is.na(want)) return(TRUE)
   if (is.na(got) || is.na(want)) return(FALSE)
   if (is.infinite(got) || is.infinite(want)) return(identical(got, want))
-  abs(got - want) <= tol + tol * abs(want)
+  # Relative, plus a small absolute floor (ATOL, set per fixture), as in test_parity.py. It used
+  # to be tol + tol * |want|, an ABSOLUTE 1e-9 for every p-value and correlation below 1.
+  abs(got - want) <= tol * max(abs(got), abs(want)) + ATOL
 }
+# The absolute floor: 1e-12, a fixture's `absTolerance`, or 0 when its tolerance is 0.
+ATOL_DEFAULT <- 1e-12
+ATOL <- ATOL_DEFAULT
 
 # Run a table-process fixture: build the columns its `inputs` describe, run the analysis
 # through the real dispatcher, and read back the output columns. Mirrors what
@@ -432,6 +438,15 @@ deep_diff <- function(got, want, tol, path = "$") {
     }
     return(NULL)
   }
+  # A JSON null wants a missing value: NULL, an empty vector, or one NA, NaN or blank text.
+  # It used to reach cmp_scalar, which reads text and vectors longer than one as NA, so a port
+  # that said something (a warning, a whole array) where the app says nothing passed.
+  if (is.null(want)) {
+    if (is.null(got) || !length(got)) return(NULL)
+    if (!is.list(got) && length(got) == 1 &&
+        (is.na(got) || (is.character(got) && !nzchar(trimws(got))))) return(NULL)
+    return(sprintf("%s: %s vs null", path, paste(format(got), collapse = ",")))
+  }
   if (is.logical(want) && !is.na(want) || is.character(want)) {
     if (length(got) == 1 && !is.na(got) && identical(as.vector(got), want)) return(NULL)
     return(sprintf("%s: %s vs %s", path, paste(format(got), collapse = ","), format(want)))
@@ -490,6 +505,10 @@ for (fx in fixtures) {
   tol <- if (!is.null(fx$rTolerance)) fx$rTolerance
          else if (!is.null(fx$tolerance)) fx$tolerance
          else DEFAULT_TOL
+  # PARITY_TOL_FORCE=<x> runs EVERY fixture at tolerance x, ignoring its own: a probe for how
+  # tight each fixture can be, never for a normal run (as in test_parity.py).
+  if (nzchar(Sys.getenv("PARITY_TOL_FORCE"))) tol <- as.numeric(Sys.getenv("PARITY_TOL_FORCE"))
+  ATOL <<- if (!is.null(fx$absTolerance)) fx$absTolerance else if (tol == 0) 0 else ATOL_DEFAULT
 
   # Build the call the way the fixture describes it, exactly as the Python leg does:
   # `argRefs` (or the single `valuesRef`) name inputs to pass positionally, then `rArgs`
@@ -590,15 +609,39 @@ for (fx in fixtures) {
   for (k in names(want)) {
     w <- want[[k]]
     g <- got[[k]]
-    # A category output (Correlation's var_i / var_j) compares as text.
-    if (is.list(w) && length(w) && all(vapply(w, is.character, logical(1)))) {
-      wv <- unlist(w, use.names = FALSE); gv <- as.character(unlist(g, use.names = FALSE))
+    # A text scalar (a pure util's `warning`, '' when there is none) compares as text. It
+    # used to reach cmp_scalar, which reads both sides as numbers: any text is NA there, and
+    # NA equals NA, so every warning passed whatever the port said.
+    if (is.character(w) && length(w) == 1) {
+      gs <- if (is.null(g) || !length(g)) NA_character_ else as.character(g)
+      if (length(gs) != 1 || is.na(gs) || !identical(gs, w)) {
+        bad <- c(bad, sprintf("%s: %s vs %s", k, paste(gs, collapse = ","), w))
+      }
+      next
+    }
+    # A category output (Correlation's var_i / var_j) compares as text, a JSON null as NA.
+    # Every non-null element must be text; a category column with a blank cell (a null) once
+    # fell through to the numeric branch below, where every label is NA and so equal.
+    is_txt <- function(e) is.null(e) || is.character(e)
+    if (is.list(w) && length(w) && all(vapply(w, is_txt, logical(1))) &&
+        any(vapply(w, is.character, logical(1)))) {
+      # Blank text and null are one missing value, as in test_parity.py (`_missing_cell`).
+      txt <- function(e) if (is.null(e) || !length(e) || is.na(e) || !nzchar(trimws(e)))
+        NA_character_ else as.character(e)
+      wv <- vapply(w, txt, character(1), USE.NAMES = FALSE)
+      gl <- if (is.list(g)) g else as.list(g)
+      gv <- vapply(gl, txt, character(1), USE.NAMES = FALSE)
       if (!identical(wv, gv)) {
         bad <- c(bad, sprintf("%s: %s vs %s", k, paste(gv, collapse = ","),
                               paste(wv, collapse = ",")))
       }
       next
     }
+    # A time output (epoch ms, listed by the emitter in `timeOutputs`) compares exactly: a
+    # relative 1e-9 of 1.7e12 ms is 1.7 s, so a port that shifted every instant passed.
+    is_time <- k %in% unlist(rec$timeOutputs)
+    k_tol <- if (is_time) 0 else tol
+    if (is_time) ATOL <<- 0
     if (is.list(w) || length(as_num_vec(w)) > 1) {
       wv <- as_num_vec(w); gv <- as_num_vec(g)
       if (length(gv) != length(wv)) {
@@ -606,14 +649,17 @@ for (fx in fixtures) {
         next
       }
       for (i in seq_along(wv)) {
-        if (!cmp_scalar(gv[i], wv[i], tol)) {
-          bad <- c(bad, sprintf("%s[%d]: %s vs %s", k, i, format(gv[i]), format(wv[i])))
+        if (!cmp_scalar(gv[i], wv[i], k_tol)) {
+          bad <- c(bad, sprintf("%s[%d]: %s vs %s", k, i, format(gv[i], digits = 15),
+                                format(wv[i], digits = 15)))
           break
         }
       }
-    } else if (!cmp_scalar(g, w, tol)) {
+    } else if (!cmp_scalar(g, w, k_tol)) {
       bad <- c(bad, sprintf("%s: %s vs %s", k, format(g), format(w)))
     }
+    if (is_time) ATOL <<- if (!is.null(fx$absTolerance)) fx$absTolerance
+                         else if (tol == 0) 0 else ATOL_DEFAULT
   }
 
   if (length(bad)) {
@@ -626,9 +672,29 @@ for (fx in fixtures) {
   }
 }
 
+# `knownDivergence.r`: a reproduced R port bug, recorded rather than fixed here. Its failure is
+# reported as KNOWN, not counted; a pass FAILS the run, so the entry goes once the port is fixed.
+n_known <- 0
+known_of <- setNames(lapply(fixtures, function(f) f$knownDivergence$r),
+                     vapply(fixtures, function(f) f$id, character(1)))
+for (i in seq_along(results)) {
+  r <- results[[i]]
+  why <- known_of[[r$id]]
+  if (is.null(why)) next
+  if (r$ok) {
+    results[[i]] <- list(id = r$id, ok = FALSE,
+                         msg = "passes now; remove its knownDivergence.r from fixtures.json")
+    n_pass <- n_pass - 1; n_fail <- n_fail + 1
+  } else {
+    results[[i]]$known <- why
+    n_fail <- n_fail - 1; n_known <- n_known + 1
+  }
+}
 for (r in results) {
-  if (r$ok) cat(sprintf("PASS  %s\n", r$id))
+  if (!is.null(r$known)) cat(sprintf("KNOWN %s\n        %s\n        (%s)\n", r$id, r$known, r$msg))
+  else if (r$ok) cat(sprintf("PASS  %s\n", r$id))
   else cat(sprintf("FAIL  %s\n        %s\n", r$id, r$msg))
 }
-cat(sprintf("\n%d passed, %d failed, %d not claimed by the R port\n", n_pass, n_fail, n_skip))
+cat(sprintf("\n%d passed, %d failed, %d known port divergences, %d not claimed by the R port\n",
+            n_pass, n_fail, n_known, n_skip))
 quit(status = if (n_fail > 0) 1 else 0)

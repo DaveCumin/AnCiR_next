@@ -44,7 +44,13 @@ function fixture() {
 		return (h >= 8 && h < 21 ? 80 : 6) + ((i * 37) % 17) - 8;
 	});
 	s.rawData = { [TIME_ID]: t, [ACT_ID]: y };
-	s.data = s.data.filter((c) => c.id === TIME_ID || c.id === ACT_ID);
+	// The example's own input columns, given the fixed ids this spec wires by (the example's
+	// ids change whenever the demos are regenerated: 938/939 became 940/941 in v84.10).
+	const { xIN, yIN } = s.tableProcesses[0].args;
+	s.data = [
+		[xIN, TIME_ID],
+		[yIN[0], ACT_ID]
+	].map(([from, id]) => ({ ...s.data.find((c) => c.id === from), id, data: id }));
 	Object.assign(
 		s.data.find((c) => c.id === TIME_ID),
 		{

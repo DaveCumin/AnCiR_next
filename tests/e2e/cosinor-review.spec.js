@@ -332,7 +332,10 @@ test('item 7: a new Nonparametric RA on a time column gives its onsets as clock 
 	await shot(node, '7-npcra-node');
 	expectRowsFit(rows);
 	const panel = await openPanel(page, nodeId);
-	await expect(panel.locator('.npcra-results thead')).toContainText('M10 onset (clock time)');
+	// The first results table: the panel also lists the days used, in a second one.
+	await expect(panel.locator('.npcra-results thead').first()).toContainText(
+		'M10 onset (clock time)'
+	);
 	await expect(panel.locator('.npcra-results tbody tr').first()).toContainText(
 		/\d\d:\d\d \(\d+\.\d h\)/
 	);

@@ -36,7 +36,13 @@ function fixture(hours) {
 		h >= 168 ? 40 : h % 24 >= 8 && h % 24 < 20 ? 80 + ((h * 7) % 13) : 5 + ((h * 3) % 4)
 	);
 	s.rawData = { [TIME_ID]: t, [ACT_ID]: y };
-	s.data = s.data.filter((c) => c.id === TIME_ID || c.id === ACT_ID);
+	// The example's own input columns, given the fixed ids this spec wires by (the example's
+	// ids change whenever the demos are regenerated: 938/939 became 940/941 in v84.10).
+	const { xIN, yIN } = s.tableProcesses[0].args;
+	s.data = [
+		[xIN, TIME_ID],
+		[yIN[0], ACT_ID]
+	].map(([from, id]) => ({ ...s.data.find((c) => c.id === from), id, data: id }));
 	s.data.find((c) => c.id === TIME_ID).name = 'time (h)';
 	s.data.find((c) => c.id === ACT_ID).name = 'activity';
 	Object.assign(s, { tableProcesses: [], plots: [], notes: [], nodeNotes: {}, storedValues: [] });
@@ -160,7 +166,11 @@ test('a new CFI node on a 7.5-day record: on by default, days report, off and th
 	await expect(cfiCell(panel)).toHaveText(/^\s*\d\.\d{3}/);
 	const cfiOn = await cfiText(panel);
 	await expectNoOverflow(panel);
-	await expectGapBelowTable(panel, '.cfi-results', 'div.npcra-days');
+	// The half day left out is reported first (npcraDays.js daysDroppedNotice, since v84.0).
+	await expect(panel.locator('.cfi-results > p.warn').first()).toHaveText(
+		'"activity": 1 of 8 days left out (1 partial (full days only)). IS, IV, RA, M10 and L5 rest on the 7 kept days.'
+	);
+	await expectGapBelowTable(panel, '.cfi-results', 'p.warn');
 	await shot(panel, '2a-new-node-on-panel');
 	await shot(
 		page.locator(`.workflow-node-wrapper[data-node-id="${nodeId}"]`),

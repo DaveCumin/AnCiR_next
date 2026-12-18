@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expectNoOverflow } from './helpers.js';
 
@@ -9,8 +9,9 @@ import { expectNoOverflow } from './helpers.js';
 //   utils/smoothing.js ALIGN). The saved node reads Centred and keeps its values; choosing
 //   Forward-reverse changes the curve and the hint; Weighted says its weights are not a
 //   triangle.
-// - Frequency Filter: the Transform select (utils/filters.js TRANSFORM LENGTH). The saved node
-//   reads "Zero-padded to a power of 2" and says what the padding does.
+// - Frequency Filter: the Transform select (utils/filters.js TRANSFORM LENGTH). A node saved
+//   before the setting (the example with its stored `length` removed) reads "Zero-padded to a
+//   power of 2" and says what the padding does.
 // Both panels fit at the default width (250 px) and the narrowest (200 px).
 // Runs against a dev server (E2E_BASE_URL): it reads state through `window.__core`.
 
@@ -19,8 +20,16 @@ test.use({ viewport: { width: 1500, height: 1000 } });
 const SHOTS = process.env.E2E_SHOTS || 'test-results/smoothing-filter-options';
 mkdirSync(SHOTS, { recursive: true });
 
-async function open(page, demo, nodeId) {
+async function open(page, demo, nodeId, legacy) {
 	await page.routeWebSocket(/.*/, () => {});
+	// `legacy(session)`: serve the example as it was saved before a setting existed.
+	if (legacy) {
+		const json = JSON.parse(readFileSync(path.join('static/sessions/demos', demo), 'utf8'));
+		legacy(json);
+		await page.route(`**/sessions/demos/${demo}`, (route) =>
+			route.fulfill({ contentType: 'application/json', body: JSON.stringify(json) })
+		);
+	}
 	await page.goto(`/?loadFromURL=${encodeURIComponent(`/sessions/demos/${demo}`)}`);
 	await page.waitForFunction(
 		() => window.__core && !window.__appState.loadingState.isLoading,
@@ -75,7 +84,12 @@ test('Smooth Data: the moving-average window', async ({ page }) => {
 });
 
 test('Frequency Filter: a saved node says it zero-pads', async ({ page }) => {
-	const panel = await open(page, 'demo-process-frequencyfilter.json', 'process_8');
+	// The shipped example stores its transform length (mirror) since the demos were regenerated
+	// in v84.10; without it, it reads as a node saved before the setting, which means 'pad'.
+	const panel = await open(page, 'demo-process-frequencyfilter.json', 'process_8', (json) => {
+		for (const p of json.orphanProcesses ?? []) delete p.args?.length;
+		for (const c of json.data ?? []) for (const p of c.processes ?? []) delete p.args?.length;
+	});
 	const transform = select(panel, 'Transform');
 	await expect(transform).toHaveValue('pad');
 	const note = panel.getByTestId('frequencyfilter-length-note');

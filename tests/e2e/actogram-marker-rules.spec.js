@@ -22,6 +22,18 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const FIXTURES = resolve(ROOT, 'src/test/fixtures');
 const SHOTS = process.env.RULES_SHOTS || '';
 const REST = '/sessions/demos/demo-workflow-rest-activity.json';
+// A rule's metric outputs in order (plots/plotMetricDefs.js): tau with its standard error and
+// 95% interval (v84.11), then phase, fit and count.
+const RULE_KEYS = [
+	'r1_tau',
+	'r1_tau_se',
+	'r1_tau_lo',
+	'r1_tau_hi',
+	'r1_phi',
+	'r1_r2',
+	'r1_rmse',
+	'r1_n'
+];
 
 // The plan's section 8 measurement of a per-series onset block (N 3, M 3, 50 %) on the
 // rest-activity demo. A rule with the same settings must reproduce it on both series.
@@ -460,9 +472,9 @@ test.describe('actogram marker rules', () => {
 		await page.click('[aria-label="Add a marker rule"]');
 		await page.waitForTimeout(800);
 
-		// Five columns for the rule, keyed on its id, filled with the pinned numbers.
+		// Eight columns for the rule, keyed on its id, filled with the pinned numbers.
 		let o = await outputs(page, 0);
-		expect(Object.keys(o.metricOut)).toEqual(['r1_tau', 'r1_phi', 'r1_r2', 'r1_rmse', 'r1_n']);
+		expect(Object.keys(o.metricOut)).toEqual(RULE_KEYS);
 		const ids = { ...o.metricOut };
 		const tauCol = ids.r1_tau;
 		PINS.forEach((pin, k) => {
@@ -594,7 +606,7 @@ test.describe('actogram marker rules', () => {
 		await page.click('[aria-label="Add a marker rule"]');
 		await page.waitForTimeout(1500);
 		let o = await outputs(page, 0);
-		expect(Object.keys(o.metricOut)).toEqual(['r1_tau', 'r1_phi', 'r1_r2', 'r1_rmse', 'r1_n']);
+		expect(Object.keys(o.metricOut)).toEqual(RULE_KEYS);
 		for (const c of Object.values(o.cols)) expect(c.values).toHaveLength(2);
 		// Panels carry no metric columns of their own: the generator's ARE the per-panel values.
 		const panelMaps = await page.evaluate(async () => {

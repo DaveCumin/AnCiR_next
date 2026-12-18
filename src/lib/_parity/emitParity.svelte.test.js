@@ -21,6 +21,7 @@
 import { describe, it } from 'vitest';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { core, appConsts, appState, pushObj } from '$lib/core/core.svelte.js';
 import { Column } from '$lib/core/Column.svelte';
 import { Plot } from '$lib/core/Plot.svelte';
@@ -760,21 +761,28 @@ async function runTableProcess(fx) {
 
 	const want = new Set(fx.compareOutputs ?? []);
 	const outputs = {};
+	// Outputs that are time columns (epoch ms). The checkers compare them to the millisecond:
+	// a relative tolerance of 1e-9 on 1.7e12 ms is 1.7 s, so a port that shifted every instant
+	// by a second passed (found by a mutation check, 2026-12-18).
+	const timeOutputs = [];
+	const record = (key, id) => {
+		const col = core.data.find((c) => c.id === id);
+		outputs[key] = safeArray(col?.getData?.());
+		if (col?.type === 'time') timeOutputs.push(key);
+	};
 	for (const [key, id] of Object.entries(tp.args.out ?? {})) {
 		if (typeof id !== 'number' || id < 0) continue;
 		const canon = canonicalKey(key);
 		if (!want.has(canon)) continue;
-		outputs[canon] = safeArray(core.data.find((c) => c.id === id)?.getData?.());
+		record(canon, id);
 	}
-	for (const k of refKeys) {
-		const id = tp.args.out?.[resolveOutKey(k, idMap)];
-		outputs[k] = safeArray(core.data.find((c) => c.id === id)?.getData?.());
-	}
+	for (const k of refKeys) record(k, tp.args.out?.[resolveOutKey(k, idMap)]);
+	const rec = { inputs, outputs, ...(timeOutputs.length ? { timeOutputs } : {}) };
 	// `recordValid` fixtures pin a REFUSAL (the node returns invalid and writes nothing), so
 	// the validity flag is part of what the ports must reproduce. Recorded only when asked
 	// for, so every other fixture's record stays as it was.
-	if (fx.recordValid) return { inputs, outputs, valid: Array.isArray(ret) ? !!ret[1] : !!ret };
-	return { inputs, outputs };
+	if (fx.recordValid) return { ...rec, valid: Array.isArray(ret) ? !!ret[1] : !!ret };
+	return rec;
 }
 
 async function runTableProcessResult(fx) {
@@ -848,16 +856,16 @@ function runPureUtil(fx) {
 	const argRefs = fx.argRefs ?? [fx.valuesRef];
 	const posArgs = argRefs.map((r) => inputs[r].values);
 	const res = fn(...posArgs, ...(fx.jsArgs ?? []));
+	// Every compare list the fixture declares is recorded, not only the first. An
+	// `else if` chain here once dropped compareScalars whenever compareArrays was present, so
+	// five autocorrelation fixtures that exist to pin the peak (peakLag, peakCorrelation,
+	// rhythmicityIndex) compared only their arrays in every language.
 	const outputs = {};
-	if (fx.compareArrays) {
-		for (const k of fx.compareArrays) outputs[k] = safeArray(res[k]);
-	} else if (fx.compareFields) {
-		for (const f of fx.compareFields)
-			outputs[f] = res.map((o) => (typeof o[f] === 'number' ? safeNum(o[f]) : o[f]));
-	} else if (fx.compareScalars) {
-		for (const k of fx.compareScalars)
-			outputs[k] = typeof res[k] === 'number' ? safeNum(res[k]) : res[k];
-	}
+	for (const k of fx.compareArrays ?? []) outputs[k] = safeArray(res[k]);
+	for (const f of fx.compareFields ?? [])
+		outputs[f] = res.map((o) => (typeof o[f] === 'number' ? safeNum(o[f]) : o[f]));
+	for (const k of fx.compareScalars ?? [])
+		outputs[k] = typeof res[k] === 'number' ? safeNum(res[k]) : res[k];
 	return { inputs, outputs };
 }
 
@@ -1673,8 +1681,16 @@ describe.runIf(process.env.GEN_PARITY)('emit JS parity results', () => {
 		appConsts.tableProcessMap = await loadTableProcesses();
 		setWorkerFactory(() => new ThrowOnPost());
 
-		const { fixtures } = JSON.parse(readFileSync(join(PARITY_DIR, 'fixtures.json'), 'utf8'));
-		const results = {};
+		const fixturesText = readFileSync(join(PARITY_DIR, 'fixtures.json'), 'utf8');
+		const { fixtures } = JSON.parse(fixturesText);
+		// Which fixtures.json these records were made from, so the Python harness can refuse a
+		// stale js_results.json (an edited fixture compared with the record of its old self).
+		const results = {
+			__meta: {
+				fixturesSha256: createHash('sha256').update(fixturesText, 'utf8').digest('hex'),
+				fixtureCount: fixtures.length
+			}
+		};
 		for (const fx of fixtures) {
 			resetCore();
 			if (fx.kind === 'columnProcess') results[fx.id] = runColumnProcess(fx);
@@ -1698,7 +1714,7 @@ describe.runIf(process.env.GEN_PARITY)('emit JS parity results', () => {
 		// an undefined one. Write the two infinities as strings; both legs decode them on load.
 		const withInf = (_k, v) => (v === Infinity ? 'Infinity' : v === -Infinity ? '-Infinity' : v);
 		writeFileSync(join(PARITY_DIR, 'js_results.json'), JSON.stringify(results, withInf, 2), 'utf8');
-		console.log(`PARITY: wrote js_results.json (${Object.keys(results).length} fixtures)`);
+		console.log(`PARITY: wrote js_results.json (${fixtures.length} fixtures)`);
 		// Generous timeout: this runs EVERY fixture through the real engine, including the
 		// multi-start nonlinear fits, and it grows with the fixture set. It had no explicit
 		// timeout and inherited vitest's 5s default, which the suite quietly outgrew — the

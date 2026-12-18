@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,7 +34,15 @@ import ancir_runtime as rt  # noqa: E402
 
 PARITY_DIR = HERE / "parity"
 FIXTURES = json.loads((PARITY_DIR / "fixtures.json").read_text())
-TOL = FIXTURES.get("tolerance", 1e-6)
+TOL = FIXTURES.get("tolerance", 1e-9)
+# PARITY_TOL_FORCE=<x> runs EVERY fixture at tolerance x, ignoring its own: a probe for how
+# tight each fixture can be (tools/parity/probe_tolerances.py), never for a normal run.
+TOL_FORCE = os.environ.get("PARITY_TOL_FORCE")
+# The absolute floor of the comparison (see nums_match): 1e-12, or the fixture's own
+# `absTolerance` (outputs whose scale is set by another quantity, such as residuals), and 0 when
+# the fixture's tolerance is 0 (an exactness claim). Set per fixture by _check_fixture.
+ATOL_DEFAULT = 1e-12
+_ATOL = [ATOL_DEFAULT]
 
 
 # --- helpers ----------------------------------------------------------------
@@ -54,8 +63,16 @@ def _decode_inf(v):
     return v
 
 
+_JS_RESULTS = None
+
+
 def _load_js_results():
-    return _decode_inf(json.loads((PARITY_DIR / "js_results.json").read_text()))
+    """Read js_results.json once per run. It is large, and reading it again for each of several
+    hundred fixtures took most of this file's three minutes."""
+    global _JS_RESULTS
+    if _JS_RESULTS is None:
+        _JS_RESULTS = _decode_inf(json.loads((PARITY_DIR / "js_results.json").read_text()))
+    return _JS_RESULTS
 
 
 def _missing_cell(v):
@@ -78,7 +95,11 @@ def nums_match(x, y, tol):
         return False
     if math.isinf(x) or math.isinf(y):
         return x == y
-    return abs(x - y) <= tol * max(1.0, abs(x), abs(y))
+    # Relative, plus a small absolute floor for values that should be 0 (rounding noise of
+    # order 1e-16 differs between languages). It used to be tol * max(1, |x|, |y|), which is
+    # ABSOLUTE below 1: every p-value, correlation and proportion was compared to 1e-9 absolute,
+    # so a p of 1e-4 could be wrong in its 5th significant figure and pass.
+    return abs(x - y) <= tol * max(abs(x), abs(y)) + _ATOL[0]
 
 
 def arrays_match(a, b, tol):
@@ -536,7 +557,8 @@ def run_table_process_result(fx, js):
 def _check_fixture(fx, js_results):
     js = js_results.get(fx["id"])
     assert js is not None, f"{fx['id']}: missing from js_results.json (re-run the emitter)"
-    tol = fx.get("tolerance", TOL)
+    tol = float(TOL_FORCE) if TOL_FORCE else fx.get("tolerance", TOL)
+    _ATOL[0] = fx.get("absTolerance", 0.0 if tol == 0 else ATOL_DEFAULT)
 
     if fx["kind"] == "columnProcess":
         py = run_column_process(fx, js)
@@ -578,11 +600,13 @@ def _check_fixture(fx, js_results):
 
     elif fx["kind"] == "pureUtil":
         res = run_pure_util(fx, js)
-        if "compareArrays" in fx:
-            for key in fx["compareArrays"]:
-                ok, why = arrays_match(res.get(key), js["outputs"].get(key), tol)
-                assert ok, f"{fx['id']} array '{key}' differs: {why}"
-        elif "compareFields" in fx:
+        # Every compare list is checked, not only the first. An `elif` chain here (and in the
+        # emitter) once skipped compareScalars whenever compareArrays was present, so five
+        # autocorrelation fixtures never compared the peak they exist to pin.
+        for key in fx.get("compareArrays", []):
+            ok, why = arrays_match(res.get(key), js["outputs"].get(key), tol)
+            assert ok, f"{fx['id']} array '{key}' differs: {why}"
+        if "compareFields" in fx:
             for f in fx["compareFields"]:
                 py_arr = [row.get(f) if isinstance(row, dict) else None for row in res]
                 js_arr = js["outputs"].get(f)
@@ -595,14 +619,14 @@ def _check_fixture(fx, js_results):
                     else:
                         assert nums_match(pv, jv, tol), \
                             f"{fx['id']} field '{f}' index {i}: {pv!r} vs {jv!r}"
-        elif "compareScalars" in fx:
-            for key in fx["compareScalars"]:
-                pv, jv = res.get(key), js["outputs"].get(key)
-                if isinstance(jv, str) or isinstance(pv, str):
-                    assert pv == jv, f"{fx['id']} scalar '{key}' differs: {pv!r} vs {jv!r}"
-                else:
-                    assert nums_match(pv, jv, tol), \
-                        f"{fx['id']} scalar '{key}' differs: {pv!r} vs {jv!r}"
+        for key in fx.get("compareScalars", []):
+            assert key in js["outputs"], f"{fx['id']}: JS recorded no scalar '{key}'"
+            pv, jv = res.get(key), js["outputs"].get(key)
+            if isinstance(jv, str) or isinstance(pv, str):
+                assert pv == jv, f"{fx['id']} scalar '{key}' differs: {pv!r} vs {jv!r}"
+            else:
+                assert nums_match(pv, jv, tol), \
+                    f"{fx['id']} scalar '{key}' differs: {pv!r} vs {jv!r}"
 
     elif fx["kind"] == "sessionMigration":
         py = run_session_migration(fx, js)
@@ -618,6 +642,8 @@ def _check_fixture(fx, js_results):
         py = run_table_process_result(fx, js)
         js_res = js["result"]
         for f in fx.get("compareFields", []):
+            # A field the JS result does not carry would compare None with None and pass.
+            assert f in js_res, f"{fx['id']}: JS recorded no field '{f}' (re-run the emitter)"
             pv, jv = py.get(f), js_res.get(f)
             if isinstance(jv, (list, dict)):
                 # A nested field (GroupComparison's postHoc rows) compares element by element.
@@ -635,8 +661,13 @@ def _check_fixture(fx, js_results):
         if fx.get("mustNotCreate"):
             assert not Path(fx["mustNotCreate"]).exists(), \
                 f"{fx['id']}: the payload RAN (it created {fx['mustNotCreate']})"
+        time_keys = set(js.get("timeOutputs", []))
         for key in fx.get("compareOutputs", list(js["outputs"].keys())):
-            ok, why = arrays_match(py.get(key), js["outputs"].get(key), tol)
+            # A time output (epoch ms) compares exactly: relative 1e-9 of 1.7e12 ms is 1.7 s.
+            if key in time_keys:
+                _ATOL[0] = 0.0
+            ok, why = arrays_match(py.get(key), js["outputs"].get(key), 0 if key in time_keys else tol)
+            _ATOL[0] = fx.get("absTolerance", 0.0 if tol == 0 else ATOL_DEFAULT)
             assert ok, f"{fx['id']} output '{key}' differs: {why}"
 
 
@@ -644,7 +675,15 @@ def _check_fixture(fx, js_results):
 try:
     import pytest
 
-    @pytest.mark.parametrize("fx", FIXTURES["fixtures"], ids=lambda f: f["id"])
+    def _param(fx):
+        # `knownDivergence.python`: a reproduced port bug, recorded rather than fixed here. It is
+        # a STRICT xfail, so the fixture fails the run as soon as the port is fixed and the entry
+        # must then be removed.
+        why = (fx.get("knownDivergence") or {}).get("python")
+        marks = [pytest.mark.xfail(strict=True, reason=why)] if why else []
+        return pytest.param(fx, marks=marks, id=fx["id"])
+
+    @pytest.mark.parametrize("fx", [_param(f) for f in FIXTURES["fixtures"]])
     def test_parity(fx):
         js_results = _load_js_results()
         _check_fixture(fx, js_results)
@@ -656,12 +695,20 @@ def _run_all():
     js_results = _load_js_results()
     failed = 0
     for fx in FIXTURES["fixtures"]:
+        known = (fx.get("knownDivergence") or {}).get("python")
         try:
             _check_fixture(fx, js_results)
-            print(f"PASS {fx['id']}")
+            if known:
+                failed += 1
+                print(f"FAIL {fx['id']}: passes now; remove its knownDivergence.python")
+            else:
+                print(f"PASS {fx['id']}")
         except AssertionError as e:
-            failed += 1
-            print(f"FAIL {e}")
+            if known:
+                print(f"KNOWN {fx['id']}: {known}")
+            else:
+                failed += 1
+                print(f"FAIL {e}")
     total = len(FIXTURES["fixtures"])
     print(f"\n{total - failed}/{total} fixtures match JS")
     return 1 if failed else 0
