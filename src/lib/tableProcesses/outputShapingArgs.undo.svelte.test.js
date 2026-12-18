@@ -130,6 +130,8 @@ const CASES = [
 	['FitFunction', 'fitfunction', {}, 'model', 'rectangular'],
 	['FitFunction', 'fitfunction', {}, 'useFixedPeriod', false],
 	['Cosinor', 'cosinor', { useFixedPeriod: false }, 'Ncurves', 2],
+	// AR(1) errors add the ar1_phi, ar1_phi_se, loglik and aic ports.
+	['Cosinor', 'cosinor', { useFixedPeriod: true }, 'ar1Errors', true],
 	// Each component has its own five ports.
 	['Prewhitening', 'prewhitening', {}, 'maxComponents', 2],
 	// A column input picked in the panel (its ColumnSelector is bound to the arg): the

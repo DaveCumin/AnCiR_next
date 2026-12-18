@@ -556,17 +556,30 @@ function generateInputs(spec) {
 		// `second: {period, amp, phase}` (optional) adds a second cosine component, e.g. a weak
 		// 24 h H1 under a strong 12 h H2 for the per-harmonic acrophase CI test (FIT-7).
 		const sec = spec.second ?? null;
+		// `ar1: phi` (optional, |phi| < 1) makes the noise an AR(1) series with innovation SD
+		// `noise`, started from its stationary distribution: the autocorrelated residuals the
+		// Cosinor's AR(1) option models. One normal draw per row, as without it.
+		const ar1 = spec.ar1 ?? null;
+		let e = 0;
+		// `xJitter` (optional) adds a uniform [0, xJitter) offset to each x (drawn after every
+		// y), for unevenly spaced x.
 		const y = t.map((h, i) => {
+			let eps = noise ? normal(rng, 0, noise) : 0;
+			if (ar1 != null) {
+				e = i === 0 ? eps / Math.sqrt(1 - ar1 * ar1) : ar1 * e + eps;
+				eps = e;
+			}
 			const v =
 				mesor +
 				amp * Math.cos((2 * Math.PI * (h - phase)) / period) +
 				(sec ? sec.amp * Math.cos((2 * Math.PI * (h - (sec.phase ?? 0))) / sec.period) : 0) +
-				(noise ? normal(rng, 0, noise) : 0);
+				eps;
 			const skipped = missingEvery > 0 && i % missingEvery === missingOffset;
 			const inGap = gap && i >= gap[0] && i < gap[1];
 			if (skipped || inGap) return null;
 			return trend ? v + trend * h : v;
 		});
+		if (spec.xJitter) for (let i = 0; i < n; i++) t[i] += spec.xJitter * rng();
 		// `missingX` (optional): row indices whose x is missing (null), negative from the end,
 		// e.g. [0, -1] for both ends. y is unchanged.
 		const nullX = (xs) => {
