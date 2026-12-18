@@ -124,17 +124,25 @@ export function fitCosineCurves(t, x, N, options = {}) {
 	}
 
 	// Lowest RSS wins; the periodogram-peak starts come first, so the global search can only
-	// lower (or keep) the RSS they reach. See START_TIE_RTOL for ties.
+	// lower (or keep) the RSS they reach. See START_TIE_RTOL for ties. The RSS compared (and
+	// reported) is the one residualStats recomputes from each start's final residuals, never
+	// the optimiser's running accumulator (see residualStats).
 	let best = null;
 	for (const start of starts) {
-		const result = fitWithInitialGuess(t, x, N, start, maxIterations, tolerance, wLo, wHi);
+		const result = withResidualStats(
+			fitWithInitialGuess(t, x, N, start, maxIterations, tolerance, wLo, wHi),
+			x
+		);
 		if (!Number.isFinite(result.rss)) continue;
 		if (!best || result.rss < best.rss * (1 - START_TIE_RTOL)) best = result;
 	}
 	if (!best) {
 		// Every start went non-finite: return the first attempt so the caller's
 		// non-finite check can report it, rather than a silent null.
-		best = fitWithInitialGuess(t, x, N, starts[0], maxIterations, tolerance, wLo, wHi);
+		best = withResidualStats(
+			fitWithInitialGuess(t, x, N, starts[0], maxIterations, tolerance, wLo, wHi),
+			x
+		);
 	}
 	best.diagnostics.periodRange = [range.minPeriod, range.maxPeriod];
 	return best;
@@ -870,17 +878,10 @@ function fitWithInitialGuess(t, x, N, initialParams, maxIterations, tolerance, w
 		params[3 * i + 2] = wrapPhase(params[3 * i + 2]);
 	}
 
-	// Final statistics
+	// Final fit. rss, rmse and rSquared are NOT set here: withResidualStats derives them from
+	// these residuals (see residualStats for why `currentRss` must not leave this function).
 	const fitted = t.map((ti) => evaluateModel(ti, params, N));
 	const residuals = t.map((ti, i) => x[i] - fitted[i]);
-	const rmse = Math.sqrt(currentRss / t.length);
-
-	const xMeanAcc = new KahanSum();
-	for (const v of x) xMeanAcc.add(v);
-	const xMean = xMeanAcc.value / x.length;
-	const sstotAcc = new KahanSum();
-	for (const v of x) sstotAcc.add((v - xMean) ** 2);
-	const rSquared = sstotAcc.value > 0 ? 1 - currentRss / sstotAcc.value : 0;
 
 	const atBound = Array.from({ length: N }, (_, i) => {
 		const w = params[3 * i + 1];
@@ -888,7 +889,7 @@ function fitWithInitialGuess(t, x, N, initialParams, maxIterations, tolerance, w
 		if (Math.abs(w - wHi) <= BOUND_RTOL * wHi) return 'min';
 		return null;
 	});
-	const allFinite = params.every(Number.isFinite) && Number.isFinite(currentRss);
+	const allFinite = params.every(Number.isFinite) && residuals.every(Number.isFinite);
 
 	return {
 		parameters: {
@@ -902,11 +903,51 @@ function fitWithInitialGuess(t, x, N, initialParams, maxIterations, tolerance, w
 		},
 		fitted,
 		residuals,
-		rmse,
-		rSquared,
-		rss: currentRss,
 		diagnostics: { converged: converged && allFinite, iterations, atBound }
 	};
+}
+
+/**
+ * The fit statistics of a model, from its residuals alone: rss (compensated sum of squared
+ * residuals), rmse = sqrt(rss / n) and R² = 1 - rss / SStot.
+ *
+ * Why not the optimiser's running RSS: under V8 Maglev on Node 24.12 (an OSR-compiled
+ * fitWithInitialGuess with escape analysis; `--no-maglev`, `--no-maglev-osr`,
+ * `--no-maglev-escape-analysis` and `--no-concurrent-recompilation` each make it go away) the
+ * RSS returned with a fit could disagree with that fit's own residuals: 200,258 against 21,219
+ * (R² 0.910 against 0.990) on the 2nd and 3rd of 40 identical fits, with identical parameters.
+ * Start selection compares RSS, so a wrong value could also pick the wrong start. Deriving the
+ * statistics here, outside the hot optimiser and from the residuals the caller sees, keeps
+ * them consistent whatever the accumulator did. The Python and R ports also take rss from the
+ * final residuals.
+ *
+ * @param {number[]} x          the data the model was fitted to
+ * @param {number[]} residuals  x - fitted, same length
+ * @returns {{rss:number, rmse:number, rSquared:number}}
+ */
+export function residualStats(x, residuals) {
+	const rssAcc = new KahanSum();
+	for (const r of residuals) rssAcc.add(r * r);
+	const rss = rssAcc.value;
+	const xMeanAcc = new KahanSum();
+	for (const v of x) xMeanAcc.add(v);
+	const xMean = xMeanAcc.value / x.length;
+	const sstotAcc = new KahanSum();
+	for (const v of x) sstotAcc.add((v - xMean) ** 2);
+	return {
+		rss,
+		rmse: Math.sqrt(rss / residuals.length),
+		rSquared: sstotAcc.value > 0 ? 1 - rss / sstotAcc.value : 0
+	};
+}
+
+/** A fitWithInitialGuess result with rss, rmse and rSquared set from its residuals. */
+function withResidualStats(result, x) {
+	const { rss, rmse, rSquared } = residualStats(x, result.residuals);
+	result.rmse = rmse;
+	result.rSquared = rSquared;
+	result.rss = rss;
+	return result;
 }
 
 function wrapPhase(phi) {
