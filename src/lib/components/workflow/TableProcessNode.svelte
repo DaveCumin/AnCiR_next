@@ -189,12 +189,25 @@
 
 	// One line per reason for the dashes among the rows shown (e.g. a free-period cosinor has
 	// no p-value), under the metric rows.
-	const emptyNotes = $derived(
-		metricEmptyNotes(
-			tp?.name,
-			visibleMetricColumns.map((c) => c.key),
-			tp?.args
+	// Only when the node has a warning of its own (text columns wired, an empty record) the
+	// real reason is that warning, shown at the top of the card, and a note blaming a setting
+	// would mislead. Likewise when no metric has any value yet (nothing wired): a setting is
+	// not why. (UX review 2026-12-18, D4.)
+	const anyMetricValue = $derived(
+		visibleMetricColumns.some(({ col }) =>
+			(typeof col?.getData === 'function' ? (col.getData() ?? []) : []).some(
+				(v) => typeof v === 'number' && Number.isFinite(v)
+			)
 		)
+	);
+	const emptyNotes = $derived(
+		hasWarning || !anyMetricValue
+			? []
+			: metricEmptyNotes(
+					tp?.name,
+					visibleMetricColumns.map((c) => c.key),
+					tp?.args
+				)
 	);
 
 	/** Breakdown row label: the series name when counts line up, else an index. */
@@ -413,6 +426,15 @@
 		context={`drawing the "${getNodeName(node)}" node`}
 		title="This node couldn't be drawn."
 	>
+		{#if hasWarning}
+			<!-- The node's own warnings, in words at the top of the card: the badge alone hid the
+			     real reason for a card full of dashes (UX review 2026-12-18, D4). -->
+			<ul class="tp-warnings" role="status">
+				{#each warnings as w, wi (wi)}
+					<li>{w}</li>
+				{/each}
+			</ul>
+		{/if}
 		<div class="tp-body">
 			<div class="tp-inputs" role="presentation">
 				{#each inputPorts as port, i (port.name)}
@@ -1112,6 +1134,22 @@
 		color: var(--color-text-muted);
 	}
 	/* Why some rows show a dash (core/metricDisplay.js). Wraps inside the card. */
+	.tp-warnings {
+		margin: 0;
+		padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+		list-style: none;
+		font-size: var(--font-xs);
+		line-height: 1.35;
+		color: var(--color-warning-text);
+		background: var(--color-warning-bg);
+		border-bottom: 1px solid var(--color-warning);
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.tp-warnings li + li {
+		margin-top: var(--space-2);
+	}
+
 	.metrics-note {
 		padding: 2px 8px 4px 22px;
 		font-size: var(--font-2xs);
