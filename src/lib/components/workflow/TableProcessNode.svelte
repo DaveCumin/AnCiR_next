@@ -188,11 +188,10 @@
 	}
 
 	// One line per reason for the dashes among the rows shown (e.g. a free-period cosinor has
-	// no p-value), under the metric rows.
-	// Only when the node has a warning of its own (text columns wired, an empty record) the
-	// real reason is that warning, shown at the top of the card, and a note blaming a setting
-	// would mislead. Likewise when no metric has any value yet (nothing wired): a setting is
-	// not why. (UX review 2026-12-18, D4.)
+	// no p-value), under the metric rows. Not when no metric has any value (nothing wired, text
+	// columns wired, an empty record): a setting is not why, and the node's own warning at the
+	// top of the card says what is. A notice that leaves the values standing (a daylight-saving
+	// note, say) keeps the line. (UX review 2026-12-18, D4.)
 	const anyMetricValue = $derived(
 		visibleMetricColumns.some(({ col }) =>
 			(typeof col?.getData === 'function' ? (col.getData() ?? []) : []).some(
@@ -201,7 +200,7 @@
 		)
 	);
 	const emptyNotes = $derived(
-		hasWarning || !anyMetricValue
+		!anyMetricValue
 			? []
 			: metricEmptyNotes(
 					tp?.name,
