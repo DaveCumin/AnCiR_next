@@ -142,7 +142,8 @@
 	// Undefined until computed or restored: the memo mirror below skips undefined, so a fresh
 	// instance does not overwrite the cached result before onMount restores it.
 	let summary = $state();
-	let warnings = $state([]);
+	// Part of the memo payload: a remount restores the panel's warnings with the counts.
+	let warnings = $derived(summary?.warnings ?? []);
 
 	let ownOutputIds = $derived(
 		[p.args.out?.padj, p.args.out?.reject].filter((id) => id != null && id >= 0)
@@ -161,9 +162,12 @@
 	function recompute() {
 		const [res, valid] = fdrcorrection(p.args);
 		p.args.valid = valid;
-		summary = { nTested: res.nTested, nSignificant: res.nSignificant };
+		summary = {
+			nTested: res.nTested,
+			nSignificant: res.nSignificant,
+			warnings: res.warnings ?? []
+		};
 		p.warnings = res.warnings ?? [];
-		warnings = res.warnings ?? [];
 	}
 
 	// Mirror the panel state into the memo so the next mount can restore it.
@@ -193,10 +197,14 @@
 	onMount(() => {
 		// Put the previous result back before anything else: the compute effect
 		// skips when nothing changed, and this state died with the last instance.
-		if (memo.has(getHash)) restore(memo.payload);
+		const restored = memo.has(getHash);
+		if (restored) restore(memo.payload);
 		if (!p.args.out) p.args.out = {};
 		const baked = p.args.out.padj >= 0 && core.rawData.get(p.args.out.padj)?.length > 0;
-		if (baked) {
+		if (restored) {
+			// The memo's result is current: the saved outputs must not replace it (they
+			// carry no warnings, and the mirror would cache them as this hash's result).
+		} else if (baked) {
 			p.args.valid = true;
 			// The saved outputs only fill the panel until the compute effect runs; they are
 			// never trusted as current (the file may predate a fix, or the inputs), so the memo
