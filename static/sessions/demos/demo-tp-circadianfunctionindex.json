@@ -717,7 +717,7 @@
       "name": "CFI_99",
       "data": 942,
       "type": "number",
-      "tableProcessGUId": "6a1dae02-f038-4451-afc4-58eed682f3c9",
+      "tableProcessGUId": "a293ec85-bd36-49ac-97e8-e678b7a0aa6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -728,7 +728,7 @@
       "name": "IS_99",
       "data": 943,
       "type": "number",
-      "tableProcessGUId": "6a1dae02-f038-4451-afc4-58eed682f3c9",
+      "tableProcessGUId": "a293ec85-bd36-49ac-97e8-e678b7a0aa6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -739,7 +739,7 @@
       "name": "IV_99",
       "data": 944,
       "type": "number",
-      "tableProcessGUId": "6a1dae02-f038-4451-afc4-58eed682f3c9",
+      "tableProcessGUId": "a293ec85-bd36-49ac-97e8-e678b7a0aa6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -750,7 +750,7 @@
       "name": "RA_99",
       "data": 945,
       "type": "number",
-      "tableProcessGUId": "6a1dae02-f038-4451-afc4-58eed682f3c9",
+      "tableProcessGUId": "a293ec85-bd36-49ac-97e8-e678b7a0aa6b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -937,6 +937,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -961,5 +962,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

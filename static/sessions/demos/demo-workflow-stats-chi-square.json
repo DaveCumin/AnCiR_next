@@ -282,7 +282,7 @@
       "name": "statistic_18",
       "data": 230,
       "type": "number",
-      "tableProcessGUId": "03c11996-fb69-4c9e-9930-08bb426e314d",
+      "tableProcessGUId": "07d5e7db-06df-4ab2-a36a-2a710bbb63fb",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -293,7 +293,7 @@
       "name": "pvalue_18",
       "data": 231,
       "type": "number",
-      "tableProcessGUId": "03c11996-fb69-4c9e-9930-08bb426e314d",
+      "tableProcessGUId": "07d5e7db-06df-4ab2-a36a-2a710bbb63fb",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -304,7 +304,7 @@
       "name": "df_18",
       "data": 232,
       "type": "number",
-      "tableProcessGUId": "03c11996-fb69-4c9e-9930-08bb426e314d",
+      "tableProcessGUId": "07d5e7db-06df-4ab2-a36a-2a710bbb63fb",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -483,6 +483,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -507,5 +508,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

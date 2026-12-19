@@ -948,14 +948,14 @@
       "id": "process-outlierremoval",
       "name": "Remove Outliers",
       "family": "Filtering",
-      "description": "Detect and remove outliers from the column.",
-      "summary": "Detect and remove outliers from the column.",
+      "description": "Detect outliers and blank them: z-score, IQR fences, or distance from the median in units of the scaled MAD, Sn or Qn.",
+      "summary": "Detect outliers and blank them: z-score, IQR fences, or distance from the median in units of the scaled MAD, Sn or Qn.",
       "url": "sessions/demos/demo-process-outlierremoval.json",
       "kind": "process",
       "showcases": [
         "OutlierRemoval"
       ],
-      "keywords": "remove outliers detect and remove outliers from the column. filtering outlierremoval"
+      "keywords": "remove outliers detect outliers and blank them: z-score, iqr fences, or distance from the median in units of the scaled mad, sn or qn. filtering outlierremoval"
     },
     {
       "id": "process-removetrend",
@@ -1104,14 +1104,14 @@
       "id": "tp-trendfit",
       "name": "Fit trend",
       "family": "Fitting",
-      "description": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.",
-      "summary": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential or logarithmic) and store the fitted curve with its R2, RMSE and coefficients.",
+      "description": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential, exponential + offset or logarithmic) and store the fitted curve with its R2, RMSE and coefficients. Use it to describe or remove baseline drift, growth or decay before rhythm analysis.",
+      "summary": "Fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential, exponential + offset or logarithmic) and store the fitted curve with its R2, RMSE and coefficients.",
       "url": "sessions/demos/demo-tp-trendfit.json",
       "kind": "tableProcess",
       "showcases": [
         "TrendFit"
       ],
-      "keywords": "fit trend fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential or logarithmic) and store the fitted curve with its r2, rmse and coefficients. use it to describe or remove baseline drift, growth or decay before rhythm analysis. fitting trendfit"
+      "keywords": "fit trend fit a slow, non-oscillatory trend by least squares (linear, polynomial, exponential, exponential + offset or logarithmic) and store the fitted curve with its r2, rmse and coefficients. use it to describe or remove baseline drift, growth or decay before rhythm analysis. fitting trendfit"
     },
     {
       "id": "tp-crossing",
@@ -1145,27 +1145,27 @@
       "id": "tp-surrogatetest",
       "name": "Surrogate Test",
       "family": "Analysis",
-      "description": "Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates are not offered: they keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there.",
+      "description": "Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure. Plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and AR(1) red noise keep it. Phase-randomised and AAFT surrogates keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there; the node uses them to test coupling between two series instead.",
       "summary": "Test rhythm strength against a surrogate null that PRESERVES the series' nuisance structure.",
       "url": "sessions/demos/demo-tp-surrogatetest.json",
       "kind": "tableProcess",
       "showcases": [
         "SurrogateTest"
       ],
-      "keywords": "surrogate test test rhythm strength against a surrogate null that preserves the series' nuisance structure. plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and ar(1) red noise keep it. phase-randomised and aaft surrogates are not offered: they keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there. analysis surrogatetest"
+      "keywords": "surrogate test test rhythm strength against a surrogate null that preserves the series' nuisance structure. plain shuffling destroys autocorrelation, which makes the null far too easy to beat; block bootstrap and ar(1) red noise keep it. phase-randomised and aaft surrogates keep the power spectrum, rhythm included, so they cannot test whether a rhythm is there; the node uses them to test coupling between two series instead. analysis surrogatetest"
     },
     {
       "id": "tp-groupcomparison",
       "name": "Compare groups (stats)",
       "family": "Analysis",
-      "description": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
-      "summary": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
+      "description": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis, or a permutation test of the subject labels) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
+      "summary": "Compare a measurement between groups (Welch t-test, ANOVA, Mann-Whitney, Kruskal-Wallis, or a permutation test of the subject labels) or between two matched columns of the same subjects (paired t-test, Wilcoxon signed-rank).",
       "url": "sessions/demos/demo-tp-groupcomparison.json",
       "kind": "tableProcess",
       "showcases": [
         "GroupComparison"
       ],
-      "keywords": "compare groups (stats) compare a measurement between groups (welch t-test, anova, mann-whitney, kruskal-wallis) or between two matched columns of the same subjects (paired t-test, wilcoxon signed-rank). analysis groupcomparison"
+      "keywords": "compare groups (stats) compare a measurement between groups (welch t-test, anova, mann-whitney, kruskal-wallis, or a permutation test of the subject labels) or between two matched columns of the same subjects (paired t-test, wilcoxon signed-rank). analysis groupcomparison"
     },
     {
       "id": "tp-describedata",

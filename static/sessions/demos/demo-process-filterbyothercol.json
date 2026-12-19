@@ -163,7 +163,7 @@
       "name": "x",
       "data": 617,
       "type": "number",
-      "tableProcessGUId": "5788a368-aa45-4e08-a0cb-1d8206aa0181",
+      "tableProcessGUId": "344c21ac-3cdf-4abc-b34e-c06ca2158c4b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -448,7 +448,7 @@
   "notes": [
     {
       "id": "note_45",
-      "text": "Keeps or drops rows according to conditions tested on another column (==, !=, >, <, includes, etc.), so you can subset one column using a grouping or flag column. Combine several conditions to narrow the selection. The demo shows the output retaining only the rows that satisfy the condition.",
+      "text": "Keeps or drops rows according to conditions tested on another column (==, !=, >, <, includes, etc.), so you can subset one column using a grouping or flag column. Combine several conditions to narrow the selection. A blank (missing) cell in a number or time by-column is not 0: it fails every condition except != (as in pandas and Excel), so by < 5 drops a row with no by value; in a category by-column a blank label equals nothing and never includes text. The demo shows the output retaining only the rows that satisfy the condition.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -564,6 +564,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -588,5 +589,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -550,6 +550,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -574,5 +575,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -48,7 +48,7 @@
       "name": "padj_61",
       "data": 690,
       "type": "number",
-      "tableProcessGUId": "a5ee8b52-84e2-4071-9b70-1a2e0206b300",
+      "tableProcessGUId": "526f9463-06e6-426d-95c7-31173a85f6b3",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -59,7 +59,7 @@
       "name": "reject_61",
       "data": 691,
       "type": "number",
-      "tableProcessGUId": "c0bfe628-84d8-45e7-9ce6-e936d6503a00",
+      "tableProcessGUId": "a0036d80-98d1-48d4-bd21-b836d6129e24",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -228,6 +228,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -252,5 +253,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

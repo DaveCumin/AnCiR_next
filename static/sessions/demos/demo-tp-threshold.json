@@ -122,7 +122,7 @@
       "name": "binary_59",
       "data": 680,
       "type": "number",
-      "tableProcessGUId": "d5bcb2af-d45f-462d-bce4-fb2b7742b3aa",
+      "tableProcessGUId": "ab8d3953-b70f-4a3a-8b50-814701f6abd9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -288,6 +288,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -312,5 +313,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

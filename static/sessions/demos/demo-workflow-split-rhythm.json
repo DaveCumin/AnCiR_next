@@ -2864,7 +2864,7 @@
       "name": "stat_peak_period_30",
       "data": 396,
       "type": "number",
-      "tableProcessGUId": "11a5437d-0773-4fa1-abc8-ad1d0427fd6e",
+      "tableProcessGUId": "fcdea48b-3af9-48fb-9cc4-8c24e078b164",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2875,7 +2875,7 @@
       "name": "stat_peak_power_30",
       "data": 397,
       "type": "number",
-      "tableProcessGUId": "11a5437d-0773-4fa1-abc8-ad1d0427fd6e",
+      "tableProcessGUId": "fcdea48b-3af9-48fb-9cc4-8c24e078b164",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2886,7 +2886,7 @@
       "name": "rhythmicityy_387_30",
       "data": 398,
       "type": "number",
-      "tableProcessGUId": "11a5437d-0773-4fa1-abc8-ad1d0427fd6e",
+      "tableProcessGUId": "fcdea48b-3af9-48fb-9cc4-8c24e078b164",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3469,6 +3469,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -3493,5 +3494,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

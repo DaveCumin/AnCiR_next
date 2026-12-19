@@ -219,7 +219,7 @@
       "name": "statistic_11",
       "data": 153,
       "type": "number",
-      "tableProcessGUId": "e7fb8bfd-aca8-4a39-bc96-21b00f4a7008",
+      "tableProcessGUId": "64b3dab2-1a68-4100-b2ff-f40266886278",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -230,7 +230,7 @@
       "name": "pvalue_11",
       "data": 154,
       "type": "number",
-      "tableProcessGUId": "e7fb8bfd-aca8-4a39-bc96-21b00f4a7008",
+      "tableProcessGUId": "64b3dab2-1a68-4100-b2ff-f40266886278",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -548,6 +548,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -572,5 +573,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

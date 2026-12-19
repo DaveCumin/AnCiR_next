@@ -2093,7 +2093,7 @@
       "data": 912,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "75138aa7-75f2-4f07-ba28-a83600dd5795",
+      "tableProcessGUId": "b1d79593-81ed-48bb-aa39-ea3487e8d402",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2104,7 +2104,7 @@
       "name": "joined_909_94",
       "data": 913,
       "type": "number",
-      "tableProcessGUId": "75138aa7-75f2-4f07-ba28-a83600dd5795",
+      "tableProcessGUId": "b1d79593-81ed-48bb-aa39-ea3487e8d402",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2115,7 +2115,7 @@
       "name": "joined_911_94",
       "data": 914,
       "type": "number",
-      "tableProcessGUId": "75138aa7-75f2-4f07-ba28-a83600dd5795",
+      "tableProcessGUId": "b1d79593-81ed-48bb-aa39-ea3487e8d402",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2130,7 +2130,7 @@
       "binAnchor": "centre",
       "binWidth": 1,
       "originTime_ms": 1719792000000,
-      "tableProcessGUId": "3f5c57fc-0c51-4ace-a8fd-447705cb49e5",
+      "tableProcessGUId": "c6bc7156-ecbe-4a6e-98a7-8b86031d6d6c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2141,7 +2141,7 @@
       "name": "binnedy_913_95",
       "data": 916,
       "type": "number",
-      "tableProcessGUId": "3f5c57fc-0c51-4ace-a8fd-447705cb49e5",
+      "tableProcessGUId": "c6bc7156-ecbe-4a6e-98a7-8b86031d6d6c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2152,7 +2152,7 @@
       "name": "binnedy_914_95",
       "data": 917,
       "type": "number",
-      "tableProcessGUId": "3f5c57fc-0c51-4ace-a8fd-447705cb49e5",
+      "tableProcessGUId": "c6bc7156-ecbe-4a6e-98a7-8b86031d6d6c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2498,6 +2498,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -2522,5 +2523,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -113,7 +113,7 @@
       "name": "x",
       "data": 625,
       "type": "number",
-      "tableProcessGUId": "64af7111-c90e-4d1e-a70f-0663e05ffb69",
+      "tableProcessGUId": "b0ad3d9e-f098-4d2f-bf3c-7ffc56de8d71",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -387,7 +387,7 @@
   "notes": [
     {
       "id": "note_46",
-      "text": "Flags extreme values and replaces them with blanks, using either a z-score threshold (default |z| > 3) or Tukey's IQR fence (Q1 - k·IQR, Q3 + k·IQR, default k = 1.5). Use it to stop a handful of spikes dominating fits and spectra. The demo shows the flagged points removed while the rest of the series is preserved.\n\nTukey, J.W. (1977) Exploratory Data Analysis.",
+      "text": "Flags extreme values and replaces them with blanks. Five rules: a z-score threshold (default |z| > 3), Tukey's IQR fence (Q1 - k·IQR, Q3 + k·IQR, default k = 1.5), or the distance from the median in units of a robust scale, |x - median| / S > k (default k = 2.5, as Leys et al. 2013 recommend), with S the scaled MAD (1.4826 × MAD), or Rousseeuw and Croux's Sn or Qn (large-sample constants 1.1926 and 2.2219). The mean and SD are pulled by the very spikes being sought, so a large spike can hide itself; the median rules are not. When more than half the values are identical (a mostly-zero activity record) the MAD and Sn are 0 and nothing is removed; the node warns. Use it to stop a handful of spikes dominating fits and spectra. The demo shows the flagged points removed while the rest of the series is preserved.\n\nTukey, J.W. (1977) Exploratory Data Analysis.\nLeys, C. et al. (2013) Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median. J Exp Soc Psychol 49:764-766.\nRousseeuw, P.J. and Croux, C. (1993) Alternatives to the median absolute deviation. JASA 88:1273-1283.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -404,6 +404,7 @@
         "method": "zscore",
         "iqrMultiplier": 1.5,
         "zThreshold": 3,
+        "robustThreshold": 2.5,
         "inIN": [
           626
         ]
@@ -494,6 +495,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -518,5 +520,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

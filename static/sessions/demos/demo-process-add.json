@@ -111,7 +111,7 @@
       "name": "x",
       "data": 589,
       "type": "number",
-      "tableProcessGUId": "b12ce6c4-ce94-4d79-8a47-3c1b6808e718",
+      "tableProcessGUId": "89afd7e3-cdee-4254-b778-aa1c409e0d31",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -490,6 +490,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -514,5 +515,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -231,7 +231,7 @@
       "name": "statistic_73",
       "data": 797,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -242,7 +242,7 @@
       "name": "pvalue_73",
       "data": 798,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -253,7 +253,7 @@
       "name": "df_73",
       "data": 799,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -264,7 +264,7 @@
       "name": "effectSize_73",
       "data": 800,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -275,7 +275,7 @@
       "name": "ciLow_73",
       "data": 801,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -286,7 +286,7 @@
       "name": "ciHigh_73",
       "data": 802,
       "type": "number",
-      "tableProcessGUId": "f769c911-3d3b-42c6-bb0a-88c2425a3169",
+      "tableProcessGUId": "4d008268-8950-4d69-9e43-e12fc039370a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -478,6 +478,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -502,5 +503,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -220,7 +220,7 @@
       "name": "lag_74",
       "data": 805,
       "type": "number",
-      "tableProcessGUId": "46490bb5-c577-481f-a74f-0e815fee0dc1",
+      "tableProcessGUId": "94949238-eaa7-4d6d-a1c4-e9f7323ba811",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -231,7 +231,7 @@
       "name": "correlation_74",
       "data": 806,
       "type": "number",
-      "tableProcessGUId": "46490bb5-c577-481f-a74f-0e815fee0dc1",
+      "tableProcessGUId": "94949238-eaa7-4d6d-a1c4-e9f7323ba811",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -242,7 +242,7 @@
       "name": "pvalue_74",
       "data": 807,
       "type": "number",
-      "tableProcessGUId": "46490bb5-c577-481f-a74f-0e815fee0dc1",
+      "tableProcessGUId": "94949238-eaa7-4d6d-a1c4-e9f7323ba811",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -253,7 +253,7 @@
       "name": "peakLag_74",
       "data": 808,
       "type": "number",
-      "tableProcessGUId": "46490bb5-c577-481f-a74f-0e815fee0dc1",
+      "tableProcessGUId": "94949238-eaa7-4d6d-a1c4-e9f7323ba811",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -264,7 +264,7 @@
       "name": "peakR_74",
       "data": 809,
       "type": "number",
-      "tableProcessGUId": "46490bb5-c577-481f-a74f-0e815fee0dc1",
+      "tableProcessGUId": "94949238-eaa7-4d6d-a1c4-e9f7323ba811",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -451,6 +451,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -475,5 +476,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -187,7 +187,7 @@
       "name": "interpx_53",
       "data": 663,
       "type": "number",
-      "tableProcessGUId": "10e880e6-f77c-4f6f-a36c-0bd0ce2a1410",
+      "tableProcessGUId": "810b4c6a-73c3-4d1a-b258-9f42a47cc716",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -198,7 +198,7 @@
       "name": "interpy_662_53",
       "data": 664,
       "type": "number",
-      "tableProcessGUId": "10e880e6-f77c-4f6f-a36c-0bd0ce2a1410",
+      "tableProcessGUId": "810b4c6a-73c3-4d1a-b258-9f42a47cc716",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -379,6 +379,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -403,5 +404,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

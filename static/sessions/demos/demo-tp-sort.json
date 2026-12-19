@@ -237,7 +237,7 @@
       "name": "sortedy_665_54",
       "data": 667,
       "type": "number",
-      "tableProcessGUId": "84b94f72-ebaa-4cfc-8721-d96cd23a8ae5",
+      "tableProcessGUId": "9e3934e2-9b4f-4f83-8e1b-f9231ec9da6d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -248,7 +248,7 @@
       "name": "sortedy_666_54",
       "data": 668,
       "type": "number",
-      "tableProcessGUId": "84b94f72-ebaa-4cfc-8721-d96cd23a8ae5",
+      "tableProcessGUId": "9e3934e2-9b4f-4f83-8e1b-f9231ec9da6d",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -427,6 +427,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -451,5 +452,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

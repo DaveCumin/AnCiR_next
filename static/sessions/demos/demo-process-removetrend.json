@@ -111,7 +111,7 @@
       "name": "x",
       "data": 632,
       "type": "number",
-      "tableProcessGUId": "061fe749-e55b-4df0-800f-202e42e015f2",
+      "tableProcessGUId": "73b36516-8181-4c89-b6ae-cb02eb14127a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -385,7 +385,7 @@
   "notes": [
     {
       "id": "note_47",
-      "text": "Fits a trend (linear, polynomial, exponential, or logarithmic) against a chosen x-column and subtracts it, leaving the residual (detrended) signal. Use it to remove baseline drift or sensor decay before rhythm analysis so a slow trend doesn't masquerade as a long period. An optional sliding window detrends locally. The demo shows the drifting input flattened around zero.",
+      "text": "Fits a trend (linear, polynomial, exponential, exponential + offset, or logarithmic) against a chosen x-column and subtracts it, leaving the residual (detrended) signal. Exponential + offset (c + a·e^(b·x), nonlinear least squares) suits a luciferase baseline that decays onto a floor above zero. Use it to remove baseline drift or sensor decay before rhythm analysis so a slow trend doesn't masquerade as a long period. An optional sliding window detrends locally. The demo shows the drifting input flattened around zero.",
       "x": 40,
       "y": 24,
       "width": 360,
@@ -494,6 +494,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -518,5 +519,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

@@ -791,7 +791,7 @@
       "name": "x",
       "data": 857,
       "type": "number",
-      "tableProcessGUId": "42772460-0630-41d9-aa38-195dc4ae3de5",
+      "tableProcessGUId": "a11d26e7-fcb2-4959-90dc-0b98cb2fa471",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -813,7 +813,7 @@
       "name": "858_period_84",
       "data": 859,
       "type": "number",
-      "tableProcessGUId": "eb25d7b9-b82e-4cba-a4f8-3f9af942e94f",
+      "tableProcessGUId": "20834ae3-3fc0-4be8-b8a4-4ea9a56898f1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -824,7 +824,7 @@
       "name": "858_power_84",
       "data": 860,
       "type": "number",
-      "tableProcessGUId": "eb25d7b9-b82e-4cba-a4f8-3f9af942e94f",
+      "tableProcessGUId": "20834ae3-3fc0-4be8-b8a4-4ea9a56898f1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -835,7 +835,7 @@
       "name": "rhythmicityy_858_84",
       "data": 861,
       "type": "number",
-      "tableProcessGUId": "eb25d7b9-b82e-4cba-a4f8-3f9af942e94f",
+      "tableProcessGUId": "20834ae3-3fc0-4be8-b8a4-4ea9a56898f1",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1250,6 +1250,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -1274,5 +1275,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

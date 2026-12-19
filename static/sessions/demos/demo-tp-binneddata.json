@@ -167,7 +167,7 @@
       "name": "x",
       "data": 653,
       "type": "number",
-      "tableProcessGUId": "98eec706-c018-4580-ae6e-a36cc4b00ff7",
+      "tableProcessGUId": "16626adb-d87b-4d31-8181-98e23956809f",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -190,7 +190,7 @@
       "data": 655,
       "type": "bin",
       "binWidth": 2,
-      "tableProcessGUId": "ff08f610-fdb6-4510-99e1-c3de8b695de1",
+      "tableProcessGUId": "4b33c29a-0ce0-466a-92d3-adc392aec460",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -201,7 +201,7 @@
       "name": "binnedy_654_52",
       "data": 656,
       "type": "number",
-      "tableProcessGUId": "ff08f610-fdb6-4510-99e1-c3de8b695de1",
+      "tableProcessGUId": "4b33c29a-0ce0-466a-92d3-adc392aec460",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -571,6 +571,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -595,5 +596,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

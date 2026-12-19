@@ -11,7 +11,7 @@
       "name": "group_g1_91",
       "data": 895,
       "type": "number",
-      "tableProcessGUId": "9a4814ac-42ad-458f-ab69-14ea1816589d",
+      "tableProcessGUId": "791eda6a-047c-4494-84ca-f3a8ee626a66",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -187,6 +187,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -211,5 +212,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

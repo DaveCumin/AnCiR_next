@@ -237,7 +237,7 @@
       "name": "col_670_56",
       "data": 672,
       "type": "number",
-      "tableProcessGUId": "c790418f-7219-4782-9c38-3ef9cf9f8192",
+      "tableProcessGUId": "fdae5881-e0fc-49be-9e5d-58f602effda4",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -248,7 +248,7 @@
       "name": "col_671_56",
       "data": 673,
       "type": "number",
-      "tableProcessGUId": "c790418f-7219-4782-9c38-3ef9cf9f8192",
+      "tableProcessGUId": "fdae5881-e0fc-49be-9e5d-58f602effda4",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -426,6 +426,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -450,5 +451,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }

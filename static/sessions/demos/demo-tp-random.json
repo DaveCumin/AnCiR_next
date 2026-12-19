@@ -59,7 +59,7 @@
       "name": "result_80",
       "data": 845,
       "type": "number",
-      "tableProcessGUId": "ab768287-d49b-4c64-b0e5-8237d69e6926",
+      "tableProcessGUId": "4cb71de1-0d45-4032-84f4-f6e03bb3e699",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -221,6 +221,7 @@
     "displayTimezone": "utc",
     "showTimesIn": "column",
     "invisiblePlotIds": [],
+    "nodeDetailsOpen": {},
     "canvasSelectedNodeId": null,
     "canvasMultiSelectedCount": 0,
     "canvasMultiSelectedNodeIds": [],
@@ -245,5 +246,5 @@
       "No"
     ]
   },
-  "version": "β.84.10"
+  "version": "β.84.12"
 }
