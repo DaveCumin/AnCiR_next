@@ -5407,12 +5407,13 @@ def _filter_compare(value, op, target):
 
 
 def _filter_by_number(v):
-    """The by-cell of a number (or time) column as the port compares it. The app compares
-    Number(cell), which reads a blank cell (null, '' or whitespace) as 0, so 'by < 5' keeps a
-    row with no by value. The ports read a blank as missing (NaN: every comparison False
-    except '!='), as they always have. Which is right is an open decision (C20 in the vault's
-    Known Issues; parity fixture col-filterbyothercol-number-blank-below is the recorded
-    divergence); change only this function when it is decided."""
+    """The by-cell of a number (or time) column as the app compares it (FilterByOtherCol.svelte
+    byCellValue): a missing cell (isInvalidValue: None, a blank or whitespace-only string, or
+    NaN after Number(), so non-numeric text too) is NaN, so every comparison is False except
+    '!=' (True), as in pandas, IEEE NaN and Excel AutoFilter; anything else is Number(cell).
+    The app used to read a blank as 0, so 'by < 5' kept a row with no by value; David decided
+    on 2026-12-19 (C20) that a blank is missing, and the app now matches the ports. Pinned by
+    the col-filterbyothercol-*blank* parity fixtures."""
     return float('nan') if _js_invalid(v) else _js_number(v)
 
 
@@ -5422,9 +5423,9 @@ def _proc_filterbyothercol(x, args, cols):
     alignment. A condition is skipped when its column is unset (-1), unknown or empty. The
     column is looked up first even when it is the input itself (byColId == parentColId), whose
     cells are then x. A category column compares the raw cells with the raw condition value;
-    any other column compares Number(cell) with Number(value). Rows past the end of a shorter
-    by-column are kept, as the app's mask starts True and is only updated where the by-column
-    has a cell."""
+    any other column compares _filter_by_number(cell) (a blank is missing) with
+    Number(value). Rows past the end of a shorter by-column are kept, as the app's mask starts
+    True and is only updated where the by-column has a cell."""
     conditions = args.get('conditions') or []
     if not conditions:
         return list(x)

@@ -212,7 +212,6 @@ const NUMBER_OF_CELL_BUDGET = {
 	'utils/crossCorrelation.js': 2,
 	'utils/filters.js': 1,
 	'utils/trendfit.js': 3,
-	'processes/FilterByOtherCol.svelte': 1,
 	'tableProcesses/Crossing.svelte': 2
 };
 

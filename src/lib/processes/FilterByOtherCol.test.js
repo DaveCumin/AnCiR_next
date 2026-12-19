@@ -304,3 +304,52 @@ describe('filterbyothercol — guards', () => {
 		expect(filterbyothercol(x, { parentColId: PARENT_ID })).toBe(x);
 	});
 });
+
+// ─── blank by-cells are MISSING, not 0 (C20, decided 2026-12-19) ──────────────
+// A blank cell (isInvalidValue: null, undefined, '' or whitespace, NaN, non-numeric
+// text) in a number or time by-column makes every comparison false except '!=',
+// as pandas, IEEE NaN, Excel AutoFilter and the Python/R ports do. Before the fix
+// the app compared Number(cell), so a blank read as 0 and 'by < 5' kept the row.
+
+describe('filterbyothercol — blank by-cells are missing (C20)', () => {
+	const BY = 9;
+	const blanks = [null, undefined, '', '   ', NaN, 'abc'];
+	const run = (type, op, value, by) => {
+		mockColumns[BY] = { type, getData: () => by };
+		return filterbyothercol(
+			by.map((_, i) => i + 1),
+			{ parentColId: -1, conditions: [{ byColId: BY, isOperator: op, byColValue: value }] }
+		);
+	};
+
+	it('by < 5 drops a row with no by value (the reported bug)', () => {
+		expect(run('number', '<', 5, [7, null, 3, 6])).toEqual([null, null, 3, null]);
+	});
+
+	it('by == 0 keeps a genuine 0 but not a blank', () => {
+		expect(run('number', '==', 0, [0, null, 3, ''])).toEqual([1, null, null, null]);
+	});
+
+	for (const type of ['number', 'time']) {
+		for (const blank of blanks) {
+			const label = `${type} blank ${JSON.stringify(blank) ?? 'undefined'}`;
+			it(`${label}: every comparison false except != (true)`, () => {
+				for (const op of ['==', '>', '<', '>=', '<=', 'includes']) {
+					expect(run(type, op, 0, [blank]), op).toEqual([null]);
+				}
+				for (const op of ['!=', 'notincludes']) {
+					expect(run(type, op, 0, [blank]), op).toEqual([1]);
+				}
+			});
+		}
+	}
+
+	it("a numeric string by-cell ('0', ' 2 ') is a value, not a blank", () => {
+		expect(run('number', '<=', 1, ['0', ' 2 '])).toEqual([1, null]);
+	});
+
+	it('category by-columns are unchanged: a blank is never equal, != keeps it', () => {
+		expect(run('category', '==', 'dark', ['dark', null])).toEqual([1, null]);
+		expect(run('category', '!=', 'dark', ['dark', null])).toEqual([null, 2]);
+	});
+});

@@ -45881,15 +45881,11 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blank-below",
-			"knownDivergence": {
-				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
-				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
 			"rFunc": "filterbyothercol",
-			"_comment": "by < 5 with a blank cell in the by column. The app compares Number(null) = 0 and keeps the row; both ports drop it. An open decision (C20), listed as a known divergence in both legs until it is made.",
+			"_comment": "by < 5 with a blank cell in the by column. A blank is missing, not 0 (C20, decided 2026-12-19), so the row is dropped in all three languages. Before the fix the app compared Number(null) = 0 and kept it.",
 			"input": [1, 2, 3, 4],
 			"columns": { "by": { "type": "number", "values": [7, null, 3, 6] } },
 			"args": {
@@ -46592,15 +46588,11 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blank-equals-zero",
-			"knownDivergence": {
-				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
-				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
 			"rFunc": "filterbyothercol",
-			"_comment": "C20 blank-cell case with '== 0': the app reads each blank (null) as 0 and keeps it; the ports read it as missing and drop it. The genuine 0 is kept by all three.",
+			"_comment": "C20 blank-cell case with '== 0': a blank (null) is missing, not 0, so it is dropped; the genuine 0 is kept. Before the fix (2026-12-19) the app read each blank as 0 and kept it.",
 			"input": [1, 2, 3, 4],
 			"columns": {
 				"by": {
@@ -46614,6 +46606,408 @@
 						"byColId": "@by",
 						"isOperator": "==",
 						"byColValue": 0
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-eq",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '==' 0: only the genuine 0 is kept.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "==",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-ne",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '!=' 0: every blank is kept (a missing value is not equal to 0), and so are 3 and 7.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "!=",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-gt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '>' -1: the values are kept, the blanks dropped (they used to read as 0 > -1).",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">",
+						"byColValue": -1,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-lt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '<' 5: 0 and 3 kept, the blanks dropped.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<",
+						"byColValue": 5,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-ge",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '>=' 0: the values are kept, the blanks dropped.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": ">=",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-le",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: '<=' 0: only the genuine 0 is kept.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "<=",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-includes",
+			"expectBlank": "'includes' on a number by-column: no number cell has includes (blank or not), so every row is dropped in every port.",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: 'includes' 0: no number cell has includes, so every row is dropped.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "includes",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-number-blank-op-notincludes",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells (decided 2026-12-19: a blank is missing, not 0; every comparison false except '!='), number by-column with null, '' and whitespace blanks: 'notincludes' 0: every row is kept, blanks included.",
+			"input": [1, 2, 3, 4, 5, 6],
+			"columns": {
+				"by": {
+					"type": "number",
+					"values": [0, null, 3, "", "  ", 7]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@by",
+						"isOperator": "notincludes",
+						"byColValue": 0,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-eq",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '==' the limit: only the cell at the limit is kept.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "==",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-ne",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '!=' the limit: the blanks are kept (missing is not equal), the cell at the limit is not.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "!=",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-gt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '>' the limit: later instants kept, blanks dropped.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": ">",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-lt",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '<' the limit: the earlier instant kept, blanks dropped (they used to read as epoch 0, which is before it).",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "<",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-ge",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '>=' the limit: the limit and later kept, blanks dropped.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": ">=",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-le",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: '<=' the limit: the earlier instant and the limit kept, blanks dropped (they used to read as epoch 0).",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "<=",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-includes",
+			"expectBlank": "'includes' on a time by-column: no time cell has includes (blank or not), so every row is dropped in every port.",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: 'includes': no time cell has includes, so every row is dropped.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "includes",
+						"byColValue": 1711843200000,
+						"parentColId": -1
+					}
+				]
+			}
+		},
+		{
+			"id": "col-filterbyothercol-time-blank-op-notincludes",
+			"kind": "columnProcess",
+			"jsName": "FilterByOtherCol",
+			"pyFunc": "filterbyothercol",
+			"rFunc": "filterbyothercol",
+			"_comment": "C20 blank by-cells, time by-column (epoch ms) with null and '' blanks, limit 2024-03-31 00:00 UTC: 'notincludes': every row is kept, blanks included.",
+			"input": [1, 2, 3, 4, 5],
+			"columns": {
+				"t": {
+					"type": "time",
+					"values": [1711836000000, null, 1711843200000, "", 1711857600000]
+				}
+			},
+			"args": {
+				"conditions": [
+					{
+						"byColId": "@t",
+						"isOperator": "notincludes",
+						"byColValue": 1711843200000,
+						"parentColId": -1
 					}
 				]
 			}
