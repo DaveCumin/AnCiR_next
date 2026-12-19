@@ -153,6 +153,12 @@ export default defineConfig({
 		// more wall clock on an idle machine.
 		maxWorkers: Math.max(1, Math.floor(availableParallelism() / 2)),
 		setupFiles: ['./src/test/setup.js'],
+		// Time limits guard against hangs, not speed (speed has its own tests: src/test/timing.js
+		// and the operation-count bounds). The 5 s / 10 s defaults failed heavy tests when the
+		// machine was busy (release gate 2026-12-19, several agents running: 4 timeouts in one
+		// run, all passing alone), so they are generous here.
+		testTimeout: 30_000,
+		hookTimeout: 60_000,
 		// scripts/ is included so the build tooling (e.g. the Python-export sidecar
 		// generator) is covered by the same suite as the app. The MCP engine's registry-wide
 		// guard tests (mcp/test/guard.*.test.js) run here too; the rest of mcp/test runs in the

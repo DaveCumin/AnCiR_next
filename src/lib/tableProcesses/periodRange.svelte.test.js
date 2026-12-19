@@ -74,7 +74,7 @@ async function settle(rounds = 8) {
 	}
 	flushSync();
 }
-async function until(ok, ms = 8000) {
+async function until(ok, ms = 25_000) {
 	const t0 = Date.now();
 	while (!ok() && Date.now() - t0 < ms) await settle(1);
 	await settle(2);
