@@ -120,6 +120,15 @@ export async function revealLoadedSession() {
 	}
 }
 
+/**
+ * A session load has drawn every node and only computes are left: the indicator has stepped
+ * aside and the page is the user's (U32), although the caller's `loadingState.isLoading` stays
+ * set until the load settles. Whatever holds input back while loading lets it through now.
+ */
+export function sessionLoadSettling() {
+	return loadProgress.active && loadProgress.phase === 'settling';
+}
+
 /** Step text while the file is read. */
 export function setLoadDetail(detail) {
 	if (loadProgress.active) loadProgress.detail = detail;
