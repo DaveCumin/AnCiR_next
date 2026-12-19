@@ -142,6 +142,12 @@
 		['maxPeriod', { val: FREE_PERIOD_DEFAULTS.maxPeriod }],
 		['nHarmonics', { val: 1 }],
 		['alpha', { val: 0.05 }],
+		// Fixed period only: fit the cosinor with AR(1) errors by exact maximum likelihood
+		// (utils/cosinorAR1.js), so the CIs and p-value allow for autocorrelated residuals.
+		// Off by default, and for every session saved before it existed (fillDefaults), so
+		// those compute exactly as before. Adds the `ar1_phi`, `ar1_phi_se`, `loglik` and
+		// `aic` ports while on (cosinorAR1OutKeys).
+		['ar1Errors', { val: false }],
 		// Reference zeitgeber time (h) for the phase-angle-of-entrainment metric.
 		['referenceHrs', { val: 0 }],
 		// What hour 0 means for every phase output (acrophase, bathyphase, their CIs,
@@ -193,13 +199,33 @@
 		return keys;
 	}
 
+	// The AR(1) fit's own metrics (fixed period with `ar1Errors` on): the error model's phi
+	// and its SE, the maximised log-likelihood and AIC. The MESOR, amplitude, acrophase, CIs
+	// and p-value keep their ports and then come from the AR(1) fit.
+	const AR1_METRIC_KEYS = ['ar1_phi', 'ar1_phi_se', 'loglik', 'aic'];
+
+	/**
+	 * The AR(1) metric out-keys the node has for these args: all four with a fixed period and
+	 * `ar1Errors` on, none otherwise (the free-period fit has no AR(1) option).
+	 * @param {object} args
+	 * @returns {string[]}
+	 */
+	export function cosinorAR1OutKeys(args) {
+		return args?.useFixedPeriod && args?.ar1Errors ? [...AR1_METRIC_KEYS] : [];
+	}
+
+	/** Every param-dependent metric out-key: the per-curve and the AR(1) ones. */
+	export function cosinorParamOutKeys(args) {
+		return [...cosinorCurveOutKeys(args), ...cosinorAR1OutKeys(args)];
+	}
+
 	export const definition = {
 		displayName,
 		// Param-dependent metric ports (seeded by the MCP engine, reconciled by the component).
-		paramOutKeys: cosinorCurveOutKeys,
+		paramOutKeys: cosinorParamOutKeys,
 		// The args that add or remove those ports: an edit of one is recorded with the port
 		// reconcile it sets off as ONE undo step (mutationService.setFreeTableProcessArg).
-		outputShapingArgs: ['useFixedPeriod', 'Ncurves'],
+		outputShapingArgs: ['useFixedPeriod', 'Ncurves', 'ar1Errors'],
 		defaults,
 		// Only a new node's period range follows its x (periodRangeAuto.svelte.js).
 		// ... and its phase reference: clock time on a time column (phaseReferenceAuto.svelte.js).
@@ -252,6 +278,13 @@
 					cardinality: 'many',
 					dynamicPrefix: `${m}_c`,
 					metric: true
+				})),
+				// Fixed period with AR(1) errors only (cosinorAR1OutKeys).
+				...AR1_METRIC_KEYS.map((m) => ({
+					name: m,
+					kind: 'column',
+					cardinality: 'one',
+					metric: true
 				}))
 			]
 		}
@@ -285,6 +318,8 @@
 		const fixedPeriod = argsIN.fixedPeriod ?? 24;
 		const nHarmonics = argsIN.nHarmonics ?? 1;
 		const alpha = argsIN.alpha ?? 0.05;
+		// AR(1) errors apply to the fixed-period fit only.
+		const ar1Errors = !!argsIN.ar1Errors && useFixedPeriod;
 		const minPeriod = argsIN.minPeriod ?? FREE_PERIOD_DEFAULTS.minPeriod;
 		const maxPeriod = argsIN.maxPeriod ?? FREE_PERIOD_DEFAULTS.maxPeriod;
 
@@ -309,6 +344,7 @@
 				fixedPeriod,
 				nHarmonics,
 				alpha,
+				ar1Errors,
 				minPeriod,
 				maxPeriod
 			};
@@ -418,7 +454,15 @@
 			};
 
 			if (useFixedPeriod) {
-				const fixedResult = await fitOne(tt, yy);
+				let fixedResult = await fitOne(tt, yy);
+				// The AR(1) fit refuses data it cannot model (repeated x, phi running to 1): no
+				// fit, and the reason in plain words.
+				if (fixedResult?.refusal) {
+					result.validityWarnings.push(
+						`The AR(1) cosinor for ${seriesLabel(yCol, yId)} was not fitted. ${fixedResult.refusal}`
+					);
+					fixedResult = null;
+				}
 				if (fixedResult) {
 					const omega = (2 * Math.PI) / fixedPeriod;
 					const xOutData = curveX;
@@ -488,8 +532,12 @@
 						perm,
 						yy.map((v, i) => v - fitted[i]),
 						seriesLabel(yCol, yId),
-						// The F-test p exists only for the fixed-period fit.
-						{ fTest: useFixedPeriod && !!yResult.fixedStats }
+						// The F-test p exists only for the fixed-period fit, and the AR(1) fit's
+						// likelihood-ratio p already allows for autocorrelated residuals.
+						{
+							fTest: useFixedPeriod && !ar1Errors && !!yResult.fixedStats,
+							...(useFixedPeriod && !ar1Errors ? { remedy: COSINOR_AR1_REMEDY } : {})
+						}
 					)
 				);
 			}
@@ -517,6 +565,33 @@
 		}
 
 		return [result, anyValid];
+	}
+
+	// What the residual-autocorrelation warning suggests on a fixed-period fit without AR(1).
+	const COSINOR_AR1_REMEDY =
+		'Tick "Allow for autocorrelated errors (AR(1))" for a p-value and confidence limits that allow for it, use the block permutation scheme here, or test the rhythm with the Surrogate Test node (block or AR(1) surrogates).';
+
+	/**
+	 * The AR(1) fit's metrics (cosinorAR1OutKeys), NaN where the series has no AR(1) fit.
+	 * @param {object|undefined} yr  one entry of result.y_results
+	 * @param {object} args  the node args
+	 * @returns {Record<string, number>}
+	 */
+	function cosinorAR1Metrics(yr, args) {
+		const a = yr?.fixedStats?.ar1;
+		const out = {};
+		for (const key of cosinorAR1OutKeys(args)) {
+			out[key] = !a
+				? NaN
+				: key === 'ar1_phi'
+					? a.phi
+					: key === 'ar1_phi_se'
+						? a.SE_phi
+						: key === 'loglik'
+							? a.logLik
+							: a.aic;
+		}
+		return out;
 	}
 
 	/**
@@ -618,7 +693,8 @@
 			// null), already computed against the same null-filtered pairs the fit
 			// used; it keeps its own port and is NaN when the test did not run.
 			perm_pvalue: yr?.pValue ?? NaN,
-			...cosinorCurveMetrics(yr, args, phaseRef)
+			...cosinorCurveMetrics(yr, args, phaseRef),
+			...cosinorAR1Metrics(yr, args)
 		};
 	}
 
@@ -712,7 +788,7 @@
 			'amplitude_h1',
 			'acrophase_h1',
 			'bathyphase_h1',
-			...cosinorCurveOutKeys(argsIN)
+			...cosinorParamOutKeys(argsIN)
 		];
 		const perY = yINs.map((yId) => cosinorMetrics(result.y_results[yId], argsIN, result.phaseRef));
 		for (const key of metricKeys) {
@@ -897,6 +973,11 @@
 			...(argsIN.useFixedPeriod
 				? []
 				: [
+						...(argsIN.ar1Errors
+							? [
+									'Allowing for autocorrelated errors (AR(1)) needs a fixed period: tick "Use fixed period" to use it. The free-period fit ignores the setting.'
+								]
+							: []),
 						...periodRangeWarnings(t, argsIN.minPeriod, argsIN.maxPeriod, { unit }),
 						...freePeriodFitWarnings(fitEntries, 'The free-period cosinor fit', { unit })
 					]),
@@ -955,6 +1036,12 @@
 				'F_p_value',
 				...permHeader
 			];
+			// With AR(1) errors: phi, its SE, the log-likelihood, AIC and the likelihood-ratio
+			// test (F_stat is then empty and F_p_value holds the likelihood-ratio p).
+			const withAR1 = validEntries.some(([, r]) => r.fixedStats?.ar1);
+			if (withAR1) {
+				headers.push('ar1_phi', 'ar1_phi_se', 'loglik', 'aic', 'LR_chi2', 'LR_df');
+			}
 			// With several harmonics, the overall waveform the ports report (FIT-13).
 			if (maxH > 1) {
 				headers.push('overall_amplitude', `orthophase_${unit}`, `bathyphase_${unit}`);
@@ -982,10 +1069,21 @@
 					s?.M ?? null,
 					s?.CI_M?.[0] ?? null,
 					s?.CI_M?.[1] ?? null,
-					s?.F_stat ?? null,
+					s?.ar1 ? null : (s?.F_stat ?? null),
 					s?.pF ?? null,
 					...permCell(r)
 				];
+				if (withAR1) {
+					const a = s?.ar1;
+					row.push(
+						a?.phi ?? null,
+						a?.SE_phi ?? null,
+						a?.logLik ?? null,
+						a?.aic ?? null,
+						a?.LR ?? null,
+						a?.LRdf ?? null
+					);
+				}
 				if (maxH > 1) {
 					const m = cosinorMetrics(r, args, phaseRef);
 					const multi = (s?.harmonics?.length ?? 0) > 1;
@@ -1186,7 +1284,9 @@
 			'|' +
 			p.args.maxPeriod +
 			'|' +
-			p.args.permutationScheme;
+			p.args.permutationScheme +
+			'|' +
+			p.args.ar1Errors;
 		// Clock-time phases move with the x column's clock zone, so it is an input then.
 		out +=
 			'|' +
@@ -1313,12 +1413,14 @@
 		'bathyphase_h1'
 	];
 	// The metric keys this node reconciles: the fixed ones above, plus curves 2..Ncurves of a
-	// free-period fit (cosinorCurveOutKeys), which come and go with Ncurves and the mode.
+	// free-period fit (cosinorCurveOutKeys), which come and go with Ncurves and the mode, and
+	// the AR(1) fit's (cosinorAR1OutKeys), which come and go with ar1Errors and the mode.
+	const AR1_KEYS = cosinorAR1OutKeys({ useFixedPeriod: true, ar1Errors: true });
 	function syncCosinorMetricColumns() {
 		return syncMetricOutColumns(
 			p,
-			[...METRIC_KEYS, ...cosinorCurveOutKeys(p.args)],
-			(k) => METRIC_KEYS.includes(k) || isCosinorCurveKey(k)
+			[...METRIC_KEYS, ...cosinorParamOutKeys(p.args)],
+			(k) => METRIC_KEYS.includes(k) || isCosinorCurveKey(k) || AR1_KEYS.includes(k)
 		);
 	}
 
@@ -1328,6 +1430,7 @@
 	$effect(() => {
 		void p.args.Ncurves;
 		void p.args.useFixedPeriod;
+		void p.args.ar1Errors;
 		if (!mounted) return;
 		// A half-typed count (the field cleared on the way to a new number) keeps the ports
 		// and their wires until the count is a number again.
@@ -1525,6 +1628,16 @@
 					<option value={0.01}>99%</option>
 				</select>
 			</ControlInput>
+		</div>
+		<div class="control-input-horizontal">
+			<div class="control-input">
+				<label
+					title="Neighbouring residuals in a time series are often alike. Ticking this fits the rhythm with AR(1) errors, so the confidence limits and p-value allow for that instead of being too narrow and too small."
+				>
+					<input type="checkbox" bind:checked={p.args.ar1Errors} onchange={() => getCosinor()} />
+					Allow for autocorrelated errors (AR(1))
+				</label>
+			</div>
 		</div>
 	{:else}
 		<div class="control-input-horizontal">
@@ -1860,8 +1973,39 @@
 						/>
 					</p>
 				{/if}
+				{#if s.ar1}
+					{@const a = s.ar1}
+					<p>
+						AR(1) errors: phi = {a.phi.toFixed(3)}{#if Number.isFinite(a.SE_phi)}
+							(SE {a.SE_phi.toFixed(3)}){/if} per step of {Number(a.step.toPrecision(4))}
+						{periodUnit}{#if a.sampling === 'gaps'}, gaps bridged{:else if a.sampling === 'uneven'},
+							uneven spacing{/if}
+						<StoreValueButton
+							label="AR(1) phi"
+							getter={() => yResult?.fixedStats?.ar1?.phi}
+							{...storedValueNames('cosinor_ar1_phi', yId, { legacy: cosinorLegacyNames(yId) })}
+							source="Cosinor (AR(1))"
+						/>
+					</p>
+					<p>
+						Log-likelihood {a.logLik.toFixed(2)}, AIC {a.aic.toFixed(2)}
+						<StoreValueButton
+							label="AIC"
+							getter={() => yResult?.fixedStats?.ar1?.aic}
+							{...storedValueNames('cosinor_aic', yId, { legacy: cosinorLegacyNames(yId) })}
+							source="Cosinor (AR(1))"
+						/>
+					</p>
+				{/if}
 				<p>
-					F({s.df[0]}, {s.df[1]}) = {s.F_stat.toFixed(3)}, p {pEquals(s.pF)}
+					{#if s.ar1}
+						<span
+							title="Likelihood-ratio test of zero amplitude against the MESOR-plus-AR(1) model."
+							>Likelihood ratio χ²({s.ar1.LRdf}) = {s.ar1.LR.toFixed(3)}, p {pEquals(s.pF)}</span
+						>
+					{:else}
+						F({s.df[0]}, {s.df[1]}) = {s.F_stat.toFixed(3)}, p {pEquals(s.pF)}
+					{/if}
 					<StoreValueButton
 						label="p-value"
 						getter={() => yResult?.fixedStats?.pF}

@@ -1022,7 +1022,7 @@ function computeNormalEquations(t, x, params, N) {
 
 // ─── Gaussian elimination with partial pivoting ───────────────────────────────
 
-function solveLinearSystem(A, b) {
+export function solveLinearSystem(A, b) {
 	const n = A.length;
 	const aug = A.map((row, i) => [...row, b[i]]);
 

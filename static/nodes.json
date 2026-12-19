@@ -1733,6 +1733,10 @@
           "default": 0.05
         },
         {
+          "name": "ar1Errors",
+          "default": false
+        },
+        {
           "name": "referenceHrs",
           "default": 0
         },
@@ -1926,6 +1930,34 @@
           "metric": true,
           "dynamicPrefix": "bathyphase_c",
           "description": "Trough time of a further cosine curve, in hours after the first sample (x units from 0 for a number x). One value per wired y column."
+        },
+        {
+          "name": "ar1_phi",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "phi of the AR(1) error model: the correlation between neighbouring errors, per smallest x step. One value per wired y column."
+        },
+        {
+          "name": "ar1_phi_se",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Standard error of phi, from the observed information. One value per wired y column."
+        },
+        {
+          "name": "loglik",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Maximised log-likelihood of the cosinor with AR(1) errors. One value per wired y column."
+        },
+        {
+          "name": "aic",
+          "kind": "column",
+          "cardinality": "one",
+          "metric": true,
+          "description": "Akaike information criterion of the cosinor with AR(1) errors (the coefficients, phi and the error variance count as parameters). Lower is better. One value per wired y column."
         }
       ],
       "demo": "sessions/demos/demo-workflow-rest-activity.json"

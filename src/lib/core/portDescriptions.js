@@ -328,10 +328,21 @@ export const NODE_PORT_DESCRIPTIONS = {
 			acrophase_ciLow: perY(`${CI_LOW_HIGH('Lower')} Harmonic 1 peak time; ${ACRO_CI_BLANK}`),
 			acrophase_ciHigh: perY(`${CI_LOW_HIGH('Upper')} Harmonic 1 peak time; ${ACRO_CI_BLANK}`),
 			rsquared: perY(R2),
-			pvalue: perY(
-				'p of the zero-amplitude F-test (is there a rhythm). Fixed period only. Not corrected across series.'
+			pvalue: perY((ctx) =>
+				ctx?.args?.useFixedPeriod && ctx?.args?.ar1Errors
+					? 'p of the likelihood-ratio test of zero amplitude (is there a rhythm), allowing for AR(1) errors. Not corrected across series.'
+					: 'p of the zero-amplitude F-test (is there a rhythm). Fixed period only. Not corrected across series.'
 			),
 			perm_pvalue: perY(PERM_P),
+			// Fixed period with "Allow for autocorrelated errors (AR(1))" ticked.
+			ar1_phi: perY(
+				'phi of the AR(1) error model: the correlation between neighbouring errors, per smallest x step.'
+			),
+			ar1_phi_se: perY('Standard error of phi, from the observed information.'),
+			loglik: perY('Maximised log-likelihood of the cosinor with AR(1) errors.'),
+			aic: perY(
+				'Akaike information criterion of the cosinor with AR(1) errors (the coefficients, phi and the error variance count as parameters). Lower is better.'
+			),
 			phase_angle: perY(
 				(ctx) =>
 					`Peak time minus the reference time set in the panel, in ${xUnit(ctx)}, within half a period. Positive: the peak is later.`
