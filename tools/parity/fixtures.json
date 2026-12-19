@@ -46762,6 +46762,7 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blank-op-includes",
+			"expectBlank": "'includes' on a number by-column: no number cell has includes (blank or not), so every row is dropped in every port.",
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
@@ -46962,6 +46963,7 @@
 		},
 		{
 			"id": "col-filterbyothercol-time-blank-op-includes",
+			"expectBlank": "'includes' on a time by-column: no time cell has includes (blank or not), so every row is dropped in every port.",
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
