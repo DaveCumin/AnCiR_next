@@ -3,6 +3,7 @@
 
 	import ColumnSelector from '$lib/components/inputs/ColumnSelector.svelte';
 	import { getColumnById } from '$lib/core/Column.svelte';
+	import { isInvalidValue } from '$lib/utils/stats.js';
 
 	function compareValues(value, operator, target) {
 		switch (operator) {
@@ -25,6 +26,15 @@
 			default:
 				return false;
 		}
+	}
+
+	// A number or time by-cell as the conditions compare it. A missing cell (isInvalidValue:
+	// null, undefined, '' or whitespace, NaN, non-numeric text) is NaN, so every comparison is
+	// false except '!=' (true), as in pandas, IEEE NaN and Excel AutoFilter. Plain Number(cell)
+	// read a blank as 0, so 'by < 5' kept a row with no by value (C20, decided 2026-12-19).
+	// The Python and R ports (_filter_by_number / .filter_by_number) use the same rule.
+	function byCellValue(v) {
+		return isInvalidValue(v) ? NaN : Number(v);
 	}
 
 	export function filterbyothercol(x, args) {
@@ -60,9 +70,10 @@
 					resultMask[i] = resultMask[i] && compareValues(byColData[i], isOperator, byColValue);
 				}
 			} else {
+				const target = Number(byColValue);
 				for (let i = 0; i < byColData.length; i++) {
 					resultMask[i] =
-						resultMask[i] && compareValues(Number(byColData[i]), isOperator, Number(byColValue));
+						resultMask[i] && compareValues(byCellValue(byColData[i]), isOperator, target);
 				}
 			}
 		}

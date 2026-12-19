@@ -7508,11 +7508,13 @@ cp_outlierremoval <- function(x, args, cols, raw_data) {
     "notincludes" = !has(),
     FALSE)
 }
-# The by-cell of a number (or time) column as the port compares it. The app compares
-# Number(cell), which reads a blank cell (null, "" or whitespace) as 0, so "by < 5" keeps a row
-# with no by value; the ports read a blank as missing (NaN: every comparison FALSE except
-# "!="). Which is right is an open decision (C20 in the vault's Known Issues; parity fixture
-# col-filterbyothercol-number-blank-below is the recorded divergence); change only this.
+# The by-cell of a number (or time) column as the app compares it (FilterByOtherCol.svelte
+# byCellValue): a missing cell (isInvalidValue: NULL/NA, a blank or whitespace-only string, or
+# NaN after Number(), so non-numeric text too) is NaN, so every comparison is FALSE except "!="
+# (TRUE), as in pandas, IEEE NaN and Excel AutoFilter; anything else is Number(cell). The app
+# used to read a blank as 0, so "by < 5" kept a row with no by value; David decided on
+# 2026-12-19 (C20) that a blank is missing, and the app now matches the ports. Pinned by the
+# col-filterbyothercol-*blank* parity fixtures.
 .filter_by_number <- function(v) if (.js_invalid(v)) NaN else .js_number(v)
 
 # A running all-TRUE mask is AND-ed with each condition, then values are KEPT where the mask
@@ -7520,7 +7522,7 @@ cp_outlierremoval <- function(x, args, cols, raw_data) {
 # condition is skipped when its column is unset (-1), unknown or empty. The column is looked up
 # first even when it is the input itself (byColId == parentColId), whose cells are then x. A
 # category column compares raw cells with the raw condition value; any other column
-# Number(cell) with Number(value). Rows past the end of a shorter by-column are kept.
+# .filter_by_number(cell) (a blank is missing) with Number(value). Rows past the end of a shorter by-column are kept.
 cp_filterbyothercol <- function(x, args, cols, raw_data) {
   conditions <- args$conditions
   if (is.null(conditions) || !length(conditions)) return(x)

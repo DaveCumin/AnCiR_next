@@ -45881,15 +45881,11 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blank-below",
-			"knownDivergence": {
-				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
-				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
 			"rFunc": "filterbyothercol",
-			"_comment": "by < 5 with a blank cell in the by column. The app compares Number(null) = 0 and keeps the row; both ports drop it. An open decision (C20), listed as a known divergence in both legs until it is made.",
+			"_comment": "by < 5 with a blank cell in the by column. A blank is missing, not 0 (C20, decided 2026-12-19), so the row is dropped in all three languages. Before the fix the app compared Number(null) = 0 and kept it.",
 			"input": [1, 2, 3, 4],
 			"columns": { "by": { "type": "number", "values": [7, null, 3, 6] } },
 			"args": {
@@ -46592,15 +46588,11 @@
 		},
 		{
 			"id": "col-filterbyothercol-number-blank-equals-zero",
-			"knownDivergence": {
-				"python": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the Python port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only _filter_by_number.",
-				"r": "OPEN DECISION (C20, 2026-12-19): a blank cell in a number or time by-column. The app compares Number(cell), and Number(null) = Number('') = 0, so 'by < 5' KEEPS a row with no by value; the R port reads a blank as missing (NaN: every comparison false except '!='), as pandas and the IEEE rules do. Recorded, not fixed: David decides which is right (vault Known Issues C20). If the app changes, drop this entry; if the ports follow the app, change only .filter_by_number."
-			},
 			"kind": "columnProcess",
 			"jsName": "FilterByOtherCol",
 			"pyFunc": "filterbyothercol",
 			"rFunc": "filterbyothercol",
-			"_comment": "C20 blank-cell case with '== 0': the app reads each blank (null) as 0 and keeps it; the ports read it as missing and drop it. The genuine 0 is kept by all three.",
+			"_comment": "C20 blank-cell case with '== 0': a blank (null) is missing, not 0, so it is dropped; the genuine 0 is kept. Before the fix (2026-12-19) the app read each blank as 0 and kept it.",
 			"input": [1, 2, 3, 4],
 			"columns": {
 				"by": {
