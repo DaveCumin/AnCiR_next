@@ -64,6 +64,7 @@
 	import { reconcileChainRefs } from '$lib/core/chainRefs.js';
 
 	import LoadProgress from '$lib/components/LoadProgress.svelte';
+	import { loadProgress, sessionLoadSettling } from '$lib/core/loadProgress.svelte.js';
 	import { history } from '$lib/core/opHistory.svelte.js';
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { paramDiffWatcher } from '$lib/core/paramDiffWatcher.svelte.js';
@@ -418,9 +419,9 @@
 			// edit the control just made (ROB-31).
 			const textFocused = isTextEntryTarget(el);
 
-			if (!appState.loadingState.isLoading) {
-				// Don't allow keypresses if loading
-
+			// No shortcuts while loading, except once a session load has stepped aside for its
+			// computes (U32): the canvas takes edits then, so undo, save and the rest must too.
+			if (!appState.loadingState.isLoading || sessionLoadSettling()) {
 				// UNDO / REDO: inside a text field these belong to the field's own text undo.
 				if (MODIFIER && !event.shiftKey && event.key.toLowerCase() === 'z' && !textFocused) {
 					event.preventDefault();
@@ -929,7 +930,9 @@
 	     user somewhere coherent rather than swapping one whole view for another. -->
 	<!-- The canvas or the workspace is the page's main landmark, under the page's one heading
 	     (visually hidden: the app shows its name in the tab title and the start screen). -->
-	<main aria-labelledby="app-heading">
+	<!-- Inert while a loaded session's nodes are still being mounted (U32): keys pressed there
+	     would edit a half-drawn session whose load has not finished its bookkeeping. -->
+	<main aria-labelledby="app-heading" inert={loadProgress.revealing}>
 		<h1 id="app-heading" class="sr-only">
 			AnCiR: {appState.view === 'canvas' ? 'workflow canvas' : 'plot workspace'}
 		</h1>

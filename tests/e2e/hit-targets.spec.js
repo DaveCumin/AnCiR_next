@@ -20,14 +20,7 @@ import { openApp, failingTargets as failing } from './helpers.js';
 const DEMO = path.resolve('static/sessions/demos/demo-tp-cosinor.json');
 
 async function loadDemo(page) {
-	await openApp(page);
-	await page.locator('button.primary-card', { hasText: 'Import data' }).click();
-	const [chooser] = await Promise.all([
-		page.waitForEvent('filechooser'),
-		page.locator('button.dialog-button', { hasText: /Choose File|Change file/ }).click()
-	]);
-	await chooser.setFiles(DEMO);
-	await expect(page.locator('.workflow-node-wrapper').first()).toBeVisible({ timeout: 30000 });
+	await loadSession(page, 'cosinor.json', JSON.parse(fs.readFileSync(DEMO)));
 }
 
 test('node header icon buttons have 24 x 24 pointer targets', async ({ page }) => {
@@ -44,8 +37,17 @@ test('node header icon buttons have 24 x 24 pointer targets', async ({ page }) =
 	expect(await failing(page, headers, 4)).toEqual([]);
 });
 
-/** A session as a file chooser payload, so a test can load a variant of a shipped one. */
+/**
+ * A session as a file chooser payload, so a test can load a variant of a shipped one.
+ *
+ * Measured at 100% zoom, where the rows are NODE_ROW_H = 24 px apart: a session saved at the
+ * origin and 100% is fitted to the window once its load settles (fitLoadedSession), zoomed out
+ * for these demos, and the targets shrink with the canvas. A saved viewport off the origin is
+ * kept as saved. (failingTargets waits for the load to settle: the load card covers the page
+ * until every node is drawn.)
+ */
 async function loadSession(page, name, session) {
+	session.appState = { ...session.appState, workflowViewport: { x: 1, y: 0, z: 1 } };
 	await openApp(page);
 	await page.locator('button.primary-card', { hasText: 'Import data' }).click();
 	const [chooser] = await Promise.all([

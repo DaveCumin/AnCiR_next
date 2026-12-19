@@ -146,6 +146,9 @@ export function measureTargets(selector) {
 }
 
 export async function failingTargets(page, selector, minCount) {
+	// Hit-testing reads what is on top: a session load's card (U32) covers the page until every
+	// node is drawn, and its card stays at the bottom until the session settles.
+	await expect(page.locator('.load-backdrop')).toHaveCount(0, { timeout: 60_000 });
 	const all = await page.evaluate(measureTargets, selector);
 	expect(all.length, `targets matched by ${selector}`).toBeGreaterThanOrEqual(minCount);
 	return all.filter((t) => !t.ok).map((t) => t.label);

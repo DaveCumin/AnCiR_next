@@ -89,8 +89,18 @@ async function openExample(page) {
 
 /** A real user edit: drag a node by its header label (marks the session edited at drag end). */
 async function dragANode(page) {
+	// A loaded session's cards are mounted a few at a time (U32), under a load card that takes
+	// the pointer until every card is drawn (it fades in late, so it can be invisible): a drag
+	// before then never reaches the node. Then the fit on load moves every card, which alone
+	// would satisfy the "label moved" check below, so wait for the load to finish.
+	await expect(page.locator('.load-backdrop')).toHaveCount(0, { timeout: 60_000 });
 	// The label, not the header's left end, which holds the note button (not a drag handle).
-	const label = page.locator('.workflow-node .node-header .node-label').first();
+	// The last card that is not a note: on the fitted canvas a drag of the first card lands it
+	// under its neighbour, whose rows then take the next drag; a note dragged onto a plot is
+	// given a lane of its own on the next load (UI-7), which moves the plots.
+	const label = page
+		.locator('.workflow-node-wrapper:not([data-node-id^="note_"]) .node-header .node-label')
+		.last();
 	const box = await label.boundingBox();
 	// Near the label's left end: hovering reveals the node's action buttons, the label
 	// shrinks to make room, and its old middle can then be the gap beside a button (or, with

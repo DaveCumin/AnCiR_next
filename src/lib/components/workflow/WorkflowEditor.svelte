@@ -243,7 +243,9 @@
 	let revealedUpTo = $state(0);
 	const drawnNodes = $derived.by(() => {
 		if (!loadProgress.revealing) return allNodes;
-		if (!revealOrder) return [];
+		// Reading (a new load): nothing drawn yet. The previous load's order is not cleared
+		// when its reveal ends (see revealSession), so the phase tells a new load apart.
+		if (!revealOrder || loadProgress.phase === 'reading') return [];
 		const pending = new Set(revealOrder.slice(revealedUpTo));
 		return allNodes.filter((n) => !pending.has(n.id));
 	});
@@ -285,7 +287,11 @@
 				await yieldToBrowser();
 			}
 		} finally {
-			revealOrder = null;
+			// Every node is mounted now: keep the order (nothing pending) until loadProgress
+			// clears `revealing`. Nulling it here drew NO nodes for the turn in between, so the
+			// whole canvas unmounted and mounted again, and an analysis destroyed mid-compute
+			// left its result unpublished (its stored values never registered).
+			revealedUpTo = revealOrder?.length ?? 0;
 		}
 	}
 

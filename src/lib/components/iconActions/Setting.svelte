@@ -229,6 +229,8 @@
 		// refusing every later load as "still loading" with undo and redo off for good.
 		loadInFlight = true;
 		history.beginLoad();
+		// Ended once every node is drawn (below), or in the finally if the load fails first.
+		let historyLoadEnded = false;
 		// The load indicator follows the load until the session has SETTLED (U32): reading the
 		// file, the canvas mounting the nodes a batch at a time, and the computes and plot
 		// renders that follow (core/loadProgress.svelte.js). Callers keep their own indicator
@@ -244,10 +246,12 @@
 			const report = await buildSession(jsonData, progress);
 			await settle();
 			await revealLoadedSession();
-			await waitForLoadSettle({ token: loadToken });
-			// A note never opens on top of a plot (UI-7): notes that cover one get a lane above the
-			// plots. After the settle, so facet panels (derived from loaded columns) count too.
-			clearNotesFromPlots();
+			await settle();
+			// Every node is drawn: the session is the user's from here. The indicator stays up
+			// until computes settle (U32), but it steps aside and lets the user edit meanwhile, so
+			// the load's own bookkeeping happens now: done after the settle, it took an edit made
+			// in that window (up to about 40 s of worker computes) for part of the load, kept it
+			// out of undo and marked it saved (no autosave, no prompt before closing the tab).
 			paramDiffWatcher.rebaseSnapshot();
 			history.clear();
 			// What is open now is exactly a file the user has: not unsaved work (ROB-5).
@@ -257,6 +261,13 @@
 			// to discard it, or it had nothing unsaved.
 			clearSaveTarget();
 			void autosaveSessionReplaced();
+			// Undo, redo and recording are back on for the user's edits.
+			historyLoadEnded = true;
+			history.endLoad();
+			await waitForLoadSettle({ token: loadToken });
+			// A note never opens on top of a plot (UI-7): notes that cover one get a lane above the
+			// plots. After the settle, so facet panels (derived from loaded columns) count too.
+			clearNotesFromPlots();
 			reportLoad(jsonData, report);
 		} catch (err) {
 			// No snapshot: the load failed before it changed anything, so there is nothing to undo.
@@ -272,7 +283,7 @@
 			throw err;
 		} finally {
 			endSessionLoad(loadToken);
-			history.endLoad();
+			if (!historyLoadEnded) history.endLoad();
 			loadInFlight = false;
 		}
 	}
