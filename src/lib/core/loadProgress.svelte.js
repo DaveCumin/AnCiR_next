@@ -38,7 +38,9 @@ export const loadProgress = $state({
 	/** Where the file came from, for the heading ("Loading Antoulas2018…"). */
 	label: '',
 	/** The loaded nodes are held back, then mounted a batch at a time (canvas view). */
-	revealing: false
+	revealing: false,
+	/** While settling: how many analyses are still computing in the workers. */
+	running: 0
 });
 
 /** Nothing was written or drawn for this long: the session has settled. */
@@ -95,6 +97,7 @@ export function beginSessionLoad(label = '') {
 		done: 0,
 		total: 0,
 		label,
+		running: 0,
 		// Loaded nodes are held back (the canvas draws none, the compute host mounts none)
 		// until revealLoadedSession mounts them in batches. The canvas may mount only once the
 		// session has nodes, so whether there is a canvas is asked then, not now.
@@ -156,7 +159,9 @@ export async function waitForLoadSettle({ maxMs = 600_000, token = loadToken } =
 			lastActivity = now;
 			continue;
 		}
-		if (pendingComputeTasks() > 0) {
+		const running = pendingComputeTasks();
+		if (loadProgress.running !== running) loadProgress.running = running;
+		if (running > 0) {
 			lastActivity = now;
 			continue;
 		}

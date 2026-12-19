@@ -255,19 +255,22 @@
 		revealedUpTo = 0;
 		let analyses = 0;
 		let plots = 0;
+		let inPlots = false;
 		setLoadPhase('analyses', firstPlot < 0 ? ids.length : firstPlot);
 		try {
 			while (revealedUpTo < ids.length) {
+				// The first plot starts the plots step, in a turn of its own: the analyses
+				// step has shown its full count ("5 of 5") before the turn that moved on.
+				if (revealedUpTo === firstPlot && !inPlots) {
+					inPlots = true;
+					setLoadPhase('plots', plotTotal);
+				}
 				const t0 = performance.now();
 				// Mount one node at a time until the turn's budget is spent: a heavy node (a
 				// 600-column group, a plot of 100k points) ends its turn on its own.
 				while (revealedUpTo < ids.length && performance.now() - t0 < REVEAL_BUDGET_MS) {
-					const next = ids[revealedUpTo];
-					if (next.plot && plots === 0) {
-						setLoadDone(analyses);
-						setLoadPhase('plots', plotTotal);
-					}
-					if (next.plot) plots++;
+					if (!inPlots && revealedUpTo === firstPlot) break;
+					if (ids[revealedUpTo].plot) plots++;
 					else analyses++;
 					revealedUpTo++;
 					flushSync();

@@ -14,6 +14,10 @@
 	import { loadProgress } from '$lib/core/loadProgress.svelte.js';
 
 	const session = $derived(loadProgress.active);
+	// Everything is drawn; only computes are still running (in the workers, off the main
+	// thread). The page is usable, so the card steps aside to the bottom and lets clicks
+	// through rather than holding the user up while a long analysis finishes.
+	const settling = $derived(session && loadProgress.phase === 'settling');
 	const shown = $derived(session || appState.loadingState.isLoading);
 
 	// The steps, in order, each with its share of the bar.
@@ -61,13 +65,16 @@
 		const { phase, done, total, detail } = loadProgress;
 		if (phase === 'analyses') return `Drawing analyses ${done} of ${total}`;
 		if (phase === 'plots') return `Rendering plots ${done} of ${total}`;
-		if (phase === 'settling') return 'Finishing calculations…';
+		if (phase === 'settling')
+			return loadProgress.running > 0
+				? `Finishing calculations (${loadProgress.running} running)…`
+				: 'Finishing calculations…';
 		return detail || 'Reading the file…';
 	});
 </script>
 
 {#if shown}
-	<div class="load-backdrop" class:session>
+	<div class="load-backdrop" class:session class:settling>
 		<div
 			class="load-card"
 			role="status"
@@ -127,6 +134,15 @@
 	/* While the canvas draws the session behind it, dim lightly so the progress shows. */
 	.load-backdrop.session {
 		background: rgba(247, 248, 250, 0.55);
+	}
+	.load-backdrop.settling {
+		background: transparent;
+		align-items: flex-end;
+		padding-bottom: var(--space-7);
+		pointer-events: none;
+	}
+	.load-backdrop.settling .load-card {
+		pointer-events: auto;
 	}
 
 	.load-card {
