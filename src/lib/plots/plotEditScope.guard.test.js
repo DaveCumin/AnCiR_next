@@ -89,6 +89,8 @@ describe('2. a control part moved to <body> names its anchor', () => {
 		'lib/utils/tooltip.js': 'a tooltip: display only, takes no pointer events',
 		'lib/components/plotbits/PlotTooltip.svelte': 'a tooltip: display only',
 		'lib/components/workflow/NodeNoteButton.svelte': "a canvas node's note, not a plot setting",
+		'lib/components/reusables/GlossaryTerm.svelte':
+			"a word's definition on a node or in its panel, not a plot setting",
 		'lib/tableProcesses/FormulaColumn.svelte': "an analysis node's menu, not a plot control",
 		'lib/tableProcesses/BlankColumn.svelte': "an analysis node's menu, not a plot control",
 		'lib/components/reusables/NpcraDaysReport.svelte':

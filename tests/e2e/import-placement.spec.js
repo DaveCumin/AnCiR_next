@@ -254,7 +254,9 @@ test.describe('where new nodes land on the canvas', () => {
 	test('zoomed in, a node taller than the view keeps its header on screen', async ({ page }) => {
 		await openApp(page);
 		const [table] = await importFiles(page, ['first'], { fromStart: true });
-		await zoom(page, -6);
+		// Zoomed in far enough that the new Cosinor (wired to the table by itself, U34, so it
+		// shows its result sentence with Details closed) is still taller than the view.
+		await zoom(page, -8);
 		const v = await view(page);
 		expect(v.z).toBeGreaterThan(1.5);
 		const [analysis] = await pick(page, 'Cosinor');

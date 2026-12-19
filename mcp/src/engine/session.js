@@ -28,12 +28,7 @@ import {
 import { getStatKeys as movingStatKeys } from '$lib/tableProcesses/MovingAnalysis.svelte';
 import { loadTableProcesses } from '$lib/tableProcesses/tableProcessMap.js';
 import { buildTableProcessDefaults } from '$lib/core/tpDefaults.js';
-import { applyAutoPeriodRange } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
-import { applyAutoBinSize } from '$lib/tableProcesses/binSizeAuto.svelte.js';
-import { applyAutoUnit } from '$lib/tableProcesses/unitAuto.svelte.js';
-import { applyAutoDataFormat } from '$lib/tableProcesses/dataFormatAuto.svelte.js';
-import { applyAutoPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
-import { applyAutoFixedPeriod } from '$lib/tableProcesses/fixedPeriodAuto.svelte.js';
+import { applyFollowingArgs } from '$lib/tableProcesses/followingArgs.js';
 import { joinOutKeys } from '$lib/utils/joinPairing.js';
 import { timeZoneSource, readsWallClockText } from '$lib/core/columnTimeZone.js';
 import { columnRefParamsOf } from '$lib/core/columnRefParams.js';
@@ -696,28 +691,9 @@ export function fillOmittedArgs(entry, args) {
 		// A copy: buildTableProcessDefaults hands out the registry's own objects (yIN: []).
 		if (args[k] == null) args[k] = v !== null && typeof v === 'object' ? structuredClone(v) : v;
 	}
-	const xCol = Number.isInteger(args.xIN) && args.xIN >= 0 ? getColumnById(args.xIN) : null;
-	if (xCol) {
-		applyAutoPeriodRange(args, xCol);
-		applyAutoBinSize(args, xCol);
-		applyAutoPhaseReference(args, xCol);
-		applyAutoFixedPeriod(args, xCol);
-	}
-	if (args.unitAuto) {
-		const yCols = (Array.isArray(args.yIN) ? args.yIN : [args.yIN])
-			.filter((id) => Number.isInteger(id) && id >= 0)
-			.map((id) => getColumnById(id))
-			.filter(Boolean);
-		const timed = Number.isInteger(args.timeIN) && args.timeIN >= 0 && !!getColumnById(args.timeIN);
-		applyAutoUnit(args, yCols, timed);
-	}
-	// Categorical tests called without a `dataFormat`: the layout its two columns most likely
-	// have (dataFormatAuto.svelte.js: the same number of rows and no value in common means two
-	// variables, one row per subject).
-	if (args.dataFormatAuto) {
-		const col = (id) => (Number.isInteger(id) && id >= 0 ? getColumnById(id) : null);
-		applyAutoDataFormat(args, col(args.xIN), col(args.yIN));
-	}
+	// The settings a new node takes from its wired columns (fixed period, phase reference,
+	// period range, bin size, unit, data layout): one recipe with the app's wired adds.
+	applyFollowingArgs(args, getColumnById);
 	return args;
 }
 

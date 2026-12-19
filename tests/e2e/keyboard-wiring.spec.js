@@ -47,6 +47,9 @@ test('wire two nodes with the keyboard only, then undo it in one step', async ({
 	await page.setViewportSize({ width: 1500, height: 1100 });
 	await loadDemo(page);
 	const before = await wires(page).count();
+	// The Cosinor's metric rows (and their ports) sit under "Details", closed until opened (U35).
+	await page.locator('button.metrics-header[aria-expanded="false"]').first().click();
+	await page.waitForTimeout(300);
 
 	// Tab to the Cosinor's Amplitude metric output. (Its accessible name carries no generic
 	// "one value per series": the port's description, read through aria-describedby, says how

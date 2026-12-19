@@ -28,6 +28,8 @@
 	import ErrorBoundary from '$lib/components/reusables/ErrorBoundary.svelte';
 	import { unknownAnalysisText } from '$lib/core/unknownNode.js';
 	import NodeOwner from '$lib/components/workflow/NodeOwner.svelte';
+	import ResultSummary from '$lib/components/workflow/ResultSummary.svelte';
+	import { hasResultSummary } from '$lib/core/resultSummary.js';
 
 	// Prefix for the ids that tie a visible label to its picker.
 	const uid = $props.id();
@@ -231,6 +233,12 @@
 		</div>
 	{:else if node.type === 'tableprocess' && node.tpObj}
 		{@const TPComp = appConsts.tableProcessMap.get(node.tpName)?.component}
+		{#if TPComp && hasResultSummary(node.tpObj.name, node.tpObj.args)}
+			<!-- The result in words, as on the node's card (U35). -->
+			<div class="control-component">
+				<ResultSummary {node} variant="panel" />
+			</div>
+		{/if}
 		{#if TPComp}
 			<div
 				class="control-component"

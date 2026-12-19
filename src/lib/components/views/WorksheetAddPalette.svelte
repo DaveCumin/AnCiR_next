@@ -10,6 +10,7 @@
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { deselectAllPlots, nextPlotSpawnPosition } from '$lib/core/Plot.svelte';
 	import { tooltip } from '$lib/utils/tooltip.js';
+	import { addPlotNode } from '$lib/components/workflow/autoWireSpawn.js';
 	import { tick } from 'svelte';
 
 	const KNOWN_ICONS = new Set([
@@ -193,12 +194,11 @@
 		// select it and open the control panel so the user picks data/columns there.
 		const displayName = appConsts.plotMap.get(item.type)?.displayName ?? item.type;
 		const pos = nextPlotSpawnPosition();
-		const plot = mutationService.addPlot({
-			name: displayName,
-			type: item.type,
-			x: pos.x,
-			y: pos.y
-		});
+		// Wired to the session's data when its inputs leave no choice (workflow/autoWire.js).
+		const { plot } = addPlotNode(
+			{ name: displayName, type: item.type, x: pos.x, y: pos.y },
+			{ selectedNodeId: appState.canvasSelectedNodeId }
+		);
 		closeMenu();
 		if (!plot) return;
 		deselectAllPlots();

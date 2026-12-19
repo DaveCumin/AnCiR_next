@@ -158,11 +158,16 @@ async function choose(container, tp, reference) {
 	await fireEvent.change(select);
 	await settle();
 }
-/** The value shown on the node card's metric row whose label starts with `label`, or null. */
+/**
+ * The value shown on the node card's metric row whose label starts with `label`, or null. A
+ * rhythm node's metric rows sit under "Details", closed until opened (U35): a closed one is
+ * opened here, so the rows show on the next render (callers poll with `until`).
+ */
 function rowText(container, tp, label) {
 	const wrap = container.querySelector(
 		`.workflow-node-wrapper[data-node-id="tableprocess_${tp.id}"]`
 	);
+	wrap?.querySelector('button.metrics-header[aria-expanded="false"]')?.click();
 	const text = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 	const row = [...(wrap?.querySelectorAll('.metric-row') ?? [])].find((r) =>
 		text(r.querySelector('.row-name')).startsWith(label)
@@ -322,7 +327,8 @@ describe('saved sessions keep their reference and their numbers', () => {
 		).args;
 		expect(args.phaseReference ?? 'start').toBe('start');
 		expect(args.phaseReferenceAuto ?? false).toBe(false);
-		// The card names the reference the number is in.
+		// The card names the reference the number is in (once its Details are open).
+		await until(() => !!rowText(container, tp, 'Acrophase (h after start)'));
 		expect(rowText(container, tp, 'Acrophase (h after start)')).toMatch(/^\d+(\.\d+)?$/);
 		expect(cardText(container, tp)).not.toContain('clock time');
 	});
@@ -466,15 +472,21 @@ describe("the user's choice sticks", () => {
 });
 
 describe('the node card says which reference a row is in', () => {
-	it('clock time: HH:MM beside the decimal hours; the reference in the label', async () => {
+	it('clock time: HH:MM, the decimal hours on hover; the reference in the label', async () => {
 		const { container } = await load(session());
 		const tp = await newCosinor({ xIN: TIME, yIN: [ACT] });
 		await until(() => tp.args.phaseReference === 'clock');
 		await until(() => !!rowText(container, tp, 'Acrophase (clock time, h)'));
 		const acro = out(tp, 'acrophase');
-		// The clock reading over the decimal hours the port carries (two lines in the row).
-		expect(rowText(container, tp, 'Acrophase (clock time, h)')).toBe(
-			`${clockHHMM(acro)} ${acro.toFixed(2)}`
+		// The clock reading once (U35); the decimal hours the port carries are in the hover text.
+		expect(rowText(container, tp, 'Acrophase (clock time, h)')).toBe(clockHHMM(acro));
+		const acroRow = [
+			...container.querySelectorAll(
+				`.workflow-node-wrapper[data-node-id="tableprocess_${tp.id}"] .metric-row`
+			)
+		].find((r) => r.querySelector('.row-name')?.textContent.includes('Acrophase (clock time, h)'));
+		expect(acroRow.querySelector('.metric-value').getAttribute('title')).toBe(
+			`${clockHHMM(acro)} (${acro.toFixed(2)} h)`
 		);
 		expect(rowText(container, tp, 'Bathyphase (clock time, h)')).toContain(
 			clockHHMM(out(tp, 'bathyphase'))
@@ -524,7 +536,7 @@ describe('the Cosinor card explains its empty rows and hides the repeats', () =>
 		expect(text).toContain(
 			'Permutation p-value shows "–" until you tick "Test significance (model vs chance)".'
 		);
-		expect(text).toContain('Metrics (13)');
+		expect(text).toContain('Details (13)');
 	});
 
 	it('fixed period: the p-value has a value and its note is gone', async () => {
@@ -541,6 +553,6 @@ describe('the Cosinor card explains its empty rows and hides the repeats', () =>
 		const tp = await newCosinor({ xIN: TIME, yIN: [ACT] }, { nHarmonics: 2 });
 		await until(() => !!rowText(container, tp, 'H1 amplitude'));
 		for (const label of H1_ROWS) expect(rowText(container, tp, label), label).toBeTruthy();
-		expect(cardText(container, tp)).toContain('Metrics (16)');
+		expect(cardText(container, tp)).toContain('Details (16)');
 	});
 });

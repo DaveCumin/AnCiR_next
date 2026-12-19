@@ -90,6 +90,9 @@ async function cosinorOnLogger(page) {
 	const tp = await addNode(page, 'Cosinor');
 	await dragWire(page, port(page, data.id, 'out', data.time), port(page, tp, 'in', 'xIN'));
 	await dragWire(page, port(page, data.id, 'out', data.temp), port(page, tp, 'in', 'yIN'));
+	// The result reads as a sentence on top; the metric rows are under "Details" (U35).
+	await expect(node(page, tp).getByTestId('result-summary')).toBeVisible({ timeout: 15000 });
+	await node(page, tp).locator('button.metrics-header[aria-expanded="false"]').click();
 	await expect(node(page, tp).locator('.metric-row').first()).toBeVisible({ timeout: 15000 });
 	return { data, tp };
 }

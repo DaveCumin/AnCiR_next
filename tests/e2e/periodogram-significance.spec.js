@@ -222,9 +222,9 @@ for (const width of [250, 200]) {
 		const panel = page.locator('.control-display');
 		await expect(panel).toBeVisible();
 		await expect(panel.getByTestId('rhythmicity-significance-note')).toContainText(
-			'threshold_power'
+			'White-noise threshold power'
 		);
-		await expect(panel).toContainText(/threshold_power: [\d.]+/);
+		await expect(panel).toContainText(/White-noise threshold power: [\d.]+/);
 		const background = panel.getByLabel('Background');
 		await expect(background).toHaveValue('white');
 		await background.focus();
@@ -232,7 +232,7 @@ for (const width of [250, 200]) {
 		await expect(panel.getByTestId('rhythmicity-significance-note')).toContainText(
 			'at that one period only'
 		);
-		await expect(panel).toContainText(/red_tau: [\d.]+/);
+		await expect(panel).toContainText(/Red-noise persistence tau \((h|x units)\): [\d.]+/);
 		await expect
 			.poll(() =>
 				page.evaluate(

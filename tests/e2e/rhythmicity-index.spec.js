@@ -36,7 +36,7 @@ test('Rhythmicity Analysis correlogram reports the rhythmicity index', async ({ 
 	await panel.getByRole('combobox', { name: 'Analysis', exact: true }).selectOption('correlogram');
 	const note = panel.getByTestId('rhythmicity-index-note');
 	await expect(note).toContainText('third peak counting lag 0');
-	await expect(panel.getByText(/^rhythmicity_index: /)).toBeVisible();
+	await expect(panel.getByText(/^Rhythmicity index \(RI\): /)).toBeVisible();
 
 	const ri = () =>
 		page.evaluate(() => {

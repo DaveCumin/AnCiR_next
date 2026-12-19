@@ -233,6 +233,15 @@ for (const size of SIZES) {
 			await openApp(page);
 			await importCsv(page);
 			await pick(page, 'actogram');
+			// The file's one time and one number column leave no choice, so the actogram wired
+			// itself (U34). Take those wires off, as a user does (Delete on a focused input), so
+			// it starts small and grows when it is wired by hand below.
+			for (const input of ['x1', 'ys1']) {
+				await page.locator(`[data-port-dir="in"][data-port-name="${input}"]`).focus();
+				await page.keyboard.press('Delete');
+			}
+			await expect(page.locator('path.edge-line:not(.reference)')).toHaveCount(0);
+			await page.waitForTimeout(600);
 			// Select the data node again, so the next node also follows it: it takes the next
 			// free slot in the same column, below the actogram.
 			const data = (await nodeBoxes(page)).find((b) => b.id.startsWith('group_'));

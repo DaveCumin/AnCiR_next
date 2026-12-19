@@ -453,6 +453,12 @@ export const appState = $state({
 
 	invisiblePlotIds: [],
 
+	// Whether each analysis node's "Details" section (its metric rows) is open, by canvas node
+	// id: { 'tableprocess_3': true }. A node with no entry uses its default: closed when the
+	// node shows a result sentence (U35, components/workflow/ResultSummary.svelte), open
+	// otherwise. Saved with the session; a session saved before it existed gets {}.
+	nodeDetailsOpen: {},
+
 	// id of the currently selected canvas node (process/tableprocess/data/
 	// group/note/plot). `null` when nothing is focused. This is the SINGLE
 	// source of truth for the focused node: WorkflowEditor reads/writes it
@@ -582,6 +588,17 @@ export function loadAppState(newAppState) {
 	// for such a session means its own `displayTimezone` decides (legacy when not UTC).
 	if (newAppState && !('showTimesIn' in newAppState)) appState.showTimesIn = 'column';
 	if (newAppState && !('displayTimezone' in newAppState)) appState.displayTimezone = 'utc';
+	// Each node's Details open state belongs to its session: one saved without it starts from the
+	// defaults, not from the previous session's choices.
+	const details = appState.nodeDetailsOpen;
+	if (
+		(newAppState && !('nodeDetailsOpen' in newAppState)) ||
+		!details ||
+		typeof details !== 'object' ||
+		Array.isArray(details)
+	) {
+		appState.nodeDetailsOpen = {};
+	}
 }
 
 export function pushObj(obj, autoPosition = true) {

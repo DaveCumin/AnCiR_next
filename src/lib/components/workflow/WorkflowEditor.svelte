@@ -36,7 +36,12 @@
 	import { Column, getColumnById, removeColumn } from '$lib/core/Column.svelte';
 	import { displayNameById } from '$lib/core/columnLabels.js';
 	import { mutationService } from '$lib/core/mutationService.js';
-	import { buildTableProcessDefaults } from '$lib/core/tpDefaults.js';
+	import { addAnalysis, addPlotNode, answerQuestion } from './autoWireSpawn.js';
+	import { collectDataSources, isAnalysisOrPlot } from './autoWire.js';
+	import { canAsk } from './questionChains.js';
+	import { questionCard } from './questionCardPrefs.svelte.js';
+	import { tourState } from '$lib/core/tourRunner.svelte.js';
+	import QuestionCard from './QuestionCard.svelte';
 	import { createLazyPointerCapture } from '$lib/core/lazyPointerCapture.js';
 	import { canonicalNodeViz, plotDataFromSpec } from '$lib/plots/canonicalNodeViz.js';
 	import { referenceEdges, findQuickPlot } from './referenceEdges.js';
@@ -291,6 +296,34 @@
 			() => allNodes.length === 0 || appState.settleLayoutRequest === appState.settleLayoutHandled
 		)
 	);
+
+	// "What do you want to know?" (QuestionCard): offered while the session holds data with a
+	// time and a number column but nothing made from it yet, unless closed in this browser or a
+	// tour is running (a tour has its own steps to follow).
+	const askableSources = $derived(
+		collectDataSources(allNodes, getColumnById, appConsts.tableProcessMap).filter(
+			(s) => !s.derived && canAsk(s)
+		)
+	);
+	const showQuestionCard = $derived(
+		!addDataPrompt &&
+			!questionCard.dismissed &&
+			!tourState.activeTour &&
+			askableSources.length > 0 &&
+			!allNodes.some((n) => isAnalysisOrPlot(n, appConsts.tableProcessMap))
+	);
+
+	/** Answer a question from the card: make its chain, select the first node it made. */
+	function askQuestion(key, source) {
+		const result = answerQuestion(key, source);
+		const first = result.nodeIds[0];
+		if (first) {
+			appState.canvasSelectedNodeId = first;
+			multiSelectedNodeIds = new Set([first]);
+			bringNodeToFront(first);
+		}
+		return result;
+	}
 
 	// --- Edge derivation split into topology + positioned ---
 
@@ -1153,7 +1186,9 @@
 	function spawnTableProcessFromPalette(tpType) {
 		const entry = appConsts.tableProcessMap.get(tpType);
 		if (!entry) return { ok: false, reason: 'unknown-type' };
-		const tp = mutationService.addFreeTableProcess(tpType, buildTableProcessDefaults(entry));
+		// Wired to the session's data when its inputs leave no choice (autoWire.js), in the same
+		// undo step as the add; otherwise unwired, as before.
+		const { tp } = addAnalysis(tpType, { selectedNodeId: appState.canvasSelectedNodeId });
 		if (!tp) return { ok: false };
 		const nodeId = `tableprocess_${tp.id}`;
 		appState.canvasSelectedNodeId = nodeId;
@@ -1168,7 +1203,10 @@
 		// Give the plot a tiled WORKSHEET position (its canvas position comes from the
 		// new-node effect) so plots added here don't stack in workspace view.
 		const pos = nextPlotSpawnPosition();
-		const plot = mutationService.addPlot({ name: displayName, type: plotType, x: pos.x, y: pos.y });
+		const { plot } = addPlotNode(
+			{ name: displayName, type: plotType, x: pos.x, y: pos.y },
+			{ selectedNodeId: appState.canvasSelectedNodeId }
+		);
 		if (!plot) return { ok: false };
 		const nodeId = `plot_${plot.id}`;
 		appState.canvasSelectedNodeId = nodeId;
@@ -5297,6 +5335,9 @@
 			<!-- On the canvas, "Simulate data" spawns the node directly (expanded,
 			     no modal) like every other workflow add. -->
 			<AddDataPrompt onSimulate={() => spawnTableProcessFromPalette('SimulatedData')} />
+		{/if}
+		{#if showQuestionCard}
+			<QuestionCard sources={askableSources} onask={askQuestion} />
 		{/if}
 	</div>
 

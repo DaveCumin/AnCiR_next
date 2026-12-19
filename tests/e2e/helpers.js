@@ -78,6 +78,12 @@ export async function expectNoOverflow(panel) {
 // box: the glyphs stay small and the target is an invisible ::after (app.css, .hit-target and
 // button.icon), which a bounding-box check (axe's target-size) never sees. Used by
 // hit-targets.spec.js and accessibility.spec.js.
+//
+// The SC's "Inline" exception also applies: a target in a sentence, whose size is set by the
+// line height of the text around it (W3C, Understanding SC 2.5.8 Target Size (Minimum),
+// https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). Here that is an
+// inline target, no taller than its line, inside a block with more text than its own, such as the
+// glossary words in a node's result sentence (GlossaryTerm.svelte).
 
 /** Runs in the page. One entry per visible target matched by `selector`. */
 export function measureTargets(selector) {
@@ -107,7 +113,15 @@ export function measureTargets(selector) {
 				if (!hit || !(hit === el || el.contains(hit))) full = false;
 			}
 		}
-		return { el, r, cx, cy, full };
+		// (A <button> styled display: inline computes to inline-block.)
+		const parent = el.parentElement;
+		const lineH = parent ? parseFloat(getComputedStyle(parent).lineHeight) : NaN;
+		const inline =
+			/^inline/.test(getComputedStyle(el).display) &&
+			(parent?.textContent.trim().length ?? 0) > el.textContent.trim().length &&
+			Number.isFinite(lineH) &&
+			r.height <= lineH + 1;
+		return { el, r, cx, cy, full, inline };
 	});
 	return targets.map((t) => {
 		const spaced =
@@ -126,7 +140,7 @@ export function measureTargets(selector) {
 			t.el.className;
 		return {
 			label: `${label} (${Math.round(t.r.width)}x${Math.round(t.r.height)})`,
-			ok: t.full || spaced
+			ok: t.full || spaced || t.inline
 		};
 	});
 }

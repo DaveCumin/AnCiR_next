@@ -105,7 +105,11 @@ const port = (page, nodeId, dir, name) =>
 		`.port-dot[data-node-id="${nodeId}"][data-port-dir="${dir}"]${name ? `[data-port-name="${name}"]` : ''}`
 	);
 
-/** Add a node from the palette; returns its node id and card. Nothing is wired yet. */
+/**
+ * Add a node from the palette; returns its node id and card. Nothing is wired yet: this record
+ * has one time and one number column, so the new node connects itself (U34 auto-wiring); the
+ * spec takes those wires off as a user would (Delete on a focused input port) and wires by hand.
+ */
 async function addNode(page, name) {
 	await page.locator('.np-trigger').click();
 	await page.getByLabel('Search nodes').fill(name);
@@ -118,6 +122,18 @@ async function addNode(page, name) {
 		window.__core.nodeLayout = { ...window.__core.nodeLayout, [id]: { x: 520, y: 40 } };
 	}, nodeId);
 	await page.waitForTimeout(400);
+	for (const input of ['xIN', 'yIN']) {
+		await port(page, nodeId, 'in', input).focus();
+		await page.keyboard.press('Delete');
+	}
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const a = window.__core.tableProcesses[0].args;
+				return `${a.xIN}|${JSON.stringify(a.yIN)}`;
+			})
+		)
+		.toBe('-1|[]');
 	return { nodeId, node };
 }
 /** Wire the record to the node's x and y as a user does, dot to dot. */
@@ -139,9 +155,14 @@ async function openPanel(page, nodeId) {
 }
 const args = (page) => page.evaluate(() => ({ ...window.__core.tableProcesses[0].args }));
 
-/** The card's metric rows: [{ name, value, rowH, nameCut, valueOut }]. */
+/**
+ * The card's metric rows: [{ name, value, title, rowH, nameCut, valueOut }]. A rhythm node's
+ * metric rows sit under "Details", closed until opened (U35): a closed one is opened, so the
+ * rows are there on the next poll.
+ */
 const metricRows = (node) =>
 	node.evaluate((el) => {
+		el.querySelector('button.metrics-header[aria-expanded="false"]')?.click();
 		const card = el.querySelector('.tp-card') ?? el;
 		const right = card.getBoundingClientRect().right;
 		return [...el.querySelectorAll('.metric-row')].map((row) => {
@@ -152,6 +173,7 @@ const metricRows = (node) =>
 			return {
 				name: name.textContent.trim(),
 				value: value.textContent.replace(/\s+/g, ' ').trim(),
+				title: value.getAttribute('title') ?? '',
 				rowH: row.querySelector('.metric-strip').getBoundingClientRect().height,
 				nameCut:
 					name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1,
@@ -173,8 +195,10 @@ function expectRowsFit(rows) {
 	expect(rows.filter((r) => r.valueOut).map((r) => `${r.name}: ${r.value}`)).toEqual([]);
 	for (const r of rows) expect(r.rowH, r.name).toBe(24);
 }
-// A clock row: the clock reading over the decimal hours the port carries.
-const CLOCK = /^\d\d:\d\d \d+\.\d\d$/;
+// A clock row reads as a clock does, once (U35); its hover text adds the decimal hours the
+// port carries: "15:01 (15.03 h)".
+const CLOCK = /^\d\d:\d\d$/;
+const CLOCK_TITLE = /^(\d\d):(\d\d) \((\d+\.\d\d) h\)$/;
 
 test('item 7 and 8: a new Cosinor on a time column reports clock time and explains its dashes', async ({
 	page
@@ -199,7 +223,8 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 		fixedPeriod: 24,
 		fixedPeriodAuto: true
 	});
-	await expect(node.locator('.metric-row').first()).toBeVisible();
+	// The result in words sits on top; the rows are under Details (U35).
+	await expect(node.getByTestId('result-summary')).toContainText(/daily rhythm: period 24\.0 h/);
 	await expect
 		.poll(async () => row(await metricRows(node), 'Acrophase (clock time, h)')?.value ?? '')
 		.toMatch(CLOCK);
@@ -208,7 +233,8 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 	const fixed = await metricRows(node);
 	// Item 7: the reference is in the row's label, and the value reads as a clock does.
 	const acro = row(fixed, 'Acrophase (clock time, h)');
-	const [, hh, mm, dec] = /^(\d\d):(\d\d) (\d+\.\d\d)$/.exec(acro.value);
+	const [, hh, mm, dec] = CLOCK_TITLE.exec(acro.title);
+	expect(acro.value).toBe(`${hh}:${mm}`);
 	expect(Math.abs(Number(hh) + Number(mm) / 60 - Number(dec))).toBeLessThan(0.02);
 	expect(row(fixed, 'Bathyphase (clock time, h)').value).toMatch(CLOCK);
 	expect(row(fixed, 'Acrophase CI low (clock time, h)').value).toMatch(CLOCK);
@@ -232,12 +258,16 @@ test('item 7 and 8: a new Cosinor on a time column reports clock time and explai
 	const rows = await metricRows(node);
 	// The free fit finds the rhythm's own period: it peaks around 14:00 on the clock (6 h after
 	// the 08:00 start). (The fixed 24 h fit above puts it later, at the 24 h phase.)
-	const freeAcro = /^(\d\d):(\d\d) (\d+\.\d\d)$/.exec(row(rows, 'Acrophase (clock time, h)').value);
+	const freeAcro = CLOCK_TITLE.exec(row(rows, 'Acrophase (clock time, h)').title);
 	expect(Number(freeAcro[3])).toBeGreaterThan(11);
 	expect(Number(freeAcro[3])).toBeLessThan(17);
 	// Item 8: the three H1 rows only repeat the rows above with one curve; they are left out.
 	expect(rows.map((r) => r.name).filter((n) => n.startsWith('H1 '))).toEqual([]);
-	await expect(node).toContainText('Metrics (13)');
+	await expect(node).toContainText('Details (13)');
+	// The sentence says no test was run, and how to get one (U35).
+	await expect(node.getByTestId('result-summary')).toContainText(
+		'not tested against chance (tick "Use fixed period" for a p-value)'
+	);
 	// ... and each dash has its reason on the card.
 	for (const name of ['p-value', 'Permutation p-value', 'Amplitude CI low'])
 		expect(row(rows, name).value, name).toBe('–');

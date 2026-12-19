@@ -1864,18 +1864,23 @@
 						/>
 					</p>
 				{/if}
-				<p>
-					Phase φ (rad): {cosine.phase.toFixed(2)}
-					<StoreValueButton
-						label="Phase"
-						getter={() => yResult?.fittedData?.parameters?.cosines?.[i]?.phase}
-						{...storedValueNames('cosinor_phase', yId, {
-							suffix: `${(yResult?.fittedData?.parameters?.cosines?.length ?? 0) > 1 ? '_' + (i + 1) : ''}`,
-							legacy: cosinorLegacyNames(yId)
-						})}
-						source="Cosinor"
-					/>
-				</p>
+				<!-- The model's raw phase φ is for the equation, not for reading the result (the
+				     time of the peak is the acrophase), so it waits behind a closed disclosure (U35). -->
+				<details class="more-detail">
+					<summary>Equation phase</summary>
+					<p>
+						Phase φ of A·cos(ωt + φ), in radians: {cosine.phase.toFixed(2)}
+						<StoreValueButton
+							label="Phase"
+							getter={() => yResult?.fittedData?.parameters?.cosines?.[i]?.phase}
+							{...storedValueNames('cosinor_phase', yId, {
+								suffix: `${(yResult?.fittedData?.parameters?.cosines?.length ?? 0) > 1 ? '_' + (i + 1) : ''}`,
+								legacy: cosinorLegacyNames(yId)
+							})}
+							source="Cosinor"
+						/>
+					</p>
+				</details>
 				<!-- {#if !yResult?.fixedStats}
 					<p>
 						Equation: {cosine.amplitude.toFixed(2)}*cos({cosine.frequency.toFixed(2)}*t + {cosine.phase.toFixed(
@@ -2160,6 +2165,17 @@
 		background: var(--color-warning-bg);
 		border-radius: var(--radius-sm);
 		padding: var(--space-1) var(--space-2);
+		margin: var(--space-1) 0 0;
+	}
+	.more-detail {
+		margin: var(--space-1) 0 0;
+		font-size: var(--font-xs);
+		color: var(--color-text-muted);
+	}
+	.more-detail summary {
+		cursor: pointer;
+	}
+	.more-detail p {
 		margin: var(--space-1) 0 0;
 	}
 	.tp-stat-actions {

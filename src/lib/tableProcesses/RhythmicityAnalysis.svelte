@@ -676,6 +676,7 @@
 	import { provideStoredValueOwner } from '$lib/core/storedValueClaims.js';
 	import { Column, getColumnById, removeColumn } from '$lib/core/Column.svelte';
 	import { displayNameById } from '$lib/core/columnLabels.js';
+	import { outputLabel } from '$lib/core/outputLabels.js';
 	import { pushObj } from '$lib/core/core.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { useBinSizeAuto, stopFollowingSampling } from '$lib/tableProcesses/binSizeAuto.svelte.js';
@@ -720,6 +721,15 @@
 	let perXUnit = $derived(xUnit === 'h' ? 'cycles/h' : 'cycles per x unit');
 
 	let currentOutputKeys = $derived.by(() => getOutputKeys(p.args));
+
+	// The words for an output or statistic key ("Peak period (h)" for `peak_period`, in x units
+	// on a number x), as the node's card names its ports (core/outputLabels.js). Display only:
+	// stored values, the stats table and CSV downloads keep the keys (U35).
+	const keyLabel = (k) =>
+		outputLabel('RhythmicityAnalysis', `stat_${k}`, {
+			args: p.args,
+			colType: (id) => getColumnById(id)?.type ?? null
+		}) ?? k;
 	let currentStatKeys = $derived.by(() => getStatKeys(p.args));
 
 	let getHash = $derived.by(() => {
@@ -1230,16 +1240,17 @@
 			{/if}
 			<p class="pg-note" data-testid="rhythmicity-significance-note">
 				{#if p.args.pgBackground === 'red'}
-					red_p: the peak against red (AR(1)) noise with the record's own persistence (red_tau), at
-					that one period only (REDFIT, Schulz and Mudelsee 2002), so it is not corrected for the
-					many periods tested. red_level is the 1 - α curve, red_background the power that noise
-					gives on average at these sample times. peak_pvalue still tests against white noise.
+					Red-noise p: the peak against red (AR(1)) noise with the record's own persistence (the
+					red-noise persistence tau), at that one period only (REDFIT, Schulz and Mudelsee 2002), so
+					it is not corrected for the many periods tested. The red-noise level is the 1 - α curve,
+					the AR(1) red-noise background the power that noise gives on average at these sample
+					times. Peak p (family-wise) still tests against white noise.
 				{:else}
-					threshold_power: the power that uncorrelated (white) noise exceeds anywhere in the period
-					range with probability α (Baluev 2008); the peak stands out from white noise when
-					peak_pvalue is below α. Activity records are autocorrelated, so this is optimistic: the
-					Red noise background (the default for a new node) allows for that, and the Surrogate Test
-					node gives a resampling test.
+					White-noise threshold power: the power that uncorrelated (white) noise exceeds anywhere in
+					the period range with probability α (Baluev 2008); the peak stands out from white noise
+					when Peak p (family-wise) is below α. Activity records are autocorrelated, so this is
+					optimistic: the Red noise background (the default for a new node) allows for that, and the
+					Surrogate Test node gives a resampling test.
 				{/if}
 			</p>
 		{/if}
@@ -1270,11 +1281,11 @@
 			</p>
 		{/if}
 		<p class="pg-note">
-			fisher_p tests whether the largest peak stands out from uncorrelated (white) noise, all the
-			record's Fourier frequencies considered (Fisher's g). red_p (red noise only) tests that peak
-			against noise in which each value follows on from the last (AR(1)), at its frequency only.
-			Activity records are autocorrelated, so the white-noise test is optimistic; the Surrogate Test
-			node gives a resampling test.
+			Fisher p (all frequencies) tests whether the largest peak stands out from uncorrelated (white)
+			noise, all the record's Fourier frequencies considered (Fisher's g). Red-noise p (red noise
+			only) tests that peak against noise in which each value follows on from the last (AR(1)), at
+			its frequency only. Activity records are autocorrelated, so the white-noise test is
+			optimistic; the Surrogate Test node gives a resampling test.
 		</p>
 		<p class="pg-note" data-testid="fft-nyquist-note">
 			{#if p.args.fftFreqStep > 0}
@@ -1302,10 +1313,10 @@
 			</ControlInput>
 		</div>
 		<p class="pg-note" data-testid="rhythmicity-index-note">
-			peak_correlation is the first peak after lag 0. rhythmicity_index is Dowse's RI: the third
-			peak counting lag 0 as the first, each peak the top of a run of positive r. A peak that stays
-			below zero is not counted, so the next positive run is taken instead. Dowse calls a record
-			with RI below 2/√N arrhythmic (N the samples; the correlogram's white-noise line).
+			Peak correlation (r) is the first peak after lag 0. The rhythmicity index (RI) is Dowse's: the
+			third peak counting lag 0 as the first, each peak the top of a run of positive r. A peak that
+			stays below zero is not counted, so the next positive run is taken instead. Dowse calls a
+			record with RI below 2/√N arrhythmic (N the samples; the correlogram's white-noise line).
 			{#if p.args.corrMinLag > 0}
 				It needs the correlogram from lag 0, so it is blank with a min lag.
 			{/if}
@@ -1329,7 +1340,7 @@
 						{@const xOut = getColumnById(p.args.out.rhythmicityx)}
 						{#if xOut}
 							<div class="tp-output-row">
-								<span class="tp-output-label">{primary.x} (shared)</span>
+								<span class="tp-output-label">{keyLabel(primary.x)} (shared)</span>
 								<ColumnComponent col={xOut} />
 							</div>
 						{/if}
@@ -1345,7 +1356,7 @@
 									{@const yOutCol = getColumnById(yOutId)}
 									{#if yOutCol}
 										<div class="tp-output-row">
-											<span class="tp-output-label">{primary.y}</span>
+											<span class="tp-output-label">{keyLabel(primary.y)}</span>
 											<ColumnComponent col={yOutCol} />
 										</div>
 									{/if}
@@ -1357,7 +1368,7 @@
 										{@const col = getColumnById(outId)}
 										{#if col}
 											<div class="tp-output-row">
-												<span class="tp-output-label">{k}</span>
+												<span class="tp-output-label">{keyLabel(k)}</span>
 												<ColumnComponent {col} />
 											</div>
 										{/if}
@@ -1368,7 +1379,7 @@
 								<div class="tp-stats">
 									{#each currentStatKeys as k (k)}
 										<p>
-											{k}: {formatStat(yResult.stats[k], k)}
+											{keyLabel(k)}: {formatStat(yResult.stats[k], k)}
 											{#if Number.isFinite(yResult.stats[k])}
 												<StoreValueButton
 													label={k}
