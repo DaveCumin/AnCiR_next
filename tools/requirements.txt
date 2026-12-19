@@ -3,7 +3,10 @@
 numpy>=2.0
 scipy>=1.18
 pandas>=3.0
-matplotlib>=3.8
+# matplotlib is pinned exactly: src/lib/utils colormap stops are generated from it
+# (tools/gen_colormap_stops.py) and test_colormap_stops.py fails on 3.11.2 (seen 2026-12-19).
+# Bump this and regenerate the stops together.
+matplotlib==3.11.0
 # statsmodels backs the p-adjust and logistic-regression parity fixtures. It was
 # installed into tools/.venv but never pinned here, so a fresh env failed to build.
 statsmodels>=0.14
