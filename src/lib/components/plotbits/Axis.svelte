@@ -72,6 +72,8 @@
 		degenerateTickFormat
 	} from '$lib/components/plotbits/manualTicks.js';
 	import { untrack } from 'svelte';
+	import { countOp } from '$lib/core/opCounts.js';
+	import { noteLoadActivity } from '$lib/core/loadProgress.svelte.js';
 	import { commitAxisEdit } from '$lib/plots/axisEdits.js';
 	import { select } from 'd3-selection';
 	import { axisBottom, axisLeft, axisTop, axisRight } from 'd3-axis';
@@ -224,6 +226,7 @@
 	// every workspace axis and export for nothing.
 	const SCREEN_SCALE_SNAP = 1e-3;
 	function screenScale(el) {
+		countOp('layoutReads');
 		const m = el?.getScreenCTM?.();
 		const k = m ? Math.hypot(m.a, m.b) : 1;
 		if (!Number.isFinite(k) || k <= 0 || Math.abs(k - 1) < SCREEN_SCALE_SNAP) return 1;
@@ -265,13 +268,69 @@
 		return Math.abs(at - height) < GRID_AXIS_CLEAR;
 	}
 
-	$effect(() => {
-		height;
-		width;
-		plotPadding;
+	// Everything the drawing below depends on, as one string (P12). The effect re-runs only
+	// when this changes. Plots hand an axis a new scale and padding object on every pass of
+	// their derived state, even when nothing moved, and an edit anywhere used to redraw every
+	// axis about seven times (3,203 redraws in one load of exemplar 37), each one forcing a
+	// layout to measure the tick labels. Built from the same d3 axis the effect draws (ticks
+	// as d3 picks them, labels as d3 formats them, positions from the scale), so two scales
+	// that draw the same axis give the same key.
+	const drawKey = $derived.by(() => {
+		if (!scale) return null;
+		const manual = manualTicksToDraw(axisData.manualTicks, scale, tickMode);
+		const base =
+			position === 'top'
+				? axisTop
+				: position === 'left'
+					? axisLeft
+					: position === 'right'
+						? axisRight
+						: axisBottom;
+		let axis = base(scale);
+		axis = manual ? axis.tickValues(manual) : axis.ticks(axisData.nticks);
+		axis = configureTicks(axis);
+		if (tickFormat) axis = axis.tickFormat(tickFormat);
+		// As d3-axis does it (axis.js): explicit values, else the scale's ticks; explicit
+		// format, else the scale's.
+		const args = axis.tickArguments();
+		const values = axis.tickValues() ?? (scale.ticks ? scale.ticks(...args) : scale.domain());
+		const format = axis.tickFormat() ?? (scale.tickFormat ? scale.tickFormat(...args) : (d) => d);
+		const bw = typeof scale.bandwidth === 'function' ? scale.bandwidth() : 0;
+		return JSON.stringify([
+			position,
+			width,
+			height,
+			plotPadding?.top,
+			plotPadding?.right,
+			plotPadding?.bottom,
+			plotPadding?.left,
+			scale.range(),
+			bw,
+			typeof scale.round === 'function' ? scale.round() : null,
+			values.map((d) => [Number(scale(d)), String(format(d))]),
+			axisData.gridlines,
+			axisData.label || defaultLabel,
+			tickfontsize,
+			labelfontsize,
+			resolved.fontFamily,
+			ticklength,
+			tickspace,
+			labelBuffer
+		]);
+	});
 
-		if (!scale) return; // scale not ready yet — avoid rendering a broken axis
+	$effect(() => {
+		// The only dependencies: what is drawn (drawKey) and where (axisGroup). The drawing
+		// itself reads the props untracked, so a new scale or padding object that draws the
+		// same axis does not redraw it.
+		if (drawKey == null) return; // scale not ready yet — avoid rendering a broken axis
 		if (!axisGroup) return; // between {#key} teardown and the new <g> binding
+		untrack(drawAxis);
+	});
+
+	function drawAxis() {
+		countOp('axisRuns');
+		noteLoadActivity(); // a load is not settled while plots are still drawing
 
 		//Set a transition
 		// const t = transition().duration(10); //Doesn't look good without a similar transition for the line/points/etc... hard to do.
@@ -421,7 +480,7 @@
 				.attr('x', height / 2)
 				.attr('y', -(tickspace + maxTickSize + labelBuffer));
 		}
-	});
+	}
 </script>
 
 {#snippet controls(axisData)}

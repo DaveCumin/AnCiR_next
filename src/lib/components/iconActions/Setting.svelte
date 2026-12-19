@@ -35,6 +35,13 @@
 	import { downloadBlob } from '$lib/utils/downloadBlob.js';
 	import { trackReads, loadKeepingUnknown } from '$lib/core/unknownFields.js';
 	import { unknownAnalysesWarning } from '$lib/core/unknownNode.js';
+	import {
+		beginSessionLoad,
+		setLoadDetail,
+		revealLoadedSession,
+		waitForLoadSettle,
+		endSessionLoad
+	} from '$lib/core/loadProgress.svelte.js';
 	/**
 	 * Save the session: the toolbar button, Cmd/Ctrl+S and (with saveAs) Cmd/Ctrl+Shift+S. The
 	 * save dialog, the kept file and the download fallback are in core/sessionSave.svelte.js.
@@ -211,7 +218,7 @@
 	 * `core.unrestoredPlots`, which is saved with the session, so a re-save cannot delete them
 	 * and a later version that understands them restores them.
 	 */
-	export async function importJson(jsonData, onProgress) {
+	export async function importJson(jsonData, onProgress, { label = '' } = {}) {
 		const problem = sessionShapeProblem(jsonData);
 		if (problem) throw new NotASessionError(problem);
 		if (loadInFlight) {
@@ -222,11 +229,22 @@
 		// refusing every later load as "still loading" with undo and redo off for good.
 		loadInFlight = true;
 		history.beginLoad();
+		// The load indicator follows the load until the session has SETTLED (U32): reading the
+		// file, the canvas mounting the nodes a batch at a time, and the computes and plot
+		// renders that follow (core/loadProgress.svelte.js). Callers keep their own indicator
+		// up until this returns, which is now once the session has settled.
+		const loadToken = beginSessionLoad(label);
+		const progress = (detail) => {
+			setLoadDetail(detail);
+			onProgress?.(detail);
+		};
 		let snap = null;
 		try {
 			snap = snapshotSession();
-			const report = await buildSession(jsonData, onProgress);
+			const report = await buildSession(jsonData, progress);
 			await settle();
+			await revealLoadedSession();
+			await waitForLoadSettle({ token: loadToken });
 			// A note never opens on top of a plot (UI-7): notes that cover one get a lane above the
 			// plots. After the settle, so facet panels (derived from loaded columns) count too.
 			clearNotesFromPlots();
@@ -253,6 +271,7 @@
 			paramDiffWatcher.rebaseSnapshot();
 			throw err;
 		} finally {
+			endSessionLoad(loadToken);
 			history.endLoad();
 			loadInFlight = false;
 		}

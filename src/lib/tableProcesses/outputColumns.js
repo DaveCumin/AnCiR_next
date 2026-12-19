@@ -9,6 +9,7 @@
 // NOTE (see .claude/skills/ancir-new-node): output-column CREATION/reconcile is
 // a separate concern — use useMultiYTP (per-Y outputs) or an isCommitted()-gated
 // bespoke reconcile. These helpers only WRITE into columns that already exist.
+import { noteLoadActivity } from '$lib/core/loadProgress.svelte.js';
 import { getColumnById } from '$lib/core/Column.svelte';
 import { core } from '$lib/core/core.svelte';
 
@@ -82,6 +83,7 @@ export function writeOutputColumn(
 	) {
 		return true;
 	}
+	noteLoadActivity(); // a load is not settled while outputs are still being written
 	core.rawData.set(colId, data);
 	col.data = colId;
 	col.type = type;

@@ -41,7 +41,7 @@ export async function openExample(session, onProgress) {
 	const url = resolveExampleUrl(session.url);
 	const res = await fetchAppAsset(url);
 	const data = await res.json();
-	await importJson(data, onProgress);
+	await importJson(data, onProgress, { label: displayName(session.name) });
 	setSessionLabel(displayName(session.name));
 	// Not a recent file: examples are on the start screen already (recentSessions.svelte.js).
 	return true;
@@ -71,7 +71,7 @@ export async function openSessionFile(file, handle = null, onProgress) {
 	const problem = sessionShapeProblem(data);
 	if (problem) throw new NotASessionError(problem);
 	if (!(await confirmReplaceSession(`"${file.name}"`))) return false;
-	await importJson(data, onProgress);
+	await importJson(data, onProgress, { label: file.name });
 	// Save writes back to the file it was opened from (UI-15), asking for write permission the
 	// first time. A file opened without a handle (Firefox, Safari) has nothing to write back to.
 	if (handle) setSaveTarget(handle);

@@ -85,7 +85,9 @@ describe('Axis.svelte applies it', () => {
 	});
 
 	it('applies the helper for all four axis positions', () => {
+		// Four draws (one per position) and the draw key, which builds the same axis to know
+		// which ticks it would draw (P12, 2026-12-19).
 		const applications = AXIS_SRC.match(/axis = configureTicks\(axis\)/g) ?? [];
-		expect(applications.length).toBe(4);
+		expect(applications.length).toBe(5);
 	});
 });
