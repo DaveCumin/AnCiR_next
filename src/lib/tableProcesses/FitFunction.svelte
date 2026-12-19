@@ -999,6 +999,9 @@
 	// is released on failure, so a remount or Retry tries the same inputs again).
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => fitData,
 		label: 'Fit waveform model',
 		setBusy: (v) => (calculating = v),
 		setError: (msg) => (calcError = msg)

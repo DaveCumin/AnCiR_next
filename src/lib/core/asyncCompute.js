@@ -37,6 +37,7 @@
 //     let calcError = $state(null);
 //     const runner = createComputeRunner({
 //         memo,                                  // nodeMemo(p, 'tableprocess'), optional
+//         payload: () => result,                 // what the node mirrors into memo.payload
 //         node: p,                               // optional: the failure also goes on p.warnings
 //         label: 'Rhythmicity',                 // for the console
 //         setBusy: (v) => (calculating = v),
@@ -60,6 +61,20 @@
 //     {:else if calcError}
 //         <ErrorBox title="The analysis failed." message={calcError} onretry={recompute} />
 //     {:else} ...results...
+//
+// THE CLAIM, WHEN THE INSTANCE GOES AWAY MID-COMPUTE
+//
+// Pass `payload` (a getter for the result the panel shows, the value the node also
+// mirrors into `memo.payload`) and the runner carries the memo claim through on its own:
+// it claims `hash` when the run starts, publishes the payload to the memo when it
+// succeeds (so an instance mounted meanwhile, which found the hash claimed and waited,
+// receives it through `memo.follow`), releases the claim and wakes the waiting instances
+// when it fails, and drops a result whose claim has moved on (newer inputs claimed by
+// another instance, or the node deleted). The component that started the run may have
+// been destroyed by then (collapsed, a view switch): none of this goes through its
+// $effects. A run for inputs another instance already has in flight joins that run, and
+// one whose inputs another instance landed after it was asked for does no work. See
+// computeMemo.js, "A claim outlives the instance that made it".
 //
 // With `node`, the failure is also added to `node.warnings` ("The analysis failed: ..."),
 // which the canvas node card and the collapsed square show as a warning even while the
@@ -130,10 +145,13 @@ export function failureWarning(message) {
  *   start of each run and on success)
  * @param {boolean} [opts.defer=true] start the work from a setTimeout(0), so a spinner
  *   paints first (what every node did by hand)
+ * @param {(() => any)|null} [opts.payload] the node's transient result after a commit
+ *   (what it mirrors into `memo.payload`); published to the memo by the run itself
  * @returns {ComputeRunner}
  */
 export function createComputeRunner({
 	memo = null,
+	payload = null,
 	node = null,
 	label = 'compute',
 	setBusy = () => {},
@@ -142,6 +160,19 @@ export function createComputeRunner({
 } = {}) {
 	let token = 0;
 	let inFlight = false;
+	/** This runner's identity in the memo's claim protocol. */
+	const self = {};
+	/** A nodeMemo handle (with the claim protocol), not a bare `{hash}` stand-in. */
+	const protocol = !!memo && typeof (/** @type {any} */ (memo).begin) === 'function';
+	const m = /** @type {any} */ (memo);
+	/** Whether the claim is still for `hash`, so the result is still wanted. */
+	const holds = (hash) => !memo || hash == null || memo.hash === hash;
+	/** Release the claim on a failed `hash` (only ours: a newer claim stays). */
+	function release(hash) {
+		if (!memo || hash == null) return;
+		if (protocol) m.release(hash);
+		else if (memo.hash === hash) memo.hash = '';
+	}
 	/** The warning this runner last put on `node.warnings`, so it can take exactly that back. */
 	let posted = null;
 
@@ -168,20 +199,49 @@ export function createComputeRunner({
 	 * @param {((e: unknown) => void)|undefined} onError
 	 * @returns {Promise<RunOutcome>}
 	 */
-	async function exec(my, hash, work, commit, onError) {
-		const current = () => my === token;
+	async function exec(my, hash, work, commit, onError, claim) {
+		// Current: not superseded by a newer run of this runner, and the memo still wants
+		// `hash` (another instance has not claimed newer inputs, the node was not deleted).
+		const current = () => my === token && holds(hash);
+		const flight = claim?.flight;
 		try {
-			const value = await work();
+			let value;
+			if (claim?.joined) {
+				// Another instance has these inputs in flight: its result is ours too.
+				const r = await flight.promise;
+				if (r.stale) return 'stale';
+				if (!r.ok) throw r.error;
+				value = r.value;
+			} else if (claim && m.landedSince(hash, claim.landed)) {
+				// Another instance landed these inputs after this run was asked for: its
+				// payload reaches this instance through memo.follow; nothing to redo.
+				flight.resolve({ stale: true });
+				if (!current()) return 'stale';
+				setError(null);
+				return 'ok';
+			} else {
+				try {
+					value = await work();
+				} catch (e) {
+					flight?.resolve({ ok: false, error: e });
+					throw e;
+				}
+				flight?.resolve({ ok: true, value });
+			}
 			if (!current()) return 'stale';
 			commit(value);
-			if (memo && hash != null) memo.hash = hash;
+			if (memo && hash != null) {
+				if (protocol) m.settle(hash, payload ? { payload: payload() } : undefined);
+				else memo.hash = hash;
+			}
 			setError(null);
 			return 'ok';
 		} catch (e) {
 			if (!current()) return 'stale';
-			// Release the claim the node's effect made before starting, so the same inputs
-			// are tried again on a remount or a Retry. Only OUR hash: a newer claim stays.
-			if (memo && hash != null && memo.hash === hash) memo.hash = '';
+			// Release the claim, so the same inputs are tried again on a remount or a Retry,
+			// and an instance that was waiting for this result computes it and shows the
+			// failure. Only OUR hash: a newer claim stays.
+			release(hash);
 			console.error(`[${label}] compute failed:`, e);
 			const message = computeErrorMessage(e);
 			setError(message);
@@ -196,7 +256,8 @@ export function createComputeRunner({
 			postWarning(message);
 			return 'error';
 		} finally {
-			if (current()) {
+			if (flight && !claim.joined) m.end(flight);
+			if (my === token) {
 				inFlight = false;
 				setBusy(false);
 			}
@@ -210,14 +271,26 @@ export function createComputeRunner({
 			setBusy(true);
 			setError(null);
 			retractWarning();
-			if (!defer) return exec(my, hash, work, commit, onError);
+			// Claim `hash` now, before the deferred start: a second instance mounting in
+			// between must find it in hand, and the run must be joinable from here on.
+			let claim = null;
+			if (memo && hash != null) {
+				if (protocol) claim = m.begin(hash, self);
+				else if (memo.hash !== hash) memo.hash = hash;
+			}
+			if (!defer) return exec(my, hash, work, commit, onError, claim);
 			return new Promise((resolve) => {
 				setTimeout(() => {
 					if (my !== token) {
+						// Superseded before it started: anyone who joined it is told so.
+						if (claim && !claim.joined) {
+							claim.flight.resolve({ stale: true });
+							m.end(claim.flight);
+						}
 						resolve('stale');
 						return;
 					}
-					exec(my, hash, work, commit, onError).then(resolve);
+					exec(my, hash, work, commit, onError, claim).then(resolve);
 				}, 0);
 			});
 		},

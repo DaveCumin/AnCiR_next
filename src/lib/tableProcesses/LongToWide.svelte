@@ -361,6 +361,11 @@
 			queueMicrotask(() =>
 				untrack(() => {
 					doLongToWide();
+					// Published here, not only by the mirror effect above: this instance may
+					// have been destroyed before the microtask ran (collapsed, a view switch),
+					// and the next one waits on this claim (computeMemo.js). Dropped if the
+					// claim has moved on.
+					memo.settle(dataHash, { payload: longToWideResult });
 				})
 			);
 			memo.hash = dataHash;

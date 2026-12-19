@@ -368,6 +368,9 @@
 	// try/finally, error state, success-only memo commit: see core/asyncCompute.js.
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => splitResult,
 		node: p,
 		label: 'Split',
 		setBusy: (v) => (calculating = v),

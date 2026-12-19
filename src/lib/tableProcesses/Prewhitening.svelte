@@ -379,6 +379,9 @@
 
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => pwData,
 		node: p,
 		label: 'Prewhitening',
 		setBusy: (v) => (calculating = v),

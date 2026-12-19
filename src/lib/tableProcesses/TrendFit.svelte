@@ -588,6 +588,9 @@
 	// raises it for a permutation run), so a throw can no longer leave it spinning.
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => trendData,
 		node: p,
 		label: 'Trend fit',
 		setBusy: (v) => {
@@ -603,16 +606,20 @@
 	}
 	function getTrend() {
 		previewStart = 1;
+		const hash = untrack(() => getHash);
 		return runner.run(
-			untrack(() => getHash),
-			() => untrack(() => computeTrend()),
+			hash,
+			() => untrack(() => computeTrend(hash)),
 			() => {},
 			onFitError
 		);
 	}
 
 	//------------
-	async function computeTrend() {
+	// `hash` is the input hash the run was started for. The runner records it in the memo
+	// on success (only while the memo still wants it), so this does not: a run whose
+	// instance was destroyed meanwhile must not read the dead instance's deriveds.
+	async function computeTrend(hash) {
 		if (p.args.permuteTest && p.args.yIN && p.args.yIN.length > 0) {
 			permutationInProgress = true;
 			permutationProgress = 0;
@@ -769,8 +776,7 @@
 			p.warnings = result.warnings;
 			p.args.valid = Object.keys(result.y_results).length > 0;
 			permutationInProgress = false;
-			memo.hash = getHash;
-			p.args._fitHash = memo.hash;
+			p.args._fitHash = hash;
 		} else {
 			[trendData, p.args.valid] = await trendfit(p.args);
 			p.warnings = trendData?.warnings ?? [];
@@ -778,8 +784,7 @@
 				// Clear stale permutation stats (no processHash — GUId untouched).
 				writeOutputColumn(p.args.out['permstats_' + yId], []);
 			}
-			memo.hash = getHash;
-			p.args._fitHash = memo.hash;
+			p.args._fitHash = hash;
 		}
 	}
 

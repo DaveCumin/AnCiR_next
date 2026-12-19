@@ -303,6 +303,9 @@
 	// try/finally, error state, success-only memo commit: see core/asyncCompute.js.
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => smoothedResult,
 		node: p,
 		label: 'Smoothing',
 		setError: (m) => (calcError = m)
