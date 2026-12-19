@@ -27,6 +27,7 @@ import * as scrollFade from '$lib/utils/scrollFade.js';
 import * as loadProgress from '$lib/core/loadProgress.svelte.js';
 import * as markerRules from '$lib/plots/Actogram/markerRules.svelte.js';
 import * as plotMetricOutputs from '$lib/plots/plotMetricOutputs.svelte.js';
+import * as workerGate from '$lib/workers/workerGate.js';
 
 /** Module namespaces keyed by file basename (without extension). */
 export const devModules = {
@@ -42,5 +43,6 @@ export const devModules = {
 	scrollFade,
 	loadProgress,
 	markerRules,
-	plotMetricOutputs
+	plotMetricOutputs,
+	workerGate
 };
