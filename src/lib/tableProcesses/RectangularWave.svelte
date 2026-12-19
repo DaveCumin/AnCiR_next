@@ -535,6 +535,9 @@
 	// try/finally, error state, success-only memo commit: see core/asyncCompute.js.
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => rwave,
 		node: p,
 		label: 'Rectangular wave fit',
 		setBusy: (v) => (calculating = v),

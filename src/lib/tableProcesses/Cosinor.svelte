@@ -1326,6 +1326,9 @@
 	// tries the same inputs again).
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => cosinorData,
 		label: 'Cosinor',
 		setBusy: (v) => (calculating = v),
 		setError: (msg) => (calcError = msg)

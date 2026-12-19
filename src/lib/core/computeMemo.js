@@ -65,6 +65,29 @@
 // effect before starting; `has(hash)` is false until the result lands, which is
 // what keeps a mount in that window from restoring stale data.
 //
+// A CLAIM OUTLIVES THE INSTANCE THAT MADE IT
+//
+// The deferred compute runs through createComputeRunner (asyncCompute.js), which
+// drives the claim from start to finish through `begin`, `settle` and `release`
+// below, whether or not the component that started it is still mounted. Before
+// 2026-12-19 the result reached the memo only through an $effect of that component
+// (`memo.payload = result`); a panel destroyed mid-compute (collapsed, a view
+// switch, a delete and undo) never published, and its claim stayed behind with no
+// result: the next instance found the hash "handled", neither computed nor
+// restored, and showed placeholder stats until an input changed. Now:
+//   - the run publishes the result itself (`settle`), so a waiting instance gets it
+//     through `follow`;
+//   - a result whose claim has moved on (newer inputs, the node deleted) is dropped;
+//   - a failure releases the claim (`release`) and wakes every instance reading
+//     `hash` that did not run that hash itself, so one of them computes and shows the
+//     failure (the instance that failed is not woken: it would retry forever);
+//   - while a run is in flight, it alone publishes for its hash (a new instance's
+//     placeholder is not cached as the result), and a second instance asking for the
+//     same inputs joins it instead of computing them again.
+// A node that defers a synchronous compute to a microtask (to create output columns
+// outside its effect) has the same window: it publishes from the microtask with
+// `memo.settle(hash, { payload })`, which records nothing if the claim has moved on.
+//
 // SCOPE AND LIFETIME
 //
 // In memory only, cleared on session import because node ids are reused across
@@ -72,12 +95,15 @@
 // so table-processes and column-processes cannot collide.
 
 import { untrack } from 'svelte';
+import { createSubscriber } from 'svelte/reactivity';
 
 /**
  * One node's entry. `payloadHash` is the hash `payload` was recorded under, so a
  * payload can be told apart from a hash that was merely claimed for a compute
- * still in flight. null until a payload is stored.
- * @typedef {{hash: string, payload: any, payloadHash: string|null}} Entry
+ * still in flight. null until a payload is stored. `landed` counts the results a
+ * run has settled into it, so a run can tell whether its inputs were delivered by
+ * another instance after it asked.
+ * @typedef {{hash: string, payload: any, payloadHash: string|null, landed: number}} Entry
  */
 /** @type {Map<string, Entry>} */
 const cache = new Map();
@@ -91,6 +117,23 @@ const cache = new Map();
  * @type {Map<string, Set<Follower>>}
  */
 const followers = new Map();
+
+/**
+ * The run in flight per node (at most one: a newer run replaces it), keyed like
+ * `cache` (or by the handle's local entry when the node is not memoised). Not part
+ * of `cache` either: memoForget/memoClear drop results, not runs; a run whose entry
+ * went away is dropped when it settles.
+ * @typedef {{hash: string, owner: object, promise: Promise<any>, resolve: (r: any) => void}} Flight
+ * @type {Map<any, Flight>}
+ */
+const flights = new Map();
+
+/**
+ * Per node, every handle whose `hash` some reaction is reading, with the function
+ * that re-runs that reaction. A released claim wakes the ones that did not run it.
+ * @type {Map<any, Set<{handle: object, update: () => void}>>}
+ */
+const watchers = new Map();
 
 /** "This follower has applied nothing yet". Not undefined or null: both are legal payloads. */
 const NONE = Symbol('none');
@@ -109,7 +152,7 @@ function keyFor(p, kind) {
 
 /** @returns {Entry} */
 function freshEntry() {
-	return { hash: '', payload: null, payloadHash: null };
+	return { hash: '', payload: null, payloadHash: null, landed: 0 };
 }
 
 // Production always memoises. In dev this can be switched off from the console so
@@ -177,8 +220,33 @@ export function nodeMemo(p, kind) {
 		if (!set) followers.set(key, (set = new Set()));
 		return set;
 	};
-	return {
+	/** Where this node's run in flight and watchers are kept (see `flights`). */
+	const slot = () => (usable() ? key : local);
+	/** The last hash a run of THIS handle's runner was started for (see `release`). */
+	let ranHash = null;
+	/** Record `v` (computed for the current hash) and hand it to the followers. */
+	const record = (v) => {
+		for (const e of targets()) {
+			e.payload = v;
+			e.payloadHash = e.hash;
+		}
+		publish(followerSet(), read);
+	};
+	// A reaction reading `hash` re-runs when a claim it may be waiting on is released.
+	const subscribe = createSubscriber((update) => {
+		const where = slot();
+		let set = watchers.get(where);
+		if (!set) watchers.set(where, (set = new Set()));
+		const w = { handle, update };
+		set.add(w);
+		return () => {
+			set.delete(w);
+			if (set.size === 0 && watchers.get(where) === set) watchers.delete(where);
+		};
+	});
+	const handle = {
 		get hash() {
+			subscribe();
 			return read()?.hash ?? '';
 		},
 		set hash(v) {
@@ -210,11 +278,11 @@ export function nodeMemo(p, kind) {
 			// a follower that has just applied a payload mirrors it straight back.
 			const cur = read();
 			if (cur && cur.payloadHash === cur.hash && cur.payload === v) return;
-			for (const e of targets()) {
-				e.payload = v;
-				e.payloadHash = e.hash;
-			}
-			publish(followerSet(), read);
+			// While a run is in flight for the current hash, only that run publishes for
+			// it (`settle`): what an instance mirrors meanwhile is a placeholder or the
+			// previous result, not the result for this hash.
+			if (cur && flights.get(slot())?.hash === cur.hash) return;
+			record(v);
 		},
 		/** True when a payload computed for exactly `hash` is cached. */
 		has(hash) {
@@ -241,8 +309,80 @@ export function nodeMemo(p, kind) {
 				untrack(() => apply(e.payload));
 			}
 			return () => set.delete(sub);
+		},
+
+		// --- The claim protocol, driven by createComputeRunner (asyncCompute.js) ---
+
+		/**
+		 * A run for `hash` is starting, by `owner` (the runner). Claims the hash and
+		 * records the run as in flight, unless another runner already has `hash` in
+		 * flight: then that run is returned, to be joined rather than repeated.
+		 * @returns {{flight: Flight, joined: boolean, landed: number}}
+		 */
+		begin(hash, owner) {
+			ranHash = hash;
+			if (read()?.hash !== hash) handle.hash = hash;
+			const landed = read()?.landed ?? 0;
+			const current = flights.get(slot());
+			if (current && current.hash === hash && current.owner !== owner) {
+				return { flight: current, joined: true, landed };
+			}
+			let resolve;
+			const promise = new Promise((r) => (resolve = r));
+			const flight = { hash, owner, promise, resolve };
+			flights.set(slot(), flight);
+			return { flight, joined: false, landed };
+		},
+		/** The run `flight` is over (whatever its outcome). */
+		end(flight) {
+			if (flights.get(slot()) === flight) flights.delete(slot());
+		},
+		/** True when the claim is still for `hash`: its result is still wanted. */
+		holds(hash) {
+			return (read()?.hash ?? '') === hash;
+		},
+		/** True when a result for `hash` landed after `begin` returned `landed`. */
+		landedSince(hash, landed) {
+			const e = read();
+			return !!e && e.hash === hash && e.payloadHash === hash && e.landed !== landed;
+		},
+		/**
+		 * The run for `hash` succeeded: record its payload (if it has one) and hand it to
+		 * every follower. Nothing happens if the claim has moved on.
+		 * @param {string} hash
+		 * @param {{payload?: any}} [result] omit for a node that keeps no payload (an
+		 *   undefined payload is not recorded, as the nodes' own mirrors skip it)
+		 * @returns {boolean} whether it was recorded
+		 */
+		settle(hash, result) {
+			if (!handle.holds(hash)) return false;
+			for (const e of targets()) e.landed++;
+			// Undefined is "no result to show", which a node never mirrors either.
+			if (result && result.payload !== undefined) {
+				const cur = read();
+				if (!(cur.payloadHash === hash && cur.payload === result.payload)) record(result.payload);
+			}
+			return true;
+		},
+		/**
+		 * The run for `hash` failed: release the claim (only if it is still for `hash`;
+		 * a newer claim stays) so a remount or the same inputs coming back compute
+		 * again, and wake every instance reading `hash` whose runner did not run `hash`
+		 * itself: one that was waiting for this result recomputes and shows the failure.
+		 */
+		release(hash) {
+			if (!handle.holds(hash)) return;
+			handle.hash = '';
+			for (const w of [...(watchers.get(slot()) ?? [])]) {
+				if (w.handle.ranHash() !== hash) w.update();
+			}
+		},
+		/** The hash this handle's runner last started (internal, for `release`). */
+		ranHash() {
+			return ranHash;
 		}
 	};
+	return handle;
 }
 
 /**
@@ -276,17 +416,29 @@ export function restoreOrCompute(memo, hash, restore, compute) {
 /** Drop one node's entry (node deleted, or an invalidating rewire). */
 export function memoForget(p, kind) {
 	const key = keyFor(p, kind);
-	if (key != null) cache.delete(key);
+	if (key == null) return;
+	cache.delete(key);
+	// A run still in flight for the deleted node is not joined by a later instance (an
+	// undo restores the node under the same id); when it lands its claim is gone, so
+	// it is dropped.
+	flights.delete(key);
 }
 
 /** Drop everything. Called on session import; node ids are reused across sessions. */
 export function memoClear() {
 	cache.clear();
+	flights.clear();
 }
 
 /** Test seam. */
 export function _memoSize() {
 	return cache.size;
+}
+
+/** Test seam: one node's shared entry (undefined when it has none). */
+export function _memoEntry(p, kind) {
+	const key = keyFor(p, kind);
+	return key == null ? undefined : cache.get(key);
 }
 
 /** Test seam: force the A/B switch. */

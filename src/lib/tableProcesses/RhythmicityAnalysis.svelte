@@ -830,6 +830,9 @@
 	// try/finally, error state and success-only memo commit: see core/asyncCompute.js.
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => result,
 		node: p,
 		label: 'Rhythmicity analysis',
 		setBusy: (v) => (calculating = v),

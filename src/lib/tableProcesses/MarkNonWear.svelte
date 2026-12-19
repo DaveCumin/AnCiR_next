@@ -388,6 +388,9 @@
 
 	const runner = createComputeRunner({
 		memo,
+		// Published to the memo by the run itself, so a result still lands when this
+		// instance is destroyed mid-compute (computeMemo.js).
+		payload: () => result,
 		node: p,
 		label: 'Mark non-wear',
 		setBusy: (v) => (calculating = v),
