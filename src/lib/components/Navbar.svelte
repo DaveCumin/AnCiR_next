@@ -16,6 +16,10 @@
 	import AiPrompt from './views/modals/AiPrompt.svelte';
 	import { NL_CONFIGURED, checkNlHealth } from '$lib/utils/nlSession.js';
 	import { helpHint, dismissHelpHint, hideHelpHint } from '$lib/core/helpHint.svelte.js';
+	import {
+		questionCard,
+		restoreQuestionCard
+	} from '$lib/components/workflow/questionCardPrefs.svelte.js';
 	import { handbookAvailable, HANDBOOK_URL } from '$lib/utils/handbookLink.js';
 	import { tick } from 'svelte';
 	import { menuKeyAction, menuIndex, menuItems } from '$lib/utils/menuKeys.js';
@@ -326,6 +330,19 @@
 							openPicker();
 						}}>Take a tour…</button
 					>
+					{#if questionCard.dismissed}
+						<!-- The "What do you want to know?" card, once closed, comes back from here.
+						     It shows while the session has data and nothing made from it yet. -->
+						<button
+							type="button"
+							role="menuitem"
+							data-testid="help-questions"
+							onclick={() => {
+								showHelpMenu = false;
+								restoreQuestionCard();
+							}}>Show the starter questions</button
+						>
+					{/if}
 					{#if onShowWelcome}
 						<button
 							type="button"

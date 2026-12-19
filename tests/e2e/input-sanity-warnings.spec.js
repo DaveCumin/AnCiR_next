@@ -121,23 +121,52 @@ async function pick(page, panel, nth, label) {
 	let option = container.getByText(label, { exact: true }).last();
 	if (!(await option.count())) option = page.getByText(label, { exact: true }).last();
 	await option.click();
-	const close = page.getByRole('button', { name: 'Close', exact: true });
+	// The column list's Close (not a notice's: the add's "connected it" notice has one too).
+	const close = page
+		.getByRole('button', { name: 'Close', exact: true })
+		.and(page.locator(':not(.toast *)'));
 	if ((await close.count()) && (await close.first().isVisible())) await close.first().click();
 }
 
-/** A Periodogram plot with one series: `x` and `y` picked in its Data tab. */
+/**
+ * A Periodogram plot with one series: `x` and `y` picked in its Data tab. On a file with one
+ * time and one number column the new plot already has that series (U34 auto-wiring), and the
+ * picks set its two columns.
+ */
 async function periodogram(page, x, y) {
 	const { node, panel } = await addNode(page, 'Periodogram');
 	await panel.getByText('Data', { exact: true }).first().click();
-	await panel.getByText('+ Add series').click();
+	// Without a time column there is a choice to make, so the plot starts with no series.
+	if (!(await panel.locator('button.trigger.ui-select').count()))
+		await panel.getByText('+ Add series').click();
 	await expect(panel.locator('button.trigger.ui-select')).toHaveCount(2);
 	await pick(page, panel, 0, x);
 	await pick(page, panel, 1, y);
 	return { node, panel };
 }
 
+/**
+ * A Rhythmicity Analysis with `x` and `y` picked in its panel. It connects itself to the file's
+ * one time and one number column (U34 auto-wiring); those wires come off first, as a user
+ * takes them off (Delete on a focused input port), so the picks are the only wiring.
+ */
 async function rhythmicity(page, x, y) {
 	const { node, panel } = await addNode(page, 'Rhythmicity Analysis');
+	const nodeId = await node.getAttribute('data-node-id');
+	for (const input of ['xIN', 'yIN']) {
+		await page
+			.locator(`.port-dot[data-node-id="${nodeId}"][data-port-dir="in"][data-port-name="${input}"]`)
+			.focus();
+		await page.keyboard.press('Delete');
+	}
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const a = window.__core.tableProcesses[0].args;
+				return `${a.xIN}|${JSON.stringify(a.yIN)}`;
+			})
+		)
+		.toBe('-1|[]');
 	await pick(page, panel, 0, x);
 	await pick(page, panel, 1, y);
 	return { node, panel };

@@ -142,6 +142,21 @@ test('import, add, wire, read the result, edit, undo, redo, save and reopen', as
 	await page.waitForTimeout(500);
 	await shot(page, '03-node-added');
 
+	// --- one time and one number column leave no choice: it wired itself (U34) ---
+	await expect(
+		page.locator('.toast', { hasText: 'Added Mark Non-wear and connected it to Activity' })
+	).toBeVisible();
+	expect(await nodeArgs(page, tpId)).toMatchObject({
+		xIN: cols.DateTime.id,
+		yIN: [cols.Activity.id]
+	});
+	// Take the wires off as a user does (Delete on a focused input), to wire it by hand below.
+	for (const input of ['xIN', 'yIN']) {
+		await port(page, node, input, 'in').focus();
+		await page.keyboard.press('Delete');
+	}
+	await expect.poll(async () => (await nodeArgs(page, tpId)).xIN).toBe(-1);
+
 	// --- an unwired node says what to wire ---
 	const label = wrapper.locator('.tp-title').first();
 	await label.click();

@@ -105,7 +105,11 @@ const port = (page, nodeId, dir, name) =>
 		`.port-dot[data-node-id="${nodeId}"][data-port-dir="${dir}"]${name ? `[data-port-name="${name}"]` : ''}`
 	);
 
-/** Add a node from the palette; returns its node id and card. Nothing is wired yet. */
+/**
+ * Add a node from the palette; returns its node id and card. Nothing is wired yet: this record
+ * has one time and one number column, so the new node connects itself (U34 auto-wiring); the
+ * spec takes those wires off as a user would (Delete on a focused input port) and wires by hand.
+ */
 async function addNode(page, name) {
 	await page.locator('.np-trigger').click();
 	await page.getByLabel('Search nodes').fill(name);
@@ -118,6 +122,18 @@ async function addNode(page, name) {
 		window.__core.nodeLayout = { ...window.__core.nodeLayout, [id]: { x: 520, y: 40 } };
 	}, nodeId);
 	await page.waitForTimeout(400);
+	for (const input of ['xIN', 'yIN']) {
+		await port(page, nodeId, 'in', input).focus();
+		await page.keyboard.press('Delete');
+	}
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const a = window.__core.tableProcesses[0].args;
+				return `${a.xIN}|${JSON.stringify(a.yIN)}`;
+			})
+		)
+		.toBe('-1|[]');
 	return { nodeId, node };
 }
 /** Wire the record to the node's x and y as a user does, dot to dot. */
