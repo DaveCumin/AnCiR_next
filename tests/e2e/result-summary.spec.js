@@ -191,9 +191,19 @@ test('glossary popovers open on hover and on keyboard focus, and Escape closes t
 	await average.focus();
 	await page.keyboard.press('Escape');
 	await expect(tip).toHaveCount(0);
-	// Tab moves along the sentence's terms: period, peak, average, swing, p. From "average",
-	// two presses land on "p" (focus-visible, as a keyboard user gets it).
+	// Tab moves along the sentence's terms: period, peak, average, swing, p (focus-visible, as
+	// a keyboard user gets it). Where the handbook ships (vite.config.js reads whether
+	// static/handbook.html is there when the server starts), each definition ends with a link
+	// to it, and Tab from an open term goes through that link before the next term.
+	const swing = summary.getByRole('button', { name: 'swing', exact: true });
 	await page.keyboard.press('Tab');
+	await expect(swing).toBeFocused();
+	await expect(tip).toBeVisible();
+	const handbookLink = tip.getByRole('link');
+	if ((await handbookLink.count()) > 0) {
+		await page.keyboard.press('Tab');
+		await expect(handbookLink).toBeFocused();
+	}
 	await page.keyboard.press('Tab');
 	await expect(p).toBeFocused();
 	await expect(tip).toBeVisible();
