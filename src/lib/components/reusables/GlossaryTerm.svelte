@@ -79,6 +79,13 @@
 		clearTimeout(closeTimer);
 		open = true;
 	}
+	// Hover opens it, but not while a mouse button is held: the pointer is then dragging a wire,
+	// a node or a selection across the canvas, and a popover opened on the way would cover the
+	// port the wire is being dropped on.
+	function showOnHover(e) {
+		if (e.buttons) return;
+		show();
+	}
 	function hideSoon() {
 		if (pinned) return;
 		clearTimeout(closeTimer);
@@ -150,7 +157,7 @@
 		aria-expanded={open}
 		aria-controls={open ? popId : undefined}
 		data-glossary={id}
-		onmouseenter={show}
+		onmouseenter={showOnHover}
 		onmouseleave={hideSoon}
 		onfocus={() => {
 			if (!quiet) show();
@@ -179,7 +186,7 @@
 			style:left="{pos.left}px"
 			style:top="{pos.top}px"
 			style:visibility={placed ? 'visible' : 'hidden'}
-			onmouseenter={show}
+			onmouseenter={showOnHover}
 			onmouseleave={hideSoon}
 			onfocusout={onFocusOut}
 			onpointerdown={(e) => e.stopPropagation()}

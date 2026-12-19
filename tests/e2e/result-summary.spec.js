@@ -163,6 +163,29 @@ test('glossary popovers open on hover and on keyboard focus, and Escape closes t
 	await page.mouse.move(5, 895);
 	await expect(tip).toHaveCount(0);
 
+	// Not while a wire is being dragged across it: the popover would cover the drop target.
+	const dataId = await page
+		.locator('.workflow-node-wrapper[data-node-id^="group"]')
+		.first()
+		.getAttribute('data-node-id');
+	const from = await page
+		.locator(`.port-dot[data-node-id="${dataId}"][data-port-dir="out"]`)
+		.first()
+		.boundingBox();
+	const over = await average.boundingBox();
+	await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+	await page.mouse.down();
+	for (let k = 1; k <= 10; k++)
+		await page.mouse.move(
+			from.x + ((over.x + over.width / 2 - from.x) * k) / 10,
+			from.y + ((over.y + over.height / 2 - from.y) * k) / 10
+		);
+	await page.waitForTimeout(300);
+	await expect(tip).toHaveCount(0);
+	await page.mouse.move(5, 895);
+	await page.mouse.up();
+	await page.keyboard.press('Escape');
+
 	// Keyboard: Tab onto "p" opens its definition; the definition is the button's description.
 	const p = summary.getByRole('button', { name: 'p', exact: true });
 	await average.focus();

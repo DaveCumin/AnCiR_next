@@ -76,6 +76,8 @@ test('an output and a metric output say what the value means, with units', async
 		/^Output: Cosinor fit: y\. The fitted cosinor .* in y units\./
 	);
 	await page.mouse.move(1, 1);
+	// The metric rows (and their ports) sit under "Details", closed until opened (U35).
+	await page.locator('button.metrics-header[aria-expanded="false"]').first().click();
 	const acro = page.locator('.port-dot.metric-port[aria-label*="Acrophase"]').first();
 	await acro.scrollIntoViewIfNeeded();
 	await acro.hover();

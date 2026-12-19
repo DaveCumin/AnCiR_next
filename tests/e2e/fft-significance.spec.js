@@ -183,7 +183,7 @@ for (const width of [250, 200]) {
 		await expect(background).toHaveValue('white');
 		await background.focus();
 		await background.selectOption('red');
-		await expect(panel).toContainText('red_p (red noise only)');
+		await expect(panel).toContainText('Red-noise p (red noise only)');
 		await expect(panel.getByRole('spinbutton', { name: 'Alpha' })).toHaveValue('0.05');
 		await expect
 			.poll(() =>
