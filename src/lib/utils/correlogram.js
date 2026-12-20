@@ -230,6 +230,12 @@ export function computeAutocorrelation(
 			counts.push(count);
 		}
 	} else {
+		// The two-pointer scan below needs finite times in non-decreasing order; anything
+		// else (times out of order, or not plain finite numbers) scans from j = i + 1.
+		let sortedTimes = Number.isFinite(t[0]);
+		for (let i = 1; sortedTimes && i < n; i++) {
+			if (!Number.isFinite(t[i]) || !(t[i] >= t[i - 1])) sortedTimes = false;
+		}
 		for (let lagIdx = firstLagIdx; lagIdx <= nLags; lagIdx++) {
 			const targetLag = lagIdx * dt;
 			// Rule 1: lag 0 is 1 by definition; the near-zero, non-self pairs are not used.
@@ -245,8 +251,24 @@ export function computeAutocorrelation(
 			let sum = 0;
 			let count = 0;
 
+			// Where the scan over j starts. For times in non-decreasing order (sortedTimes)
+			// it is a two-pointer scan: t[j] - t[i] never falls as j rises and never rises as
+			// i rises (a rounded subtraction keeps the order of its operands), so the first
+			// j that reaches `lo` only moves forward as i does, and jLo keeps it from one i
+			// to the next. The pairs before it that are skipped are below `lo`: they added
+			// nothing and could not stop the scan (they are below `hi` too). So the pairs
+			// summed, and the order they are summed in, are those of the scan from
+			// j = i + 1, and the sum is the same to the last bit. That scan was O(n) per
+			// sample and lag, O(n^3) in all; this one is O(n + pairs in the slot) per lag.
+			let jLo = 1;
 			for (let i = 0; i < n; i++) {
-				for (let j = i + 1; j < n; j++) {
+				let jStart = i + 1;
+				if (sortedTimes) {
+					if (jLo < jStart) jLo = jStart;
+					while (jLo < n && !(t[jLo] - t[i] >= lo)) jLo++;
+					jStart = jLo;
+				}
+				for (let j = jStart; j < n; j++) {
 					const timeDiff = t[j] - t[i];
 					if (timeDiff >= lo && timeDiff < hi) {
 						// isNaN-ok: y is built from validPairs + an explicit != null filter above.

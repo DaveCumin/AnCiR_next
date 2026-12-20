@@ -149,7 +149,7 @@ export function binOrigin(xs, binSize) {
  */
 export const LS_DEGENERATE_BASIS = 1e-12;
 
-function calculateLombScarglePower(times, values, frequencies, onProgress) {
+export function calculateLombScarglePower(times, values, frequencies, onProgress) {
 	if (
 		!times ||
 		!values ||
@@ -212,23 +212,23 @@ function calculateLombScarglePower(times, values, frequencies, onProgress) {
 		}
 		const tau = Math.atan2(sinAcc.value, cosAcc.value) / twoOmega;
 
-		// Calculate terms using Kahan summation
+		// The projections of the data on the two bases, and the bases' own sums, in ONE pass:
+		// cos and sin of w(t - tau) are computed once per sample and feed all six sums. (They
+		// used to be computed in one loop for the projections and again in a second loop for
+		// the sums: the same argument, so the same value.) Each Kahan accumulator still gets
+		// the same values in the same order, so every sum is the same to the last bit.
 		const cosTermAcc = new KahanSum();
 		const sinTermAcc = new KahanSum();
-		for (let i = 0; i < y.length; i++) {
-			const yDiff = y[i] - yMean;
-			cosTermAcc.add(yDiff * Math.cos(omega * (t[i] - tau)));
-			sinTermAcc.add(yDiff * Math.sin(omega * (t[i] - tau)));
-		}
-
-		// Calculate denominators using Kahan summation
 		const cosDenomAcc = new KahanSum();
 		const sinDenomAcc = new KahanSum();
 		const cosSumAcc = new KahanSum();
 		const sinSumAcc = new KahanSum();
 		for (let i = 0; i < t.length; i++) {
+			const yDiff = y[i] - yMean;
 			const cosVal = Math.cos(omega * (t[i] - tau));
 			const sinVal = Math.sin(omega * (t[i] - tau));
+			cosTermAcc.add(yDiff * cosVal);
+			sinTermAcc.add(yDiff * sinVal);
 			cosDenomAcc.add(cosVal * cosVal);
 			sinDenomAcc.add(sinVal * sinVal);
 			cosSumAcc.add(cosVal);
