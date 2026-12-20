@@ -35,16 +35,28 @@
 	// is where `renderBox` is declared. Detecting on the wrapper silently found nothing and
 	// left every plot on the old scaled path.
 	const laysOutToBox = $derived(plot?.plot != null && 'renderBox' in plot.plot);
-	const inner = $derived(panelInnerBox(size));
+	// The box as two NUMBERS, and the plot's inner class by identity. The canvas rebuilds its
+	// node objects on every graph edit and hands each plot a fresh `size` object and a fresh
+	// `node` to read `plot` from. A derived only tells its readers when its VALUE changes, so
+	// reading these (never `size` or `plot` directly) keeps the effect and the attachment
+	// below still through an edit that changed neither the box nor the plot. Before, every
+	// plot on the canvas was torn down and laid out again on every edit (efficiency review
+	// 2026-12-20, finding 3).
+	const innerW = $derived(panelInnerBox(size).w);
+	const innerH = $derived(panelInnerBox(size).h);
+	const boxTarget = $derived(laysOutToBox ? plot.plot : null);
+	// The same for what is handed DOWN: the plot component gets the plot through this, so an
+	// effect of its own that reads `theData` does not re-run for a new node object either.
+	const shownPlot = $derived(plot);
 
 	// Hand the plot this view's size while the canvas owns the render, and TAKE IT BACK on
 	// teardown. The two views never render at once (+page.svelte mounts WorkflowEditor or
 	// PlotDisplay, never both), so a single field is enough — but only if it is cleared, or
 	// the workspace would inherit the node's shape the moment the user switches back.
 	$effect(() => {
-		if (!laysOutToBox) return;
-		const target = plot.plot;
-		target.renderBox = { w: inner.w, h: inner.h };
+		const target = boxTarget;
+		if (!target) return;
+		target.renderBox = { w: innerW, h: innerH };
 		return () => {
 			target.renderBox = null;
 			if ('viewPadFloor' in target) target.viewPadFloor = null;
@@ -58,7 +70,7 @@
 	// layouts that each ask for the other cannot loop.
 	const MAX_FIT_CHANGES = 5;
 	function fitPaddingToView(node) {
-		const target = plot.plot;
+		const target = boxTarget;
 		if (!target || !('viewPadFloor' in target)) return;
 		let timer = null;
 		let changes = 0;
@@ -90,7 +102,7 @@
 	// (plotPreviewSizes); the plot's real width/height belong to the workspace and
 	// aren't touched by a workflow resize.
 	const previewScale = $derived(
-		plot?.width && plot?.height ? Math.min(inner.w / plot.width, inner.h / plot.height) : 1
+		plot?.width && plot?.height ? Math.min(innerW / plot.width, innerH / plot.height) : 1
 	);
 
 	// Facet generator: preview its derived PANELS (core/facetPanels.svelte.js) as a
@@ -125,8 +137,8 @@
 			!plot.plot.data.some(measureWired) &&
 			!(plot.plot.overlays?.length > 0)
 	);
-	const cellW = $derived(inner.w / gridCols);
-	const cellH = $derived(inner.h / gridRows);
+	const cellW = $derived(innerW / gridCols);
+	const cellH = $derived(innerH / gridRows);
 	function childScale(child) {
 		if (!child?.width || !child?.height) return 1;
 		return Math.min(cellW / child.width, cellH / child.height);
@@ -138,7 +150,7 @@
 		{#if isFacet}
 			<!-- The generator is not drawn here, only its panels; this keeps its calculation
 			     and metric outputs live (one instance per generator, not per panel). -->
-			<FacetGeneratorCompute generator={plot} />
+			<FacetGeneratorCompute generator={shownPlot} />
 			<div
 				class="facet-grid"
 				style="grid-template-columns:repeat({gridCols}, 1fr); grid-template-rows:repeat({gridRows}, 1fr);"
@@ -194,10 +206,10 @@
 					aria-hidden={nothingWired ? 'true' : undefined}
 					{@attach laysOutToBox ? fitPaddingToView : null}
 					style={laysOutToBox
-						? `width:${inner.w}px; height:${inner.h}px;`
+						? `width:${innerW}px; height:${innerH}px;`
 						: `transform:scale(${previewScale}); transform-origin:top left; width:${plot.width}px; height:${plot.height}px;`}
 				>
-					<PlotComp theData={plot} which="plot" />
+					<PlotComp theData={shownPlot} which="plot" />
 					<!-- This instance computes the plot's metric outputs: claim it, so the
 					     hidden compute host does not run a second one. -->
 					<ComputeClaim computeKey={computeKey('plot', plot.id)} />

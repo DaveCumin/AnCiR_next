@@ -84,6 +84,7 @@
 	import { getGroupPortY } from './groupPortPositions.svelte.js';
 	import WorkflowEdges from './WorkflowEdges.svelte';
 	import EmbeddedPlot from './EmbeddedPlot.svelte';
+	import { positionEdges } from './edgeLayout.js';
 	import Icon from '$lib/icons/Icon.svelte';
 	import NodePalette from './NodePalette.svelte';
 	import AddDataPrompt from '$lib/components/views/AddDataPrompt.svelte';
@@ -816,32 +817,18 @@
 	});
 
 	// Step 2: attach positions (re-derives when topology OR any position changes)
-	const allEdges = $derived.by(() => {
-		const nodeById = new Map(allNodes.map((n) => [n.id, n]));
-		return layoutEdges.flatMap((edge) => {
-			const fromPos = stablePositions[edge.fromId] ?? defaultPositions.positions[edge.fromId];
-			const toPos = stablePositions[edge.toId] ?? defaultPositions.positions[edge.toId];
-			const fromNode = nodeById.get(edge.fromId);
-			const toNode = nodeById.get(edge.toId);
-			if (!fromPos || !toPos) return [];
-			return [
-				{
-					...edge,
-					from: {
-						x: fromPos.x + getNodeWidth(fromNode),
-						y: fromPos.y + getPortAnchorY(fromNode, edge.fromPort, 'out')
-					},
-					to: {
-						x: toPos.x,
-						y: toPos.y + getPortAnchorY(toNode, edge.toPort, 'in')
-					},
-					// A node wired to itself (a plot metric driving its own overlay) loops over
-					// its top edge instead of cutting through it (edgePath.js).
-					...(edge.fromId === edge.toId ? { loopTop: fromPos.y } : {})
-				}
-			];
-		});
-	});
+	// The default layout is read ONCE and handed over as a value: read inside the per-edge
+	// loop it was re-validated twice per edge (edgeLayout.js; guarded by
+	// derivedLoopReads.guard.test.js).
+	const allEdges = $derived.by(() =>
+		positionEdges(layoutEdges, {
+			nodeById: new Map(allNodes.map((n) => [n.id, n])),
+			stablePositions,
+			defaultPositions: defaultPositions.positions,
+			nodeWidth: getNodeWidth,
+			portAnchorY: getPortAnchorY
+		})
+	);
 
 	// --- Pan / zoom ---
 	// The viewport lives in appState.workflowViewport: it persists across view
@@ -4917,6 +4904,9 @@
 	const COMPOSITE_FRAME = { padX: 22, padTop: 30, padBottom: 22 };
 	const expandedComposites = $derived.by(() => {
 		const out = [];
+		// Read once, not once per member (see allEdges).
+		const nodes = allNodes;
+		const defaults = defaultPositions.positions;
 		for (const comp of core.composites ?? []) {
 			if (comp.collapsed) continue;
 			let x0 = Infinity,
@@ -4925,8 +4915,8 @@
 				y1 = -Infinity;
 			let found = 0;
 			for (const mid of comp.memberIds ?? []) {
-				const n = allNodes.find((nn) => nn.id === mid);
-				const p = stablePositions[mid] ?? defaultPositions.positions[mid];
+				const n = nodes.find((nn) => nn.id === mid);
+				const p = stablePositions[mid] ?? defaults[mid];
 				if (!n || !p) continue;
 				found++;
 				const w = getNodeWidth(n);
