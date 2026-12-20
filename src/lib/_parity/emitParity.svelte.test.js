@@ -613,6 +613,23 @@ function generateInputs(spec) {
 		const y = t.map((x) => slope * x + intercept + (noise ? normal(rng, 0, noise) : 0));
 		return { [refs.x]: { type: 'number', values: t }, [refs.y]: { type: 'number', values: y } };
 	}
+	if (spec.type === 'lagged') {
+		// Two series for a cross-correlation: x is AR(1) noise (`ar1`, innovation SD 1, started
+		// from its stationary distribution) and y repeats x `lag` samples later with added noise
+		// of SD `noise`: y[t] = x[t - lag] + e. One AR(1) run of n + lag values supplies both, so
+		// y's first `lag` rows are the stretch of the process just before x begins. Long cases
+		// (n past 2,003) cross the automatic lag cap (crossCorrelation.js AUTO_MAX_LAG_CAP).
+		const { n, lag = 0, ar1 = 0, noise = 0, refs } = spec;
+		let e = 0;
+		const full = seq(n + lag, (i) => {
+			const eps = normal(rng, 0, 1);
+			e = i === 0 ? eps / Math.sqrt(1 - ar1 * ar1) : ar1 * e + eps;
+			return e;
+		});
+		const x = full.slice(lag);
+		const y = seq(n, (i) => full[i] + (noise ? normal(rng, 0, noise) : 0));
+		return { [refs.x]: { type: 'number', values: x }, [refs.y]: { type: 'number', values: y } };
+	}
 	if (spec.type === 'logistic') {
 		// A separable-but-not-perfectly-separable binary outcome. Perfect separation makes
 		// the MLE diverge, and the coefficient then depends on where each implementation

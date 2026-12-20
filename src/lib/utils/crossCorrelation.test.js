@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { crossCorrelation, fitAR, findCorrelogramPeak } from './crossCorrelation.js';
+import {
+	crossCorrelation,
+	fitAR,
+	findCorrelogramPeak,
+	resolveMaxLag,
+	lagCapNotice,
+	AUTO_MAX_LAG_CAP
+} from './crossCorrelation.js';
 
 // A triangle wave and the same wave shifted right by 2 samples: Y[t] = X[t - 2], so X LEADS
 // and Y follows 2 samples later (the peak is at lag +2).
@@ -123,7 +130,7 @@ describe('crossCorrelation', () => {
 		expect(c.peakLag).toBe(0);
 	});
 
-	it('defaults maxLag to a quarter of the shorter series', () => {
+	it('defaults maxLag to a quarter of the shorter series (short series: below the cap)', () => {
 		const c = crossCorrelation(X, Y); // n=20 → cap 5
 		expect(Math.max(...c.lags)).toBe(5);
 		expect(Math.min(...c.lags)).toBe(-5);
@@ -238,5 +245,83 @@ describe('STAT-7 / SPEC-12: per-lag p-values on independent autocorrelated serie
 		expect(c.arOrder).toBe(0);
 		expect(c.pwR).toEqual(c.r);
 		expect(Number.isFinite(c.familywiseP)).toBe(true);
+	});
+});
+
+// The automatic window is capped (AUTO_MAX_LAG_CAP): a quarter of the series grew with the
+// series, and two 20,000-row columns were 5,000 lags each side and a minute of frozen page
+// (efficiency review 2.8, 2026-12-20). An explicit maxLag is the way past the cap.
+describe('the automatic lag window', () => {
+	it('caps at 500 lags each side', () => {
+		expect(AUTO_MAX_LAG_CAP).toBe(500);
+	});
+
+	it('is a quarter of the shorter series up to the cap, and says when the cap applied', () => {
+		// quarter = 499, 500, 501 (lengths 1996..1999, 2000..2003, 2004..2007)
+		expect(resolveMaxLag(1999, 5000)).toEqual({ maxLag: 499, auto: true, capped: false });
+		expect(resolveMaxLag(2000, 5000)).toEqual({ maxLag: 500, auto: true, capped: false });
+		expect(resolveMaxLag(2003, 5000)).toEqual({ maxLag: 500, auto: true, capped: false });
+		expect(resolveMaxLag(5000, 2004)).toEqual({ maxLag: 500, auto: true, capped: true });
+		expect(resolveMaxLag(20000, 20000)).toEqual({ maxLag: 500, auto: true, capped: true });
+	});
+
+	it('reads 0, a blank, a negative and a non-number as automatic', () => {
+		for (const blank of [0, undefined, null, NaN, -3, '', Infinity])
+			expect(resolveMaxLag(4000, 4000, blank), String(blank)).toEqual({
+				maxLag: 500,
+				auto: true,
+				capped: true
+			});
+	});
+
+	it('leaves a short series as it was: a quarter, and at least 1', () => {
+		expect(resolveMaxLag(20, 20)).toEqual({ maxLag: 5, auto: true, capped: false });
+		expect(resolveMaxLag(20, 9)).toEqual({ maxLag: 2, auto: true, capped: false });
+		expect(resolveMaxLag(3, 3)).toEqual({ maxLag: 1, auto: true, capped: false });
+		expect(resolveMaxLag(0, 0)).toEqual({ maxLag: 1, auto: true, capped: false });
+	});
+
+	it('honours an explicit maxLag above the cap, up to the shorter length - 1', () => {
+		expect(resolveMaxLag(4000, 4000, 501)).toEqual({ maxLag: 501, auto: false, capped: false });
+		expect(resolveMaxLag(4000, 4000, 1000.9)).toEqual({ maxLag: 1000, auto: false, capped: false });
+		expect(resolveMaxLag(4000, 3000, 99999)).toEqual({ maxLag: 2999, auto: false, capped: false });
+		expect(resolveMaxLag(20, 20, 4)).toEqual({ maxLag: 4, auto: false, capped: false });
+	});
+
+	// A long pair where y repeats x 600 samples later: beyond the automatic window.
+	const N = 2400;
+	const noise = (i) => ((i * 7919) % 1013) / 1013 + (((i * i) % 331) / 331) * 0.5;
+	const LX = Array.from({ length: N }, (_, i) => noise(i));
+	const LY = Array.from({ length: N }, (_, i) => noise(i - 600));
+
+	it('crossCorrelation reports the window it used and that the cap applied', () => {
+		const c = crossCorrelation(LX, LY);
+		expect(c.lags.length).toBe(1001);
+		expect(c.lags[0]).toBe(-500);
+		expect(c.lags.at(-1)).toBe(500);
+		expect(c).toMatchObject({ maxLag: 500, autoLag: true, lagCapped: true });
+	});
+
+	it('crossCorrelation looks past the cap when asked, and finds the delay there', () => {
+		const c = crossCorrelation(LX, LY, { maxLag: 650 });
+		expect(c.lags.length).toBe(1301);
+		expect(c).toMatchObject({ maxLag: 650, autoLag: false, lagCapped: false });
+		expect(c.peakLag).toBe(600);
+	});
+
+	it('a short series is not capped and is unchanged', () => {
+		const c = crossCorrelation(X, Y);
+		expect(c).toMatchObject({ maxLag: 5, autoLag: true, lagCapped: false });
+		expect(crossCorrelation(X, Y, { maxLag: 4 })).toMatchObject({
+			maxLag: 4,
+			autoLag: false,
+			lagCapped: false
+		});
+	});
+
+	it('the notice names the cap and the way past it', () => {
+		expect(lagCapNotice()).toBe(
+			'Lags limited to ±500 samples for speed. Set Max lag to look further.'
+		);
 	});
 });

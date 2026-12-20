@@ -6478,6 +6478,41 @@
 			"note": "Cross-correlation with Spearman's rank correlation at each lag (n 80, max lag 5): the method no fixture reached."
 		},
 		{
+			"id": "tp-crosscorrelation-auto-capped",
+			"kind": "tableProcess",
+			"jsName": "CrossCorrelation",
+			"pyFunc": "crosscorrelation",
+			"rFunc": "crosscorrelation",
+			"generate": {
+				"type": "lagged",
+				"n": 2004,
+				"lag": 37,
+				"ar1": 0.6,
+				"noise": 0.5,
+				"seed": 603,
+				"refs": {
+					"x": "a",
+					"y": "b"
+				}
+			},
+			"args": {
+				"xIN": "@a",
+				"yIN": "@b",
+				"maxLag": 0,
+				"method": "pearson",
+				"peakRule": "positive",
+				"out": {
+					"lag": -1,
+					"correlation": -1,
+					"pvalue": -1,
+					"peakLag": -1,
+					"peakR": -1
+				}
+			},
+			"compareOutputs": ["lag", "correlation", "pvalue", "peakLag", "peakR"],
+			"note": "The Cross-correlation node with its default Max lag (0 = auto) on a series long enough to meet the automatic cap: n 2004, a quarter is 501, the node reports lags -500 to 500 (1001 rows)."
+		},
+		{
 			"id": "tp-logisticregression",
 			"kind": "tableProcess",
 			"jsName": "LogisticRegression",
@@ -14554,6 +14589,89 @@
 			],
 			"pyArgs": [15, "pearson"],
 			"compareScalars": ["arOrder", "minP", "minPLag", "familywiseP", "nLags", "peakLag"]
+		},
+		{
+			"id": "util-crosscorrelation-auto-capped",
+			"kind": "pureUtil",
+			"jsFn": "crossCorrelation",
+			"pyFunc": "cross_correlation",
+			"rFunc": "cross_correlation",
+			"note": "The automatic lag window at its cap (AUTO_MAX_LAG_CAP = 500). n 2004: a quarter of the series is 501, so auto (max lag 0) stops at 500 each side, 1001 lags, and lagCapped is true. y repeats x 37 samples later. The tolerance is 1e-8 because of one p-value: at lag -4 the prewhitened r is -7.4e-8 (the three languages agree on it to 3e-17), so p is within 3e-6 of 1, where the app's t distribution and scipy's and R's differ by 6.8e-9.",
+			"tolerance": 1e-8,
+			"generate": {
+				"type": "lagged",
+				"n": 2004,
+				"lag": 37,
+				"ar1": 0.6,
+				"noise": 0.5,
+				"seed": 601,
+				"refs": {
+					"x": "x",
+					"y": "y"
+				}
+			},
+			"argRefs": ["x", "y"],
+			"jsArgs": [
+				{
+					"maxLag": 0,
+					"method": "pearson"
+				}
+			],
+			"pyArgs": [0, "pearson"],
+			"compareArrays": ["lags", "r", "pvalue", "pwR", "n"],
+			"compareScalars": [
+				"maxLag",
+				"autoLag",
+				"lagCapped",
+				"nLags",
+				"arOrder",
+				"peakLag",
+				"peakR",
+				"minP",
+				"minPLag",
+				"familywiseP"
+			]
+		},
+		{
+			"id": "util-crosscorrelation-explicit-above-cap",
+			"kind": "pureUtil",
+			"jsFn": "crossCorrelation",
+			"pyFunc": "cross_correlation",
+			"rFunc": "cross_correlation",
+			"note": "An explicit max lag above the automatic cap is used as given (the override): n 2004, max lag 530, 1061 lags, lagCapped false. y repeats x 520 samples later, a delay the automatic window (500) cannot reach and this one finds.",
+			"generate": {
+				"type": "lagged",
+				"n": 2004,
+				"lag": 520,
+				"ar1": 0.6,
+				"noise": 0.5,
+				"seed": 602,
+				"refs": {
+					"x": "x",
+					"y": "y"
+				}
+			},
+			"argRefs": ["x", "y"],
+			"jsArgs": [
+				{
+					"maxLag": 530,
+					"method": "pearson"
+				}
+			],
+			"pyArgs": [530, "pearson"],
+			"compareArrays": ["lags", "r", "pvalue", "pwR", "n"],
+			"compareScalars": [
+				"maxLag",
+				"autoLag",
+				"lagCapped",
+				"nLags",
+				"arOrder",
+				"peakLag",
+				"peakR",
+				"minP",
+				"minPLag",
+				"familywiseP"
+			]
 		},
 		{
 			"id": "plot-fft-own-length",
