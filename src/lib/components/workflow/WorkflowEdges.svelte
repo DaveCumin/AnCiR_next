@@ -3,8 +3,10 @@
 	// Wire rendering ported from flowtest's NodeCanvas: a cubic bezier path with
 	// dx = max(40, |tx - sx| / 2) on each side (a self-edge loops over its node instead;
 	// see edgePath.js), a thicker invisible hit area for future selection support, and an
-	// animated travelling dot that fires whenever the edge set re-derives.
+	// animated travelling dot that plays once on each wire when it is first drawn
+	// (EdgeFlowDot.svelte).
 	import { edgePath } from './edgePath.js';
+	import EdgeFlowDot from './EdgeFlowDot.svelte';
 	let {
 		edges = [],
 		width = 0,
@@ -66,12 +68,7 @@
 					{d}
 				/>
 				{#if !isReference}
-					<circle
-						class="edge-flow-dot"
-						r="4"
-						style:offset-path={`path('${d}')`}
-						style:animation-delay={`${i * Math.abs(Math.random() * 10) * 0.01}s`}
-					/>
+					<EdgeFlowDot {d} index={i} />
 				{/if}
 			</g>
 		{/if}
@@ -119,32 +116,6 @@
 		stroke-width: 3.5;
 		stroke-dasharray: 6 4;
 		filter: drop-shadow(0 0 6px rgba(77, 159, 227, 0.8));
-	}
-
-	.edge-flow-dot {
-		fill: var(--color-accent);
-		filter: drop-shadow(0 0 4px var(--color-accent));
-		stroke: none;
-		opacity: 0;
-		animation: flowDot 1.5s linear forwards;
-	}
-
-	@keyframes flowDot {
-		0% {
-			offset-distance: 0%;
-			opacity: 0;
-		}
-		5% {
-			offset-distance: 5%;
-			opacity: 1;
-		}
-		95% {
-			opacity: 1;
-		}
-		100% {
-			offset-distance: 100%;
-			opacity: 0;
-		}
 	}
 
 	.edge-temp {
