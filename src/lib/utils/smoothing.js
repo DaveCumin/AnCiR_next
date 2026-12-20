@@ -215,12 +215,134 @@ export function savitzkyGolay(y, windowSize = 5, polyOrder = 2) {
 /**
  * LOESS (locally-weighted scatterplot smoothing).
  *
+ * Each point is fitted by a weighted straight line through its h = max(floor(bandwidth * n), 1)
+ * nearest points (nearest in x; equally distant points in index order), with tricube weights
+ * on distance / the furthest of those distances; a degenerate line gives the weighted mean.
+ *
+ * The h nearest points are found in one of two ways that give the same points in the same
+ * order, hence the same sums to the last bit:
+ *   - x finite and in non-decreasing order (what smoothArrays is given): by walking outwards
+ *     from the point (_loessSorted), O(h) per point;
+ *   - anything else (unsorted x, a NaN, an infinite or non-numeric value, a typed array, a
+ *     bandwidth that is not a number): by sorting all the distances (_loessBySort), O(n log n)
+ *     per point.
+ * smoothing.loess.identity.test.js holds both against the pre-optimisation loess.
+ *
  * @param {number[]} x         - X values (sorted)
  * @param {number[]} y         - Y values
  * @param {number}   bandwidth - Fraction of data used for each local fit (0–1)
  * @returns {number[]}
  */
 export function loess(x, y, bandwidth = 0.3) {
+	const n = x.length;
+	const h = Math.max(Math.floor(bandwidth * n), 1);
+	// The walk needs: a plain array (the sort path's x.map on a typed array is a different
+	// thing), a usable h, every x a finite number, non-decreasing, and a finite range (so no
+	// distance overflows to Infinity, which the walk uses for "no point left on this side").
+	let canWalk = Array.isArray(x) && h >= 1 && n > 0 && Number.isFinite(x[0]);
+	for (let i = 1; canWalk && i < n; i++) {
+		if (!Number.isFinite(x[i]) || !(x[i] >= x[i - 1])) canWalk = false;
+	}
+	if (canWalk && !Number.isFinite(x[n - 1] - x[0])) canWalk = false;
+	return canWalk ? _loessSorted(x, y, Math.min(h, n)) : _loessBySort(x, y, bandwidth);
+}
+
+/**
+ * loess for finite x in non-decreasing order: the k nearest points of each point, found by
+ * walking outwards from it.
+ *
+ * The order the neighbours are taken in is the order a stable sort on distance gives
+ * (distance ascending, equal distances in index order), because the weighted sums below are
+ * added in that order and floating-point addition is not associative. With x in order, the
+ * distance |x[i] - x[j]| never falls as j moves away from i on either side (a rounded
+ * subtraction keeps the order of its operands), so:
+ *   - the points at distance 0 are one run around i, taken in index order;
+ *   - after that the nearest point not yet taken is the next one on the left or the next one
+ *     on the right. If the left one is nearer OR EQUALLY near, the whole run of left points at
+ *     exactly that distance is taken, in index order (lowest index first): they all have a
+ *     lower index than any right point, and among themselves index order is right to left of
+ *     the walk. The run is found by comparing DISTANCES, not x values: two different x can
+ *     round to the same distance from x[i]. Otherwise the right point is taken; right points
+ *     at one distance come out in index order one at a time.
+ *
+ * @param {number[]} x  finite, non-decreasing
+ * @param {number[]} y
+ * @param {number} k    neighbours per point, 1 to x.length
+ * @returns {number[]}
+ */
+function _loessSorted(x, y, k) {
+	const n = x.length;
+	const result = new Array(n);
+	const nbIdx = new Int32Array(k);
+	const nbDist = new Float64Array(k);
+
+	for (let i = 0; i < n; i++) {
+		const xi = x[i];
+		// The run of points at distance 0 (x equal to xi), which includes i.
+		let a = i;
+		let b = i;
+		while (a > 0 && Math.abs(xi - x[a - 1]) === 0) a--;
+		while (b < n - 1 && Math.abs(xi - x[b + 1]) === 0) b++;
+		let m = 0;
+		for (let j = a; j <= b && m < k; j++) {
+			nbIdx[m] = j;
+			nbDist[m++] = Math.abs(xi - x[j]);
+		}
+		let l = a - 1;
+		let r = b + 1;
+		while (m < k) {
+			const dl = l >= 0 ? Math.abs(xi - x[l]) : Infinity;
+			const dr = r < n ? Math.abs(xi - x[r]) : Infinity;
+			if (dl <= dr) {
+				let s = l;
+				while (s > 0 && Math.abs(xi - x[s - 1]) === dl) s--;
+				for (let j = s; j <= l && m < k; j++) {
+					nbIdx[m] = j;
+					nbDist[m++] = dl;
+				}
+				l = s - 1;
+			} else {
+				nbIdx[m] = r;
+				nbDist[m++] = dr;
+				r++;
+			}
+		}
+		const maxDist = nbDist[k - 1];
+
+		let sumW = 0,
+			sumWX = 0,
+			sumWY = 0,
+			sumWXX = 0,
+			sumWXY = 0;
+		for (let j = 0; j < k; j++) {
+			const idx = nbIdx[j];
+			const w = _tricubeWeight(nbDist[j] / (maxDist || 1));
+			const xj = x[idx];
+			const yj = y[idx];
+			sumW += w;
+			sumWX += w * xj;
+			sumWY += w * yj;
+			sumWXX += w * xj * xj;
+			sumWXY += w * xj * yj;
+		}
+
+		const denom = sumW * sumWXX - sumWX * sumWX;
+		if (Math.abs(denom) < 1e-10) {
+			result[i] = sumWY / sumW;
+		} else {
+			const slope = (sumW * sumWXY - sumWX * sumWY) / denom;
+			const intercept = (sumWY - slope * sumWX) / sumW;
+			result[i] = slope * xi + intercept;
+		}
+	}
+	return result;
+}
+
+/**
+ * loess for any x: the h nearest points of each point, found by sorting every distance (a
+ * stable sort, so equal distances stay in index order). The definition _loessSorted follows.
+ */
+function _loessBySort(x, y, bandwidth) {
 	const n = x.length;
 	const result = new Array(n);
 	const h = Math.max(Math.floor(bandwidth * n), 1);
