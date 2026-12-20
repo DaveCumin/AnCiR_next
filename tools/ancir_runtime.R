@@ -4103,9 +4103,33 @@ ar_filter <- function(z, ar, mu) {
   list(lags = lags, r = rs, pvalue = ps, n = ns)
 }
 
+# The most lags each side that the AUTOMATIC window (max_lag 0 or blank) may take
+# (crossCorrelation.js AUTO_MAX_LAG_CAP). An explicit max_lag is not capped.
+AUTO_MAX_LAG_CAP <- 500
+
+# crossCorrelation.js resolveMaxLag: the lag window in samples each side. max_lag > 0: that
+# number (floored), up to the shorter length - 1. Otherwise automatic: a quarter of the shorter
+# series (floored, at least 1), at most AUTO_MAX_LAG_CAP; `capped` when the quarter is more
+# than the cap.
+resolve_max_lag <- function(nx, ny, max_lag = 0) {
+  shorter <- min(nx, ny)
+  if (!is.null(max_lag) && length(max_lag) == 1 && is.numeric(max_lag) && is.finite(max_lag) &&
+      max_lag > 0) {
+    return(list(maxLag = min(floor(max_lag), shorter - 1), auto = FALSE, capped = FALSE))
+  }
+  quarter <- max(1, shorter %/% 4)
+  list(maxLag = min(quarter, AUTO_MAX_LAG_CAP), auto = TRUE, capped = quarter > AUTO_MAX_LAG_CAP)
+}
+
+# crossCorrelation.js lagCapNotice: what the node says when the automatic window was capped.
+lag_cap_notice <- function(cap = AUTO_MAX_LAG_CAP) {
+  paste0("Lags limited to \u00b1", cap, " samples for speed. Set Max lag to look further.")
+}
+
 # Port of utils/crossCorrelation.js crossCorrelation (see the Python port): raw r(k) =
 # corr(x[t], y[t + k]); per-lag p of the PREWHITENED pair; minP, minPLag and the Sidak
-# familywiseP over the lags with a finite p.
+# familywiseP over the lags with a finite p. `maxLag` is the window used (resolve_max_lag),
+# `autoLag` / `lagCapped` whether it was automatic and cut short by AUTO_MAX_LAG_CAP.
 cross_correlation <- function(x, y, max_lag = 0, method = "pearson", peak_rule = "positive") {
   method <- if (identical(method, "spearman")) "spearman" else "pearson"
   if (is.null(peak_rule) || !(peak_rule %in% c("positive", "nearest", "absolute")))
@@ -4114,9 +4138,8 @@ cross_correlation <- function(x, y, max_lag = 0, method = "pearson", peak_rule =
                             else .js_number(e), numeric(1))
   xa <- num(x); ya <- num(y)
   nx <- length(xa); ny <- length(ya)
-  cap <- max(1, min(nx, ny) %/% 4)
-  max_lag <- if (!is.null(max_lag) && is.finite(max_lag) && max_lag > 0)
-    min(floor(max_lag), min(nx, ny) - 1) else cap
+  window <- resolve_max_lag(nx, ny, max_lag)
+  max_lag <- window$maxLag
   raw <- .ccf_at_lags(xa, ya, max_lag, method)
   ar <- fit_ar(x)
   pw <- raw
@@ -4148,7 +4171,8 @@ cross_correlation <- function(x, y, max_lag = 0, method = "pearson", peak_rule =
   list(lags = raw$lags, r = raw$r, pvalue = pw$pvalue, n = raw$n, peakRule = peak_rule,
        peakLag = peak$lag, peakR = peak$r, minRLag = trough$lag, minR = trough$r, pwR = pw$r, pwPeakLag = pw_peak$lag,
        pwPeakR = pw_peak$r, arOrder = ar$order, minP = min_p, minPLag = min_lag,
-       familywiseP = fw, nLags = n_lags)
+       familywiseP = fw, nLags = n_lags, maxLag = max_lag, autoLag = window$auto,
+       lagCapped = window$capped)
 }
 
 # findPeak's rules 2-4 (crossCorrelation.js beatsOnTie): only on a tie in |r|.
@@ -4506,6 +4530,7 @@ tp_crosscorrelation <- function(args, env) {
                                na.rm = TRUE),
                            if (is.null(args$method)) "pearson" else args$method,
                            if (is.null(args$peakRule)) "positive" else args$peakRule)
+  if (isTRUE(res$lagCapped)) node_warning("Cross-correlation", lag_cap_notice())
   .write_result_rows(args, env,
                      list(lag = res$lags, correlation = res$r, pvalue = res$pvalue,
                           peakLag = res$peakLag, peakR = res$peakR))

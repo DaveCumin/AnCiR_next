@@ -22,7 +22,12 @@
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { fillDefaults } from '$lib/tableProcesses/tpArgHelpers.js';
 	import { formatNumber, formatP, pEquals } from '$lib/utils/formatNumber.js';
-	import { crossCorrelation, PEAK_RULES } from '$lib/utils/crossCorrelation.js';
+	import {
+		crossCorrelation,
+		lagCapNotice,
+		AUTO_MAX_LAG_CAP,
+		PEAK_RULES
+	} from '$lib/utils/crossCorrelation.js';
 
 	const displayName = 'Cross-correlation';
 	const OUT_KEYS = ['lag', 'correlation', 'pvalue'];
@@ -38,7 +43,9 @@
 	const defaults = new Map([
 		['xIN', { val: -1 }], // series A
 		['yIN', { val: -1 }], // series B
-		['maxLag', { val: 0 }], // 0 ⇒ auto (a quarter of the shorter series)
+		// 0 ⇒ auto (as is a blank from a saved session or the engine): a quarter of the shorter
+		// series, up to AUTO_MAX_LAG_CAP (500). A number above 0 is used as given, past the cap too.
+		['maxLag', { val: 0 }],
 		['method', { val: 'pearson' }], // pearson | spearman
 		// positive | nearest | absolute (see findCorrelogramPeak). Sessions saved before the
 		// option read 'positive' too: their old peak was the largest |r|, which read an
@@ -71,8 +78,10 @@
 		}
 
 		const warnings = [];
-		// Loop rather than Math.min(...res.n): there is one entry per lag, which for the
-		// default window is half the series length, enough to overflow the stack.
+		// The automatic window stopped at the cap: say so, and how to look further.
+		if (res.lagCapped) warnings.push(lagCapNotice());
+		// Loop rather than Math.min(...res.n): there is one entry per lag, and an explicit
+		// max lag can ask for enough of them to overflow the stack.
 		let minN = Infinity;
 		for (const v of res.n) if (Number.isFinite(v) && v < minN) minN = v;
 		if (Number.isFinite(minN) && minN < 10) {
@@ -97,6 +106,8 @@
 			minPLag: res.minPLag,
 			familywiseP: res.familywiseP,
 			nLags: res.nLags,
+			maxLagUsed: res.maxLag,
+			lagCapped: res.lagCapped,
 			aName: a.name ?? String(argsIN.xIN),
 			bName: b.name ?? String(argsIN.yIN),
 			methodUsed: method,
@@ -294,6 +305,9 @@
 	<ControlInput label="Max lag (0 = auto)">
 		<NumberWithUnits bind:value={p.args.maxLag} min="0" step="1" />
 	</ControlInput>
+	<p class="hint lag-hint">
+		Auto: a quarter of the shorter series, up to {AUTO_MAX_LAG_CAP} samples each side.
+	</p>
 	<ControlInput label="Peak">
 		<AttributeSelect
 			bind:value={p.args.peakRule}
@@ -365,6 +379,12 @@
 		font-size: var(--font-xs);
 		color: var(--color-text-muted);
 		margin: var(--space-2) 0 0;
+	}
+	/* The note under Max lag belongs to that field: sit it just below the input, inside the
+	   column's own gap, rather than midway to the next control. */
+	.hint.lag-hint {
+		align-self: stretch;
+		margin-top: calc(var(--space-1) - var(--space-4));
 	}
 	.warn {
 		font-size: var(--font-xs);
