@@ -13481,6 +13481,8 @@ def tp_crosscorrelation(args, cols, raw_data, _sv):
     res = cross_correlation(cols[x_in].get_data() or [], cols[y_in].get_data() or [],
                             ml if ml > 0 else 0, args.get('method', 'pearson'),
                             args.get('peakRule', 'positive'))
+    if res['lagCapped']:
+        node_warning('Cross-correlation', lag_cap_notice())
     if not res['lags']:
         _result_rows(raw_data, cols, args, {'peakLag': [float('nan')],
                                             'peakR': [float('nan')]})
@@ -23856,8 +23858,33 @@ def _ccf_at_lags(x, y, max_lag, method):
     return {"lags": lags, "r": rs, "pvalue": ps, "n": ns}
 
 
+# The most lags each side that the AUTOMATIC window (max_lag 0 or blank) may take
+# (crossCorrelation.js AUTO_MAX_LAG_CAP). An explicit max_lag is not capped.
+AUTO_MAX_LAG_CAP = 500
+
+
+def resolve_max_lag(nx, ny, max_lag=0):
+    """crossCorrelation.js resolveMaxLag: the lag window in samples each side, as
+    (max_lag, auto, capped). max_lag > 0: that number (floored), up to the shorter length - 1.
+    Otherwise automatic: a quarter of the shorter series (floored, at least 1), at most
+    AUTO_MAX_LAG_CAP; `capped` when the quarter is more than the cap."""
+    shorter = min(nx, ny)
+    if _finite(max_lag) and max_lag > 0:
+        return min(int(math.floor(max_lag)), shorter - 1), False, False
+    quarter = max(1, shorter // 4)
+    return min(quarter, AUTO_MAX_LAG_CAP), True, quarter > AUTO_MAX_LAG_CAP
+
+
+def lag_cap_notice(cap=AUTO_MAX_LAG_CAP):
+    """crossCorrelation.js lagCapNotice: what the node says when the automatic window was
+    capped."""
+    return f'Lags limited to \u00b1{cap} samples for speed. Set Max lag to look further.'
+
+
 def cross_correlation(x, y, max_lag=0, method="pearson", peak_rule="positive"):
-    """Port of utils/crossCorrelation.js crossCorrelation. r(k) = corr(x[t], y[t + k]) on
+    """Port of utils/crossCorrelation.js crossCorrelation. `maxLag` in the result is the
+    window used (resolve_max_lag), `autoLag` / `lagCapped` whether it was automatic and cut
+    short by AUTO_MAX_LAG_CAP. r(k) = corr(x[t], y[t + k]) on
     the overlap (k > 0: x LEADS y). The per-lag `pvalue` is for the PREWHITENED pair (x's
     Yule-Walker AR filter applied to x and, with y's own mean, to y; raw p when the order is
     0); `r` stays raw. minP / minPLag (ties: larger |prewhitened r|, then positive, then
@@ -23871,11 +23898,7 @@ def cross_correlation(x, y, max_lag=0, method="pearson", peak_rule="positive"):
     xs = list(x or [])
     ys = list(y or [])
     nx, ny = len(xs), len(ys)
-    cap = max(1, min(nx, ny) // 4)
-    if _finite(max_lag) and max_lag > 0:
-        max_lag = min(int(math.floor(max_lag)), min(nx, ny) - 1)
-    else:
-        max_lag = cap
+    max_lag, auto_lag, lag_capped = resolve_max_lag(nx, ny, max_lag)
     raw = _ccf_at_lags(xs, ys, max_lag, method)
     ar = fit_ar(xs)
     pw = raw
@@ -23907,7 +23930,8 @@ def cross_correlation(x, y, max_lag=0, method="pearson", peak_rule="positive"):
             "peakRule": peak_rule, "peakLag": peak_lag, "peakR": peak_r,
             "minRLag": min_r_lag, "minR": min_r, "pwR": pw['r'], "pwPeakLag": pw_peak_lag,
             "pwPeakR": pw_peak_r, "arOrder": ar['order'], "minP": min_p,
-            "minPLag": min_p_lag, "familywiseP": familywise, "nLags": n_lags}
+            "minPLag": min_p_lag, "familywiseP": familywise, "nLags": n_lags,
+            "maxLag": max_lag, "autoLag": auto_lag, "lagCapped": lag_capped}
 
 
 def _cc_beats_on_tie(lag, r, mag, best_lag, best_r, best_mag):

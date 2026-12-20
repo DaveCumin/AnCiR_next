@@ -311,7 +311,7 @@
 			"dynamicKind": "fixed",
 			"perYPrefix": null,
 			"fitOut": null,
-			"paramNote": "`xIN` is series A, `yIN` series B. `method`: \"pearson\" (linear) or \"spearman\" (rank). `maxLag` is in SAMPLES (0 ⇒ auto). `peakRule`: \"positive\" (default: the largest positive r; a negative r is an inversion, not a lead), \"nearest\" (Dowse: the peak of the positive lobe nearest lag 0) or \"absolute\" (largest |r|, may be negative). Outputs lag/correlation/pvalue per lag, plus peakLag and peakR (one value each); peakLag = the delay (positive ⇒ A leads B: B[t] = A[t - k] peaks at +k; negative ⇒ B leads A)."
+			"paramNote": "`xIN` is series A, `yIN` series B. `method`: \"pearson\" (linear) or \"spearman\" (rank). `maxLag` is in SAMPLES each side (0 ⇒ auto: a quarter of the shorter series, at most 500, with a warning when that limit applied; a number above 0 is used as given, past 500 too). `peakRule`: \"positive\" (default: the largest positive r; a negative r is an inversion, not a lead), \"nearest\" (Dowse: the peak of the positive lobe nearest lag 0) or \"absolute\" (largest |r|, may be negative). Outputs lag/correlation/pvalue per lag, plus peakLag and peakR (one value each); peakLag = the delay (positive ⇒ A leads B: B[t] = A[t - k] peaks at +k; negative ⇒ B leads A)."
 		},
 		"Crossing": {
 			"displayName": "Crossing",

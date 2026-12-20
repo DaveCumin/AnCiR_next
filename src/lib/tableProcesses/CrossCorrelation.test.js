@@ -121,6 +121,50 @@ describe('crosscorrelation', () => {
 		const [r] = crosscorrelation(args({ maxLag: 0 }));
 		expect(Math.max(...r.lag)).toBe(5); // n=20 → quarter = 5
 	});
+
+	// The automatic window is capped at 500 lags each side (crossCorrelation.js
+	// AUTO_MAX_LAG_CAP); the node says so, and an explicit Max lag goes past it.
+	describe('a long series', () => {
+		const NOTICE = 'Lags limited to ±500 samples for speed. Set Max lag to look further.';
+		const long = (n, shift) =>
+			Array.from({ length: n }, (_, i) => (((i - shift) * 7919) % 1013) / 1013);
+		const wire = (n) => {
+			mockColumns[1] = { name: 'A', getData: () => long(n, 0) };
+			mockColumns[2] = { name: 'B', getData: () => long(n, 3) };
+		};
+
+		it('auto stops at ±500 and warns, for 0 and for a blank Max lag', () => {
+			wire(2004);
+			for (const maxLag of [0, '', null, undefined]) {
+				const [r, valid] = crosscorrelation(args({ maxLag }));
+				expect(valid).toBe(true);
+				expect([r.lag[0], r.lag.at(-1), r.lag.length]).toEqual([-500, 500, 1001]);
+				expect(r.warnings).toEqual([NOTICE]);
+				expect(r).toMatchObject({ maxLagUsed: 500, lagCapped: true, peakLag: 3 });
+			}
+		});
+
+		it('does not warn when a quarter of the series is within the cap', () => {
+			wire(2003);
+			const [r] = crosscorrelation(args({ maxLag: 0 }));
+			expect(r.lag.length).toBe(1001);
+			expect(r.warnings).toEqual([]);
+			expect(r.lagCapped).toBe(false);
+		});
+
+		it('an explicit Max lag above the cap is used as given, with no notice', () => {
+			wire(2004);
+			const [r] = crosscorrelation(args({ maxLag: 520 }));
+			expect([r.lag[0], r.lag.at(-1)]).toEqual([-520, 520]);
+			expect(r.warnings).toEqual([]);
+			expect(r).toMatchObject({ maxLagUsed: 520, lagCapped: false });
+		});
+	});
+
+	it('a short series in auto carries no lag notice', () => {
+		const [r] = crosscorrelation(args({ maxLag: 0 }));
+		expect(r.warnings.join(' ')).not.toMatch(/Lags limited/);
+	});
 });
 
 describe('fmt (panel number format)', () => {

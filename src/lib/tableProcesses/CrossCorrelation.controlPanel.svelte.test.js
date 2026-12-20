@@ -80,6 +80,33 @@ describe('CrossCorrelation control panel', () => {
 		expect(container.querySelector('.control-input .trigger')).toBeNull();
 	});
 
+	it('says under Max lag what auto means, cap included', async () => {
+		const { container } = render(Node, { props: { p: mkProcess({ maxLag: 0 }) } });
+		await settle();
+		expect(container.querySelector('.lag-hint').textContent.trim()).toBe(
+			'Auto: a quarter of the shorter series, up to 500 samples each side.'
+		);
+	});
+
+	it('shows the lag-cap notice, and publishes it as the node warning, on a long series', async () => {
+		const long = (shift) =>
+			Array.from({ length: 2004 }, (_, i) => (((i - shift) * 7919) % 1013) / 1013);
+		mkCol(3, 'long a', long(0));
+		mkCol(4, 'long b', long(3));
+		const NOTICE = 'Lags limited to ±500 samples for speed. Set Max lag to look further.';
+		const p = $state(mkProcess({ xIN: 3, yIN: 4, maxLag: 0 }));
+		const { container } = render(Node, { props: { p } });
+		await settle();
+		expect([...container.querySelectorAll('p.warn')].map((e) => e.textContent)).toEqual([NOTICE]);
+		expect(p.warnings).toEqual([NOTICE]);
+		// The override: an explicit max lag past the cap, and the notice goes.
+		p.args.maxLag = 520;
+		await settle();
+		expect(container.querySelectorAll('tbody tr').length).toBe(1041);
+		expect(container.querySelector('p.warn')).toBeNull();
+		expect(p.warnings).toEqual([]);
+	});
+
 	it('keeps two mounted instances (canvas panel + control panel) in step on an input change', async () => {
 		const p = $state(mkProcess());
 		const a = render(Node, { props: { p, hideInputs: true } });

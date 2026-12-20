@@ -148,19 +148,65 @@ function ccfAtLags(x, y, maxLag, method) {
 export const PEAK_RULES = ['positive', 'nearest', 'absolute'];
 
 /**
+ * The most lags each side that the AUTOMATIC window (maxLag 0 or blank) may take. The cost of
+ * a correlogram is lags x series length, and "a quarter of the series" grows with the series:
+ * two 20,000-row series were 5,000 lags each side and 65 s of frozen page (139 ms at 2,000
+ * rows). An explicit maxLag is not capped by this: that is how a user looks further.
+ * Mirrored as AUTO_MAX_LAG_CAP in tools/ancir_runtime.py and tools/ancir_runtime.R.
+ */
+export const AUTO_MAX_LAG_CAP = 500;
+
+/**
+ * The lag window crossCorrelation uses, in samples each side.
+ *
+ *   maxLag > 0: that number (floored), up to the shorter length - 1. Never capped.
+ *   otherwise (0, blank, not a number): automatic. A quarter of the shorter series (floored,
+ *       at least 1) so most lags keep enough overlap, and at most AUTO_MAX_LAG_CAP.
+ *
+ * @param {number} nx length of x
+ * @param {number} ny length of y
+ * @param {number} [maxLag] the requested window; 0 or blank for automatic
+ * @returns {{maxLag:number, auto:boolean, capped:boolean}} `capped`: the automatic window was
+ *   cut short by AUTO_MAX_LAG_CAP (a quarter of the shorter series is more than the cap).
+ */
+export function resolveMaxLag(nx, ny, maxLag) {
+	const shorter = Math.min(nx, ny);
+	if (Number.isFinite(maxLag) && maxLag > 0)
+		return { maxLag: Math.min(Math.floor(maxLag), shorter - 1), auto: false, capped: false };
+	const quarter = Math.max(1, Math.floor(shorter / 4));
+	return {
+		maxLag: Math.min(quarter, AUTO_MAX_LAG_CAP),
+		auto: true,
+		capped: quarter > AUTO_MAX_LAG_CAP
+	};
+}
+
+/**
+ * What the node says when the automatic window was capped (also printed by the Python and R
+ * ports, which pin the same text).
+ * @param {number} [cap]
+ */
+export function lagCapNotice(cap = AUTO_MAX_LAG_CAP) {
+	return `Lags limited to ±${cap} samples for speed. Set Max lag to look further.`;
+}
+
+/**
  * @param {number[]} x
  * @param {number[]} y
  * @param {{maxLag?:number, method?:'pearson'|'spearman', peakRule?:'positive'|'nearest'|'absolute'}} [opts]
+ *   `maxLag`: lags each side, in samples; 0 or blank for the automatic window (see resolveMaxLag).
  * @returns {{lags:number[], r:number[], pvalue:number[], n:number[], peakLag:number,
  *            peakR:number, pwR:number[], pwPeakLag:number, pwPeakR:number, arOrder:number,
- *            minP:number, minPLag:number, familywiseP:number, nLags:number}}
+ *            minP:number, minPLag:number, familywiseP:number, nLags:number,
+ *            maxLag:number, autoLag:boolean, lagCapped:boolean}}
  *   `r`, `n`: the raw cross-correlogram. `peakLag`, `peakR`: its peak under `peakRule`
  *   (default 'positive', see findCorrelogramPeak); `minRLag`, `minR`: its most NEGATIVE r,
  *   so a caller can say when an inverse (anti-phase) relationship is stronger than the
  *   positive peak. `pvalue`: per-lag p of the
  *   PREWHITENED correlation `pwR` (see the header). `familywiseP`: 1 - (1 - minP)^L over the
  *   L lags with a p-value, so it can be read against alpha for "is there a lead-lag
- *   relationship at ANY lag in the window".
+ *   relationship at ANY lag in the window". `maxLag`: the window actually used; `autoLag`:
+ *   it was chosen automatically; `lagCapped`: and cut short by AUTO_MAX_LAG_CAP.
  */
 export function crossCorrelation(x, y, opts = {}) {
 	const method = opts.method === 'spearman' ? 'spearman' : 'pearson';
@@ -169,12 +215,7 @@ export function crossCorrelation(x, y, opts = {}) {
 	const ys = y ?? [];
 	const nx = xs.length;
 	const ny = ys.length;
-	// Default lag window: a quarter of the shorter series, capped so most lags keep enough overlap.
-	const cap = Math.max(1, Math.floor(Math.min(nx, ny) / 4));
-	const maxLag =
-		Number.isFinite(opts.maxLag) && opts.maxLag > 0
-			? Math.min(Math.floor(opts.maxLag), Math.min(nx, ny) - 1)
-			: cap;
+	const { maxLag, auto: autoLag, capped: lagCapped } = resolveMaxLag(nx, ny, opts.maxLag);
 
 	const raw = ccfAtLags(xs, ys, maxLag, method);
 
@@ -238,7 +279,10 @@ export function crossCorrelation(x, y, opts = {}) {
 		minP,
 		minPLag,
 		familywiseP,
-		nLags
+		nLags,
+		maxLag,
+		autoLag,
+		lagCapped
 	};
 }
 
