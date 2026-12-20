@@ -141,8 +141,11 @@
 		registerSessionRevealer,
 		setLoadPhase,
 		setLoadDone,
-		yieldToBrowser
+		yieldToBrowser,
+		lastLoadActivityAt
 	} from '$lib/core/loadProgress.svelte.js';
+	import { pendingComputeTasks } from '$lib/workers/workerPool.js';
+	import { readyToArrange, sizeWatch } from './arrangeGate.js';
 
 	// `addDataPrompt`: +page asks for the empty-session prompt only once the start screen is out of
 	// the way (startVisibility.js), so the two never stack.
@@ -238,6 +241,7 @@
 	// turns so the load indicator paints its counts. Every node ends up mounted, in the same
 	// positions and at the same zoom (the fit on load waits for the reveal), so what is drawn
 	// once the load settles is what an all-at-once mount drew. core/loadProgress.svelte.js.
+	// The nodes are mounted out of sight and shown together once arranged (`arranging`, below).
 	const REVEAL_BUDGET_MS = 40;
 	// The ids in reveal order, and how many of them are mounted; null when not revealing.
 	let revealOrder = $state.raw(null);
@@ -1706,6 +1710,13 @@
 		}
 		return boxes;
 	}
+	/** The drawn nodes' sizes as one string: equal strings mean no node changed size. */
+	function drawnSizeSignature() {
+		let sig = '';
+		for (const el of document.querySelectorAll('.workflow-node-wrapper[data-node-id]'))
+			sig += `${el.offsetWidth}x${el.offsetHeight};`;
+		return sig;
+	}
 	/** Every drawn node wrapper by node id (the first, as querySelector found it), in one query. */
 	function drawnWrappers() {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup built and read inside one call
@@ -1836,35 +1847,64 @@
 		};
 	});
 
-	// Session import: settle overlaps once the imported nodes have rendered. Nodes
-	// arrive over several frames (plots last), so, as for the tidy request, every change
-	// in the node set within a short window re-arms a debounced settle.
-	let _settleWindowUntil = 0;
-	let _settleTimer = null;
+	// Session import: once the imported nodes are all mounted and their sizes have stopped
+	// changing (arrangeGate.js), move apart any that overlap and fit the view. The session is
+	// out of sight until this has run (`arranging` below), so it is first seen arranged.
+	// When the wait for the pending request began: a re-run of the effect (the node set changed
+	// while waiting) carries on with the same bounded wait rather than starting another.
+	let _arrangeWait = { req: 0, since: 0 };
 	$effect(() => {
 		const req = appState.settleLayoutRequest;
 		const count = allNodes.length;
+		// A load's nodes are still being mounted: arrange once they all are (this re-runs when
+		// the reveal ends).
 		if (!req || count === 0 || loadProgress.revealing) return;
+		let timer = null;
 		untrack(() => {
 			if (req === appState.settleLayoutHandled) return;
-			const now = performance.now();
-			if (_settleWindowUntil === 0) _settleWindowUntil = now + 4000;
-			clearTimeout(_settleTimer);
-			const finish = () => {
-				// A load's nodes are still being mounted: settle and fit once they all are (the
-				// effect re-runs when the reveal ends, see the read below).
+			if (_arrangeWait.req !== req) _arrangeWait = { req, since: performance.now() };
+			const sizesChangedAt = sizeWatch();
+			const check = () => {
+				timer = null;
 				if (loadProgress.revealing) return;
-				settleOverlaps();
-				fitLoadedSession();
-				appState.settleLayoutHandled = req;
-				_settleWindowUntil = 0;
+				const now = performance.now();
+				const ready = readyToArrange({
+					now,
+					since: _arrangeWait.since,
+					lastChange: Math.max(sizesChangedAt(drawnSizeSignature(), now), lastLoadActivityAt()),
+					pending: pendingComputeTasks()
+				});
+				if (!ready) {
+					// A timer, not a frame: a hidden tab runs no frames and must still finish.
+					timer = setTimeout(check, 16);
+					return;
+				}
+				try {
+					settleOverlaps();
+					fitLoadedSession();
+				} finally {
+					// Whatever happens the session is shown, and the load can settle.
+					appState.settleLayoutHandled = req;
+				}
 			};
-			// Past the window, settle at once rather than waiting on more nodes.
-			_settleTimer = setTimeout(finish, now > _settleWindowUntil ? 0 : 350);
+			check();
 		});
-		// Re-runs re-arm the timer above; unmounting must not leave it to fire.
-		return () => clearTimeout(_settleTimer);
+		// Re-runs start the check again; unmounting must not leave it to fire.
+		return () => clearTimeout(timer);
 	});
+
+	// A loaded session is not shown until it is arranged: while a load is reading and mounting
+	// its nodes, and until the pass above has run. Everything inside the canvas (nodes, wires,
+	// group frames) is laid out and drawn but not painted, so sizes can be measured, and the
+	// first frame that shows the session has every node, its final positions and the fitted
+	// view. Shown as it mounted, it opened at 100% in the top left corner and jumped to the
+	// fit a moment later.
+	const arranging = $derived(
+		loadProgress.revealing ||
+			(allNodes.length > 0 &&
+				!!appState.settleLayoutRequest &&
+				appState.settleLayoutRequest !== appState.settleLayoutHandled)
+	);
 
 	// Path-focus: when enabled, highlight the active node (hovered, else selected)
 	// plus its IMMEDIATE (1-hop) neighbours and lowlight everything else — matching
@@ -5038,6 +5078,7 @@
 		/>
 		<div
 			class="canvas-inner"
+			class:arranging
 			style="transform: translate({panX}px, {panY}px) scale({zoom}); transform-origin: 0 0; width: {canvasWidth}px; height: {canvasHeight}px; position: relative;"
 		>
 			{#if marqueeRect}
@@ -5514,6 +5555,11 @@
 
 	.canvas-viewport.panning {
 		cursor: grabbing;
+	}
+
+	/* A loaded session is laid out but not painted until it is arranged (see `arranging`). */
+	.canvas-inner.arranging {
+		visibility: hidden;
 	}
 
 	/* While an Alt-drag marquee is active, suppress text/element selection across

@@ -43,6 +43,7 @@
 	import { isZoomMode, setZoomMode } from '$lib/plots/plotZoomMode.svelte.js';
 	import { alignBoxes, distributeBoxes, arrangeGrid } from '$lib/core/layoutHelpers.js';
 	import { snapToGrid } from '$lib/core/core.svelte.js';
+	import { loadProgress } from '$lib/core/loadProgress.svelte.js';
 	import {
 		placeSelectionToolbar,
 		unionRect
@@ -482,8 +483,11 @@
 		bind:this={canvasViewportEl}
 		style="--grid-cell: {gridCellPx}px; --grid-x: {gridOffsetX}px; --grid-y: {gridOffsetY}px;"
 	>
+		<!-- A loading session is laid out but not painted until it is all in `core` and its
+		     notes are clear of its plots (importJson), so it is first seen where it stays. -->
 		<div
 			class="canvas-inner"
+			class:arranging={loadProgress.revealing}
 			style="
 			transform: translate({appState.canvasOffset?.x ?? 0}px, {appState.canvasOffset?.y ??
 				0}px) scale({appState.canvasScale});
@@ -654,6 +658,10 @@
 		left: 0;
 		width: 0;
 		height: 0;
+	}
+
+	.canvas-inner.arranging {
+		visibility: hidden;
 	}
 
 	/* Placed by selectionToolbarPlacement.js (left/top in .canvas-local px). The host is

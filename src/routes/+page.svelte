@@ -64,7 +64,11 @@
 	import { reconcileChainRefs } from '$lib/core/chainRefs.js';
 
 	import LoadProgress from '$lib/components/LoadProgress.svelte';
-	import { loadProgress, sessionLoadSettling } from '$lib/core/loadProgress.svelte.js';
+	import {
+		loadProgress,
+		sessionLoadSettling,
+		sessionLoadHidden
+	} from '$lib/core/loadProgress.svelte.js';
 	import { history } from '$lib/core/opHistory.svelte.js';
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { paramDiffWatcher } from '$lib/core/paramDiffWatcher.svelte.js';
@@ -104,9 +108,19 @@
 	// never clears anything by itself.
 	let welcomeSummoned = $state(false);
 
+	// A load that began on an empty session (from the start screen, or from the blank canvas
+	// behind it) and has not shown its session yet: the start screen it was started from stays
+	// up until the canvas has arranged the session (loadProgress.svelte.js, sessionLoadHidden).
+	const loadingFromEmpty = $derived(loadProgress.fromEmpty && sessionLoadHidden());
 	// The start screen and the add-data prompt (UI-9) never show together; see startVisibility.js.
 	const overlay = $derived(
-		startOverlayState({ sessionIsEmpty, startDismissed, deepLinkPending, welcomeSummoned })
+		startOverlayState({
+			sessionIsEmpty,
+			startDismissed,
+			deepLinkPending,
+			welcomeSummoned,
+			loadingFromEmpty
+		})
 	);
 	const showStartScreen = $derived(overlay.showStartScreen);
 
@@ -144,7 +158,9 @@
 	});
 
 	$effect(() => {
-		if (!sessionIsEmpty) startDismissed = false;
+		// Not while such a load is still out of sight: a load started from the blank canvas
+		// (start screen dismissed) would bring the start screen back over it until it showed.
+		if (!sessionIsEmpty && !loadingFromEmpty) startDismissed = false;
 	});
 
 	// First-run help hint: when the start screen closes for a NEW user — their first
