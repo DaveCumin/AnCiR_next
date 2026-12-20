@@ -122,7 +122,7 @@
       "name": "binary_59",
       "data": 680,
       "type": "number",
-      "tableProcessGUId": "ab8d3953-b70f-4a3a-8b50-814701f6abd9",
+      "tableProcessGUId": "dfebb0c4-b11e-4807-9bd3-ffb683e0156f",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -313,5 +313,5 @@
       "No"
     ]
   },
-  "version": "β.84.12"
+  "version": "β.85.0"
 }

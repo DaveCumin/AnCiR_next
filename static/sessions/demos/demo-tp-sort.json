@@ -237,7 +237,7 @@
       "name": "sortedy_665_54",
       "data": 667,
       "type": "number",
-      "tableProcessGUId": "9e3934e2-9b4f-4f83-8e1b-f9231ec9da6d",
+      "tableProcessGUId": "671fcdaf-23c1-46de-8f4f-ad6b7fcb9e81",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -248,7 +248,7 @@
       "name": "sortedy_666_54",
       "data": 668,
       "type": "number",
-      "tableProcessGUId": "9e3934e2-9b4f-4f83-8e1b-f9231ec9da6d",
+      "tableProcessGUId": "671fcdaf-23c1-46de-8f4f-ad6b7fcb9e81",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -452,5 +452,5 @@
       "No"
     ]
   },
-  "version": "β.84.12"
+  "version": "β.85.0"
 }

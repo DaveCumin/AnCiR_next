@@ -709,7 +709,7 @@
       "name": "cosinorx_2",
       "data": 16,
       "type": "number",
-      "tableProcessGUId": "a8e981e8-ea3a-480b-abab-0a6cd616d928",
+      "tableProcessGUId": "2632fb44-3256-4658-b5a9-2e5658e8d5fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -720,7 +720,7 @@
       "name": "cosinory_15_2",
       "data": 17,
       "type": "number",
-      "tableProcessGUId": "a8e981e8-ea3a-480b-abab-0a6cd616d928",
+      "tableProcessGUId": "2632fb44-3256-4658-b5a9-2e5658e8d5fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1023,5 +1023,5 @@
       "No"
     ]
   },
-  "version": "β.84.12"
+  "version": "β.85.0"
 }
