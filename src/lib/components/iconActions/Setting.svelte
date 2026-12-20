@@ -235,7 +235,12 @@
 		// file, the canvas mounting the nodes a batch at a time, and the computes and plot
 		// renders that follow (core/loadProgress.svelte.js). Callers keep their own indicator
 		// up until this returns, which is now once the session has settled.
-		const loadToken = beginSessionLoad(label);
+		const loadToken = beginSessionLoad(label, {
+			// As +page's `sessionIsEmpty`: the start screen may be up, and stays until the session
+			// is ready to be seen.
+			fromEmpty:
+				core.data.length === 0 && core.plots.length === 0 && core.tableProcesses.length === 0
+		});
 		const progress = (detail) => {
 			setLoadDetail(detail);
 			onProgress?.(detail);
@@ -245,6 +250,11 @@
 			snap = snapshotSession();
 			const report = await buildSession(jsonData, progress);
 			await settle();
+			// A note never opens on top of a plot (UI-7): notes that cover one get a lane above
+			// the plots. Before the session is shown (the workspace keeps it out of sight until
+			// the reveal is over), so the plots are first seen where they stay: done only after
+			// the settle, below, it moved every plot down half a second after they appeared.
+			clearNotesFromPlots();
 			await revealLoadedSession();
 			await settle();
 			// Every node is drawn: the session is the user's from here. The indicator stays up
@@ -265,8 +275,8 @@
 			historyLoadEnded = true;
 			history.endLoad();
 			await waitForLoadSettle({ token: loadToken });
-			// A note never opens on top of a plot (UI-7): notes that cover one get a lane above the
-			// plots. After the settle, so facet panels (derived from loaded columns) count too.
+			// And again after the settle, so facet panels that only exist once their columns are
+			// computed count too. A no-op when the pass above left nothing covered.
 			clearNotesFromPlots();
 			reportLoad(jsonData, report);
 		} catch (err) {

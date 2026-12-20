@@ -32,6 +32,29 @@ describe('startOverlayState', () => {
 		});
 	});
 
+	it('a load started from the start screen keeps it up until the session is ready to be seen', () => {
+		// The session holds data now, but the canvas has not arranged and shown it yet.
+		const loading = { ...base, sessionIsEmpty: false, loadingFromEmpty: true };
+		expect(startOverlayState(loading)).toEqual({ showStartScreen: true, offerAddData: false });
+		// Shown: the start screen goes.
+		expect(startOverlayState({ ...loading, loadingFromEmpty: false }).showStartScreen).toBe(false);
+	});
+
+	it('a load started from a blank canvas (start screen dismissed) does not bring it back', () => {
+		const s = startOverlayState({
+			...base,
+			sessionIsEmpty: false,
+			startDismissed: true,
+			loadingFromEmpty: true
+		});
+		expect(s).toEqual({ showStartScreen: false, offerAddData: false });
+	});
+
+	it('a deep-linked load never shows the start screen, loading or not', () => {
+		const s = startOverlayState({ ...base, deepLinkPending: true, loadingFromEmpty: true });
+		expect(s.showStartScreen).toBe(false);
+	});
+
 	it('a session with anything in it shows neither', () => {
 		expect(startOverlayState({ ...base, sessionIsEmpty: false, startDismissed: true })).toEqual({
 			showStartScreen: false,

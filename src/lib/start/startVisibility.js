@@ -9,15 +9,22 @@
  * @param {boolean} s.startDismissed   the user closed the start screen on this empty session
  * @param {boolean} s.deepLinkPending  a ?session= load is in flight
  * @param {boolean} s.welcomeSummoned  the start screen was reopened from Help
+ * @param {boolean} [s.loadingFromEmpty] a session load that began on an empty session has not
+ *   shown its session yet (it is being read, mounted and arranged out of sight)
  * @returns {{ showStartScreen: boolean, offerAddData: boolean }}
  */
 export function startOverlayState({
 	sessionIsEmpty,
 	startDismissed,
 	deepLinkPending,
-	welcomeSummoned
+	welcomeSummoned,
+	loadingFromEmpty = false
 }) {
-	const showStartScreen = sessionIsEmpty && !startDismissed && !deepLinkPending;
+	// The start screen stays up over a load started from it until the session is ready to be
+	// seen: taken down as soon as the session held data, it left a blank canvas for the
+	// quarter second the canvas takes to mount and arrange the nodes.
+	const showStartScreen =
+		(sessionIsEmpty || loadingFromEmpty) && !startDismissed && !deepLinkPending;
 	return {
 		showStartScreen,
 		// The start screen covers an empty session first. Once it is dismissed the canvas and the

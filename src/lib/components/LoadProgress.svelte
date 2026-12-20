@@ -8,7 +8,8 @@
 	// keep moving while the main thread is busy mounting nodes or computing: a stalled bar
 	// reads as a crash (U32). The fill moves by `transform: scaleX`, never by width. The whole
 	// card fades in after 700 ms (a CSS animation delay, so no timer runs either), so a
-	// load that finishes in under a second never flashes it. It goes the moment the load settles
+	// load that finishes in under a second never flashes it; a load whose session is drawn
+	// before then restarts that delay for the settling step. It goes the moment the load settles
 	// (no fade out: a fading card would briefly show the wrong text, and block clicks).
 	import { appState } from '$lib/core/core.svelte.js';
 	import { loadProgress } from '$lib/core/loadProgress.svelte.js';
@@ -74,7 +75,12 @@
 </script>
 
 {#if shown}
-	<div class="load-backdrop" class:session class:settling>
+	<div
+		class="load-backdrop"
+		class:session
+		class:settling
+		class:unseen={settling && loadProgress.settlingUnseen}
+	>
 		<div
 			class="load-card"
 			role="status"
@@ -131,7 +137,7 @@
 		animation: load-appear 240ms ease-out 700ms both;
 		pointer-events: auto;
 	}
-	/* While the canvas draws the session behind it, dim lightly so the progress shows. */
+	/* While the canvas mounts the session (out of sight until it is arranged), dim lightly. */
 	.load-backdrop.session {
 		background: rgba(247, 248, 250, 0.55);
 	}
@@ -140,6 +146,11 @@
 		align-items: flex-end;
 		padding-bottom: var(--space-7);
 		pointer-events: none;
+	}
+	/* The session was drawn before the card had faded in: the card waits its delay again from
+	   here (a different animation name restarts it), and shows only if computes still run. */
+	.load-backdrop.settling.unseen {
+		animation-name: load-appear-late;
 	}
 	.load-backdrop.settling .load-card {
 		pointer-events: auto;
@@ -250,6 +261,14 @@
 	}
 
 	@keyframes load-appear {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	@keyframes load-appear-late {
 		from {
 			opacity: 0;
 		}
