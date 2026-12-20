@@ -149,9 +149,12 @@ for (const size of WINDOWS) {
 		}) => {
 			await page.setViewportSize(size);
 			await openApp(page);
-			const showAll = page.locator('button.browse-link', { hasText: 'Show all' });
-			if ((await showAll.count()) > 0) await showAll.click();
+			// The example list arrives after the start screen does, so wait for it before asking
+			// whether this example is in the short list or behind "Show all".
+			await page.locator('button.example-open').first().waitFor();
 			const row = page.locator('button.example-open', { hasText: name }).first();
+			if ((await row.count()) === 0)
+				await page.locator('button.browse-link', { hasText: 'Show all' }).click();
 			await row.scrollIntoViewIfNeeded();
 			await page.evaluate(startSampling);
 			await row.click();
