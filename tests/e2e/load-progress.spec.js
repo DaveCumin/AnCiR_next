@@ -85,7 +85,18 @@ for (const file of ['demo-workflow-nonwear-actigraphy.json', 'demo-tp-cosinor.js
 		const goneAt = log.findLast((s) => s.phase)?.t;
 		const lastChange = await page.evaluate(async () => {
 			let last = performance.now();
-			const mo = new MutationObserver(() => (last = performance.now()));
+			// A wire's flow dot leaving when its flourish ends is decoration finishing, not the
+			// page still working (EdgeFlowDot.svelte removes itself on animationend), so it does
+			// not count as a change.
+			const isDotLeaving = (m) =>
+				m.type === 'childList' &&
+				m.addedNodes.length === 0 &&
+				[...m.removedNodes].every(
+					(n) => n.nodeType !== 1 || n.classList?.contains('edge-flow-dot')
+				);
+			const mo = new MutationObserver((records) => {
+				if (records.some((m) => !isDotLeaving(m))) last = performance.now();
+			});
 			mo.observe(document.querySelector('.canvas-inner') ?? document.body, {
 				subtree: true,
 				childList: true,
