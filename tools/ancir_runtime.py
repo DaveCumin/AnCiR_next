@@ -16624,6 +16624,14 @@ def _series_legend_entries(ax, extra_axes=()):
     return [getattr(h, '_ancir_legend_handle', h) for h in handles], labels
 
 
+def legend_drawn_for(legend_json, count):
+    """Legend.svelte LegendClass.drawnFor: whether a legend of `count` entries is drawn. It
+    is shown, and has more entries than its single-entry rule hides: a legend saved with
+    `hideWhenSingle` (every legend made since 2026-12) is not drawn for one entry."""
+    lj = legend_json or {}
+    return bool(lj.get('show')) and count > (1 if lj.get('hideWhenSingle') is True else 0)
+
+
 def _legend_with_overlays(ax, overlay_legend, extra_axes=(), legend_json=None, look=None,
                           layout=None, entries=None, on=None):
     """ax.legend over the series' labelled artists (on `ax` and any `extra_axes`, such as a
@@ -16638,6 +16646,8 @@ def _legend_with_overlays(ax, overlay_legend, extra_axes=(), legend_json=None, l
     for h, l in overlay_legend or []:
         handles.append(h)
         labels.append(l)
+    if not legend_drawn_for({**(legend_json or {}), 'show': True}, len(handles)):
+        return None
     if handles:
         kw = legend_kwargs(legend_json, look or resolve_figure_style(None), len(handles))
         frame = kw.pop('_frame')
@@ -18880,7 +18890,7 @@ def legend_layout(legend_json, labels, look, base_w, base_h, *, obstacles=None, 
     out = {'box': None, 'auto': None, 'outside': None, 'reserveW': 0.0, 'font_px': font_px,
            'margin': LEGEND_MARGIN, 'occupancy': None, 'area': None,
            'position': lj.get('position') or 'topright'}
-    if not lj.get('show') or not labels:
+    if not legend_drawn_for(lj, len(labels)):
         return out
     widths = legend_label_widths(labels, font_px, look['family'], fig)
     out['box'] = legend_box_size(widths, font_px, _legend_setting(lj, 'padding'),
@@ -21142,6 +21152,23 @@ def actogram_row_label_text(day, mode, start_ms, period_hrs, date_format, zone):
                                                   'DD MMM', zone)
 
 
+def actogram_axis_titles(p):
+    """newPlotDefaults.js actogramAxisTitles, for an actogram saved with `axisTitles` (every
+    one made since 2026-12): the time axis is the hour of the day at a 24 h period and of the
+    period otherwise, and numbered rows are days or periods. Both empty without the field."""
+    if p.get('axisTitles') is not True:
+        return {'x': '', 'rows': ''}
+    period = p.get('periodHrs')
+    daily = (24 if period is None else period) == 24
+    rows = '' if _actogram_row_labels_mode(p) != 'period' else ('Day' if daily else 'Period')
+    return {'x': 'Hour of day' if daily else 'Hour of period', 'rows': rows}
+
+
+def actogram_axis_title_room(look):
+    """Actogram.svelte axisTitleRoom: the room one axis title takes, in px."""
+    return math.ceil(look['px']['axisLabel'] + 6)
+
+
 def _actogram_row_labels_mode(p):
     """rowLabels.js migrateRowLabels."""
     mode = p.get('rowLabels')
@@ -21842,10 +21869,22 @@ def plot_actogram(plot, columns_index, ax, zone=None):
                 gid='actogram-refused')
     _draw_actogram_light_bar(ax, p)
     x_axis = p.get('xAxis') or {'gridlines': False, 'nticks': 6}
+    titles = actogram_axis_titles(p)
     specs = {'top': {'kind': 'linear', 'domain': (0, span), 'axis': x_axis,
-                     'label': x_axis.get('label') or ''}}
+                     'label': x_axis.get('label') or titles['x']}}
     _draw_app_axes(ax, None, specs, look)
     ax.set_ylim(h_px, 0)
+    # The row axis's title, reading upwards, centred in the room left of the row labels
+    # (Actogram.svelte `.row-axis-title`: x = (padding.left - 6 - rowLabelGutter) / 2).
+    if titles['rows'] and n_rows > 0:
+        room = actogram_axis_title_room(look)
+        pad_left = _plot_padding(plot, columns_index)['left']
+        base_left = ((p.get('paddingIN') or {}).get('left', 20) or 0)
+        tx = (base_left + room - 6) / 2
+        ax.text((tx - pad_left) / w_px, 0.5, titles['rows'], transform=ax.transAxes,
+                rotation=90, ha='center', va='center', fontsize=look['pt']['axisLabel'],
+                fontfamily=_font_family_list(look['family']), color='black',
+                gid='actogram-row-axis-title')
     # Row labels (Actogram.svelte): 10 px left of the rows, centred on each labelled row.
     mode = _actogram_row_labels_mode(p)
     if mode != 'none' and n_rows > 0:
@@ -21859,7 +21898,7 @@ def plot_actogram(plot, columns_index, ax, zone=None):
                     transform=tr, ha='right', va='center', fontsize=fpx * _PX_TO_PT,
                     fontfamily=_font_family_list(look['family']), color='black',
                     gid='actogram-row-label')
-    if legend_json.get('show') and items:
+    if legend_drawn_for(legend_json, len(items)):
         _actogram_legend(ax, items, legend_json, look, layout)
     ax._ancir_legend_layout = layout
     ax._ancir_actogram = {'blocks': blocks, 'raster': raster, 'n_rows': n_rows,
@@ -21907,8 +21946,9 @@ def _draw_actogram_heat_legend(ax, p, raw_y, series_data, cmap, look, n_items=No
     lo, hi = (0, 1) if lo is None else (lo, hi)
     w_px, h_px = _axes_px(ax)
     leg = p.get('legend') or {}
-    step_aside = leg.get('show') is True and leg.get('position', 'topright') == 'topright' \
-        and (n_items if n_items is not None else len(series_data)) > 0
+    step_aside = leg.get('position', 'topright') == 'topright' and legend_drawn_for(
+        {**leg, 'show': leg.get('show') is True},
+        n_items if n_items is not None else len(series_data))
     leg_w = 96
     lx = 10 if step_aside else w_px - leg_w - 10
     ly = 6
@@ -22678,6 +22718,13 @@ def _plot_padding(plot, columns_index=None):
     bands = (p.get('lightBands') or {})
     if bands.get('bands'):
         pad['top'] = (pad.get('top') or 0) + 2 * _actogram_light_band_height(bands)
+    # Axis titles (a new actogram's): a line above the time axis, and one left of the rows.
+    titles = actogram_axis_titles(p)
+    if p.get('axisTitles') is True:
+        room = actogram_axis_title_room(plot_look(plot))
+        pad['top'] = (pad.get('top') or 0) + room
+        if titles['rows']:
+            pad['left'] = (pad.get('left') or 0) + room
     mode = _actogram_row_labels_mode(p)
     if mode in ('period', 'date') and columns_index is not None:
         _, rows = actogram_download_data(plot, columns_index)

@@ -132,6 +132,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -359,6 +360,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -586,6 +588,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -813,6 +816,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1046,6 +1050,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "topleft",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1060,6 +1065,7 @@
 					"overlays": [],
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1075,6 +1081,7 @@
 					},
 					"sizeScale": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1145,7 +1152,7 @@
 					"title": 17.6
 				},
 				"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-				"legend": [{ "text": "Hive", "px": 12 }],
+				"legend": [],
 				"colourScale": [
 					{ "text": "24", "px": 12 },
 					{ "text": "18", "px": 12 },
@@ -1285,6 +1292,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "bottomright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1444,11 +1452,13 @@
 								"draw": false,
 								"joinGaps": false
 							},
-							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true }
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"autoMarks": true
 						}
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1510,7 +1520,7 @@
 					"title": 17.6
 				},
 				"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-				"legend": [{ "text": "activity", "px": 12 }],
+				"legend": [],
 				"colourScale": [],
 				"colourScaleTitle": [],
 				"rowLabels": [],
@@ -1601,11 +1611,13 @@
 								"draw": false,
 								"joinGaps": false
 							},
-							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true }
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"autoMarks": true
 						}
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1664,7 +1676,7 @@
 					"title": 14.666666666666666
 				},
 				"fontFamily": "Georgia, \"Times New Roman\", Times, serif",
-				"legend": [{ "text": "activity", "px": 13.333333333 }],
+				"legend": [],
 				"colourScale": [],
 				"colourScaleTitle": [],
 				"rowLabels": [],
@@ -1750,11 +1762,13 @@
 								"draw": false,
 								"joinGaps": false
 							},
-							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true }
+							"points": { "colour": null, "radius": 4, "shape": "circle", "draw": true },
+							"autoMarks": true
 						}
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -1844,7 +1858,7 @@
 					"title": 17.6
 				},
 				"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-				"legend": [{ "text": "activity", "px": 12 }],
+				"legend": [],
 				"colourScale": [],
 				"colourScaleTitle": [],
 				"rowLabels": [],
@@ -1896,6 +1910,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2063,6 +2078,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2240,6 +2256,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2464,6 +2481,7 @@
 					],
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2644,6 +2662,7 @@
 					],
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2800,6 +2819,7 @@
 					},
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2999,6 +3019,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -3121,13 +3142,15 @@
 					"spaceBetween": 2,
 					"doublePlot": 2,
 					"periodHrs": 24,
-					"rowLabels": "none",
+					"rowLabels": "period",
+					"axisTitles": true,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -3186,12 +3209,12 @@
 						],
 						"tickPx": 15,
 						"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-						"label": "",
+						"label": "Hour of day",
 						"labelPx": 16
 					}
 				},
 				"domains": {},
-				"plotSize": [480, 400],
+				"plotSize": [436, 378],
 				"sizes": {
 					"axisLabel": 16,
 					"legend": 12,
@@ -3204,7 +3227,22 @@
 				"legend": [],
 				"colourScale": [],
 				"colourScaleTitle": [],
-				"rowLabels": [],
+				"rowLabels": [
+					{ "text": "1", "px": 15 },
+					{ "text": "3", "px": 15 },
+					{ "text": "5", "px": 15 },
+					{ "text": "7", "px": 15 },
+					{ "text": "9", "px": 15 },
+					{ "text": "11", "px": 15 },
+					{ "text": "13", "px": 15 },
+					{ "text": "15", "px": 15 },
+					{ "text": "17", "px": 15 },
+					{ "text": "19", "px": 15 },
+					{ "text": "21", "px": 15 },
+					{ "text": "23", "px": 15 },
+					{ "text": "25", "px": 15 },
+					{ "text": "27", "px": 15 }
+				],
 				"heatCells": [],
 				"heatLegend": []
 			}
@@ -3250,12 +3288,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "period",
+					"axisTitles": true,
 					"dateFormat": "DD MMM",
 					"renderMode": "heatmap",
 					"colormap": "magma",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -3314,12 +3354,12 @@
 						],
 						"tickPx": 15,
 						"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-						"label": "",
+						"label": "Hour of day",
 						"labelPx": 16
 					}
 				},
 				"domains": {},
-				"plotSize": [458, 400],
+				"plotSize": [436, 378],
 				"sizes": {
 					"axisLabel": 16,
 					"legend": 12,
@@ -4713,13 +4753,15 @@
 					"spaceBetween": 2,
 					"doublePlot": 2,
 					"periodHrs": 24,
-					"rowLabels": "none",
+					"rowLabels": "period",
+					"axisTitles": true,
 					"dateFormat": "DD MMM",
 					"renderMode": "heatmap",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -4767,12 +4809,12 @@
 						],
 						"tickPx": 15,
 						"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-						"label": "",
+						"label": "Hour of day",
 						"labelPx": 16
 					}
 				},
 				"domains": {},
-				"plotSize": [480, 400],
+				"plotSize": [445, 378],
 				"sizes": {
 					"axisLabel": 16,
 					"legend": 12,
@@ -4785,7 +4827,12 @@
 				"legend": [],
 				"colourScale": [],
 				"colourScaleTitle": [],
-				"rowLabels": [],
+				"rowLabels": [
+					{ "text": "1", "px": 15 },
+					{ "text": "2", "px": 15 },
+					{ "text": "3", "px": 15 },
+					{ "text": "4", "px": 15 }
+				],
 				"heatCells": [
 					[0, 0, "rgb(63, 71, 137)"],
 					[1, 0, "rgb(72, 35, 116)"],
@@ -5000,12 +5047,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "date",
+					"axisTitles": true,
 					"dateFormat": "D MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -5064,12 +5113,12 @@
 						],
 						"tickPx": 15,
 						"fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-						"label": "",
+						"label": "Hour of day",
 						"labelPx": 16
 					}
 				},
 				"domains": {},
-				"plotSize": [431, 400],
+				"plotSize": [431, 378],
 				"sizes": {
 					"axisLabel": 16,
 					"legend": 12,

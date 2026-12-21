@@ -327,6 +327,37 @@ function sparkline(values) {
 	});
 	return svg(`<path d="${d}" stroke="currentColor" stroke-width="1.4" opacity="0.85"/>`);
 }
+/**
+ * A logger's trace: five days of a daily cycle on a slow drift, with a tick at each midnight
+ * so the eye counts one cycle per day.
+ */
+function dailyTrace(rng) {
+	const pad = 8;
+	const DAYS = 5;
+	const PER_DAY = 12;
+	const n = DAYS * PER_DAY + 1;
+	const vals = Array.from(
+		{ length: n },
+		(_, i) =>
+			Math.cos((2 * Math.PI * (i - 7)) / PER_DAY) + 0.5 * Math.sin(i / 14) + (rng() - 0.5) * 0.3
+	);
+	const lo = Math.min(...vals);
+	const span = Math.max(...vals) - lo || 1;
+	const xOf = (i) => pad + ((W - pad * 2) * i) / (n - 1);
+	let d = '';
+	vals.forEach((v, i) => {
+		const y = H - pad - 4 - ((H - pad * 2 - 4) * (v - lo)) / span;
+		d += `${i === 0 ? 'M' : 'L'}${r1(xOf(i))} ${r1(y)}`;
+	});
+	let ticks = '';
+	for (let day = 0; day <= DAYS; day++) {
+		const x = r1(xOf(day * PER_DAY));
+		ticks += `<line x1="${x}" y1="${H - pad - 2}" x2="${x}" y2="${H - pad + 2}" stroke="currentColor" stroke-width="0.8" opacity="0.5"/>`;
+	}
+	return svg(
+		`${baseline()}${ticks}<path d="${d}" stroke="currentColor" stroke-width="1.4" opacity="0.85"/>`
+	);
+}
 // Anscombe's quartet (Anscombe 1973, The American Statistician 27:17-21), the same values as
 // the example's dataset: four panels, one least-squares line (y = 3 + 0.5x) in every one.
 const ANSCOMBE_X = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5];
@@ -496,7 +527,8 @@ const WORKFLOW_SHAPE = {
 	'workflow-nonwear-actigraphy': ['actogram', 'nonwear'],
 	'workflow-stats-anscombe': ['quartet'],
 	'workflow-stats-simpson': ['simpson'],
-	'tp-crossing': ['crossing']
+	'tp-crossing': ['crossing'],
+	'workflow-temperature-logger': ['daily']
 };
 export function thumbnailForWorkflow(id) {
 	const rng = mulberry32(hashSeed(id ?? 'unknown'));
@@ -534,6 +566,8 @@ export function thumbnailForWorkflow(id) {
 			return circular(rng);
 		case 'sparkline':
 			return sparkline(Array.from({ length: 40 }, (_, i) => Math.sin(i / 3) + rng() * 0.4));
+		case 'daily':
+			return dailyTrace(rng);
 		default:
 			return sparkline(Array.from({ length: 40 }, (_, i) => Math.sin(i / 4) + rng() * 0.6));
 	}

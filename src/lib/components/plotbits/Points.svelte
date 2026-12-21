@@ -32,7 +32,15 @@
 		}
 		radius = $state(4);
 		shape = $state('circle');
-		draw = $state(true);
+		// Whether the points are drawn: automatic with the series' marks, like LineClass.draw.
+		#draw = $state(true);
+		get draw() {
+			return this.parentData?.autoMarks ? !this.parentData.autoLine : this.#draw;
+		}
+		set draw(v) {
+			this.parentData?.pinMarks?.();
+			this.#draw = v;
+		}
 
 		constructor(dataIN, parent) {
 			this.parentData = parent;

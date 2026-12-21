@@ -1034,5 +1034,19 @@
 		"ChiSquared.statistic": [
 			11.311431624
 		]
+	},
+	"demo-workflow-temperature-logger.json": {
+		"RhythmicityAnalysis.stat_peak_period": [
+			24
+		],
+		"Cosinor.acrophase": [
+			15.566864381
+		],
+		"Cosinor.amplitude": [
+			3.456139116
+		],
+		"Cosinor.pvalue": [
+			0
+		]
 	}
 }

@@ -167,7 +167,7 @@
       "name": "x",
       "data": 653,
       "type": "number",
-      "tableProcessGUId": "400f5fa4-c764-4ac7-89ae-764c6f8f6232",
+      "tableProcessGUId": "ad786898-2ce1-4591-8f26-2f261a0d6e60",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -190,7 +190,7 @@
       "data": 655,
       "type": "bin",
       "binWidth": 2,
-      "tableProcessGUId": "5778214c-1a85-4c3a-b995-d80c11120e62",
+      "tableProcessGUId": "a4c96920-8cd9-4268-b5fc-c851b29d419a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -201,7 +201,7 @@
       "name": "binnedy_654_52",
       "data": 656,
       "type": "number",
-      "tableProcessGUId": "5778214c-1a85-4c3a-b995-d80c11120e62",
+      "tableProcessGUId": "a4c96920-8cd9-4268-b5fc-c851b29d419a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -365,6 +365,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -484,7 +485,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_63",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        654
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -510,11 +526,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_654": {
+    "tableprocess_51": {
       "x": 60,
       "y": 314
     },
-    "tableprocess_51": {
+    "group_63": {
       "x": 60,
       "y": 814
     },

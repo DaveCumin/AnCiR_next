@@ -366,7 +366,10 @@ for (const size of SIZES) {
 }
 
 test.describe('opening an example', () => {
-	test('at 1280x720 the whole workflow fits the window, clear of the "New here?" callout', async ({
+	// Since U38 (2026-12) an example opens READABLE, not fitted whole: at 0.8 zoom or more, on
+	// the start of the workflow (opening-zoom.spec.js). This one used to be fitted into the
+	// window; now its data source and first nodes are in view and the rest is a pan away.
+	test('at 1280x720 the workflow opens readable on its start, clear of the "New here?" callout', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 720 });
@@ -379,26 +382,27 @@ test.describe('opening an example', () => {
 			timeout: 30000
 		});
 		await expect(page.locator('.workflow-node-wrapper').first()).toBeVisible({ timeout: 30000 });
-		// Nodes arrive over several frames; the fit follows the settle pass.
+		// Nodes arrive over several frames; the view follows the settle pass.
+		const inView = (b, view) =>
+			b.x >= view.x &&
+			b.y >= view.y &&
+			b.x + b.w <= view.x + view.width &&
+			b.y + b.h <= view.y + view.height;
 		await expect
 			.poll(
 				async () => {
 					const view = await canvasBox(page);
 					const boxes = await nodeBoxes(page);
-					return (
-						boxes.length > 3 &&
-						boxes.every(
-							(b) =>
-								b.x >= view.x &&
-								b.y >= view.y &&
-								b.x + b.w <= view.x + view.width &&
-								b.y + b.h <= view.y + view.height
-						)
-					);
+					const source = boxes.find((b) => /^group_/.test(b.id));
+					return boxes.length > 3 && !!source && inView(source, view);
 				},
 				{ timeout: 20000 }
 			)
 			.toBe(true);
+		const zoom = await page
+			.locator('.canvas-viewport > .canvas-inner')
+			.evaluate((el) => +(/scale\(([\d.]+)\)/.exec(el.style.transform)?.[1] ?? 1));
+		expect(zoom).toBeGreaterThanOrEqual(0.8);
 		const boxes = await nodeBoxes(page);
 		expect(overlapping(boxes)).toEqual([]);
 		// A first-time user gets the callout; it covers no node.

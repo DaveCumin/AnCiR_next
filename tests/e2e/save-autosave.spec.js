@@ -101,6 +101,10 @@ async function dragANode(page) {
 	const label = page
 		.locator('.workflow-node-wrapper:not([data-node-id^="note_"]) .node-header .node-label')
 		.last();
+	// An example opens readable on its start (U38), which can leave its last card outside the
+	// window: show the whole session, so the card is there to be dragged.
+	await page.getByRole('button', { name: 'Fit all', exact: true }).click();
+	await page.waitForTimeout(600);
 	const box = await label.boundingBox();
 	// Near the label's left end: hovering reveals the node's action buttons, the label
 	// shrinks to make room, and its old middle can then be the gap beside a button (or, with
@@ -255,6 +259,9 @@ test.describe('Save through the save dialog', () => {
 		await page.getByTestId('nav-save-session-as').click();
 		await expect.poll(() => page.evaluate(() => window.__picks.length)).toBe(2);
 		expect((await page.evaluate(() => window.__picks))[1].startIn).toBe(pick.suggestedName);
+		// A save in flight answers 'busy' (sessionSave): let the button's Save as finish writing
+		// before asking again, or the shortcut is dropped.
+		await expect.poll(() => page.evaluate(() => window.__writes.length)).toBe(3);
 		await page.keyboard.press('ControlOrMeta+Shift+s');
 		await expect.poll(() => page.evaluate(() => window.__picks.length)).toBe(3);
 		if (SHOTS) {

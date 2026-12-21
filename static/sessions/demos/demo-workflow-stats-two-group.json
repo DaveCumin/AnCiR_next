@@ -219,7 +219,7 @@
       "name": "statistic_11",
       "data": 153,
       "type": "number",
-      "tableProcessGUId": "1e421020-29a6-4a02-985c-d6fc5bb33cfa",
+      "tableProcessGUId": "a1e0beb7-df94-4d6b-9165-a292f571701c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -230,7 +230,7 @@
       "name": "pvalue_11",
       "data": 154,
       "type": "number",
-      "tableProcessGUId": "1e421020-29a6-4a02-985c-d6fc5bb33cfa",
+      "tableProcessGUId": "a1e0beb7-df94-4d6b-9165-a292f571701c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -343,6 +343,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -461,7 +462,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_5",
+      "name": "Compare two groups",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        151,
+        152
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -487,13 +504,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_151": {
+    "group_5": {
       "x": 60,
       "y": 314
-    },
-    "data_152": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_11": {
       "x": 440,

@@ -114,6 +114,7 @@
 		placeNode,
 		revealPan,
 		fitViewport,
+		openingViewport,
 		allInView,
 		boxesTouch,
 		FIT_PAD,
@@ -1735,8 +1736,9 @@
 	 * A session that opens with the untouched viewport (every shipped example, and a session
 	 * saved before its author moved the view) is fitted to the window when its nodes do not all
 	 * show: the canvas is whatever the window and the open side panels leave, and an example
-	 * laid out for a large window otherwise opened with half its nodes off screen. A viewport
-	 * the author chose (any pan or zoom) is kept as saved.
+	 * laid out for a large window otherwise opened with half its nodes off screen. The fit never
+	 * goes below a readable zoom (openingViewport): a session too big for that opens on its
+	 * start. A viewport the author chose (any pan or zoom) is kept as saved.
 	 */
 	function fitLoadedSession() {
 		if (panX !== 0 || panY !== 0 || zoom !== 1) return;
@@ -1758,13 +1760,17 @@
 			);
 		const asSaved = { x: 0, y: 0, z: 1 };
 		if (allInView(boxes, asSaved, size) && !underCallout(asSaved)) return;
-		let fit = fitViewport(boxes, size);
+		// Readable first (OPEN_MIN_ZOOM): everything in view when that is possible, otherwise the
+		// start of the workflow, with the rest a pan or "Fit all" away (UX review 2026-12-18, U38).
+		let fit = openingViewport(boxes, size);
 		// Only when the plain fit leaves a node in that corner is the whole strip kept clear
-		// (it costs zoom, and most sessions fit beside the callout).
-		if (fit && underCallout(fit)) {
-			fit = fitViewport(boxes, size, {
+		// (it costs zoom, and most sessions fit beside the callout). A session too big to show
+		// whole runs off the bottom either way.
+		if (fit && underCallout(fit) && allInView(boxes, fit, size)) {
+			const clear = openingViewport(boxes, size, {
 				pad: { ...FIT_PAD, bottom: FIT_PAD.bottom + HELP_CALLOUT_ROOM.h }
 			});
+			if (clear && allInView(boxes, clear, size)) fit = clear;
 		}
 		if (!fit) return;
 		panX = fit.x;
@@ -5417,8 +5423,8 @@
 				e.stopPropagation();
 				fitAllInView();
 			}}
-			aria-label="Fit everything in view"
-			{@attach tooltip('Fit everything in view')}
+			aria-label="Fit all"
+			{@attach tooltip('Fit all: show the whole session')}
 		>
 			<Icon name="center" width={22} height={22} />
 		</button>

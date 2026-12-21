@@ -375,6 +375,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -441,7 +442,23 @@
       "height": 240
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_2",
+      "name": "Weekday and weekend activity",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        10,
+        11
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},

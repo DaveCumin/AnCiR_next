@@ -546,7 +546,7 @@
       "name": "var_i_26",
       "data": 309,
       "type": "category",
-      "tableProcessGUId": "a7922730-f93b-4265-8439-995ec5550c02",
+      "tableProcessGUId": "ab4677cd-fe3c-47aa-a32e-bb7b81587617",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -557,7 +557,7 @@
       "name": "var_j_26",
       "data": 310,
       "type": "category",
-      "tableProcessGUId": "a7922730-f93b-4265-8439-995ec5550c02",
+      "tableProcessGUId": "ab4677cd-fe3c-47aa-a32e-bb7b81587617",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -568,7 +568,7 @@
       "name": "r_26",
       "data": 311,
       "type": "number",
-      "tableProcessGUId": "a7922730-f93b-4265-8439-995ec5550c02",
+      "tableProcessGUId": "ab4677cd-fe3c-47aa-a32e-bb7b81587617",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -579,7 +579,7 @@
       "name": "pvalue_26",
       "data": 312,
       "type": "number",
-      "tableProcessGUId": "a7922730-f93b-4265-8439-995ec5550c02",
+      "tableProcessGUId": "ab4677cd-fe3c-47aa-a32e-bb7b81587617",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -590,7 +590,7 @@
       "name": "n_26",
       "data": 313,
       "type": "number",
-      "tableProcessGUId": "a7922730-f93b-4265-8439-995ec5550c02",
+      "tableProcessGUId": "ab4677cd-fe3c-47aa-a32e-bb7b81587617",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -948,6 +948,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -1057,7 +1058,89 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_14",
+      "name": "Ward A",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        293,
+        294
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_15",
+      "name": "Ward B",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        297,
+        298
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_16",
+      "name": "Ward C",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        301,
+        302
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_17",
+      "name": "All wards pooled",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        305,
+        306
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_18",
+      "name": "Trend lines",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 234,
+      "sourceColumnIds": [
+        295,
+        296,
+        299,
+        300,
+        303,
+        304,
+        307,
+        308
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -1083,69 +1166,25 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_293": {
+    "group_14": {
       "x": 60,
       "y": 314
     },
-    "data_294": {
+    "group_15": {
       "x": 60,
-      "y": 814
+      "y": 464
     },
-    "data_295": {
+    "group_16": {
       "x": 60,
-      "y": 1314
+      "y": 614
     },
-    "data_296": {
+    "group_17": {
       "x": 60,
-      "y": 1814
+      "y": 764
     },
-    "data_297": {
+    "group_18": {
       "x": 60,
-      "y": 2314
-    },
-    "data_298": {
-      "x": 60,
-      "y": 2814
-    },
-    "data_299": {
-      "x": 60,
-      "y": 3314
-    },
-    "data_300": {
-      "x": 60,
-      "y": 3814
-    },
-    "data_301": {
-      "x": 60,
-      "y": 4314
-    },
-    "data_302": {
-      "x": 60,
-      "y": 4814
-    },
-    "data_303": {
-      "x": 60,
-      "y": 5314
-    },
-    "data_304": {
-      "x": 60,
-      "y": 5814
-    },
-    "data_305": {
-      "x": 60,
-      "y": 6314
-    },
-    "data_306": {
-      "x": 60,
-      "y": 6814
-    },
-    "data_307": {
-      "x": 60,
-      "y": 7314
-    },
-    "data_308": {
-      "x": 60,
-      "y": 7814
+      "y": 914
     },
     "tableprocess_26": {
       "x": 440,

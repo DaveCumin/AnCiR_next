@@ -110,7 +110,7 @@ describe('hierarchy', () => {
 		expect(container.querySelector('.example-card')).toBeNull();
 	});
 
-	it('caps each column at four, and holds the rest behind a per-column count', async () => {
+	it('caps each column at four, and holds the rest behind the header link', async () => {
 		const { container } = render(StartScreen);
 		await waitFor(() =>
 			expect(container.querySelectorAll('.example-row').length).toBeGreaterThan(0)
@@ -123,19 +123,34 @@ describe('hierarchy', () => {
 		expect(screen.getByRole('button', { name: /show all 8/i })).toBeTruthy();
 	});
 
-	it('expands EVERY column when any "more" is pressed, not just its own', async () => {
+	it('says what the app is: its name and a one-line purpose above the heading', () => {
+		render(StartScreen);
+		const brand = screen.getByTestId('start-brand');
+		expect(brand.textContent).toContain('AnCiR');
+		expect(brand.textContent).toContain('Find and measure daily rhythms in time-series data');
+		// Before the heading, which is still what names the dialog.
+		const heading = screen.getByRole('heading', { level: 1, name: 'Start a session' });
+		expect(brand.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('has ONE link to more examples: the header toggle (there were three)', async () => {
 		const { container } = render(StartScreen);
 		await waitFor(() =>
 			expect(container.querySelectorAll('.example-row').length).toBeGreaterThan(0)
 		);
-		// Only Rhythm overflows, so it is the only column with a "more" button — but pressing it
-		// reveals all columns in full, since the cap is a property of the view, not the group.
-		await fireEvent.click(screen.getByRole('button', { name: /1 more example in rhythm/i }));
+		// No per-column "N more", and no link in the note under the columns.
+		expect(screen.queryByRole('button', { name: /more example/i })).toBeNull();
+		expect(screen.queryByRole('button', { name: /browse the full library/i })).toBeNull();
+		expect(container.querySelector('.library-note button, .library-note a')).toBeNull();
+		const more = [...container.querySelectorAll('button')].filter((b) =>
+			/show all|more|library|browse/i.test(b.textContent)
+		);
+		expect(more.map((b) => b.textContent.trim())).toEqual(['Show all 8']);
+		// It shows every column in full, and then offers the way back.
+		await fireEvent.click(more[0]);
 		await waitFor(() => expect(screen.getByText('Circatidal rhythm')).toBeTruthy());
 		expect(rowsIn(container, 'Rhythm and circadian')).toHaveLength(5);
-		// The header toggle now offers the way back, and the per-column count is gone.
 		expect(screen.getByRole('button', { name: /show fewer/i })).toBeTruthy();
-		expect(screen.queryByRole('button', { name: /more example/i })).toBeNull();
 	});
 
 	it('toggles the whole gallery from the header link', async () => {

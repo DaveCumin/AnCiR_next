@@ -19,9 +19,15 @@ import {
 // COMPACT_PORT_H apart (compactPortAnchorY), centred on the square's left or right edge.
 
 const ROOT = path.resolve('.');
-const demo = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'static/sessions/demos', name)));
+// The demo with its columns as loose data nodes: the node kinds each case below expects (the
+// shipped demos hold their data in a group since 2026-12; rhythmicityWithGroup makes its own).
+const demo = (name) => {
+	const s = JSON.parse(fs.readFileSync(path.join(ROOT, 'static/sessions/demos', name)));
+	s.groups = [];
+	return s;
+};
 
-/** The Rhythmicity demo with its raw column absorbed into a Group node (no shipped session has one). */
+/** The Rhythmicity demo with its raw column absorbed into a Group node shorter than its rows. */
 function rhythmicityWithGroup() {
 	const s = demo('demo-tp-rhythmicityanalysis.json');
 	const raw = s.data.find((c) => c.name === 'y');

@@ -220,7 +220,7 @@
       "name": "lag_74",
       "data": 805,
       "type": "number",
-      "tableProcessGUId": "c1e098ca-c297-4bbd-925c-ac0df10bb5fc",
+      "tableProcessGUId": "557480f3-448b-4e90-a709-893aae411d55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -231,7 +231,7 @@
       "name": "correlation_74",
       "data": 806,
       "type": "number",
-      "tableProcessGUId": "c1e098ca-c297-4bbd-925c-ac0df10bb5fc",
+      "tableProcessGUId": "557480f3-448b-4e90-a709-893aae411d55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -242,7 +242,7 @@
       "name": "pvalue_74",
       "data": 807,
       "type": "number",
-      "tableProcessGUId": "c1e098ca-c297-4bbd-925c-ac0df10bb5fc",
+      "tableProcessGUId": "557480f3-448b-4e90-a709-893aae411d55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -253,7 +253,7 @@
       "name": "peakLag_74",
       "data": 808,
       "type": "number",
-      "tableProcessGUId": "c1e098ca-c297-4bbd-925c-ac0df10bb5fc",
+      "tableProcessGUId": "557480f3-448b-4e90-a709-893aae411d55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -264,7 +264,7 @@
       "name": "peakR_74",
       "data": 809,
       "type": "number",
-      "tableProcessGUId": "c1e098ca-c297-4bbd-925c-ac0df10bb5fc",
+      "tableProcessGUId": "557480f3-448b-4e90-a709-893aae411d55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -368,7 +368,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_81",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        803,
+        804
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -394,13 +410,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_803": {
+    "group_81": {
       "x": 60,
       "y": 314
-    },
-    "data_804": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_74": {
       "x": 440,

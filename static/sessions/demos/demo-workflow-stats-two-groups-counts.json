@@ -92,7 +92,7 @@
       "name": "statistic_21",
       "data": 245,
       "type": "number",
-      "tableProcessGUId": "8844e807-7e87-4dfb-ae27-fdb0d123773f",
+      "tableProcessGUId": "352dcaae-0199-43a4-9f55-644a581b06fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -103,7 +103,7 @@
       "name": "pvalue_21",
       "data": 246,
       "type": "number",
-      "tableProcessGUId": "8844e807-7e87-4dfb-ae27-fdb0d123773f",
+      "tableProcessGUId": "352dcaae-0199-43a4-9f55-644a581b06fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -114,7 +114,7 @@
       "name": "df_21",
       "data": 247,
       "type": "number",
-      "tableProcessGUId": "8844e807-7e87-4dfb-ae27-fdb0d123773f",
+      "tableProcessGUId": "352dcaae-0199-43a4-9f55-644a581b06fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -125,7 +125,7 @@
       "name": "effectSize_21",
       "data": 248,
       "type": "number",
-      "tableProcessGUId": "8844e807-7e87-4dfb-ae27-fdb0d123773f",
+      "tableProcessGUId": "352dcaae-0199-43a4-9f55-644a581b06fd",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -136,7 +136,7 @@
       "name": "statistic_22",
       "data": 249,
       "type": "number",
-      "tableProcessGUId": "b91e3337-f7f4-4c15-aff0-0c22b4c1bc09",
+      "tableProcessGUId": "7954cd9c-1228-409c-aa65-c3614394a78b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -147,7 +147,7 @@
       "name": "pvalue_22",
       "data": 250,
       "type": "number",
-      "tableProcessGUId": "b91e3337-f7f4-4c15-aff0-0c22b4c1bc09",
+      "tableProcessGUId": "7954cd9c-1228-409c-aa65-c3614394a78b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -158,7 +158,7 @@
       "name": "df_22",
       "data": 251,
       "type": "number",
-      "tableProcessGUId": "b91e3337-f7f4-4c15-aff0-0c22b4c1bc09",
+      "tableProcessGUId": "7954cd9c-1228-409c-aa65-c3614394a78b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -169,7 +169,7 @@
       "name": "effectSize_22",
       "data": 252,
       "type": "number",
-      "tableProcessGUId": "b91e3337-f7f4-4c15-aff0-0c22b4c1bc09",
+      "tableProcessGUId": "7954cd9c-1228-409c-aa65-c3614394a78b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -288,7 +288,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_12",
+      "name": "Comparing two independent groups (counts)",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        243,
+        244
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -314,13 +330,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_243": {
+    "group_12": {
       "x": 60,
       "y": 314
-    },
-    "data_244": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_21": {
       "x": 440,

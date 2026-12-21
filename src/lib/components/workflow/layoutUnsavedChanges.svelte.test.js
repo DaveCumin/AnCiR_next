@@ -78,7 +78,8 @@ afterEach(() => {
 });
 
 const editorEl = () => container.querySelector('.workflow-editor');
-const firstNode = () => container.querySelector('.workflow-node-wrapper[data-node-id^="data_"]');
+// The example's record is one data group (its columns used to be loose data nodes).
+const firstNode = () => container.querySelector('.workflow-node-wrapper[data-node-id^="group_"]');
 
 describe('node layout and unsaved changes', () => {
 	it('opening a session, with the canvas laying it out, is not an unsaved change', () => {

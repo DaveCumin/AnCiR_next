@@ -196,6 +196,7 @@
         "method": "pearson",
         "colourScale": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "right",
           "customX": 0.02,
           "customY": 0.02,
@@ -271,7 +272,25 @@
   "chainRefs": [],
   "nodeNotes": {},
   "notes": [],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_50",
+      "name": "Daily measures",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 138,
+      "sourceColumnIds": [
+        566,
+        567,
+        568,
+        569
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},

@@ -97,6 +97,10 @@ function actogramWith(phaseMarkers) {
 		expect('lockTheta' in m).toBe(false);
 	}
 	plotJson.plot.data[0].phaseMarkers = phaseMarkers;
+	// The pixel positions below are those of the actogram as it was saved when the fit line
+	// was: no row labels and no axis titles (the regenerated demo has both, since 2026-12).
+	plotJson.plot.rowLabels = 'none';
+	plotJson.plot.axisTitles = false;
 
 	const plot = Plot.fromJSON(plotJson);
 	core.plots.push(plot);

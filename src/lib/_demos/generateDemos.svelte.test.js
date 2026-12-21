@@ -57,7 +57,12 @@ import { loadTableProcesses } from '$test/tableProcessRegistry.js';
 import { PROCESS_SPECS, TP_SPECS } from './nodeCatalog.js';
 // Column-process and table-process demos share builders (Sequence x + y → node,
 // with a scatter + table, tidy baked layout) — same as the focused generators.
-import { buildProcessDemo, buildTPDemo, addDemoNote } from './nodeDemoBuilders.js';
+import {
+	buildProcessDemo,
+	buildTPDemo,
+	addDemoNote,
+	groupSourceColumns
+} from './nodeDemoBuilders.js';
 import { nonWearOutKeys } from '$lib/utils/nonwear.js';
 
 const OUT_DIR = join(process.cwd(), 'static', 'sessions', 'demos');
@@ -122,11 +127,14 @@ const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 /**
  * A demo spec returns the list of plots to build given a `mk` toolkit:
  *   mk.col(name, type, values)  -> creates a Column with rawData, returns its id
+ *   mk.group(name, ids)         -> puts those columns in a data group of their own (a demo with
+ *                                  two datasets; the rest are grouped under the demo's `dataName`)
  *   mk.plot(type, name, inputs) -> new Plot wired to the given {inputKey: colId}
  */
 const DEMOS = [
 	{
 		id: 'scatter-rhythm',
+		dataName: 'Activity record',
 		name: 'Scatter: activity vs hour',
 		family: 'Plots',
 		description:
@@ -144,6 +152,7 @@ const DEMOS = [
 	},
 	{
 		id: 'cwt-period-change',
+		dataName: 'Activity record',
 		name: 'Wavelet: a period that changes',
 		family: 'Plots',
 		description:
@@ -164,6 +173,7 @@ const DEMOS = [
 	},
 	{
 		id: 'histogram-normal',
+		dataName: 'Measurements',
 		name: 'Histogram: distribution',
 		family: 'Plots',
 		description: 'Histogram of 500 samples drawn from a normal distribution (mean 100, sd 15).',
@@ -181,6 +191,7 @@ const DEMOS = [
 	},
 	{
 		id: 'boxplot-by-day',
+		dataName: 'Activity by day',
 		name: 'Boxplot: activity by day',
 		family: 'Plots',
 		description:
@@ -202,6 +213,7 @@ const DEMOS = [
 	},
 	{
 		id: 'violinplot-groups',
+		dataName: 'Group values',
 		name: 'Violin plot: shapes a box hides',
 		family: 'Plots',
 		description:
@@ -243,6 +255,7 @@ const DEMOS = [
 	},
 	{
 		id: 'meansem-by-day',
+		dataName: 'Activity by day',
 		name: 'Mean ± SEM: activity by day',
 		family: 'Plots',
 		description: 'Per-day mean activity with standard-error whiskers (7 days × 24 hourly points).',
@@ -268,6 +281,7 @@ const DEMOS = [
 	},
 	{
 		id: 'circular-phase-two-groups',
+		dataName: 'Activity record',
 		name: 'Circular phase plot: two groups',
 		family: 'Plots',
 		description:
@@ -288,6 +302,9 @@ const DEMOS = [
 			);
 			const t = mk.col('hour', 'number', hours);
 			const v = mk.col('activity', 'number', activity);
+			// Two datasets: the untimed onset phases, and the timed record (grouped by the
+			// generator under `dataName`).
+			mk.group('Onset phases', [aId, bId]);
 
 			const p = new Plot({ name: 'Circular phase plot', type: 'circularphase' });
 			p.plot.addData({ values: { refId: aId }, label: 'Group A (untimed, ~7h)' });
@@ -299,6 +316,7 @@ const DEMOS = [
 	},
 	{
 		id: 'actogram-rhythm',
+		dataName: 'Activity record',
 		name: 'Actogram: multi-day activity',
 		family: 'Plots',
 		description: 'Actogram of a noisy ~24 h rhythm over 7 days (hourly samples).',
@@ -315,6 +333,7 @@ const DEMOS = [
 	},
 	{
 		id: 'periodogram-rhythm',
+		dataName: 'Activity record',
 		name: 'Periodogram: period detection',
 		family: 'Plots',
 		description: 'Lomb–Scargle periodogram of a ~24 h rhythm (7 days, hourly).',
@@ -331,6 +350,7 @@ const DEMOS = [
 	},
 	{
 		id: 'correlogram-rhythm',
+		dataName: 'Activity record',
 		name: 'Correlogram: autocorrelation',
 		family: 'Plots',
 		description: 'Autocorrelogram of a ~24 h rhythm (7 days, hourly).',
@@ -347,6 +367,7 @@ const DEMOS = [
 	},
 	{
 		id: 'fft-rhythm',
+		dataName: 'Signal',
 		name: 'FFT: frequency spectrum',
 		family: 'Plots',
 		description: 'Fourier spectrum of a 12 h + 24 h composite rhythm (8 days, hourly).',
@@ -367,6 +388,7 @@ const DEMOS = [
 	},
 	{
 		id: 'correlationheatmap-matrix',
+		dataName: 'Daily measures',
 		name: 'Correlation heatmap',
 		family: 'Plots',
 		description:
@@ -392,6 +414,7 @@ const DEMOS = [
 	},
 	{
 		id: 'pairsplot-matrix',
+		dataName: 'Daily measures',
 		name: 'Pairs plot',
 		family: 'Plots',
 		description:
@@ -416,6 +439,7 @@ const DEMOS = [
 	},
 	{
 		id: 'qqplot-normality',
+		dataName: 'Two samples',
 		name: 'Q-Q plot',
 		family: 'Plots',
 		description:
@@ -436,6 +460,7 @@ const DEMOS = [
 	},
 	{
 		id: 'table-columns',
+		dataName: 'Two signals',
 		name: 'Table: raw columns',
 		family: 'Plots',
 		description: 'A tableplot listing an hour index alongside two derived signals.',
@@ -1588,6 +1613,15 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'stats-simpson',
+		// Each ward is its own dataset, the pooled columns are a fourth, and the trend lines
+		// (two points each) are drawn data, not measurements.
+		dataGroups: [
+			{ name: 'Ward A', match: /^Ward A (dose|activity)$/ },
+			{ name: 'Ward B', match: /^Ward B (dose|activity)$/ },
+			{ name: 'Ward C', match: /^Ward C (dose|activity)$/ },
+			{ name: 'All wards pooled', match: /\(pooled\)$/ },
+			{ name: 'Trend lines', match: /fit [xy]$/ }
+		],
 		summary: 'A trend that reverses direction when you pool the groups.',
 		name: 'Workflow: Simpson’s paradox (the trend that flips)',
 		// See stats-anscombe: an interpretation demo, not a statistics one.
@@ -1940,6 +1974,11 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'transients',
+		// The hourly records, and the one-value-per-day onsets read from them.
+		dataGroups: [
+			{ name: 'Activity records', match: /^(hour|activity_)/ },
+			{ name: 'Daily onsets', match: /^(day|onset_)/ }
+		],
 		summary: 'An immediate delay beside an advance that crawls through transients.',
 		name: 'Workflow: transients (phase advance vs delay)',
 		family: 'Workflows',
@@ -2183,6 +2222,11 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'aliasing',
+		// The same rhythm recorded twice, at two sampling rates: two records.
+		dataGroups: [
+			{ name: 'Sampled every 30 min', match: /30 min/ },
+			{ name: 'Sampled every 13 h', match: /13 h/ }
+		],
 		group: 'Reading the output',
 		summary: 'Sample too slowly and a 24 h rhythm disappears.',
 		name: 'Workflow: sampling rate and aliasing',
@@ -2507,6 +2551,120 @@ const LATE_WORKFLOWS = [
 		showcases: ['MarkNonWear', 'NonparametricRA', 'scatterplot', 'tableplot'],
 		async build() {
 			await buildNonWearWorkflow();
+		}
+	},
+	{
+		id: 'temperature-logger',
+		summary: 'A week from a temperature logger: plot it, find the period, test for a 24 h cycle.',
+		name: 'Workflow: temperature logger: is there a daily cycle?',
+		family: 'Workflows',
+		// The first card a newcomer sees (UX review 2026-12-18, U41): the start screen lists a
+		// featured example ahead of the rest of its group.
+		featured: true,
+		dataName: 'Temperature logger',
+		description:
+			'The shortest complete answer to "is there a daily cycle?". A week of readings from a temperature logger, one every 15 minutes, is plotted against time, a Lomb-Scargle periodogram finds the period the record repeats at, and a Cosinor fit at 24 h tests whether that cycle is more than noise and reports its size and the time of day it peaks. The table gives the answer in four numbers. Synthetic data.',
+		showcases: ['RhythmicityAnalysis', 'Cosinor', 'scatterplot', 'periodogram', 'tableplot'],
+		async build() {
+			// A logger in a shed: warmest mid-afternoon, a few degrees of daily swing, the week's
+			// weather drifting underneath, and sensor noise that carries over from one reading
+			// to the next. Readings are stored to 0.1 °C, as a logger does.
+			const rng = mulberry32(1218);
+			const M15 = 15 * 60000;
+			const DAYS = 7;
+			const N = DAYS * 96;
+			const T0 = Date.UTC(2025, 2, 3); // Monday 3 March 2025, midnight
+			let wobble = 0;
+			const temperature = seq(N, (i) => {
+				const hour = i / 4;
+				const daily = 3.4 * Math.cos((2 * Math.PI * (hour - 15.5)) / 24);
+				const weather = 1.3 * Math.sin((2 * Math.PI * hour) / (24 * 5.3) + 0.6);
+				wobble = 0.9 * wobble + normal(rng, 0, 0.18);
+				return Math.round((18.6 + daily + weather + wobble) * 10) / 10;
+			});
+			const timeId = mkCol(
+				'time',
+				seq(N, (i) => new Date(T0 + i * M15).toISOString()),
+				'time'
+			);
+			const tempId = mkCol('number', temperature, 'temperature (°C)');
+
+			// Step 1: look at it. A new plot of a long time series draws a line and, with one
+			// series, no legend: nothing is set here, so this is what a new plot does.
+			const raw = new Plot({ name: 'Temperature as logged', type: 'scatterplot' });
+			raw.plot.addData({ x: { refId: timeId }, y: { refId: tempId } });
+			setAxisLabels(raw, { x: 'Time', y: 'Temperature (°C)' });
+			pushObj(raw);
+
+			// Step 2: which period does it repeat at? Half a day to a day and a half.
+			const pg = new Plot({ name: 'Lomb-Scargle periodogram', type: 'periodogram' });
+			pg.plot.addData({ time: { refId: timeId }, values: { refId: tempId } });
+			pg.plot.periodlimsIN = [12, 36];
+			pg.plot.periodSteps = 0.1;
+			pushObj(pg);
+			const ra = new TableProcess(
+				{
+					name: 'RhythmicityAnalysis',
+					args: {
+						xIN: timeId,
+						yIN: [tempId],
+						analysis: 'periodogram',
+						pgMethod: 'Lomb-Scargle',
+						periodMin: 12,
+						periodMax: 36,
+						periodStep: 0.1,
+						pgBinSize: 0.25,
+						pgAlpha: 0.05,
+						preProcesses: [],
+						out: { stat_peak_period: -1 }
+					}
+				},
+				null
+			);
+			ra.displayName = 'Rhythmicity Analysis: which period?';
+			pushObj(ra);
+			await ra.doProcess();
+
+			// Step 3: is the 24 h cycle real, how big is it, and when does it peak? The phase
+			// reference is the clock, so the peak reads as a time of day.
+			const cos = new TableProcess(
+				{
+					name: 'Cosinor',
+					args: {
+						xIN: timeId,
+						yIN: [tempId],
+						Ncurves: 1,
+						useFixedPeriod: true,
+						fixedPeriod: 24,
+						nHarmonics: 1,
+						outputX: -1,
+						phaseReference: 'clock',
+						// Readings 15 minutes apart are not independent: fit with AR(1) errors,
+						// so the p-value allows for it.
+						ar1Errors: true,
+						out: { cosinorx: -1, amplitude: -1, acrophase: -1, pvalue: -1 }
+					}
+				},
+				null
+			);
+			cos.displayName = 'Cosinor: a 24 h cycle?';
+			pushObj(cos);
+			await cos.doProcess();
+
+			const nameCol = (id, n) => {
+				const c = core.data.find((cc) => cc.id === id);
+				if (c) c.customName = n;
+			};
+			nameCol(ra.args.out.stat_peak_period, 'Peak period (h)');
+			nameCol(cos.args.out.pvalue, 'p-value (24 h cycle)');
+			nameCol(cos.args.out.amplitude, 'Amplitude (°C)');
+			nameCol(cos.args.out.acrophase, 'Peak time (hour of day)');
+			tablePlot('Is there a daily cycle?', [
+				ra.args.out.stat_peak_period,
+				cos.args.out.pvalue,
+				cos.args.out.amplitude,
+				cos.args.out.acrophase
+			]);
 		}
 	}
 ];
@@ -3232,6 +3390,7 @@ function manifestEntry({
 	summary,
 	group,
 	startScreen,
+	featured,
 	file,
 	kind,
 	showcases
@@ -3250,6 +3409,8 @@ function manifestEntry({
 		...(group ? { group } : {}),
 		// Lists a non-workflow demo on the start screen too (loadExampleManifest). Absent otherwise.
 		...(startScreen ? { startScreen: true } : {}),
+		// Listed first in its start-screen group (loadExampleManifest). Absent otherwise.
+		...(featured ? { featured: true } : {}),
 		url: `sessions/demos/${file}`,
 		kind,
 		showcases,
@@ -3349,6 +3510,17 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 		const writeWorkflow = async (wf, into = manifest) => {
 			resetCore();
 			await wf.build();
+			// The record goes in one data group, named as its CSV is (E5). A workflow with more
+			// than one dataset names them in `dataGroups` (by column name), and what is left is
+			// collected under the workflow's own name.
+			for (const g of wf.dataGroups ?? []) {
+				const ids = core.data
+					.filter((c) => !c.tableProcessGUId && !c.producerNodeId)
+					.filter((c) => g.match.test(c.customName ?? c.name ?? ''))
+					.map((c) => c.id);
+				groupSourceColumns(g.name, ids);
+			}
+			groupSourceColumns(wf.dataName ?? datasetName(wf.name));
 			addDemoNote(`workflow-${wf.id}`);
 			prewarmWrapperNames();
 			if (wf.layoutPlots) {
@@ -3390,6 +3562,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 					// otherwise derived from the id convention.
 					group:
 						wf.group ?? (wf.id.startsWith('stats-') ? 'General statistics' : 'Rhythm & circadian'),
+					featured: wf.featured,
 					file,
 					kind: 'workflow',
 					showcases: wf.showcases
@@ -3413,6 +3586,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 			resetCore();
 			const mk = {
 				col: (name, type, values) => mkCol(type, values, name),
+				group: (name, ids) => groupSourceColumns(name, ids),
 				plot(type, name, inputs, axes) {
 					const p = new Plot({ name, type });
 					if (type === 'tableplot') {
@@ -3429,6 +3603,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 				}
 			};
 			demo.build(mk);
+			groupSourceColumns(demo.dataName ?? demo.name);
 			// Explanatory note for the showcased plot type (the first plot).
 			// A demo may name a variant note (e.g. the violin demo showcases the
 			// boxplot node but wants the violin-specific note) via `noteId`.

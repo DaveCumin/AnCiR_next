@@ -18,6 +18,9 @@ const ROWS = 3000; // well above the worker gate's input-length threshold
 function writeSession(file) {
 	const s = JSON.parse(fs.readFileSync(TEMPLATE, 'utf8'));
 	const [xId, yId] = s.data.map((c) => String(c.data));
+	// Loose column nodes, whose preview shows the row count this spec looks for (the demo's
+	// columns are in a data group since 2026-12, and a group's rows show no preview).
+	s.groups = [];
 	const hours = Array.from({ length: ROWS }, (_, i) => i / 6); // 10-min samples
 	s.rawData = {
 		[xId]: hours,

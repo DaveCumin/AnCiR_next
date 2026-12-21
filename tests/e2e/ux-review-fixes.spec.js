@@ -195,7 +195,7 @@ test.describe('UX review fixes', () => {
 		const t = await table.boundingBox();
 		expect(t.y).toBeGreaterThanOrEqual(viewport.y - 1);
 		expect(t.y).toBeLessThan(viewport.y + viewport.height);
-		await page.getByRole('button', { name: 'Fit everything in view' }).click();
+		await page.getByRole('button', { name: 'Fit all', exact: true }).click();
 		await page.waitForTimeout(300);
 		for (const box of await page
 			.locator('.workflow-node-wrapper')

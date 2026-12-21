@@ -2106,7 +2106,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -2116,6 +2117,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -2213,7 +2215,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -2223,6 +2226,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -2288,7 +2292,24 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_30",
+      "name": "Masking versus true entrainment",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 114,
+      "sourceColumnIds": [
+        455,
+        456,
+        457
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -2314,17 +2335,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_455": {
+    "group_30": {
       "x": 60,
       "y": 314
-    },
-    "data_456": {
-      "x": 60,
-      "y": 814
-    },
-    "data_457": {
-      "x": 60,
-      "y": 1314
     },
     "note_24": {
       "x": 40,

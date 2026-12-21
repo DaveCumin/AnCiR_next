@@ -253,7 +253,24 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_53",
+      "name": "Two signals",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 114,
+      "sourceColumnIds": [
+        586,
+        587,
+        588
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -279,17 +296,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_586": {
+    "group_53": {
       "x": 60,
       "y": 314
-    },
-    "data_587": {
-      "x": 60,
-      "y": 814
-    },
-    "data_588": {
-      "x": 60,
-      "y": 1314
     },
     "note_40": {
       "x": 40,

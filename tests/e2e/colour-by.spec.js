@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { columnOutPort } from './helpers.js';
 
 // Colour by on Scatterplot points (colour-by plan 2026-10-20, phase 1b), as a user does it on
 // a shipped demo: switch Colour by on in the panel, drag the time column onto the series' new
@@ -234,10 +235,8 @@ async function wireColumn(page, id, colId) {
 	await page.waitForTimeout(1200);
 	const port = page.locator(`[data-node-id="plot_${id}"][data-port-name="enc1_colour"]`);
 	await expect(port).toHaveCount(1);
-	// A raw column's own data node (its `column` output), as the demo's columns are.
-	const from = page.locator(
-		`[data-node-id="data_${colId}"][data-port-name="column"][data-port-dir="out"]`
-	);
+	// The column's output port: its row in the demo's data group.
+	const from = columnOutPort(page, colId);
 	await dragWire(page, from, port);
 	await page.click('[data-testid=nav-workspace-view]');
 	await page.waitForTimeout(1500);
@@ -585,11 +584,7 @@ async function sizeFirstSeries(page, id, colId) {
 	await page.waitForTimeout(1200);
 	const port = page.locator(`[data-node-id="plot_${id}"][data-port-name="enc1_size"]`);
 	await expect(port).toHaveCount(1);
-	await dragWire(
-		page,
-		page.locator(`[data-node-id="data_${colId}"][data-port-name="column"][data-port-dir="out"]`),
-		port
-	);
+	await dragWire(page, columnOutPort(page, colId), port);
 	await page.click('[data-testid=nav-workspace-view]');
 	await page.waitForTimeout(1500);
 	return svg;

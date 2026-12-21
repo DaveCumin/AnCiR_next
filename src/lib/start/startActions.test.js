@@ -168,6 +168,17 @@ describe('loadExampleManifest', () => {
 		expect(groups.map(([g]) => g)).toEqual(['General statistics']);
 	});
 
+	it('lists a featured example first in its group, and leaves the rest in manifest order', async () => {
+		serve([
+			{ id: 'workflow-a', kind: 'workflow', group: 'Rhythm & circadian' },
+			{ id: 'workflow-b', kind: 'workflow', group: 'Rhythm & circadian' },
+			{ id: 'workflow-s', kind: 'workflow', group: 'General statistics' },
+			{ id: 'workflow-new', kind: 'workflow', group: 'Rhythm & circadian', featured: true }
+		]);
+		const groups = await loadExampleManifest();
+		expect(ids(groups)).toEqual(['workflow-new', 'workflow-a', 'workflow-b', 'workflow-s']);
+	});
+
 	it('reaches the Crossing demo from the shipped manifest', async () => {
 		const { readFileSync } = await import('node:fs');
 		const idx = JSON.parse(readFileSync('static/sessions/demos/index.json', 'utf8'));

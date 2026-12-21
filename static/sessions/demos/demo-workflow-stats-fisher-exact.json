@@ -93,7 +93,7 @@
       "name": "statistic_19",
       "data": 235,
       "type": "number",
-      "tableProcessGUId": "3ab53710-bd55-4ecb-b430-2e77e2ef7683",
+      "tableProcessGUId": "47546a80-1b73-48d3-a12d-68f92304429a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -104,7 +104,7 @@
       "name": "pvalue_19",
       "data": 236,
       "type": "number",
-      "tableProcessGUId": "3ab53710-bd55-4ecb-b430-2e77e2ef7683",
+      "tableProcessGUId": "47546a80-1b73-48d3-a12d-68f92304429a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -115,7 +115,7 @@
       "name": "df_19",
       "data": 237,
       "type": "number",
-      "tableProcessGUId": "3ab53710-bd55-4ecb-b430-2e77e2ef7683",
+      "tableProcessGUId": "47546a80-1b73-48d3-a12d-68f92304429a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -126,7 +126,7 @@
       "name": "effectSize_19",
       "data": 238,
       "type": "number",
-      "tableProcessGUId": "3ab53710-bd55-4ecb-b430-2e77e2ef7683",
+      "tableProcessGUId": "47546a80-1b73-48d3-a12d-68f92304429a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -137,7 +137,7 @@
       "name": "statistic_20",
       "data": 239,
       "type": "number",
-      "tableProcessGUId": "2e967498-aaec-4d88-bc4d-1470060f067a",
+      "tableProcessGUId": "12d076ba-39e5-4282-89b5-3845010d7f36",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -148,7 +148,7 @@
       "name": "pvalue_20",
       "data": 240,
       "type": "number",
-      "tableProcessGUId": "2e967498-aaec-4d88-bc4d-1470060f067a",
+      "tableProcessGUId": "12d076ba-39e5-4282-89b5-3845010d7f36",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -159,7 +159,7 @@
       "name": "df_20",
       "data": 241,
       "type": "number",
-      "tableProcessGUId": "2e967498-aaec-4d88-bc4d-1470060f067a",
+      "tableProcessGUId": "12d076ba-39e5-4282-89b5-3845010d7f36",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -170,7 +170,7 @@
       "name": "effectSize_20",
       "data": 242,
       "type": "number",
-      "tableProcessGUId": "2e967498-aaec-4d88-bc4d-1470060f067a",
+      "tableProcessGUId": "12d076ba-39e5-4282-89b5-3845010d7f36",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -287,7 +287,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_11",
+      "name": "Small samples (Fisher's exact test)",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        233,
+        234
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -313,13 +329,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_233": {
+    "group_11": {
       "x": 60,
       "y": 314
-    },
-    "data_234": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_19": {
       "x": 440,

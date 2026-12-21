@@ -46,6 +46,9 @@ function fixture({ multiplyOnTime = false } = {}) {
 		processes: []
 	});
 	s.orphanProcesses.push({ id: ADD_ID, name: 'Add', args: { value: 5, inIN: [618] } });
+	// This spec wires from loose column nodes it places itself: take the demo's columns out of
+	// their data group (the examples group their data since 2026-12).
+	s.groups = [];
 	s.nodeLayout[`data_${TIME_ID}`] = { x: 60, y: 560 };
 	s.nodeLayout[ADD_NODE] = { x: 440, y: 560 };
 	// A session saved before Multiply refused time columns: one already wired to the time

@@ -20,6 +20,9 @@ async function loadDemo(name, type) {
 	await importJson(JSON.parse(readFileSync(join(DEMOS, name + '.json'), 'utf8')));
 	const wrapper = core.plots.find((p) => p.type === type);
 	expect(wrapper, `${name} has a ${type}`).toBeTruthy();
+	// These demos have one series, and a legend made since 2026-12 is not drawn for one
+	// (LegendClass hideWhenSingle). Placement is what is under test: ask for it to be drawn.
+	wrapper.plot.legend.hideWhenSingle = false;
 	return wrapper.plot;
 }
 

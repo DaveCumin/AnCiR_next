@@ -48,7 +48,7 @@
       "name": "padj_61",
       "data": 690,
       "type": "number",
-      "tableProcessGUId": "e722e450-5dc7-4f48-80ee-80dc259dfe9c",
+      "tableProcessGUId": "febd81dc-8d4d-4d3d-9a68-6ed684cc1c11",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -59,7 +59,7 @@
       "name": "reject_61",
       "data": 691,
       "type": "number",
-      "tableProcessGUId": "faa07eca-121c-4f96-b699-c8a6c09e1b8e",
+      "tableProcessGUId": "15ad99ee-589d-4a54-b7c9-5844b51502db",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -149,7 +149,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_71",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        689
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -175,7 +190,7 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_689": {
+    "group_71": {
       "x": 60,
       "y": 314
     },

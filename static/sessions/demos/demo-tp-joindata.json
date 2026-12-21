@@ -2093,7 +2093,7 @@
       "data": 912,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "a5312ac4-3738-43e2-b1c6-7bbba3093f73",
+      "tableProcessGUId": "c467f0cf-0d84-4573-8154-d3417b9656c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2104,7 +2104,7 @@
       "name": "joined_909_94",
       "data": 913,
       "type": "number",
-      "tableProcessGUId": "a5312ac4-3738-43e2-b1c6-7bbba3093f73",
+      "tableProcessGUId": "c467f0cf-0d84-4573-8154-d3417b9656c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2115,7 +2115,7 @@
       "name": "joined_911_94",
       "data": 914,
       "type": "number",
-      "tableProcessGUId": "a5312ac4-3738-43e2-b1c6-7bbba3093f73",
+      "tableProcessGUId": "c467f0cf-0d84-4573-8154-d3417b9656c9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2130,7 +2130,7 @@
       "binAnchor": "centre",
       "binWidth": 1,
       "originTime_ms": 1719792000000,
-      "tableProcessGUId": "615105f7-895c-4274-aa18-e3ddc8e37090",
+      "tableProcessGUId": "36756cce-fed5-456b-8805-069ded120542",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2141,7 +2141,7 @@
       "name": "binnedy_913_95",
       "data": 916,
       "type": "number",
-      "tableProcessGUId": "615105f7-895c-4274-aa18-e3ddc8e37090",
+      "tableProcessGUId": "36756cce-fed5-456b-8805-069ded120542",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2152,7 +2152,7 @@
       "name": "binnedy_914_95",
       "data": 917,
       "type": "number",
-      "tableProcessGUId": "615105f7-895c-4274-aa18-e3ddc8e37090",
+      "tableProcessGUId": "36756cce-fed5-456b-8805-069ded120542",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2319,6 +2319,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -2403,7 +2404,38 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_92",
+      "name": "Weather station",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        908,
+        909
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_93",
+      "name": "Hive logger",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        910,
+        911
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -2429,21 +2461,13 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_908": {
+    "group_92": {
       "x": 60,
       "y": 314
     },
-    "data_909": {
+    "group_93": {
       "x": 60,
-      "y": 814
-    },
-    "data_910": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_911": {
-      "x": 60,
-      "y": 1814
+      "y": 464
     },
     "tableprocess_94": {
       "x": 440,

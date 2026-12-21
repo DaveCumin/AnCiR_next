@@ -295,6 +295,41 @@ export function fitViewport(boxes, viewSize, { pad = FIT_PAD, minZoom = FIT_MIN_
 }
 
 /**
+ * The lowest zoom a session OPENS at: node text (11 px) stays comfortably readable. A session
+ * that does not fit at this zoom opens showing its start, and the rest is reached by panning
+ * or with the "Fit all" control (which still goes down to FIT_MIN_ZOOM).
+ */
+export const OPEN_MIN_ZOOM = 0.8;
+
+/**
+ * The viewport (`{ x, y, z }`) a loaded session opens at, when its saved view is untouched.
+ * Everything in view and centred when that takes no less than `minZoom`. Otherwise the zoom
+ * that fits the WIDTH (never below `minZoom`, never above 1), opened at the START of the
+ * workflow: its top edge at the top of the canvas, centred across when the width fits and
+ * from its left edge when it does not. The data source sits top left in every layout the app
+ * makes, so it is what the user sees first; the rest is a pan away. Null when there is
+ * nothing to show or no size to show it in.
+ * @param {Array<{x:number,y:number,w:number,h:number}>} boxes
+ * @param {{w:number,h:number}|null} viewSize
+ */
+export function openingViewport(boxes, viewSize, { pad = FIT_PAD, minZoom = OPEN_MIN_ZOOM } = {}) {
+	if (!boxes?.length || !(viewSize?.w > 0 && viewSize?.h > 0)) return null;
+	const whole = fitViewport(boxes, viewSize, { pad, minZoom: 0.01 });
+	if (!whole) return null;
+	if (whole.z >= minZoom) return whole;
+	const x0 = Math.min(...boxes.map((b) => b.x));
+	const y0 = Math.min(...boxes.map((b) => b.y));
+	const w = Math.max(...boxes.map((b) => b.x + b.w)) - x0;
+	const roomW = viewSize.w - pad.left - pad.right;
+	const z = Math.max(minZoom, Math.min(1, Math.floor((roomW / Math.max(w, 1)) * 100) / 100));
+	return {
+		x: Math.round(pad.left + Math.max(0, (roomW - w * z) / 2) - x0 * z),
+		y: Math.round(pad.top - y0 * z),
+		z
+	};
+}
+
+/**
  * Whether every box shows whole in the canvas at `viewport`, FIT_PAD in from its edges.
  */
 export function allInView(boxes, viewport, viewSize, pad = FIT_PAD) {

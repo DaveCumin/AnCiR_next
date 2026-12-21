@@ -82,20 +82,83 @@ export function addCaptionNote(text, { width = 360, height = 190 } = {}) {
 		const plots = [];
 		for (const nd of nodes) {
 			if (nd.type === 'plot') plots.push(nd.id);
-			else if (nd.type === 'data') sources.push(nd.id);
-			else if (nd.type === 'tableprocess' && (nd.ports?.inputs?.length ?? 0) === 0)
-				sources.push(nd.id);
+			else if (isSourceNode(nd)) sources.push(nd);
 			else ops.push(nd.id);
 		}
 		const COL = [60, 440, 820];
 		const ROW = 500;
-		sources.forEach((id, i) => (layout[id] = { x: COL[0], y: LANE + 60 + i * ROW }));
+		stackSources(sources, layout, COL[0], LANE + 60, ROW);
 		ops.forEach((id, i) => (layout[id] = { x: COL[1], y: LANE + 60 + i * ROW }));
 		plots.forEach((id, i) => (layout[id] = { x: COL[2], y: LANE + 60 + i * ROW }));
 	}
 	layout[n.id] = { x: NOTE_X, y: NOTE_Y };
 	core.nodeLayout = layout;
 }
+
+/**
+ * Put every loose SOURCE column into a data group named for its dataset (E5, 2026-12: "make all
+ * data in examples be grouped, not separate columns"). An example then opens the way an imported
+ * file does: one node holding the record's columns, not one node per column.
+ *
+ * A source column is one the demo created itself: not an analysis output (`tableProcessGUId`)
+ * and not a node's result (`producerNodeId`); those are drawn inside the node that makes them
+ * and stay there. Columns already in a group are left where they are, so a builder with two
+ * datasets groups the first by hand (pass `ids`) and lets this collect the rest.
+ *
+ * Call it BEFORE any layout is baked (bakeLayoutFromGraph, addDemoNote): a grouped column has
+ * no canvas node of its own, so the layout is keyed by the group. Column ids do not change.
+ *
+ * @param {string} name the group's name: the dataset's
+ * @param {number[]|null} [ids] the columns to group; default every loose source column
+ * @returns {string|null} the group's id, or null when there was nothing to group
+ */
+export function groupSourceColumns(name, ids = null) {
+	const grouped = new Set((core.groups ?? []).flatMap((g) => g.sourceColumnIds ?? []));
+	const loose = (
+		ids ?? core.data.filter((c) => !c.tableProcessGUId && !c.producerNodeId).map((c) => c.id)
+	).filter((id) => !grouped.has(id));
+	if (!loose.length) return null;
+	const groupId = createGroup({ name });
+	for (const id of loose) absorbColumnIntoGroup(id, groupId);
+	// As tall as its rows, so a two-column record is not a mostly empty card and a ten-column
+	// one shows every column without scrolling. Past GROUP_MAX_ROWS the card scrolls.
+	const group = core.groups.find((g) => g.id === groupId);
+	if (group) group.height = groupCardHeight(loose.length);
+	return groupId;
+}
+
+// A data group's card: its header, one row per column, and a little room under the last row.
+const GROUP_HEADER = 28;
+const GROUP_ROW = 24;
+const GROUP_FOOT = 14;
+const GROUP_MAX_ROWS = 16;
+function groupCardHeight(rows) {
+	return GROUP_HEADER + GROUP_ROW * Math.min(Math.max(rows, 1), GROUP_MAX_ROWS) + GROUP_FOOT;
+}
+
+/**
+ * Stack the source nodes down the first column: a data group takes its own height (they are
+ * short), anything else a full row, as before.
+ */
+function stackSources(sources, layout, x, top, row) {
+	let y = top;
+	for (const n of sources) {
+		layout[n.id] = { x, y };
+		y += n.type === 'group' ? (n.groupObj?.height ?? 180) + 60 : row;
+	}
+}
+
+/** Canvas nodes that start a workflow: loose columns, data groups, and nodes with no input. */
+function isSourceNode(n) {
+	return (
+		n.type === 'data' ||
+		n.type === 'group' ||
+		(n.type === 'tableprocess' && (n.ports?.inputs?.length ?? 0) === 0)
+	);
+}
+
+/** The group that holds a single-node demo's sample columns (its own data, of no dataset). */
+const SAMPLE_GROUP = 'Sample data';
 
 // Deterministic RNG (seeded) so the fit demos' noisy data is stable across runs.
 function mulberry32(seed) {
@@ -265,14 +328,13 @@ function bakeLayoutFromGraph() {
 	const plots = [];
 	for (const n of nodes) {
 		if (n.type === 'plot') plots.push(n.id);
-		else if (n.type === 'data') sources.push(n.id);
-		else if (n.type === 'tableprocess' && (n.ports?.inputs?.length ?? 0) === 0) sources.push(n.id);
+		else if (isSourceNode(n)) sources.push(n);
 		else ops.push(n.id);
 	}
 	const COL = [60, 440, 820];
 	const ROW = 500;
 	const layout = {};
-	sources.forEach((id, i) => (layout[id] = { x: COL[0], y: 60 + i * ROW }));
+	stackSources(sources, layout, COL[0], 60, ROW);
 	ops.forEach((id, i) => (layout[id] = { x: COL[1], y: 60 + i * ROW }));
 	plots.forEach((id, i) => (layout[id] = { x: COL[2], y: 60 + i * ROW }));
 	core.nodeLayout = layout;
@@ -345,6 +407,7 @@ export async function buildProcessDemo(spec, display) {
 	const table = tablePlot(`${display}: values`, [yId, result.id]);
 
 	prewarmWrapperNames();
+	groupSourceColumns(SAMPLE_GROUP);
 	bakeLayoutFromGraph();
 	addDemoNote(spec.name);
 	return { proc, xId: x.colId, yId, resultId: result.id, scatter, table };
@@ -585,6 +648,7 @@ export async function buildTPDemo(spec, entry, display) {
 	}
 
 	prewarmWrapperNames();
+	groupSourceColumns(SAMPLE_GROUP);
 	bakeLayoutFromGraph();
 	addDemoNote(spec.name);
 	return { tp };
@@ -706,6 +770,9 @@ async function buildJoinDataDemo(display) {
 	plot.plot.ylimsRightIN = [22, 36];
 
 	prewarmWrapperNames();
+	// Two recordings, two groups: each is what importing its file would give.
+	groupSourceColumns('Weather station', [tA, ambient]);
+	groupSourceColumns('Hive logger', [tB, hive]);
 	bakeLayoutFromGraph();
 	addDemoNote('JoinData');
 	return { tp: join };

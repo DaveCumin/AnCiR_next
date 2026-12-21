@@ -46,6 +46,9 @@ function fixture(hours) {
 	s.data.find((c) => c.id === TIME_ID).name = 'time (h)';
 	s.data.find((c) => c.id === ACT_ID).name = 'activity';
 	Object.assign(s, { tableProcesses: [], plots: [], notes: [], nodeNotes: {}, storedValues: [] });
+	// This spec wires from loose column nodes it places itself: take the demo's columns out of
+	// their data group (the examples group their data since 2026-12).
+	s.groups = [];
 	s.nodeLayout = { [`data_${TIME_ID}`]: { x: 60, y: 60 }, [`data_${ACT_ID}`]: { x: 60, y: 420 } };
 	return JSON.stringify(s);
 }

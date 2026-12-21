@@ -165,6 +165,28 @@ def test_the_row_labels_are_the_apps(name):
         assert y == pytest.approx(w["y"], abs=1e-6)
 
 
+def test_a_new_actogram_titles_its_axes_and_a_saved_one_does_not():
+    # newPlotDefaults.js actogramAxisTitles: an actogram saved with `axisTitles` (every one
+    # made since 2026-12) titles its time axis and its numbered rows; one without the field
+    # is drawn as it was.
+    titled = [n for n in ACTO if CASES[n]["plotJSON"]["plot"].get("axisTitles") is True]
+    assert titled, "no actogram case carries axisTitles"
+    for name in titled:
+        _fig, ax, case = render(name)
+        p = case["plotJSON"]["plot"]
+        want = rt.actogram_axis_titles(p)
+        assert want["x"] in ("Hour of day", "Hour of period")
+        if not (p.get("xAxis") or {}).get("label"):
+            assert ax.get_xlabel() == want["x"]
+        rows = [t.get_text() for t in ax.texts if t.get_gid() == "actogram-row-axis-title"]
+        assert rows == ([want["rows"]] if want["rows"] else [])
+    assert rt.actogram_axis_titles({"periodHrs": 24, "rowLabels": "period"}) == {"x": "", "rows": ""}
+    assert rt.actogram_axis_titles({"axisTitles": True, "periodHrs": 24.8, "rowLabels": "period"}) \
+        == {"x": "Hour of period", "rows": "Period"}
+    assert rt.actogram_axis_titles({"axisTitles": True, "rowLabels": "date"}) \
+        == {"x": "Hour of day", "rows": ""}
+
+
 @pytest.mark.parametrize("name", [n for n in ACTO if exp_of(n)["actogram"]["rasterRows"]])
 def test_rows_under_a_pixel_are_one_image_like_the_apps(name):
     _fig, ax, case = render(name)

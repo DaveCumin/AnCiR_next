@@ -855,6 +855,8 @@
 	import { sniffTimeFormatOnTypeChange } from '$lib/utils/columnType.js';
 	import { columnDisplayName, commitColumnRename } from '$lib/core/columnLabels.js';
 	import { columnWarnings } from '$lib/core/columnWarnings.js';
+	import { groupLabelAffordance } from '$lib/core/groupLabelField.js';
+	import { untrack } from 'svelte';
 	import TimeZoneSelect from '$lib/components/inputs/TimeZoneSelect.svelte';
 	import {
 		ownsTimeZone,
@@ -888,6 +890,12 @@
 	// Mini data-table preview, expanded per-row (panel display mode only). Matches
 	// the node output rows on the canvas.
 	let previewOpen = $state(false);
+
+	// The group label field is asked for per column, per panel visit; a column that has a
+	// label shows the field whatever this says. `groupLabelAsked` is not reactive: it only
+	// tells the field, as it mounts, that the button opened it.
+	let groupLabelOpen = $state(false);
+	let groupLabelAsked = false;
 
 	// The "Time Format" field is a PARSE format: how the app reads raw text into an
 	// instant. It only applies to columns whose stored data is text (imported /
@@ -1093,18 +1101,45 @@
 			{/each}
 
 			{#if !canChange && col.type !== 'time' && col.type !== 'bin' && col.refId == null}
-				<label class="control-input display group-label-row">
-					<span class="ci-label">Label</span>
-					<input
-						placeholder="group / replicate"
-						title="Group or replicate label used to aggregate this trace with others sharing the label"
-						value={col.groupLabel ?? ''}
-						oninput={(e) => {
-							const v = e.currentTarget.value;
-							col.groupLabel = v.trim() === '' ? null : v;
+				<!-- Shown where it holds something, or once asked for (core/groupLabelField.js). -->
+				{@const labelUi = groupLabelAffordance(col.groupLabel, {
+					opened: groupLabelOpen,
+					expanded: previewOpen
+				})}
+				{#if labelUi === 'field'}
+					<label class="control-input display group-label-row">
+						<span class="ci-label">Label</span>
+						<input
+							placeholder="group / replicate"
+							title="Group or replicate label used to aggregate this trace with others sharing the label"
+							value={col.groupLabel ?? ''}
+							data-testid="column-group-label"
+							oninput={(e) => {
+								const v = e.currentTarget.value;
+								col.groupLabel = v.trim() === '' ? null : v;
+							}}
+							{@attach (el) => {
+								// Opened by the button: the field takes the focus the button had.
+								if (untrack(() => groupLabelAsked)) el.focus();
+								groupLabelAsked = false;
+							}}
+						/>
+					</label>
+				{:else if labelUi === 'button'}
+					<button
+						type="button"
+						class="add-group-label"
+						data-testid="column-add-group-label"
+						title="Give this column a group or replicate label, to pool it with others that share it"
+						onclick={() => {
+							groupLabelAsked = true;
+							groupLabelOpen = true;
 						}}
-					/>
-				</label>
+					>
+						<Icon name="add" width={10} height={10} />
+						Add group label
+					</button>
+				{/if}
 			{/if}
 
 			{#if previewOpen && !canChange}
@@ -1232,6 +1267,26 @@
 		font-size: var(--font-xs);
 		color: var(--color-text-muted);
 		margin: 0 4px var(--space-2);
+	}
+	/* "Add group label": a quiet text button, so a column without a label carries no field. */
+	.add-group-label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin: 0 0 var(--space-2) 4px;
+		padding: 2px 4px;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-text-muted);
+		font: inherit;
+		font-size: var(--font-xs);
+		cursor: pointer;
+	}
+	.add-group-label:hover,
+	.add-group-label:focus-visible {
+		color: var(--color-lightness-20);
+		background: var(--color-lightness-95);
 	}
 	.time-format-warning {
 		font-size: var(--font-xs);

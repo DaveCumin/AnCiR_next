@@ -874,7 +874,7 @@
       "name": "Peak period (h)",
       "data": 62,
       "type": "number",
-      "tableProcessGUId": "ecbefaf2-fdcb-4b65-bb86-81c4282b7324",
+      "tableProcessGUId": "968cc805-64da-452b-9812-a941ba0e1bae",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -885,7 +885,7 @@
       "name": "Peak power",
       "data": 63,
       "type": "number",
-      "tableProcessGUId": "ecbefaf2-fdcb-4b65-bb86-81c4282b7324",
+      "tableProcessGUId": "968cc805-64da-452b-9812-a941ba0e1bae",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -896,7 +896,7 @@
       "name": "rhythmicityy_57_4",
       "data": 64,
       "type": "number",
-      "tableProcessGUId": "ecbefaf2-fdcb-4b65-bb86-81c4282b7324",
+      "tableProcessGUId": "968cc805-64da-452b-9812-a941ba0e1bae",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -951,7 +951,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -961,6 +962,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -1078,6 +1080,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -1241,7 +1244,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_2",
+      "name": "Free-running period",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        56,
+        57
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -1267,13 +1286,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_56": {
+    "group_2": {
       "x": 60,
       "y": 314
-    },
-    "data_57": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_4": {
       "x": 440,

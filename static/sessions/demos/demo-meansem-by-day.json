@@ -471,6 +471,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -500,7 +501,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_43",
+      "name": "Activity by day",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        536,
+        537
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -526,13 +543,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_536": {
+    "group_43": {
       "x": 60,
       "y": 314
-    },
-    "data_537": {
-      "x": 60,
-      "y": 814
     },
     "note_34": {
       "x": 40,
