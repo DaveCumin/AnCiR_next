@@ -202,7 +202,8 @@ async function expectPanelIdentical(Component, name, args, opts) {
 const PERM = {
 	permuteTest: true,
 	autoPermutations: false,
-	nPermutations: 120,
+	// 96 points x 240: the full series are cut into chunks, the shorter `late` runs whole.
+	nPermutations: 240,
 	permutationSeed: 7,
 	permutationStatistic: 'rSquared'
 };

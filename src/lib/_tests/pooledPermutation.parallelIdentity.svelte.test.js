@@ -129,8 +129,8 @@ const CASES = [
 	[
 		'Cosinor',
 		'free period',
-		{ useFixedPeriod: false, minPeriod: 18, maxPeriod: 30, Ncurves: 1, ...PERM, nPermutations: 8 },
-		8
+		{ useFixedPeriod: false, minPeriod: 18, maxPeriod: 30, Ncurves: 1, ...PERM, nPermutations: 40 },
+		40
 	],
 	[
 		'FitFunction',
@@ -170,7 +170,9 @@ describe('permutation tests: the pooled result is the serial result', () => {
 				expect(stats.length % nPerm).toBe(0);
 				expect(stats.every(Number.isFinite)).toBe(true);
 				// The test was cut into several chunks, answered out of order.
-				expect(chunkTasks).toBeGreaterThanOrEqual(Math.min(nPerm, 4));
+				// (A test under 20,000 point-refits is not cut: its one task runs it whole.)
+				if (nPerm * 500 >= 20_000) expect(chunkTasks).toBeGreaterThanOrEqual(4);
+				else expect(chunkTasks).toBe(0);
 				// (Not for Double Logistic: the loopback worker computes each slow fit inside
 				// postMessage, which outlasts the reply delays.)
 				if (!slow) expect(sawOutOfOrder).toBe(true);

@@ -189,6 +189,21 @@ describe('compute tasks give the same answer through the worker transport', () =
 		expect(sent).toEqual(direct);
 		expect(sent.chunks[5].state).toBeInstanceOf(Int32Array);
 		expect(Array.from(sent.chunks[5].state)).toEqual(Array.from(direct.chunks[5].state));
+		// A small test run whole in the task: the finished result crosses instead.
+		const whole = { ...args, whole: true };
+		const done = getComputeTask('permutation.plan')(whole);
+		expect(done.done.permutedStats).toHaveLength(40);
+		expect(viaWorkerTransport('permutation.plan', whole)).toEqual(done);
+		const trendWhole = {
+			tt,
+			yy,
+			fit: { kind: 'trend', model: 'linear', polyDegree: 2 },
+			whole: true
+		};
+		trendWhole.test = { statistic: 'rSquared', nPermutations: 40, seed: 9 };
+		expect(viaWorkerTransport('permutation.plan', trendWhole)).toEqual(
+			getComputeTask('permutation.plan')(trendWhole)
+		);
 	});
 
 	it('permutation.chunk', () => {
