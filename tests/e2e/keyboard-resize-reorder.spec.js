@@ -152,21 +152,23 @@ test('groups, columns and plots reorder with Alt+Arrow in the data panel', async
 	await load(page, 'demo-workflow-join-data');
 	await openDataPanel(page);
 	const original = await groupIds(page);
-	expect(original.slice(0, 2)).toEqual(['group_1', 'group_2']);
+	// The demo's groups, by place: their ids are whatever the generator's counter had reached.
+	const [g1, g2] = original;
+	expect(original.length).toBeGreaterThanOrEqual(3);
 
 	// A group: down one place.
-	const group = page.locator('[data-reorder-key="group-group_1"]');
+	const group = page.locator(`[data-reorder-key="group-${g1}"]`);
 	await expect(group).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
 	await group.focus();
 	await page.keyboard.press('Alt+ArrowDown');
-	await expect.poll(() => groupIds(page)).toEqual(['group_2', 'group_1', ...original.slice(2)]);
-	await expect.poll(() => activeKey(page)).toBe('group-group_1');
+	await expect.poll(() => groupIds(page)).toEqual([g2, g1, ...original.slice(2)]);
+	await expect.poll(() => activeKey(page)).toBe(`group-${g1}`);
 	await expect(announcer(page)).toHaveText('Moved weather station to position 2 of 5.');
 	await page.screenshot({ path: path.join(SHOTS, 'group-row-focused.png') });
 	await undo(page);
 	await expect.poll(() => groupIds(page)).toEqual(original);
 	await redo(page);
-	await expect.poll(() => groupIds(page)).toEqual(['group_2', 'group_1', ...original.slice(2)]);
+	await expect.poll(() => groupIds(page)).toEqual([g2, g1, ...original.slice(2)]);
 	await undo(page);
 	await expect.poll(() => groupIds(page)).toEqual(original);
 	// At the top already: nothing moves, and it is said.
@@ -179,7 +181,7 @@ test('groups, columns and plots reorder with Alt+Arrow in the data panel', async
 	await page.getByRole('button', { name: 'Show weather station' }).focus();
 	await page.keyboard.press('Enter');
 	const cols = () =>
-		page.evaluate(() => window.__core.groups.find((g) => g.id === 'group_1').sourceColumnIds);
+		page.evaluate((id) => window.__core.groups.find((g) => g.id === id).sourceColumnIds, g1);
 	const startCols = await cols();
 	const [first, second, third] = startCols;
 	const name = await page.evaluate((id) => window.__core.data.find((c) => c.id === id).name, first);
@@ -200,7 +202,8 @@ test('groups, columns and plots reorder with Alt+Arrow in the data panel', async
 	await page.keyboard.press('Alt+ArrowDown');
 	await expect.poll(cols).toEqual([first, second]);
 	const next = await page.evaluate(
-		() => window.__core.groups.find((g) => g.id === 'group_2').sourceColumnIds
+		(id) => window.__core.groups.find((g) => g.id === id).sourceColumnIds,
+		g2
 	);
 	expect(next[0]).toBe(third);
 	await expect.poll(() => activeKey(page)).toBe(`col-${third}`);
@@ -228,11 +231,12 @@ test('a dragged group is one undo step, and redo puts it back', async ({ page })
 	await load(page, 'demo-workflow-join-data');
 	await openDataPanel(page);
 	const original = await groupIds(page);
+	const [g1, g2, g3] = original;
 	const undosBefore = await page.evaluate(() => window.__history.undoCount);
 	await page
-		.locator('[data-reorder-key="group-group_3"]')
-		.dragTo(page.locator('[data-reorder-key="group-group_1"]'));
-	const moved = ['group_3', 'group_1', 'group_2', ...original.slice(3)];
+		.locator(`[data-reorder-key="group-${g3}"]`)
+		.dragTo(page.locator(`[data-reorder-key="group-${g1}"]`));
+	const moved = [g3, g1, g2, ...original.slice(3)];
 	await expect.poll(() => groupIds(page)).toEqual(moved);
 	expect(await page.evaluate(() => window.__history.undoCount)).toBe(undosBefore + 1);
 	await page.locator('#data-panel .search-input').focus(); // Cmd+Z needs focus off a text field
@@ -295,6 +299,7 @@ test("a plot's series reorders with Alt+Arrow on its grip", async ({ page }) => 
 test('each data-panel list is one Tab stop, walked with the arrows', async ({ page }) => {
 	await load(page, 'demo-workflow-join-data');
 	await openDataPanel(page);
+	const [g1, g2] = await groupIds(page);
 	const search = page.locator('#data-panel .search-input');
 	await search.focus();
 
@@ -324,27 +329,28 @@ test('each data-panel list is one Tab stop, walked with the arrows', async ({ pa
 	}
 	expect(inGrid('Data columns')[0]).toEqual({
 		grid: 'Data columns',
-		row: 'group-group_1',
+		row: `group-${g1}`,
 		isRow: true
 	});
 
 	// Arrows within the Data list. The groups start closed: Down goes group to group.
-	const group1 = page.locator('[data-reorder-key="group-group_1"]');
+	const group1 = page.locator(`[data-reorder-key="group-${g1}"]`);
 	const dataCaret = page.getByRole('button', { name: 'Show data' });
 	await dataCaret.focus(); // the last stop before the list
 	await page.keyboard.press('Tab');
 	await expect(group1).toBeFocused();
 	await expect(group1).toHaveAttribute('aria-expanded', 'false');
 	await page.keyboard.press('ArrowDown');
-	await expect.poll(() => activeKey(page)).toBe('group-group_2');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g2}`);
 	await page.keyboard.press('ArrowUp');
-	await expect.poll(() => activeKey(page)).toBe('group-group_1');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g1}`);
 	// Right opens, Right again enters, Down walks the columns, Left leaves, Left closes.
 	await page.keyboard.press('ArrowRight');
 	await expect(group1).toHaveAttribute('aria-expanded', 'true');
 	await expect(group1).toBeFocused();
 	const cols = await page.evaluate(
-		() => window.__core.groups.find((g) => g.id === 'group_1').sourceColumnIds
+		(id) => window.__core.groups.find((g) => g.id === id).sourceColumnIds,
+		g1
 	);
 	await page.keyboard.press('ArrowRight');
 	await expect.poll(() => activeKey(page)).toBe(`col-${cols[0]}`);
@@ -352,30 +358,30 @@ test('each data-panel list is one Tab stop, walked with the arrows', async ({ pa
 	await expect.poll(() => activeKey(page)).toBe(`col-${cols[1]}`);
 	await page.screenshot({ path: path.join(SHOTS, 'roving-column-row-focused.png') });
 	await page.keyboard.press('ArrowLeft');
-	await expect.poll(() => activeKey(page)).toBe('group-group_1');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g1}`);
 	await page.keyboard.press('ArrowLeft');
 	await expect(group1).toHaveAttribute('aria-expanded', 'false');
 	await page.keyboard.press('End');
 	const lastKey = await activeKey(page);
-	expect(lastKey).not.toBe('group-group_1');
+	expect(lastKey).not.toBe(`group-${g1}`);
 	await page.keyboard.press('Home');
-	await expect.poll(() => activeKey(page)).toBe('group-group_1');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g1}`);
 
 	// Shift+Tab out and Tab back in returns to the row last used, not the first.
 	await page.keyboard.press('ArrowDown');
-	await expect.poll(() => activeKey(page)).toBe('group-group_2');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g2}`);
 	await page.keyboard.press('Shift+Tab');
 	await expect(dataCaret).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect.poll(() => activeKey(page)).toBe('group-group_2');
+	await expect.poll(() => activeKey(page)).toBe(`group-${g2}`);
 	await page.screenshot({ path: path.join(SHOTS, 'roving-group-row-focused.png') });
 
 	// Alt+Arrow on a row reached by the arrows still moves it: one undo step, announced.
 	const original = await groupIds(page);
 	const undosBefore = await page.evaluate(() => window.__history.undoCount);
 	await page.keyboard.press('Alt+ArrowUp');
-	await expect.poll(() => groupIds(page)).toEqual(['group_2', 'group_1', ...original.slice(2)]);
-	await expect.poll(() => activeKey(page)).toBe('group-group_2');
+	await expect.poll(() => groupIds(page)).toEqual([g2, g1, ...original.slice(2)]);
+	await expect.poll(() => activeKey(page)).toBe(`group-${g2}`);
 	expect(await page.evaluate(() => window.__history.undoCount)).toBe(undosBefore + 1);
 	await expect(announcer(page)).toHaveText(/ to position 1 of 5\.$/);
 	await undo(page);

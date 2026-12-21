@@ -163,15 +163,26 @@ test.describe('axe: no serious or critical violations', () => {
 
 		const column = await nodeIdOf(
 			page,
-			() => document.querySelector('.workflow-node-wrapper[data-node-id^="data_"]').dataset.nodeId
+			// The demo's data: a data group (a loose column node in sessions that have one).
+			() =>
+				document.querySelector(
+					'.workflow-node-wrapper[data-node-id^="group_"], .workflow-node-wrapper[data-node-id^="data_"]'
+				).dataset.nodeId
 		);
-		await page.locator(`.workflow-node-wrapper[data-node-id="${column}"] .node-header`).click();
+		await page
+			.locator(`.workflow-node-wrapper[data-node-id="${column}"]`)
+			.locator('.node-header, .group-header')
+			.first()
+			.click();
 		await page.waitForTimeout(600);
 		await expectAccessible(page, 'panel-and-data-panel-column');
 
 		if (!(await page.locator('#data-panel').count()))
 			await page.getByTestId('nav-data-panel').click();
 		await expect(page.locator('#data-panel')).toBeVisible();
+		// Opened from the rail just now (selecting a data group does not open it, as selecting a
+		// loose column did): let it finish sliding in, so colours are read at rest.
+		await page.waitForTimeout(600);
 		await expectAccessible(page, 'data-panel');
 	});
 

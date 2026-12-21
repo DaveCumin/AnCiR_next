@@ -498,6 +498,10 @@ test.describe('actogram marker rules', () => {
 		);
 		await expect(page.locator('.port-label', { hasText: 'Rule 1 τ (h)' })).toHaveCount(1);
 		const yIN = page.locator(`[data-node-id="tableprocess_${tpId}"][data-port-name="yIN"]`);
+		// The session opens on its start at a readable zoom (U38), which leaves the actogram
+		// node below the window: show the whole of it, so both ends of the wire are on screen.
+		await page.getByRole('button', { name: 'Fit all', exact: true }).click();
+		await page.waitForTimeout(600);
 		await dragWire(page, tauPort, yIN);
 		o = await outputs(page, 0);
 		expect(o.describe[0].yIN).toEqual([tauCol]);

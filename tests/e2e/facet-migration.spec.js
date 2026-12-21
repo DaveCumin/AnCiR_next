@@ -89,6 +89,13 @@ test.describe('facets as views', () => {
 		const errors = [];
 		page.on('pageerror', (e) => errors.push(String(e)));
 		await load(page, EDA);
+		// The pins were taken with each panel's one-entry legend drawn. The regenerated demo
+		// hides a lone entry (LegendClass hideWhenSingle, 2026-12), so ask for the legend: what
+		// is pinned is that a panel draws as the child plot did, legend included.
+		await page.evaluate(() => {
+			window.__core.plots[0].plot.legend.hideWhenSingle = false;
+		});
+		await page.waitForTimeout(800);
 		const info = await panelInfo(page);
 		expect(info.plotIds).toEqual([7, 8, 9, 10, 11]);
 		const [gen] = info.generators;

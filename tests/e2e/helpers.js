@@ -153,3 +153,15 @@ export async function failingTargets(page, selector, minCount) {
 	expect(all.length, `targets matched by ${selector}`).toBeGreaterThanOrEqual(minCount);
 	return all.filter((t) => !t.ok).map((t) => t.label);
 }
+
+/**
+ * The output port of the source column `colId` on the canvas, wherever the column lives: its
+ * own data node (a loose column), or its row in a data group (how imported files and, since
+ * 2026-12, every example hold their data).
+ */
+export function columnOutPort(page, colId) {
+	return page.locator(
+		`[data-node-id="data_${colId}"][data-port-name="column"][data-port-dir="out"], ` +
+			`[data-node-id^="group_"][data-port-name="col_${colId}"][data-port-dir="out"]`
+	);
+}
