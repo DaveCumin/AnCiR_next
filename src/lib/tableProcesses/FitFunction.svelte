@@ -24,6 +24,7 @@
 	import { newPeriodRangeArgs } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
 	import { permutationValidityWarnings } from '$lib/tableProcesses/permutationSupport.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import '$lib/utils/fitFunction.worker-task.js';
 	import {
@@ -495,12 +496,35 @@
 		);
 	}
 
-	async function computeSingleFit(tt, yy, argsIN) {
+	// `run` sends a worker task: the pool directly, or the node run's limiter.
+	async function computeSingleFit(tt, yy, argsIN, run = runComputeTask) {
 		const model = argsIN.model ?? 'cosinor';
 		const options = getModelOptions(argsIN);
 		return shouldUseWorkers({ inputLen: tt.length })
-			? await runComputeTask('fitfunction.fit', { tt, yy, model, options })
+			? await run('fitfunction.fit', { tt, yy, model, options })
 			: fitCurveModel(tt, yy, model, options);
+	}
+
+	/**
+	 * Every series' fit for one node run, by series index. The fits long enough for a
+	 * worker are all sent to the pool now (at most one per worker in flight,
+	 * workers/pooledTasks.js); `fit(i)` returns series i's fit whatever order the workers
+	 * answered in, and fits a short series on the spot, in its turn, as the serial loop did.
+	 * @param {Array<{tt: number[], yy: number[]}>} series
+	 * @param {object} argsIN
+	 * @param {{isStale?: () => boolean}} ctx
+	 */
+	function startSeriesFits(series, argsIN, ctx) {
+		const limiter = createTaskLimiter({ isStale: ctx?.isStale });
+		const pooled = series.map((s) => shouldUseWorkers({ inputLen: s.tt.length }));
+		const fits = seriesTasks(
+			series.map((s, i) =>
+				pooled[i] ? () => computeSingleFit(s.tt, s.yy, argsIN, limiter.run) : null
+			)
+		);
+		return {
+			fit: (i) => (pooled[i] ? fits.take(i) : computeSingleFit(series[i].tt, series[i].yy, argsIN))
+		};
 	}
 
 	function evaluateForOutput(fitResult, argsIN, outputXData) {
@@ -511,8 +535,8 @@
 	/**
 	 * @param {number[]} tFull the whole x (hours), for the curve grid every series shares
 	 */
-	async function buildYResult(tt, yy, argsIN, outputXData, tFull) {
-		const fitResult = await computeSingleFit(tt, yy, argsIN);
+	async function buildYResult(tt, yy, argsIN, outputXData, tFull, fitPromise) {
+		const fitResult = await fitPromise;
 		if (!fitResult) return null;
 		const predicted = evaluateForOutput(fitResult, argsIN, outputXData);
 		// The x every curve is written on: the output x when set, else ONE grid shared by every
@@ -543,7 +567,7 @@
 		return computeResidual(predicted, yFull, tFull);
 	}
 
-	async function buildFitResult(argsIN) {
+	async function buildFitResult(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 		const xOUT = argsIN.out?.fitx;
@@ -578,6 +602,9 @@
 		// One namer for every series label, built on first use (see tooFewPointsWarning).
 		let namer = null;
 
+		// Pass 1: every series' rows and whether it can be fitted (reads only), so the
+		// pooled fits can all start before any result is awaited.
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -592,8 +619,14 @@
 				result.tooFewWarnings.push(tooFew);
 				continue;
 			}
+			series.push({ yId, tt, yy });
+		}
+		const fits = startSeriesFits(series, argsIN, ctx);
 
-			const yResult = await buildYResult(tt, yy, argsIN, outputXData, t);
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, tt, yy } = series[si];
+			const yResult = await buildYResult(tt, yy, argsIN, outputXData, t, fits.fit(si));
 			if (!yResult) continue;
 
 			// Permutation test on the HEADLESS path too (MCP engine, doProcess),
@@ -809,8 +842,8 @@
 		return warnings;
 	}
 
-	export async function fitFunction(argsIN) {
-		return await buildFitResult(argsIN);
+	export async function fitFunction(argsIN, ctx = {}) {
+		return await buildFitResult(argsIN, ctx);
 	}
 </script>
 
@@ -1015,7 +1048,7 @@
 		const my = ++_calcToken;
 		return runner.run(
 			hash,
-			() => untrack(() => computeFit(my)),
+			(ctx) => untrack(() => computeFit(my, ctx)),
 			(out) => {
 				if (out) applyFit(out);
 				p.args._fitHash = hash;
@@ -1034,7 +1067,7 @@
 	 * The fits and permutation tests for the current inputs, or null when there is nothing
 	 * to fit or a newer run superseded this one (`my` is that run's token).
 	 */
-	async function computeFit(my) {
+	async function computeFit(my, ctx = {}) {
 		const xIN = p.args.xIN;
 		const yINs = normalizeYInputs(p.args.yIN);
 		const xCol = xIN >= 0 ? getColumnById(xIN) : null;
@@ -1077,11 +1110,16 @@
 
 		const model = p.args.model ?? 'cosinor';
 		let anyValid = false;
+		// Every pooled fit starts now; each is taken by series index below. A run superseded
+		// here (`my`) or in the memo (`ctx.isStale`) sends no more of them.
+		const fits = startSeriesFits(activeY, p.args, {
+			isStale: () => my !== _calcToken || !!ctx.isStale?.()
+		});
 		for (let index = 0; index < activeY.length; index++) {
 			const { yId, tt, yy } = activeY[index];
 			if (my !== _calcToken) return null;
 
-			const yResult = await buildYResult(tt, yy, p.args, outputXData, t);
+			const yResult = await buildYResult(tt, yy, p.args, outputXData, t, fits.fit(index));
 			if (!yResult) continue;
 
 			if (p.args.permuteTest) {

@@ -11,7 +11,7 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks, isSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'smoothing.apply' on the main thread so sync fallback works.
 	import { smoothingApply } from '$lib/utils/smoothing.worker-task.js';
@@ -59,7 +59,12 @@
 			]
 		}
 	};
-	export async function smootheddata(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function smootheddata(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		// Backward compat: accept single number or array
 		const yINs = normalizeYInputs(argsIN.yIN);
@@ -108,6 +113,11 @@
 		const rawByY = {};
 		let anyValid = false;
 
+		// Pass 1: every series' sorted rows (reads only), so the series long enough for a
+		// worker can all be sent to the pool before any result is awaited (at most one per
+		// worker in flight, workers/pooledTasks.js).
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -138,20 +148,35 @@
 				movingAvgAlign: argsIN.movingAvgAlign ?? 'centred'
 			};
 
+			const payload = {
+				xs: [xVals],
+				ys: [yVals],
+				smootherType,
+				options
+			};
+			series.push({
+				yId,
+				rows,
+				yVals,
+				payload,
+				pooled: shouldUseWorkers({ inputLen: yVals.length })
+			});
+		}
+		const fits = seriesTasks(
+			series.map((s) => (s.pooled ? () => limiter.run('smoothing.apply', s.payload) : null))
+		);
+
+		// Pass 2: the series in order, each taking its own result by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, rows, yVals, payload, pooled } = series[si];
 			let smoothedY;
 			try {
-				const payload = {
-					xs: [xVals],
-					ys: [yVals],
-					smootherType,
-					options
-				};
-				const { results } = shouldUseWorkers({ inputLen: yVals.length })
-					? await runComputeTask('smoothing.apply', payload)
-					: smoothingApply(payload);
+				const { results } = pooled ? await fits.take(si) : smoothingApply(payload);
 				smoothedY = results[0];
 				if (!smoothedY) continue;
 			} catch (error) {
+				// A superseded run stops here: it is not this series failing.
+				if (isSuperseded(error)) throw error;
 				console.warn('Smoothing failed for column', yId, ':', error);
 				continue;
 			}
@@ -314,7 +339,7 @@
 		previewStart = 1;
 		runner.run(
 			untrack(() => getHash),
-			() => untrack(() => smootheddata(p.args)),
+			(ctx) => untrack(() => smootheddata(p.args, ctx)),
 			([data, valid]) => {
 				smoothedResult = data;
 				p.args.valid = valid;

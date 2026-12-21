@@ -14,7 +14,7 @@
 		issueMessages
 	} from '$lib/utils/fitDomain.js';
 	import { PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import { normalizeYInputs, migrateLegacyYIN } from '$lib/tableProcesses/tpArgHelpers.js';
 	import { writeOutputColumn, writeXOutput } from '$lib/tableProcesses/outputColumns.js';
@@ -277,7 +277,12 @@
 		}
 	}
 
-	export async function trendfit(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function trendfit(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 		const model = argsIN.model;
@@ -324,6 +329,11 @@
 		// than the x output (as Cosinor's was, 2026-11-09). The fit still uses its own rows.
 		const curveX = outputXData ?? t.filter((v) => !isInvalidValue(v)).map(Number);
 
+		// Pass 1: every series' rows and its domain check (reads only), so the fits long
+		// enough for a worker can all be sent to the pool before any result is awaited (at
+		// most one per worker in flight, workers/pooledTasks.js).
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -348,14 +358,34 @@
 				xLabel: nameOf(tCol) ? `"${nameOf(tCol)}"` : 'x',
 				yLabel: nameOf(yCol) ? `"${nameOf(yCol)}"` : 'y'
 			});
-			if (shouldRefuse(domainIssues)) {
+			const refused = shouldRefuse(domainIssues);
+			series.push({
+				yId,
+				yCol,
+				tt,
+				yy,
+				domainIssues,
+				refused,
+				pooled: !refused && shouldUseWorkers({ inputLen: tt.length })
+			});
+		}
+		const fits = seriesTasks(
+			series.map((s) =>
+				s.pooled
+					? () => limiter.run('trendfit.fit', { tt: s.tt, yy: s.yy, model, polyDegree })
+					: null
+			)
+		);
+
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, yCol, tt, yy, domainIssues, refused, pooled } = series[si];
+			if (refused) {
 				domainWarnings.push(...issueMessages(domainIssues));
 				continue;
 			}
 
-			const fittedData = shouldUseWorkers({ inputLen: tt.length })
-				? await runComputeTask('trendfit.fit', { tt, yy, model, polyDegree })
-				: fitTrendSync(tt, yy, model, polyDegree);
+			const fittedData = pooled ? await fits.take(si) : fitTrendSync(tt, yy, model, polyDegree);
 			const fitIssue = checkTrendFitResult(
 				fittedData,
 				model,
@@ -562,7 +592,7 @@
 			untrack(() =>
 				runner.run(
 					dataHash,
-					() => trendfit(p.args),
+					(ctx) => trendfit(p.args, ctx),
 					([data, valid]) => {
 						trendData = data;
 						p.args.valid = valid;
@@ -609,7 +639,7 @@
 		const hash = untrack(() => getHash);
 		return runner.run(
 			hash,
-			() => untrack(() => computeTrend(hash)),
+			(ctx) => untrack(() => computeTrend(hash, ctx)),
 			() => {},
 			onFitError
 		);
@@ -619,7 +649,7 @@
 	// `hash` is the input hash the run was started for. The runner records it in the memo
 	// on success (only while the memo still wants it), so this does not: a run whose
 	// instance was destroyed meanwhile must not read the dead instance's deriveds.
-	async function computeTrend(hash) {
+	async function computeTrend(hash, ctx = {}) {
 		if (p.args.permuteTest && p.args.yIN && p.args.yIN.length > 0) {
 			permutationInProgress = true;
 			permutationProgress = 0;
@@ -778,7 +808,7 @@
 			permutationInProgress = false;
 			p.args._fitHash = hash;
 		} else {
-			[trendData, p.args.valid] = await trendfit(p.args);
+			[trendData, p.args.valid] = await trendfit(p.args, ctx);
 			p.warnings = trendData?.warnings ?? [];
 			for (const yId of p.args.yIN ?? []) {
 				// Clear stale permutation stats (no processHash — GUId untouched).

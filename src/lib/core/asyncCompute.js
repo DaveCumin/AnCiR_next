@@ -81,6 +81,8 @@
 // editor panel is closed. It is removed again when the next run starts (a node that
 // rewrites `p.warnings` on success replaces it anyway).
 
+import { isSuperseded } from '$lib/workers/pooledTasks.js';
+
 // Errors that only a mistake in the code can raise ("y is not iterable", "Cannot read
 // properties of undefined"). Shown raw they read like a complaint about the user's data;
 // worker errors keep their name across the thread (workerPool.js taskError).
@@ -121,7 +123,7 @@ export function computeErrorMessage(e) {
  * @typedef {'ok'|'error'|'stale'} RunOutcome
  *
  * @typedef {object} ComputeRunner
- * @property {<T>(hash: string|null|undefined, work: () => T|Promise<T>, commit: (value: T) => void, onError?: (e: unknown) => void) => Promise<RunOutcome>} run
+ * @property {<T>(hash: string|null|undefined, work: (ctx: {isStale: () => boolean}) => T|Promise<T>, commit: (value: T) => void, onError?: (e: unknown) => void) => Promise<RunOutcome>} run
  *   Start a compute for `hash`. Supersedes any run in flight. Resolves once the run has
  *   settled (never rejects).
  * @property {() => void} cancel  Supersede the run in flight without starting another.
@@ -194,7 +196,7 @@ export function createComputeRunner({
 	 * @template T
 	 * @param {number} my
 	 * @param {string|null|undefined} hash
-	 * @param {() => T|Promise<T>} work
+	 * @param {(ctx: {isStale: () => boolean}) => T|Promise<T>} work
 	 * @param {(value: T) => void} commit
 	 * @param {((e: unknown) => void)|undefined} onError
 	 * @returns {Promise<RunOutcome>}
@@ -203,6 +205,11 @@ export function createComputeRunner({
 		// Current: not superseded by a newer run of this runner, and the memo still wants
 		// `hash` (another instance has not claimed newer inputs, the node was not deleted).
 		const current = () => my === token && holds(hash);
+		// For the work itself: true once NOBODY wants this result any more, so it can stop
+		// sending tasks to the worker pool (workers/pooledTasks.js). With a memo that is
+		// "the claim has moved on" and not "this runner started another run": an instance
+		// that joined this run is still waiting for it while the claim holds.
+		const isStale = () => (memo && hash != null ? !holds(hash) : my !== token);
 		const flight = claim?.flight;
 		try {
 			let value;
@@ -221,8 +228,14 @@ export function createComputeRunner({
 				return 'ok';
 			} else {
 				try {
-					value = await work();
+					value = await work({ isStale });
 				} catch (e) {
+					// The work stopped itself because nobody wants the result (it asked
+					// `isStale`): not a failure, for this run or for one that joined it.
+					if (isSuperseded(e)) {
+						flight?.resolve({ stale: true });
+						return 'stale';
+					}
 					flight?.resolve({ ok: false, error: e });
 					throw e;
 				}

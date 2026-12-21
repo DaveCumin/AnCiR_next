@@ -21,7 +21,7 @@
 		permutationValidityWarnings
 	} from '$lib/tableProcesses/permutationSupport.js';
 	import { writeResidual, spawnResidualPlot } from '$lib/tableProcesses/residualSupport.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import '$lib/utils/doublelogistic.worker-task.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
@@ -152,7 +152,12 @@
 		return warnings;
 	}
 
-	export async function doublelogistic(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function doublelogistic(argsIN, ctx = {}) {
 		// Old sessions keyed this port `pvalue`; carry the same column across to
 		// the new key here too, so headless callers (MCP engine, doProcess) that
 		// never instantiate the component still write into the wired column.
@@ -200,7 +205,23 @@
 		// owner in the session, so one per label made n y columns cost O(n^2).
 		let namer = null;
 		const nameOf = (col) => displayNameOf(col, (namer ??= columnNamer()));
+		const dlOpts = {
+			periodic: true,
+			fixK1,
+			fixK2,
+			fixPeriod,
+			fixedK1,
+			fixedK2,
+			fixedPeriod,
+			minPeriod,
+			maxPeriod
+		};
 
+		// Pass 1: every series' rows (reads only), so the fits long enough for a worker can
+		// all be sent to the pool before any result is awaited (at most one per worker in
+		// flight, workers/pooledTasks.js).
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			const yCol = getColumnById(yId);
 			if (!yCol) continue;
@@ -213,22 +234,22 @@
 			const yy = validIndices.map((i) => y[i]);
 
 			if (tt.length < 4) continue;
+			series.push({ yId, yCol, tt, yy, pooled: shouldUseWorkers({ inputLen: tt.length }) });
+		}
+		const fits = seriesTasks(
+			series.map((s) =>
+				s.pooled
+					? () => limiter.run('doublelogistic.fit', { tt: s.tt, yy: s.yy, opts: dlOpts })
+					: null
+			)
+		);
+
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, yCol, tt, yy, pooled } = series[si];
 			if (!sharedT) sharedT = tt;
 
-			const dlOpts = {
-				periodic: true,
-				fixK1,
-				fixK2,
-				fixPeriod,
-				fixedK1,
-				fixedK2,
-				fixedPeriod,
-				minPeriod,
-				maxPeriod
-			};
-			const fitResult = shouldUseWorkers({ inputLen: tt.length })
-				? await runComputeTask('doublelogistic.fit', { tt, yy, opts: dlOpts })
-				: fitDoubleLogistic(tt, yy, dlOpts);
+			const fitResult = pooled ? await fits.take(si) : fitDoubleLogistic(tt, yy, dlOpts);
 
 			fitEntries.push({ label: `"${nameOf(yCol)}"`, result: fitResult ?? null, t: tt });
 
@@ -565,7 +586,7 @@
 		previewStart = 1;
 		runner.run(
 			untrack(() => getHash),
-			() => untrack(() => doublelogistic(p.args)),
+			(ctx) => untrack(() => doublelogistic(p.args, ctx)),
 			([data, valid]) => {
 				dlData = data;
 				p.args.valid = valid;

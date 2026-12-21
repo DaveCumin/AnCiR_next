@@ -30,12 +30,24 @@ import ComputeWorker from './compute.worker.js?worker&inline';
 
 const POOL_SIZE_FALLBACK = 3;
 const POOL_SIZE_MAX = 8;
+let _sizeOverride = null;
+/** Test seam: run the pool with exactly `n` workers (null: back to the default). Resets the pool. */
+export function _setWorkerPoolSize(n) {
+	_sizeOverride = n == null ? null : Math.max(1, Math.floor(n));
+	_resetWorkerPool();
+}
 function defaultPoolSize() {
+	if (_sizeOverride != null) return _sizeOverride;
 	const n =
 		typeof navigator !== 'undefined' && Number(navigator.hardwareConcurrency)
 			? Number(navigator.hardwareConcurrency) - 1
 			: POOL_SIZE_FALLBACK;
 	return Math.min(Math.max(n, 1), POOL_SIZE_MAX);
+}
+
+/** How many workers the pool runs (whether or not it has been started yet). */
+export function workerPoolSize() {
+	return _slots?.length ?? defaultPoolSize();
 }
 
 let _factory = null;

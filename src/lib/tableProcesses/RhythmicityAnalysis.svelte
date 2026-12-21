@@ -38,6 +38,7 @@
 	} from '$lib/utils/inputSanityWarnings.js';
 	import { displayNameOf } from '$lib/core/columnLabels.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'periodogram.compute' on the main thread so sync fallback works.
 	import { periodogramCompute } from '$lib/utils/periodogram.worker-task.js';
@@ -315,7 +316,13 @@
 
 	const NO_KIND_PROBLEM = Object.freeze({ refusal: '', warnings: [], short: '' });
 
-	async function runAnalysis(tt, yy, args, { hours = true, flat = false } = {}) {
+	// `run` sends a worker task: the pool directly, or the node run's limiter (rhythmicityanalysis).
+	async function runAnalysis(
+		tt,
+		yy,
+		args,
+		{ hours = true, flat = false, run = runComputeTask } = {}
+	) {
 		const outputs = {};
 		const stats = {};
 		for (const k of getOutputKeys(args)) outputs[k] = [];
@@ -337,7 +344,7 @@
 				background: lsRedNoise(args) ? 'red' : 'white'
 			};
 			const res = shouldUseWorkers({ inputLen: tt.length })
-				? await runComputeTask('periodogram.compute', params)
+				? await run('periodogram.compute', params)
 				: periodogramCompute(params);
 			outputs.period = res.x ?? [];
 			outputs.power = res.y ?? [];
@@ -503,7 +510,12 @@
 		return { outputs, stats };
 	}
 
-	export async function rhythmicityanalysis(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function rhythmicityanalysis(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 
@@ -524,6 +536,12 @@
 		const y_notes = {};
 		let anyValid = false;
 
+		// Pass 1: every series' rows and input checks (reads only), so the periodograms long
+		// enough for a worker can all be sent to the pool before any result is awaited (at
+		// most one per worker in flight, workers/pooledTasks.js). Only the periodogram runs
+		// in a worker; the other analyses are computed here, in turn, in pass 2.
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -541,7 +559,7 @@
 					})
 				: NO_KIND_PROBLEM;
 			if (kind.refusal) {
-				y_notes[yId] = [kind.refusal];
+				series.push({ yId, note: [kind.refusal] });
 				continue;
 			}
 			const yData = yCol.getData();
@@ -560,14 +578,40 @@
 			if (empty.kind === 'flat')
 				empty = emptyInputProblem({ x: tt, y: yy, yName: displayNameOf(yCol) });
 			if (tt.length < 3) {
-				y_notes[yId] = [...kind.warnings, empty.text];
+				series.push({ yId, note: [...kind.warnings, empty.text] });
+				continue;
+			}
+			series.push({
+				yId,
+				tt,
+				yy,
+				kind,
+				empty,
+				pooled: argsIN.analysis === 'periodogram' && shouldUseWorkers({ inputLen: tt.length })
+			});
+		}
+		const analyse = (s, run) =>
+			runAnalysis(s.tt, s.yy, argsIN, {
+				hours: tCol.type === 'time',
+				flat: s.empty.kind === 'flat',
+				...(run ? { run } : {})
+			});
+		const pooledRuns = seriesTasks(
+			series.map((s) => (s.pooled ? () => analyse(s, limiter.run) : null))
+		);
+
+		// Pass 2: the series in order, each taking its own result by index.
+		for (let si = 0; si < series.length; si++) {
+			const s = series[si];
+			const { yId, kind, empty } = s;
+			if (s.note) {
+				y_notes[yId] = s.note;
 				continue;
 			}
 
-			const { outputs, stats, notice, shortNote, edgeNote } = await runAnalysis(tt, yy, argsIN, {
-				hours: tCol.type === 'time',
-				flat: empty.kind === 'flat'
-			});
+			const { outputs, stats, notice, shortNote, edgeNote } = s.pooled
+				? await pooledRuns.take(si)
+				: await analyse(s, null);
 			// `warnings`: the input-kind warning, a flat y, the short-record note and the
 			// peak-at-the-edge note, in that order. A time column on y makes the peak meaningless, so its record length is not
 			// discussed.
@@ -842,7 +886,7 @@
 		const hash = untrack(() => getHash);
 		runner.run(
 			hash,
-			() => untrack(() => rhythmicityanalysis(p.args)),
+			(ctx) => untrack(() => rhythmicityanalysis(p.args, ctx)),
 			([data, valid]) => {
 				result = data;
 				// On the canvas node too (CompactNode / TableProcessNode read tp.warnings):
