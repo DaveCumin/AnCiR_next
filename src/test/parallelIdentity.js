@@ -190,10 +190,11 @@ export const ARRIVALS = {
  * @param {Function|null} [mode.replyDelay]  see ARRIVALS
  * @param {Function|null} [mode.failTask]  see loopbackWorker.js
  * @param {object} [mode.ctx]  the compute runner's context ({ isStale })
+ * @param {(args: object) => string[]} [mode.seedOut]  extra out-keys to give the node
  * @returns {Promise<{value: any, error: any, outputs: object, stats: object, tp: object}>}
  */
 export async function runNodeOnce(name, params, inputs, mode) {
-	const { entry, tp } = await makeNode(name, params, inputs);
+	const { entry, tp } = await makeNode(name, params, inputs, mode);
 	await startPool(mode);
 	let value;
 	let error = null;
@@ -213,7 +214,7 @@ export async function runNodeOnce(name, params, inputs, mode) {
  * the main thread) already over.
  * @returns {Promise<{entry: object, tp: object}>}
  */
-export async function makeNode(name, params, inputs) {
+export async function makeNode(name, params, inputs, { seedOut = null } = {}) {
 	const entry = appConsts.tableProcessMap.get(name);
 	const args = {
 		...buildTableProcessDefaults(entry, {}),
@@ -225,6 +226,8 @@ export async function makeNode(name, params, inputs) {
 	if (outs.some((o) => o.dynamicPrefix === 'resid_')) {
 		for (const yId of args.yIN) if (!(`resid_${yId}` in args.out)) args.out[`resid_${yId}`] = -1;
 	}
+	// Outputs a mounted node adds for itself (per input and statistic), so they are written.
+	for (const key of seedOut?.(args) ?? []) if (!(key in args.out)) args.out[key] = -1;
 	_setGateOverride('off');
 	const tp = new TableProcess({ name, args }, null);
 	core.tableProcesses.push(tp);
