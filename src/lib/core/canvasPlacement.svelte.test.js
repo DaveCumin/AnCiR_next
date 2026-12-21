@@ -16,6 +16,7 @@ import {
 	placeNode,
 	placeNewNodes,
 	fitViewport,
+	openingViewport,
 	allInView,
 	isSinkId,
 	groupBox,
@@ -33,6 +34,7 @@ import {
 	FALLBACK_SPOT,
 	FIT_PAD,
 	FIT_MIN_ZOOM,
+	OPEN_MIN_ZOOM,
 	GROUP_W,
 	GROUP_MIN_H,
 	DEFAULT_NODE_BOX
@@ -426,6 +428,53 @@ describe('fitViewport and allInView', () => {
 	it('nothing to fit, or no size: null', () => {
 		expect(fitViewport([], view)).toBeNull();
 		expect(fitViewport([box(0, 0)], null)).toBeNull();
+	});
+});
+
+describe('openingViewport: a loaded session opens readable', () => {
+	const view = { w: 1224, h: 720 };
+	const roomW = view.w - FIT_PAD.left - FIT_PAD.right;
+	it('a session that fits at a readable zoom opens whole, exactly as the fit shows it', () => {
+		const boxes = [box(60, 60, 240, 180), box(700, 500, 400, 300)];
+		const open = openingViewport(boxes, view);
+		expect(open).toEqual(fitViewport(boxes, view));
+		expect(open.z).toBeGreaterThanOrEqual(OPEN_MIN_ZOOM);
+		expect(allInView(boxes, open, view)).toBe(true);
+	});
+	it('a tall session keeps the zoom that fits its width and opens on its top edge', () => {
+		// 1000 wide (fits at 100%), 3000 tall (the whole of it would need about 22%).
+		const boxes = [box(40, 24, 360, 190), box(60, 300, 240, 180), box(800, 2800, 240, 224)];
+		expect(fitViewport(boxes, view).z).toBe(FIT_MIN_ZOOM);
+		const open = openingViewport(boxes, view);
+		expect(open.z).toBe(1);
+		// The top of the session at the top padding, centred across.
+		expect(24 * open.z + open.y).toBe(FIT_PAD.top);
+		expect(40 * open.z + open.x).toBe(Math.round(FIT_PAD.left + (roomW - 1000) / 2));
+		// The data source (top left) is in view.
+		expect(allInView([boxes[1]], open, view)).toBe(true);
+	});
+	it('a session a little too wide is zoomed out to its width, never past the floor', () => {
+		const boxes = [box(0, 0, 240, 180), box(1060, 2000, 240, 180)];
+		const open = openingViewport(boxes, view);
+		expect(open.z).toBe(Math.floor((roomW / 1300) * 100) / 100);
+		expect(open.z).toBeGreaterThanOrEqual(OPEN_MIN_ZOOM);
+		expect(open.z).toBeLessThan(1);
+	});
+	it('a session too wide and too tall opens at the floor on its top left corner', () => {
+		const boxes = [box(100, 200, 240, 180), box(9000, 9000, 240, 180)];
+		const open = openingViewport(boxes, view);
+		expect(open.z).toBe(OPEN_MIN_ZOOM);
+		expect(100 * open.z + open.x).toBe(FIT_PAD.left);
+		expect(200 * open.z + open.y).toBe(FIT_PAD.top);
+		expect(allInView([boxes[0]], open, view)).toBe(true);
+	});
+	it('the floor is a readable zoom, well above the floor of "Fit all"', () => {
+		expect(OPEN_MIN_ZOOM).toBeGreaterThanOrEqual(0.8);
+		expect(OPEN_MIN_ZOOM).toBeGreaterThan(FIT_MIN_ZOOM);
+	});
+	it('nothing to show, or no size: null', () => {
+		expect(openingViewport([], view)).toBeNull();
+		expect(openingViewport([box(0, 0)], null)).toBeNull();
 	});
 });
 
