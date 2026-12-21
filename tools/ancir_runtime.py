@@ -2779,6 +2779,24 @@ def _js_upper_median(diffs):
     return d[len(d) // 2]
 
 
+# utils/correlogram.js ACF_MAX_LAGS_PER_SAMPLE: at most this many lags per valid sample (the
+# reasons for the number are with the constant in the app). The lag count is (max lag or span)
+# over the typical step and nothing else bounds it on uneven data, so one time far from the
+# rest (a mistyped year in one row) asked for tens of millions of lags, and an overflowing
+# span for infinitely many. When the cap is reached the lags stop at the furthest pair of
+# samples inside it, and the result's 'warnings' says so.
+ACF_MAX_LAGS_PER_SAMPLE = 1000
+
+# utils/correlogram.js ACF_WARNINGS: what compute_autocorrelation says (its 'warnings', present
+# only when there is one) when it could not use the times as given. The app's sentences.
+ACF_WARNINGS = {
+    'lagsLimited': ('One or more times are far from the rest, so the lags were limited. '
+                    'Check the time column for a mistyped value.'),
+    'sorted': 'The times were not in order, so the rows were sorted by time first.',
+    'nonFinite': 'Rows whose time is not a finite number were left out.',
+}
+
+
 def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
                             min_lag=0.0, normalization='pairs'):
     """Port of utils/correlogram.js computeAutocorrelation.
@@ -2797,13 +2815,24 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     `normalization` (correlogram.js ACF_NORMALIZATIONS): 'pairs' (default) divides each lag's
     sum by its pair count, 'biased' by N (the standard sample ACF of R acf / MATLAB autocorr).
     With bin_size None the median step is refined to sampling_step when they agree within 1%
-    (rounded stored times)."""
+    (rounded stored times).
+
+    As in the app (2026-12-21): rows whose time is not finite are left out, rows out of time
+    order are sorted by time first (stably, each value kept with its time), and the lag count
+    is capped at ACF_MAX_LAGS_PER_SAMPLE per sample; each is said in 'warnings'
+    (ACF_WARNINGS), a key the result carries only when there is something to say. The
+    time-pair path visits each pair of samples once and adds its product to the pair's slot,
+    so its work does not grow with the number of lags."""
     biased = normalization == 'biased'
+    warnings = []
+
+    def said(result):
+        return {**result, 'warnings': warnings} if warnings else result
 
     def empty(dt):
-        return {'lags': [], 'correlations': [], 'counts': [], 'n': 0, 'dt': dt,
-                'peakLag': float('nan'), 'peakCorrelation': float('nan'),
-                'rhythmicityIndex': float('nan'), 'rhythmicityIndexLag': float('nan')}
+        return said({'lags': [], 'correlations': [], 'counts': [], 'n': 0, 'dt': dt,
+                     'peakLag': float('nan'), 'peakCorrelation': float('nan'),
+                     'rhythmicityIndex': float('nan'), 'rhythmicityIndexLag': float('nan')})
 
     times = list(times) if times is not None else None
     values = list(values) if values is not None else None
@@ -2814,10 +2843,27 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
            if not _js_invalid(times[i]) and not _js_invalid(values[i])]
     if len(idx) < 2:
         return empty(1.0)
-    t = np.array([float(times[i]) for i in idx], dtype=float)
-    y = np.array([float(values[i]) for i in idx], dtype=float)
+    t_list = [float(times[i]) for i in idx]
+    y_list = [float(values[i]) for i in idx]
+    # Finite times in non-decreasing order, as the app makes them (correlogram.js): an
+    # infinite time is left out, rows out of order are sorted (sorted() is stable: rows at the
+    # same time keep their order). Times already finite and in order are not touched.
+    keep = [k for k in range(len(t_list)) if math.isfinite(t_list[k])]
+    if len(keep) < len(t_list):
+        warnings.append(ACF_WARNINGS['nonFinite'])
+    if any(t_list[keep[k]] < t_list[keep[k - 1]] for k in range(1, len(keep))):
+        keep = sorted(keep, key=lambda k: t_list[k])
+        warnings.append(ACF_WARNINGS['sorted'])
+    if warnings:
+        t_list = [t_list[k] for k in keep]
+        y_list = [y_list[k] for k in keep]
+        if len(t_list) < 2:
+            return empty(1.0)
+    t = np.array(t_list, dtype=float)
+    y = np.array(y_list, dtype=float)
     n = y.size
-    diffs = np.diff(t).tolist()
+    # (Plain floats: a difference that overflows is inf, as in JS, without numpy's warning.)
+    diffs = [t_list[k] - t_list[k - 1] for k in range(1, len(t_list))]
     dt = float(bin_size) if bin_size is not None else _js_upper_median(diffs)
     if bin_size is None:
         step = sampling_step(t.tolist())
@@ -2830,7 +2876,7 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     # default is half the recording span in hours, since the spacing may be uneven (Chatfield,
     # The Analysis of Time Series: lags up to about N/4 to N/2). A user max lag wins, up to
     # the span; on the index-shift path also below n shifts.
-    span = float(t[-1] - t[0])
+    span = t_list[-1] - t_list[0]
     ml = None if max_lag is None else float(max_lag)
     max_lag_t = ml if (ml is not None and ml != 0 and not math.isnan(ml)) \
         else span / 2.0
@@ -2839,7 +2885,10 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     if min_lag_t >= max_lag_t:
         return empty(dt)
     # Snapped by 5% of a step, as correlogram.js (dt is measured from rounded times).
-    n_lags = min(math.floor(max_lag_t / dt + 0.05), math.floor(span / dt + 0.05))
+    # (An infinite quotient, from a span that overflows, stays infinite as in JS, where
+    # math.floor would raise; the cap below takes it.)
+    floor_ = lambda v: math.floor(v) if math.isfinite(v) else v
+    n_lags = min(floor_(max_lag_t / dt + 0.05), floor_(span / dt + 0.05))
     start_idx = math.ceil(min_lag_t / dt - 0.05)
     ymean = float(y.mean())
     yvar = float(((y - ymean) ** 2).sum() / n)
@@ -2877,6 +2926,51 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
             lags.append(lag * dt)
             counts.append(int(count))
     else:
+        tl = t.tolist()
+        yl = y.tolist()
+
+        def slot_of(d):
+            # The lag k with (k - 1/2) dt <= d < (k + 1/2) dt, by the app's two comparisons
+            # (the slots are half-open and tile the separations, so there is exactly one).
+            k = math.floor(d / dt + 0.5)
+            while d >= (k + 0.5) * dt:
+                k += 1
+            while d < (k - 0.5) * dt:
+                k -= 1
+            return k
+
+        # The hard cap on the lag count (ACF_MAX_LAGS_PER_SAMPLE; an infinite count too). The
+        # index-shift path never has more than n - 1 lags. When the cap is reached the lags
+        # stop at the furthest pair of samples inside it: for each j, the earliest i still
+        # within the cap (the times are in order).
+        max_lags = ACF_MAX_LAGS_PER_SAMPLE * n
+        if not n_lags <= max_lags:
+            warnings.append(ACF_WARNINGS['lagsLimited'])
+            cap_hi = (max_lags + 0.5) * dt
+            furthest, i = 0.0, 0
+            for j in range(1, n):
+                while i < j and not (tl[j] - tl[i] < cap_hi):
+                    i += 1
+                if i < j and tl[j] - tl[i] > furthest:
+                    furthest = tl[j] - tl[i]
+            n_lags = slot_of(furthest)
+        n_lags = int(n_lags)
+        # Each pair once, into its slot: for every slot the same pairs in the same order
+        # (i rising, then j rising) as a scan lag by lag, so the sums are the same doubles.
+        sums = [0.0] * (n_lags + 1)
+        pair_counts = [0] * (n_lags + 1)
+        last_hi = (n_lags + 0.5) * dt
+        for i in range(n):
+            for j in range(i + 1, n):
+                td = tl[j] - tl[i]
+                if not td < last_hi:
+                    break
+                k = slot_of(td)
+                # Distinct pairs closer than half a step are not used at any lag.
+                if k < 1:
+                    continue
+                sums[k] += (yl[i] - ymean) * (yl[j] - ymean)
+                pair_counts[k] += 1
         for li in range(first_idx, n_lags + 1):
             target = li * dt
             if li == 0:
@@ -2884,18 +2978,8 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
                 lags.append(target)
                 counts.append(n)
                 continue
-            # The half-open slot [(k - 1/2) dt, (k + 1/2) dt).
-            lo = (li - 0.5) * dt
-            hi = (li + 0.5) * dt
-            sum_, count = 0.0, 0
-            for i in range(n):
-                for j in range(i + 1, n):
-                    td = t[j] - t[i]
-                    if lo <= td < hi:
-                        sum_ += (y[i] - ymean) * (y[j] - ymean)
-                        count += 1
-                    if td >= hi:
-                        break
+            # The half-open slot [(k - 1/2) dt, (k + 1/2) dt), filled above.
+            sum_, count = sums[li], pair_counts[li]
             # An empty slot is missing (NaN), not r = 0: the slotted estimator is a ratio over
             # the slot's pairs (Rehfeld et al. 2011, NPG 18:389, Eq. 10), undefined with none.
             c_lag = sum_ / ((n if biased else count) * yvar) if count > 0 else float('nan')
@@ -2911,9 +2995,10 @@ def compute_autocorrelation(times, values, bin_size=None, max_lag=None,
     bound = autocorrelation_peak_bound(acf)
     peak_lag, peak_r = find_autocorrelation_peak(lags, corrs, bound, prior)
     ri = rhythmicity_index(lags, corrs)
-    return {**acf, 'priorCorrelations': prior, 'peakBound': bound, 'peakLag': peak_lag, 'peakCorrelation': peak_r,
-            'rhythmicityIndex': ri[0] if ri else float('nan'),
-            'rhythmicityIndexLag': ri[1] if ri else float('nan')}
+    return said({**acf, 'priorCorrelations': prior, 'peakBound': bound, 'peakLag': peak_lag,
+                 'peakCorrelation': peak_r,
+                 'rhythmicityIndex': ri[0] if ri else float('nan'),
+                 'rhythmicityIndexLag': ri[1] if ri else float('nan')})
 
 
 def rhythmicity_index(lags, corrs):
@@ -9360,7 +9445,9 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
                                    if is_time else None),
              'dayOrigin': day_origin, 'binLead': bin_lead}
     per_y = compute_moving_windows(t_all, [e[1] for e in entries], starts, win, keys, args,
-                                   phase)
+                                   phase,
+                                   labels=[cols[e[0]].name if len(entries) > 1 else ''
+                                           for e in entries])
     results = {e[0]: per_y[i] for i, e in enumerate(entries)}
     # A bin finer than the data, else a period step finer than the fold bin: one notice for the
     # node, judged at the longest period tested (MovingAnalysis.svelte periodogramDataNotices).
@@ -9778,16 +9865,24 @@ def tp_rhythmicityanalysis(args, cols, raw_data, _sv):
                           else ' '.join(fft.get('warnings') or []))
                 node_warning('Rhythmicity Analysis',
                              ' '.join(x for x in [notice, *extra] if x))
-        elif analysis == 'correlogram' and ac['lags']:
-            # compute_autocorrelation's peak: a genuine one above the family-wise white band, or
-            # none, which the app says under the series (and leaves the stats blank).
-            lag, r_ = ac['peakLag'], ac['peakCorrelation']
-            # Dowse's RI, read whether or not the first peak clears the band.
-            st = {'rhythmicity_index': ac['rhythmicityIndex']}
-            if not math.isnan(lag):
-                st.update({'peak_lag': lag, 'peak_correlation': r_})
-            elif len(_js_valid_pairs(t, y)) >= 3:
-                node_warning('Rhythmicity Analysis', no_autocorrelation_peak_notice(ac['lags']))
+        elif analysis == 'correlogram':
+            # The app's notice under the series (RhythmicityAnalysis.svelte runAnalysis): what
+            # compute_autocorrelation says about the times (ACF_WARNINGS: a stray time that
+            # limited the lags, rows sorted, rows left out), then the no-peak notice. Not for a
+            # y with under 3 rows (the app says "No result" instead).
+            notice = [' '.join(ac.get('warnings') or [])]
+            if ac['lags']:
+                # compute_autocorrelation's peak: a genuine one above the family-wise white
+                # band, or none, which the app says under the series (and leaves the stats blank).
+                lag, r_ = ac['peakLag'], ac['peakCorrelation']
+                # Dowse's RI, read whether or not the first peak clears the band.
+                st = {'rhythmicity_index': ac['rhythmicityIndex']}
+                if not math.isnan(lag):
+                    st.update({'peak_lag': lag, 'peak_correlation': r_})
+                else:
+                    notice.append(no_autocorrelation_peak_notice(ac['lags']))
+            if len(_js_valid_pairs(t, y)) >= 3:
+                node_warning('Rhythmicity Analysis', ' '.join(x for x in notice if x))
         stats_by_y[y_id] = st
         any_valid = True
     # The node's preProcesses (RhythmicityAnalysis.svelte, after every y is analysed): each
@@ -20031,6 +20126,10 @@ def plot_correlogram(plot, columns_index, ax):
         if bounds_on:
             labels.append(bounds_label)
         ac = correlogram_series_acf(series, columns_index)
+        # CorrelogramDataclass.dataWarnings, as the series' Data tab says them: what the
+        # autocorrelation did with the times (ACF_WARNINGS).
+        for text in (ac or {}).get('warnings') or []:
+            node_warning(f'Correlogram "{plot.get("name", "")}"', text)
         if ac is None or not ac['lags']:
             continue
         m = max(_finite_values(ac['lags']) or [0])
@@ -24534,6 +24633,12 @@ def _moving_window_stats(tt, yy, args, phase=None, centre=_NAN):
         r = compute_autocorrelation(tt, yy, None, mx if (_finite(mx) and mx > 0) else None,
                                     mn if (_finite(mn) and mn > 0) else 0,
                                     normalization='biased' if args.get('corrBiased') else 'pairs')
+        # What compute_autocorrelation says about this window's times (ACF_WARNINGS), tallied
+        # by compute_moving_windows for the node's warnings.
+        if ACF_WARNINGS['lagsLimited'] in (r.get('warnings') or []):
+            st['__lagsLimited'] = True
+        if ACF_WARNINGS['sorted'] in (r.get('warnings') or []):
+            st['__rowsSorted'] = True
         if not r['lags']:
             return st
         st['rhythmicity_index'] = r['rhythmicityIndex']
@@ -24655,11 +24760,17 @@ def moving_window_starts(valid_x, window_size, step_size, start_at=None):
     return starts
 
 
-def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phase=None):
+def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phase=None,
+                           labels=None):
     """movinganalysis.js computeMovingWindows: per y, per window [start, start + size), the
     rows with a valid x and y (house rule, Number()); fewer than 3, a trend outside its
     domain, an FFT window off its regular grid, or a window outside the series' own record is
-    NaN; only finite stats are kept. Window centre = start + size / 2 (rolling phases)."""
+    NaN; only finite stats are kept. Window centre = start + size / 2 (rolling phases).
+
+    The correlogram's own warnings (ACF_WARNINGS: lags limited by a stray time, rows sorted)
+    are counted per y and said as the app's node warning does (windowSkipMessages):
+    "<n> of <windows> windows[ for <label>]: <warning>", with `labels` the y names when the
+    node has several."""
     model = (args.get('trendModel') or 'linear') if args.get('analysis') == 'trend' else None
     deg = max(0, int(math.floor(_a(args, 'trendPolyDegree', 2))))
     # A window is judged complete on the SERIES' own record (2026-12-03): one reaching before
@@ -24675,9 +24786,11 @@ def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phas
         record_end = (max(ts) if ts else -math.inf) + step
         tol = 0.5 * step + 1e-9 * max(1.0, abs(record_end)) if ts else 0.0
         per = {k: [_NAN] * len(starts) for k in stat_keys}
+        total, limited, resorted = len(starts), 0, 0
         for w, w_start in enumerate(starts):
             w_end = w_start + window_size
             if w_start < y_first - tol or w_end > record_end + tol:
+                total -= 1
                 continue
             tt, yy = [], []
             for i in range(min(len(t_all), len(y_data))):
@@ -24704,10 +24817,19 @@ def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phas
             w_phase = ({**phase, 'ref': {**phase['ref'], 'offsetHours': own}}
                        if own is not None and math.isfinite(own) else phase)
             s_ = _moving_window_stats(tt, yy, args, w_phase, w_start + window_size / 2)
+            limited += 1 if s_.get('__lagsLimited') else 0
+            resorted += 1 if s_.get('__rowsSorted') else 0
             for k in stat_keys:
                 v = s_.get(k)
                 if _finite(v):
                     per[k][w] = v
+        label = (labels or [])[len(out)] if len(out) < len(labels or []) else ''
+        of_total = (f" of {total} window{'' if total == 1 else 's'}"
+                    f"{' for ' + label if label else ''}: ")
+        if limited:
+            node_warning('Moving Analysis', f"{limited}{of_total}{ACF_WARNINGS['lagsLimited']}")
+        if resorted:
+            node_warning('Moving Analysis', f"{resorted}{of_total}{ACF_WARNINGS['sorted']}")
         out.append(per)
     return out
 
