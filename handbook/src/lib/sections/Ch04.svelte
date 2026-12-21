@@ -57,7 +57,7 @@
 	const _tex1 = String.raw`\text{Flag if } |y_i - \bar{y}| > k\,\text{SD}(y),\ k\approx 3; \qquad \text{robust: } |y_i - \text{median}(y)| > k\cdot 1.4826\cdot\text{MAD}(y)`;
 	const _tex4 = String.raw`\hat{y}[i] = \frac{1}{2k+1}\sum_{j=-k}^{k} y[i+j] \qquad \text{(simple moving average, window } 2k{+}1)`;
 	const _tex5 = String.raw`y(x) = y_0 + (y_1 - y_0)\,\frac{x - x_0}{x_1 - x_0}, \qquad x_0 \le x \le x_1 \;\;\text{(linear interpolation)}`;
-	const _tex2 = String.raw`\bar{y}_{\text{bin}}[i] = \begin{cases} \text{mean}\bigl(y[iw : (i{+}1)w]\bigr) & \text{continuous data} \\ \text{sum}\bigl(y[iw : (i{+}1)w]\bigr) & \text{count data (e.g., wheel turns)}\end{cases}`;
+	const _tex2 = String.raw`\bar{y}_{\text{bin}}[i] = \text{mean}\bigl(y[iw : (i{+}1)w]\bigr)`;
 	const _tex3 = String.raw`r(t) = y(t) - \hat{f}(t), \qquad \hat{f}(t) = a + b\,t \;\;\text{(linear trend)}`;
 </script>
 
@@ -290,6 +290,10 @@
 		min for a 24-hour rhythm) is generally appropriate.
 	</p>
 	<Formula tex={_tex2} />
+	<p>
+		The mean is the default. Bin Data can instead take the median, minimum, maximum, standard
+		deviation or count of the samples in each bin.
+	</p>
 	<p>
 		Bin width is not only a noise/resolution trade-off. It sets the number of bins per cycle, k =
 		τ/w, which in turn sets the <strong
