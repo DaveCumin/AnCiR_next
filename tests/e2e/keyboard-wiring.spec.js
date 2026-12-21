@@ -188,6 +188,8 @@ test('a port reached with Tab is panned into view (the canvas never scrolls)', a
 		ports++;
 		if (!r.ok) hidden.push(r.id);
 	}
-	expect(ports).toBeGreaterThan(20);
+	// Enough ports to mean the walk really crossed the canvas (the example has 20 now that its
+	// data columns sit in one group).
+	expect(ports).toBeGreaterThanOrEqual(20);
 	expect(hidden, 'focused ports outside the canvas viewport').toEqual([]);
 });

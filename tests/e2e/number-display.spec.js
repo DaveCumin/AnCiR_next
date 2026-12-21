@@ -60,18 +60,20 @@ test('2 x 2 table 75/25 vs 30/70: the result sentence keeps its exponent (e-10)'
 	expect(await textOf(node)).not.toMatch(/p = 4\.65\d*e-1[^0]/);
 });
 
-test('"Correlation & relationships": the x2 ~ x5 Holm-adjusted p reads e-20', async ({ page }) => {
+test('"Correlation & relationships": the x2 ~ x5 Holm-adjusted p reads e-26', async ({ page }) => {
 	await loadSessionFile(page, path.join(DEMO_DIR, 'demo-workflow-stats-correlation.json'));
 	const row = page.locator('table.corr-table tbody tr', { hasText: 'x2 ~ x5' });
-	// R: p.adjust(method = "holm") gives 5.288e-20 for this pair.
-	await expect.poll(() => textOf(row), { timeout: 30000 }).toMatch(/6\.61e-21\s+5\.29e-20$/);
+	// The example uses Spearman since v85.2 (it was Pearson, where R's p.adjust(method =
+	// "holm") gave 5.288e-20). Spearman: p = 6.48e-27, and Holm multiplies the smallest but
+	// two of ten p-values by 8, giving 5.19e-26.
+	await expect.poll(() => textOf(row), { timeout: 30000 }).toMatch(/6\.48e-27\s+5\.19e-26$/);
 	// One p-value format everywhere: no long decimal ("0.000001069") beside scientific.
 	const table = page.locator('table.corr-table');
 	expect(await textOf(table)).not.toMatch(/0\.00000\d/);
 	// The Table node wired to the same results shows p-values, not "0.00".
 	const tableNode = nodeWith(page, /tableplot/);
 	const cells = () => tableNode.locator('.tp-tr .tp-td').allInnerTexts();
-	await expect.poll(cells, { timeout: 30000 }).toContain('6.61e-21');
+	await expect.poll(cells, { timeout: 30000 }).toContain('6.48e-27');
 	expect(await cells()).not.toContain('0.00');
 });
 
