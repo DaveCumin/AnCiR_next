@@ -97,7 +97,7 @@
 				'ANOVA (general linear model, GLM)',
 				'✅',
 				'✅',
-				'One-way ANOVA only: Compare groups (stats) (Analysis); no further factors or covariates'
+				'One-way ANOVA only, with Tukey-Kramer post-hoc tests: Compare groups (stats) (Analysis). No further factors, covariates or repeated-measures ANOVA'
 			]
 		]}
 	/>
@@ -163,7 +163,7 @@
 			<li>
 				<strong>Handle the resulting gaps.</strong> Outlier removal leaves holes, and so does a
 				device that was taken off. Treat <strong>non-wear as missing data</strong>: mark it (<strong
-					>Mark non-wear</strong
+					>Mark Non-wear</strong
 				>) and exclude it under a rule you set in advance. Never interpolate across it, because the
 				values filled in would be rest that never happened; excluding invalid periods is preferred
 				to routine imputation (Tonon et al. 2026<sup class="cite"><a href="#ref-68">[68]</a></sup>,
@@ -370,7 +370,7 @@
 		<li>
 			<strong>Non-wear</strong>: the detection method, its input signals, the wear-time criteria,
 			and how the missing data were handled (in AnCiR, the settings of the
-			<strong>Mark non-wear</strong> node).
+			<strong>Mark Non-wear</strong> node).
 		</li>
 		<li>
 			The <strong>valid-day rule</strong> (minimum wear per day, minimum number of days), and the days
