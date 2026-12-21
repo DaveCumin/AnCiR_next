@@ -23,6 +23,7 @@ import { Column } from '$lib/core/Column.svelte';
 import { Plot } from '$lib/core/Plot.svelte';
 import { TableProcess } from '$lib/core/TableProcess.svelte';
 import { clearNotesFromPlots } from '$lib/core/notePlacement.js';
+import { groupSourceColumns } from '$lib/_demos/nodeDemoBuilders.js';
 import { loadProcesses } from '$test/processRegistry.js';
 import { loadPlots } from '$test/plotRegistry.js';
 import { loadTableProcesses } from '$test/tableProcessRegistry.js';
@@ -216,6 +217,7 @@ const LESSONS = [
 	},
 	{
 		id: 'learn-night-owl',
+		dataName: 'Activity record',
 		name: 'Am I a night owl?',
 		yearLevel: 'NZ Yr 9–13',
 		description:
@@ -260,6 +262,7 @@ const LESSONS = [
 	},
 	{
 		id: 'learn-difference-real',
+		dataName: 'Weekday and weekend activity',
 		name: 'Is the difference real?',
 		yearLevel: 'NZ Yr 11–13',
 		description:
@@ -324,6 +327,7 @@ const LESSONS = [
 	},
 	{
 		id: 'learn-sine-waves',
+		dataName: 'Signal',
 		name: 'Sine waves are everywhere',
 		yearLevel: 'NZ Yr 12–13',
 		description:
@@ -426,6 +430,8 @@ describe.runIf(process.env.GEN_CLASSROOM)('generate classroom sessions', () => {
 			resetCore();
 			noteSeq = 0;
 			await lesson.build();
+			// The lesson's record in one data group, as an imported file would be (E5).
+			groupSourceColumns(lesson.dataName ?? lesson.name);
 			prewarmWrapperNames();
 			// The note lane, the same pass a session gets when it loads (UI-7) and the demo
 			// generator applies (generateDemos tidyPlots), so the file opens with the teacher
