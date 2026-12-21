@@ -16,13 +16,16 @@
 	import {
 		getStatKeys,
 		computeMovingWindows,
+		movingWindowPieces,
+		movingPieceParams,
+		mergeMovingPieces,
 		movingWindowStarts,
 		windowSkipMessages,
 		alignedFirstStart,
 		WINDOW_START_FIRST,
 		WINDOW_START_ALIGNED
 	} from '$lib/utils/movinganalysis.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import '$lib/utils/movinganalysis.worker-task.js';
 	import { binSeriesLead } from '$lib/core/binColumn.js';
@@ -176,7 +179,46 @@
 		}
 	};
 
-	export async function movinganalysis(argsIN) {
+	// Pieces of work per worker, on average: several, so that workers stay busy when some
+	// pieces (windows with more data, a slower fit) take longer than others.
+	const PIECES_PER_WORKER = 4;
+
+	/**
+	 * The windowed analysis through the worker pool: the series and windows cut into pieces
+	 * (utils/movinganalysis.js, "Splitting the windows across workers"), every piece queued
+	 * up front (at most one per worker in flight), and each series rebuilt from its pieces
+	 * by position, so the result is the single call's whatever order the workers answer in.
+	 */
+	async function computeMovingWindowsPooled(maParams, ctx) {
+		const limiter = createTaskLimiter({ isStale: ctx?.isStale });
+		const pieces = movingWindowPieces(
+			maParams.ys.length,
+			maParams.starts.length,
+			limiter.limit * PIECES_PER_WORKER
+		);
+		const tasks = seriesTasks(
+			pieces.map(
+				(piece) => () => limiter.run('movingAnalysis.compute', movingPieceParams(maParams, piece))
+			)
+		);
+		const perY = [];
+		for (let i = 0; i < pieces.length; ) {
+			const parts = [];
+			const series = pieces[i].series;
+			for (; i < pieces.length && pieces[i].series === series; i++) {
+				parts.push((await tasks.take(i))[0]);
+			}
+			perY.push(mergeMovingPieces(maParams.statKeys, parts));
+		}
+		return perY;
+	}
+
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function movinganalysis(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 		const windowSize = Number(argsIN.windowSize);
@@ -280,7 +322,7 @@
 			phase: { recordStart: xMin, ref: phaseRef, windowOffsetHours, dayOrigin, binLead }
 		};
 		const perY = shouldUseWorkers({ work: starts.length * yEntries.length })
-			? await runComputeTask('movingAnalysis.compute', maParams)
+			? await computeMovingWindowsPooled(maParams, ctx)
 			: computeMovingWindows(maParams);
 		for (let i = 0; i < yEntries.length; i++) {
 			y_results[yEntries[i].yId] = perY[i];
@@ -638,7 +680,7 @@
 		previewStart = 1;
 		runner.run(
 			untrack(() => getHash),
-			() => untrack(() => movinganalysis(p.args)),
+			(ctx) => untrack(() => movinganalysis(p.args, ctx)),
 			([data, valid]) => {
 				result = data;
 				// Surfaces on the canvas node (CompactNode / TableProcessNode read

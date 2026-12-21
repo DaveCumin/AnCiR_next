@@ -620,6 +620,82 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 	return out;
 }
 
+// SPLITTING THE WINDOWS ACROSS WORKERS
+//
+// computeMovingWindows treats every series and every window on its own: a window's
+// statistics depend on the whole x, that series' whole y, the window's start and (in clock
+// time) its own offset, and on nothing computed for another window. So the work can be cut
+// into pieces of (one series, a run of consecutive windows), each computed by
+// computeMovingWindows itself with `ys: [thatSeries]` and that slice of `starts`, and put
+// back together by position: the stat arrays end to end, the skip tallies added (they are
+// counts). movingWindowPieces says how to cut, movingPieceParams builds one piece's
+// arguments, and mergeMovingPieces rebuilds one series' result. The MovingAnalysis node
+// sends the pieces to the worker pool; movinganalysis.split.test.js holds the equality with
+// the single call for every way of cutting.
+
+/**
+ * The pieces to cut `nSeries` x `nWindows` into for about `targetPieces` pieces: every
+ * series gets the same runs of windows, of equal length but for the last. In series order,
+ * then window order.
+ * @param {number} nSeries
+ * @param {number} nWindows
+ * @param {number} targetPieces
+ * @returns {Array<{series: number, from: number, to: number}>}
+ */
+export function movingWindowPieces(nSeries, nWindows, targetPieces) {
+	const pieces = [];
+	if (!(nSeries > 0) || !(nWindows > 0)) return pieces;
+	const target = Math.max(1, Math.floor(Number(targetPieces)) || 1);
+	const run = Math.min(nWindows, Math.max(1, Math.ceil((nSeries * nWindows) / target)));
+	for (let s = 0; s < nSeries; s++) {
+		for (let from = 0; from < nWindows; from += run) {
+			pieces.push({ series: s, from, to: Math.min(nWindows, from + run) });
+		}
+	}
+	return pieces;
+}
+
+/**
+ * computeMovingWindows' arguments for one piece: that series alone, and that run of windows
+ * with their own clock offsets.
+ * @param {object} params  the whole run's computeMovingWindows arguments
+ * @param {{series: number, from: number, to: number}} piece
+ */
+export function movingPieceParams(params, { series, from, to }) {
+	const offsets = params.phase?.windowOffsetHours;
+	return {
+		...params,
+		ys: [params.ys[series]],
+		starts: params.starts.slice(from, to),
+		phase: Array.isArray(offsets)
+			? { ...params.phase, windowOffsetHours: offsets.slice(from, to) }
+			: params.phase
+	};
+}
+
+/**
+ * One series' result from its pieces' results, in window order: what computeMovingWindows
+ * returns for that series over all the windows.
+ * @param {string[]} statKeys
+ * @param {object[]} parts  each piece's per-series result (computeMovingWindows(...)[0])
+ */
+export function mergeMovingPieces(statKeys, parts) {
+	const perStat = {};
+	for (const k of statKeys) {
+		const all = [];
+		for (const part of parts) for (const v of part[k]) all.push(v);
+		perStat[k] = all;
+	}
+	const skips = {};
+	for (const part of parts) {
+		for (const [name, count] of Object.entries(part.__skips)) {
+			skips[name] = (skips[name] ?? 0) + count;
+		}
+	}
+	perStat.__skips = skips;
+	return perStat;
+}
+
 /**
  * Turn one per-y `__skips` tally into user-facing warning sentences. Follows
  * the fitDomain message rule: each states the requirement, what the data
