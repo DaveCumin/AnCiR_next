@@ -480,7 +480,10 @@
 			});
 			outputs.lag = r.lags ?? [];
 			outputs.correlation = r.correlations ?? [];
-			if (!r.lags?.length) return { outputs, stats };
+			// What computeAutocorrelation says about the times (ACF_WARNINGS: a stray time that
+			// limited the lags, rows sorted, rows left out), shown under the series as a notice.
+			const said = (r.warnings ?? []).join(' ');
+			if (!r.lags?.length) return said ? { outputs, stats, notice: said } : { outputs, stats };
 			// Dowse's RI, the third positive-lobe peak counting lag 0 (blank without a third lobe,
 			// or when a min lag cuts off lag 0). Read whether or not a first peak clears the band:
 			// Dowse judges the RI itself against 2 / sqrt(N).
@@ -494,10 +497,13 @@
 				r.peakBound,
 				r.priorCorrelations
 			);
-			if (!peak) return { outputs, stats, notice: noAutocorrelationPeakNotice(r.lags) };
+			if (!peak) {
+				const notice = [said, noAutocorrelationPeakNotice(r.lags)].filter(Boolean).join(' ');
+				return { outputs, stats, notice };
+			}
 			stats.peak_lag = peak.lag;
 			stats.peak_correlation = peak.correlation;
-			return { outputs, stats };
+			return said ? { outputs, stats, notice: said } : { outputs, stats };
 		}
 
 		return { outputs, stats };

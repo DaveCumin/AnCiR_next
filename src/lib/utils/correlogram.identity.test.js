@@ -11,11 +11,18 @@
 // changed). Do not edit it: it is the reference the optimised code is held to. The helpers it
 // calls (validPairs, samplingStep, the peak and rhythmicity-index rules) were not changed and
 // are imported.
+//
+// Since 2026-12-21 (C25) the scan is by pair, not by lag: each pair of samples is visited once
+// and added to its slot, so the work no longer grows with the number of lags. It is held to the
+// same reference, to the same bit. Two things changed on purpose and are handled in `compare`
+// and in correlogram.lagCap.test.js: rows out of time order are sorted first, and the lag
+// count is capped (inputs past the cap never returned from the reference).
 import { describe, it, expect } from 'vitest';
 import { mean } from '$lib/components/plotbits/helpers/wrangleData.js';
 import { validPairs } from './validPairs.js';
 import { samplingStep } from './samplingInterval.js';
 import {
+	ACF_WARNINGS,
 	computeAutocorrelation,
 	autocorrelationPeakBound,
 	findAutocorrelationPeak,
@@ -375,11 +382,37 @@ function lagSteps(times, values, binSize) {
 	return (tt[tt.length - 1] - tt[0]) / (0.9 * dt);
 }
 
+// Rows out of time order (C25, 2026-12-21). The reference took the times in row order, so its
+// answer depended on that order (often no lags at all: a non-positive median step).
+// computeAutocorrelation now sorts the valid rows by time first, each value kept with its
+// time, and says so. For such an input the reference is given the same valid rows in time
+// order, and the only difference allowed is that one warning. Times in order take the plain
+// comparison, untouched.
+function rowsInTimeOrder(times, values) {
+	if (!Array.isArray(times) || !Array.isArray(values) || times.length !== values.length)
+		return null;
+	const { tt, yy } = validPairs(times, values);
+	let inOrder = true;
+	for (let i = 1; inOrder && i < tt.length; i++)
+		if (Number(tt[i]) < Number(tt[i - 1])) inOrder = false;
+	if (inOrder || tt.length < 2) return null;
+	const order = tt.map((_, i) => i).sort((a, b) => Number(tt[a]) - Number(tt[b]));
+	return [order.map((i) => tt[i]), order.map((i) => yy[i])];
+}
+
 function compare(times, values, binSize, maxLag, minLag, options) {
 	const args = [times, values, binSize, maxLag, minLag];
 	if (options !== undefined) args.push(options);
-	const want = outcome(() => referenceAutocorrelation(...args));
 	const got = outcome(() => computeAutocorrelation(...args));
+	const sortedRows = rowsInTimeOrder(times, values);
+	if (sortedRows) {
+		const want = outcome(() => referenceAutocorrelation(...sortedRows, ...args.slice(2)));
+		const { warnings, ...rest } = got.value ?? {};
+		if (!got.value || warnings?.join() !== ACF_WARNINGS.sorted)
+			return { diff: `warnings: ${warnings} vs the 'sorted' warning`, got };
+		return { diff: firstDifference({ value: rest }, want), got };
+	}
+	const want = outcome(() => referenceAutocorrelation(...args));
 	return { diff: firstDifference(got, want), got };
 }
 
@@ -479,8 +512,9 @@ describe('computeAutocorrelation is bit-identical to the pre-optimisation scan (
 			pair([1e15, 1e15 + 1, 1e15 + 3, 1e15 + 4, 1e15 + 9], [1, 2, 4, 3, 7]),
 			pair([0, 1, 3, 4, 9, 10, 11], [1, 2, 4, 3, 7, 1, 1e300])
 		];
-		// Not here: an infinite time, or a span that overflows (-1e308 to 1e308), makes the
-		// lag count infinite and the function never returns, before and after this change.
+		// Not here: an infinite time, or a span that overflows (-1e308 to 1e308), made the
+		// lag count infinite and the reference never returns. computeAutocorrelation now does
+		// (ACF_MAX_LAGS_PER_SAMPLE): those inputs are in correlogram.lagCap.test.js.
 		for (const [t, y] of inputs) {
 			for (const binSize of [null, 1, 0.5, 2]) {
 				for (const maxLag of [null, 2, 100]) {

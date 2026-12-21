@@ -290,6 +290,49 @@ describe('rhythmicityanalysis', () => {
 		expect(r.stats.peak_correlation).toBe(0.8);
 	});
 
+	it('passes on what the autocorrelation says about the times (a stray time, rows sorted)', async () => {
+		// utils/correlogram.js ACF_WARNINGS, returned in `warnings` only when there is one: the
+		// node shows them as the series' notice, before the no-peak notice when both apply.
+		const { computeAutocorrelation } = await import('$lib/utils/correlogram.js');
+		const limited =
+			'One or more times are far from the rest, so the lags were limited. Check the time column for a mistyped value.';
+		const t = Array.from({ length: 48 }, (_, i) => i);
+		mockColumns[1] = { type: 'number', getData: () => t };
+		mockColumns[2] = { getData: () => t.map((ti) => Math.sin(ti)) };
+		const args = { ...baseArgs, xIN: 1, yIN: [2], analysis: 'correlogram' };
+
+		computeAutocorrelation.mockReturnValueOnce({
+			lags: [0, 12, 24, 36],
+			correlations: [1, -0.2, 0.8, -0.1],
+			dt: 12,
+			warnings: [limited]
+		});
+		const [withPeak] = await rhythmicityanalysis(args);
+		expect(withPeak.y_results[2].stats.peak_lag).toBe(24);
+		expect(withPeak.y_results[2].notice).toBe(limited);
+		expect(withPeak.warnings).toEqual([limited]);
+
+		computeAutocorrelation.mockReturnValueOnce({
+			lags: [0, 1, 2, 3],
+			correlations: [1, 0.5, -0.2, -0.6],
+			dt: 1,
+			warnings: [limited]
+		});
+		const [noPeak] = await rhythmicityanalysis(args);
+		expect(noPeak.y_results[2].notice).toBe(
+			`${limited} No autocorrelation peak found: no rhythm detected in the searched lag range (1 to 3 h).`
+		);
+
+		computeAutocorrelation.mockReturnValueOnce({
+			lags: [],
+			correlations: [],
+			dt: 1,
+			warnings: [limited]
+		});
+		const [none] = await rhythmicityanalysis(args);
+		expect(none.y_results[2].notice).toBe(limited);
+	});
+
 	it('reports no correlogram peak, and says so, when there is no genuine one', async () => {
 		// A trend: the correlogram falls through zero and stays down, so there is no lobe.
 		// It used to fall back to lag 1 (its largest non-zero-lag correlation).

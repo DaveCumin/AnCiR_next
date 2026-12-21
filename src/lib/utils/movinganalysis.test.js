@@ -604,4 +604,54 @@ describe('computeMovingWindows: correlogram normalisation (corrBiased)', () => {
 		expect(out.peak_lag[0]).toBeNaN();
 		expect(out.peak_correlation[0]).toBeNaN();
 	});
+
+	it('tallies what the autocorrelation says about a window (lags limited, rows sorted)', () => {
+		// utils/correlogram.js ACF_WARNINGS (C25, 2026-12-21). Not skips: the windows have
+		// results. One window of 12 samples in two bursts 2,000 h apart with a 0.01 h step:
+		// span / dt is 200,000, over 1000 lags per sample.
+		const t = [0, 1, 2, 3, 4, 5].flatMap((i) => [i * 0.01]);
+		const far = t.map((v) => 2000 + v);
+		const y = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8];
+		const keys = getStatKeys({ analysis: 'correlogram' });
+		const limited = computeMovingWindows({
+			tAll: [...t, ...far],
+			ys: [y],
+			starts: [0],
+			windowSize: 2000.06,
+			statKeys: keys,
+			args: { analysis: 'correlogram' }
+		})[0];
+		expect(limited.__skips.lagsLimited).toBe(1);
+		expect(limited.__skips.rowsSorted).toBeUndefined();
+		expect(windowSkipMessages(limited.__skips)).toEqual([
+			'1 of 1 window: One or more times are far from the rest, so the lags were limited. Check the time column for a mistyped value.'
+		]);
+
+		const order = [5, 0, 3, 1, 4, 2];
+		const sorted = computeMovingWindows({
+			tAll: order.map((i) => t[i]),
+			ys: [order.map((i) => y[i])],
+			starts: [0],
+			windowSize: 0.06,
+			statKeys: keys,
+			args: { analysis: 'correlogram' }
+		})[0];
+		expect(sorted.__skips.rowsSorted).toBe(1);
+		expect(windowSkipMessages(sorted.__skips, 'Activity')).toEqual([
+			'1 of 1 window for Activity: The times were not in order, so the rows were sorted by time first.'
+		]);
+
+		// A plain window says neither, and its tally has neither key.
+		const tt = Array.from({ length: 96 }, (_, i) => i);
+		const plain = computeMovingWindows({
+			tAll: tt,
+			ys: [tt.map((h) => Math.sin((2 * Math.PI * h) / 24))],
+			starts: [0],
+			windowSize: 96,
+			statKeys: keys,
+			args: { analysis: 'correlogram' }
+		})[0];
+		expect('lagsLimited' in plain.__skips).toBe(false);
+		expect('rowsSorted' in plain.__skips).toBe(false);
+	});
 });

@@ -143,10 +143,19 @@ describe('computeAutocorrelation — degenerate / non-time X axis', () => {
 		expect(r.lags).toEqual([]);
 	});
 
-	it('does not throw for decreasing (non-monotonic) times', () => {
+	// Until 2026-12-21 (C25) decreasing times gave no lags (a negative median step). The rows
+	// are now sorted by time first, so they give what the same rows in time order give, and
+	// the result says the rows were sorted (correlogram.lagCap.test.js).
+	it('decreasing times are sorted: the correlogram of the rows in time order', () => {
 		let r;
 		expect(() => (r = computeAutocorrelation([5, 4, 3, 2, 1], [1, 2, 3, 4, 5]))).not.toThrow();
-		expect(r.lags).toEqual([]);
+		const inOrder = computeAutocorrelation([1, 2, 3, 4, 5], [5, 4, 3, 2, 1]);
+		expect(r.lags).toEqual([0, 1, 2]);
+		expect(r.correlations).toEqual(inOrder.correlations);
+		expect(r.warnings).toEqual([
+			'The times were not in order, so the rows were sorted by time first.'
+		]);
+		expect(inOrder.warnings).toBeUndefined();
 	});
 
 	it('returns empty for an explicit binSize of 0', () => {
