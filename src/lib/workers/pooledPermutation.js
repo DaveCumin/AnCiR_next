@@ -6,7 +6,8 @@
 // yielding batches there (Fit waveform model, Fit trend). Here the test is cut at the seams
 // described in utils/permutationTest.js ("The same test in chunks"): one `permutation.plan`
 // task makes the observed fit and walks the generator, then the chunks of the loop go to the
-// pool together and their statistics are put end to end in chunk order. Every permuted
+// pool together and their statistics are put end to end in chunk order. (A small test is
+// not cut: the plan task runs the serial test itself.) Every permuted
 // statistic and the p-value are the serial test's, whatever the pool size and whatever
 // order the workers answer in (pooledPermutation.parallelIdentity tests).
 //
@@ -30,6 +31,18 @@ import '$lib/utils/permutation.worker-task.js';
 const MIN_CHUNKS = 4;
 /** Chunks per worker: more than one, so workers stay busy when chunks differ in cost. */
 const CHUNKS_PER_WORKER = 2;
+
+/**
+ * A test smaller than this many point-refits (points x permutations) is not cut up: one
+ * task runs the serial test whole in a worker. Cutting a test of a dozen points into chunks
+ * costs more in messages than the refits take (a session of 414 short series sent 6,210
+ * tasks of under a millisecond each).
+ */
+const WHOLE_TEST_POINT_FITS = 20_000;
+
+function runsWhole(n, total) {
+	return n * total < WHOLE_TEST_POINT_FITS;
+}
 
 function chunkSizeFor(total, limit) {
 	const chunks = Math.max(MIN_CHUNKS, (Number(limit) || 1) * CHUNKS_PER_WORKER);
@@ -84,15 +97,18 @@ export async function fitPermutationPValuePooled(
 	hooks = {}
 ) {
 	const pArgs = permutationArgs(args);
-	const total = resolvePermutationCount(pArgs, Array.isArray(tt) ? tt.length : 0);
+	const n = Array.isArray(tt) ? tt.length : 0;
+	const total = resolvePermutationCount(pArgs, n);
 	const fit = { kind: 'curve', model, options };
 	const plan = await limiter.run('permutation.plan', {
 		tt,
 		yy,
 		fit,
 		args: pArgs,
+		whole: runsWhole(n, total),
 		chunkSize: chunkSizeFor(total, limiter.limit)
 	});
+	// Finished already: no test to run (too few points, test off), or it ran whole.
 	if (plan.done) return plan.done;
 	if (plan.early) return fitPermutationFinish(plan, []);
 	const { statistic, scheme, blockLength } = plan.test;
@@ -126,8 +142,10 @@ export async function trendPermutationPooled(tt, yy, model, polyDegree, test, li
 		yy,
 		fit,
 		test,
+		whole: runsWhole(Array.isArray(tt) ? tt.length : 0, total),
 		chunkSize: chunkSizeFor(total, limiter.limit)
 	});
+	// Finished already: the observed fit failed, or the test ran whole.
 	if (plan.early) return plan.early;
 	const parts = await runChunks(
 		limiter.run,
