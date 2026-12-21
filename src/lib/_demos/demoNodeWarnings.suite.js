@@ -59,7 +59,15 @@ const INTENDED = {
 	// The demo's inputs include a non-normal variable, which is what the node is for.
 	'demo-tp-normalitytest.json': [/^NormalityTest: Non-normal at α=0\.05/],
 	// Exploratory analysis: income is right-skewed on purpose.
-	'demo-workflow-stats-eda.json': [/^NormalityTest: Non-normal at α=0\.05: income\./],
+	// Spearman is the Correlation default since v85.2, and this example's variables hold tied
+	// values, so the node says its p-value is the t approximation.
+	'demo-workflow-stats-eda.json': [
+		/^NormalityTest: Non-normal at α=0\.05: income\./,
+		/^Correlation: Tied values are present; the Spearman p-value is then the t approximation/
+	],
+	'demo-tp-correlation.json': [
+		/^Correlation: Tied values are present; the Spearman p-value is then the t approximation/
+	],
 	// Twelve noise records and Anscombe's 11-point sets are small samples for shape statistics.
 	// Pure-noise records: a spurious peak can land anywhere, including on the edge of the
 	// 20 to 28 h range, which is part of what the example shows.

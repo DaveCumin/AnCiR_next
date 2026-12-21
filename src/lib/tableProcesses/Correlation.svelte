@@ -188,7 +188,7 @@
 	import { core } from '$lib/core/core.svelte.js';
 	let { p = $bindable() } = $props();
 	// A session saved before the method was stored means the legacy Auto. Written before the
-	// select binds: a <select> bound to an undefined value takes its FIRST option and writes it
+	// select binds: a select element bound to an undefined value takes its FIRST option and writes it
 	// back, which silently turned such a session into Spearman (found by the e2e spec).
 	if (p.args.method == null) p.args.method = LEGACY_AUTO;
 	let mounted = $state(false);
