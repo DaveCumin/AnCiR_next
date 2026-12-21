@@ -13496,7 +13496,7 @@ def tp_normalitytest(args, cols, raw_data, _sv):
 
 def jarque_bera_normality(values):
     """Port of GroupComparison.svelte jarqueBeraNormality: the app's assumption check (used
-    by Correlation's `auto` method and GroupComparison's warnings). The textbook statistic on
+    by Correlation's legacy `auto` method and GroupComparison's warnings). The textbook statistic on
     the population (n-divisor) moments, the same as the NormalityTest node's Jarque-Bera
     (utils/normality.js; Jarque and Bera 1987). It used to standardise by the n - 1 SD
     (STAT-25). Fewer than 8 values is not evaluable; zero variance is evaluable and
@@ -13519,12 +13519,18 @@ def jarque_bera_normality(values):
 
 def tp_correlation(args, cols, raw_data, _sv):
     """Port of Correlation.svelte `correlation`: the pairwise matrix over the wired columns,
-    one row per pair, under ONE method for the whole matrix. `auto` is Pearson unless ANY
+    one row per pair, under ONE method for the whole matrix: 'spearman' (what a NEW node in
+    the app starts on, and stores) or 'pearson'.
+
+    LEGACY 'auto' (retired 2026-12-21, no longer offered in the app): Pearson unless ANY
     column is non-normal by the app's Jarque-Bera check (jarque_bera_normality), then
-    Spearman for every pair."""
+    Spearman for every pair. It is still computed, unchanged, so a session saved with it
+    reproduces its numbers; and args with NO method are a session saved before the field
+    was stored, which the app reads as 'auto' too. Pass 'spearman' or 'pearson'."""
     y_ins = [y for y in _id_list(args.get('yIN')) if y in cols]
     if len(y_ins) < 2:
         return False
+    # Absent = a saved session that never stored it = the legacy 'auto' (as the app reads it).
     requested = args.get('method', 'auto') or 'auto'
     alpha_raw = args.get('alpha', 0.05)
     try:

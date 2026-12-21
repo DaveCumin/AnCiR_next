@@ -859,7 +859,7 @@ const WORKFLOWS = [
 					name: 'Correlation',
 					args: {
 						yIN: [...ids],
-						method: 'auto',
+						method: 'spearman',
 						alpha: 0.05,
 						out: { var_i: -1, var_j: -1, r: -1, pvalue: -1, n: -1 }
 					}
@@ -1005,7 +1005,7 @@ const WORKFLOWS = [
 		name: 'Workflow: correlation & relationships',
 		family: 'Workflows',
 		description:
-			'What moves with what? Correlation computes every pairwise coefficient (auto-choosing Pearson vs Spearman by normality), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). Read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors).',
+			'What moves with what? Correlation computes every pairwise coefficient (Spearman here, the method a new node starts on; Pearson if you choose it), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). Read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors).',
 		showcases: ['Correlation', 'correlationheatmap', 'pairsplot'],
 		async build() {
 			const rng = mulberry32(104);
@@ -1039,7 +1039,7 @@ const WORKFLOWS = [
 					name: 'Correlation',
 					args: {
 						yIN: [...ids],
-						method: 'auto',
+						method: 'spearman',
 						alpha: 0.05,
 						out: { var_i: -1, var_j: -1, r: -1, pvalue: -1, n: -1 }
 					}

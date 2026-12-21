@@ -1813,3 +1813,29 @@ test('Rayleigh test: a stated unit is kept, and a timed test infers nothing', ()
 	assert.equal(timed.errors.length, 0, timed.errors.join('; '));
 	assert.equal(findTP(timed.session, 'RayleighTest').args.unit, 'radians');
 });
+
+// Decision 2026-12-21: a drafted Correlation is a NEW node: Spearman, no normality pre-test.
+// The retired 'auto' is only for sessions saved with it, so a draft never carries it.
+test('a drafted Correlation is Spearman; the retired "auto" is replaced, with a warning', () => {
+	const columns = [
+		{ name: 'a', values: [1, 2, 3, 4, 5] },
+		{ name: 'b', values: [2, 1, 4, 3, 5] }
+	];
+	assert.equal(SCHEMA.Correlation.params.method, 'spearman');
+	const draft = (args) =>
+		normalizeSession({
+			columns,
+			analyses: [{ name: 'Correlation', args: { yIN: ['a', 'b'], ...args } }]
+		});
+
+	const omitted = draft({});
+	assert.deepEqual(omitted.errors, []);
+	assert.equal(findTP(omitted.session, 'Correlation').args.method, 'spearman');
+	assert.ok(!omitted.warnings.some((w) => /Correlation/.test(w)));
+
+	const auto = draft({ method: 'auto' });
+	assert.equal(findTP(auto.session, 'Correlation').args.method, 'spearman');
+	assert.ok(auto.warnings.some((w) => /method "auto" is retired/.test(w)));
+
+	assert.equal(findTP(draft({ method: 'pearson' }).session, 'Correlation').args.method, 'pearson');
+});

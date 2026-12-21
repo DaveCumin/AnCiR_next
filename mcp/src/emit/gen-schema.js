@@ -131,6 +131,11 @@ const RUNTIME_DYNAMIC = new Set([
 	'JoinData'
 ]);
 
+// Params whose catalogue default is the NEW node's value, not the registry (saved-session)
+// default. Correlation.method: the registry keeps the retired 'auto' for saved sessions; a new
+// node is 'spearman' (decision 2026-12-21).
+const NEW_NODE_PARAMS = { Correlation: ['method'] };
+
 const schema = {};
 for (const [name, entry] of appConsts.tableProcessMap ?? new Map()) {
 	const cif = entry.columnIdFields ?? {};
@@ -142,6 +147,14 @@ for (const [name, entry] of appConsts.tableProcessMap ?? new Map()) {
 	for (const [k, v] of entry.defaults ?? new Map()) {
 		if (STRUCTURAL.has(k) || inputFields.has(k)) continue;
 		params[k] = stabilise(unwrap(v), k);
+	}
+	// A draft is a NEW node. Where a retired value is kept as the registry default only so a
+	// saved session reads as it was saved, the catalogue must carry the new node's value
+	// (definition.newNodeArgs), or every drafted node would start on the retired one.
+	for (const k of NEW_NODE_PARAMS[name] ?? []) {
+		const fresh = entry.definition?.newNodeArgs;
+		if (fresh && typeof fresh !== 'function' && k in fresh) params[k] = fresh[k];
+		else throw new Error(`gen-schema: ${name}.${k} has no plain newNodeArgs value`);
 	}
 
 	// Fixed output keys come straight from the `out` template — the authoritative list.

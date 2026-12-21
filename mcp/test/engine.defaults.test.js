@@ -311,3 +311,43 @@ describe('Categorical tests input format', () => {
 		expect(JSON.stringify(r)).toMatch(/share no values/);
 	});
 });
+
+// Decision 2026-12-21: a new Correlation is Spearman and runs no normality pre-test. The old
+// default, 'auto' (Pearson unless a column failed Jarque-Bera, then Spearman), stays the
+// registry default so a saved session without the field reads as it was saved, and is still
+// computed when named, with a notice.
+describe('Correlation method', () => {
+	// Roughly normal columns: the retired 'auto' picks Pearson here, so the two differ.
+	const A = [-1.2, -0.6, -0.3, -0.1, 0, 0.1, 0.2, 0.35, 0.5, 0.7, 1.0, 1.4];
+	const B = [-1.0, -0.9, 0.1, -0.4, 0.3, -0.1, 0.5, 0.2, 0.9, 0.4, 0.8, 1.9];
+	const run = async (id, args) => {
+		const s = new AncirSession(id);
+		s.importColumns([
+			{ name: 'a', values: A },
+			{ name: 'b', values: B }
+		]);
+		return s.runTableProcess('Correlation', { yIN: ['a', 'b'], ...args });
+	};
+	const r = (res) => outData(res, 'r').preview[0];
+
+	it('no method: Spearman, with no pre-test notice', async () => {
+		const omitted = await run('corr-default', {});
+		expect(omitted.valid, omitted.error).toBe(true);
+		expect(tpArgs(omitted).method).toBe('spearman');
+		const named = await run('corr-spearman', { method: 'spearman' });
+		expect(r(omitted)).toBe(r(named));
+		expect(JSON.stringify(omitted)).not.toMatch(/Auto|normality/);
+		expect(appConsts.tableProcessMap.get('Correlation').defaults.get('method').val).toBe('auto');
+	});
+
+	it('the retired "auto" is still computed when named, and says so', async () => {
+		const auto = await run('corr-auto', { method: 'auto' });
+		// Read before the next session takes over the store.
+		expect(tpArgs(auto).method).toBe('auto');
+		const pearson = await run('corr-pearson', { method: 'pearson' });
+		const spearman = await run('corr-spearman-2', { method: 'spearman' });
+		expect(r(auto)).toBe(r(pearson));
+		expect(r(auto)).not.toBeCloseTo(r(spearman), 3);
+		expect(JSON.stringify(auto)).toMatch(/This session used Auto, which picked Pearson/);
+	});
+});

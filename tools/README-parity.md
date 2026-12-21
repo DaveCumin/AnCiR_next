@@ -1243,7 +1243,10 @@ real differences:
 | `demo-tp-surrogatetest`                 | app `pvalue` 0.05, port NaN                                                                | intentional boundary  | `MONTE_CARLO_COLUMNS`, NaN required |
 | `demo-tp-columnset` (error)             | "unsupported table process 'ColumnSet'"                                                    | port bug (both ports) | fixed: dispatched as a no-op        |
 
-- **Correlation `auto`.** The app picks ONE method for the whole matrix: Pearson unless ANY
+- **Correlation `auto`** (retired 2026-12-21: a new node is Spearman and Auto is no longer
+  offered; it is still computed for a session saved with it, or saved with no method, so these
+  fixtures stay, joined by `tp-correlation-new-node-spearman` and
+  `tp-correlation-saved-no-method`). The app picked ONE method for the whole matrix: Pearson unless ANY
   column is non-normal by GroupComparison's `jarqueBeraNormality` (n >= 8, the textbook
   population-moment statistic of `utils/normality.js` since STAT-25, before which it used the
   SAMPLE standard deviation; p >= 0.05 normal), then Spearman for every pair. Both ports ran

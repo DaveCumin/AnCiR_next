@@ -4450,7 +4450,7 @@ logistic_regression <- function(y, predictor_cols, names = NULL) {
 # --- the analyses ----------------------------------------------------------
 
 # Port of GroupComparison.svelte jarqueBeraNormality: the app's assumption check (used by
-# Correlation's `auto` method). The textbook statistic on the population (n-divisor) moments,
+# Correlation's legacy `auto` method). The textbook statistic on the population (n-divisor) moments,
 # the same as the NormalityTest node's Jarque-Bera (utils/normality.js; Jarque and Bera 1987);
 # it used to standardise by the n - 1 SD (STAT-25). Fewer than 8 values is not evaluable; zero
 # variance is evaluable and non-normal; normal means p >= 0.05.
@@ -4469,8 +4469,12 @@ jarque_bera_normality <- function(values) {
 }
 
 # Port of Correlation.svelte `correlation`: the pairwise matrix, one row per pair, under ONE
-# method for the whole matrix. `auto` is Pearson unless ANY column is non-normal by the app's
-# Jarque-Bera check, then Spearman for every pair.
+# method for the whole matrix: "spearman" (what a NEW node in the app starts on, and stores) or
+# "pearson".
+# LEGACY "auto" (retired 2026-12-21, no longer offered in the app): Pearson unless ANY column is
+# non-normal by the app's Jarque-Bera check, then Spearman for every pair. It is still computed,
+# unchanged, so a session saved with it reproduces its numbers; args with NO method are a session
+# saved before the field was stored, which the app reads as "auto" too.
 tp_correlation <- function(args, env) {
   y_ins <- id_list(args$yIN)
   y_ins <- y_ins[vapply(y_ins, function(i) !is.null(env$cols[[as.character(i)]]), logical(1))]

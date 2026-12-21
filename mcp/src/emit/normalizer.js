@@ -389,6 +389,17 @@ export function normalizeSession(
 			for (const [k, v] of Object.entries(NEW_RHYTHMICITY_BACKGROUNDS)) args[k] ??= v;
 		}
 
+		// A drafted Correlation is a NEW node, and the retired 'auto' (a normality pre-test picks
+		// the method) is kept only for sessions saved with it: a draft that names it gets the new
+		// node's method, said in a warning. An omitted method is filled below (the catalogue
+		// default is the new node's 'spearman').
+		if (name === 'Correlation' && args.method === 'auto') {
+			args.method = nodeSchema.params.method;
+			warnings.push(
+				`Correlation: method "auto" is retired (it chose the method from a normality pre-test); used "${args.method}". Name "spearman" or "pearson".`
+			);
+		}
+
 		// fill omitted params from defaults (without clobbering supplied values).
 		for (const [k, v] of Object.entries(nodeSchema.params ?? {})) {
 			if (args[k] == null) args[k] = structuredClone(v);
