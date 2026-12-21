@@ -496,7 +496,8 @@ const WORKFLOW_SHAPE = {
 	'workflow-nonwear-actigraphy': ['actogram', 'nonwear'],
 	'workflow-stats-anscombe': ['quartet'],
 	'workflow-stats-simpson': ['simpson'],
-	'tp-crossing': ['crossing']
+	'tp-crossing': ['crossing'],
+	'workflow-temperature-logger': ['daily']
 };
 export function thumbnailForWorkflow(id) {
 	const rng = mulberry32(hashSeed(id ?? 'unknown'));
@@ -534,6 +535,14 @@ export function thumbnailForWorkflow(id) {
 			return circular(rng);
 		case 'sparkline':
 			return sparkline(Array.from({ length: 40 }, (_, i) => Math.sin(i / 3) + rng() * 0.4));
+		case 'daily':
+			// Five days of a daily cycle on a slow drift: a logger's trace.
+			return sparkline(
+				Array.from(
+					{ length: 60 },
+					(_, i) => Math.cos((2 * Math.PI * (i - 7)) / 12) + 0.5 * Math.sin(i / 14) + rng() * 0.25
+				)
+			);
 		default:
 			return sparkline(Array.from({ length: 40 }, (_, i) => Math.sin(i / 4) + rng() * 0.6));
 	}

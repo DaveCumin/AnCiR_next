@@ -77,8 +77,6 @@
 	let examplesUnavailable = $state(false);
 	let busyId = $state(null);
 	let query = $state('');
-	// The load-session modal is reused for two jobs: opening a file, and browsing the full library.
-	let loadMode = $state('file');
 	/**
 	 * One flag for all three columns, not one per column. The columns read as a single block, so
 	 * expanding just one leaves the other two truncated at a ragged, arbitrary-looking boundary;
@@ -133,8 +131,7 @@
 			return {
 				group,
 				label: SHORT_GROUP[group] ?? group,
-				items: shown.map((s) => ({ ...s, group })),
-				hidden: items.length - shown.length
+				items: shown.map((s) => ({ ...s, group }))
 			};
 		});
 	});
@@ -178,7 +175,6 @@
 		const res = await pickSessionFile();
 		if (res.status === 'cancelled') return;
 		if (res.status === 'unsupported') {
-			loadMode = 'file';
 			showLoadSession = true;
 			return;
 		}
@@ -241,7 +237,6 @@
 		const res = await pickSessionFile();
 		if (res.status === 'cancelled') return;
 		if (res.status === 'unsupported') {
-			loadMode = 'file';
 			showLoadSession = true;
 			return;
 		}
@@ -352,6 +347,11 @@
 >
 	<div class="start-inner">
 		<header class="start-head">
+			<!-- What the app is, before what to do in it (UX review 2026-12-18, U41). -->
+			<p class="start-brand" data-testid="start-brand">
+				<span class="brand-name">AnCiR</span>
+				<span class="brand-purpose">Find and measure daily rhythms in time-series data</span>
+			</p>
 			<h1 id="start-heading">Start a session</h1>
 			<p>Bring in a recording, pick up where you left off, or open a worked example.</p>
 			{#if summoned}
@@ -598,7 +598,7 @@
 			{:else if filtered && filtered.length === 0}
 				<p class="empty-note">
 					Nothing matches “{query}”. Try a rhythm term (tau, split, tidal), a test name (ANOVA,
-					chi-square), or browse the full library.
+					chi-square), or look under Load session, in its Examples tab.
 				</p>
 			{:else}
 				<!-- One column per group, each a list of compact rows. The heading is the column head,
@@ -630,48 +630,25 @@
 									{/each}
 								</ul>
 							{/if}
-							<!-- Expands every column, not just this one: see `showAll`. Shown only in the
-							     capped (unsearched) view; a search always lists every hit. -->
-							<!-- "3 more" alone is meaningless read out of its column, so the button carries a
-							     label that names what it reveals. -->
-							{#if col.hidden > 0}
-								<button
-									type="button"
-									class="more-link hit-target"
-									onclick={() => (showAll = true)}
-									aria-label={`Show ${col.hidden} more example${col.hidden === 1 ? '' : 's'} in ${col.label}`}
-								>
-									{col.hidden} more
-								</button>
-							{/if}
 						</div>
 					{/each}
 				</div>
 			{/if}
 
-			<!-- A separate destination, not a bigger version of the columns above: the library also
-			     holds the per-node demos, the plot demos and the raw datasets. -->
+			<!-- No link here: "Show all" above is the one way to more of these examples (there used
+			     to be three, UX review 2026-12-18, U41). The library of single-node demos is a
+			     different list, reached where sessions are loaded. -->
 			{#if !examplesUnavailable}
 				<p class="library-note">
-					These are the worked workflows.
-					<button
-						type="button"
-						class="browse-link"
-						onclick={() => {
-							loadMode = 'example';
-							showLoadSession = true;
-						}}
-					>
-						Browse the full library →
-					</button>
-					for single-node demos, plot examples and raw datasets.
+					These are the worked workflows. Single-node demos, plot examples and raw datasets are
+					under Load session, in its Examples tab.
 				</p>
 			{/if}
 		</section>
 	</div>
 </div>
 
-<LoadSessionModal bind:showModal={showLoadSession} initialSourceMode={loadMode} />
+<LoadSessionModal bind:showModal={showLoadSession} initialSourceMode="file" />
 <AiPrompt bind:showModal={showAi} />
 
 <style>
@@ -734,6 +711,27 @@
 		color: var(--color-lightness-20);
 	}
 
+	/* The app's name and what it is for, above the heading: small, so "Start a session" stays
+	   the thing to act on. */
+	.start-head .start-brand {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		margin: 0 0 var(--space-5);
+		/* Clear of the close button when summoned over work. */
+		padding-right: var(--space-7);
+	}
+	.start-head .start-brand .brand-name {
+		font-size: var(--font-body);
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		color: var(--color-accent-text);
+	}
+	.start-head .start-brand .brand-purpose {
+		font-size: var(--font-md);
+		color: var(--color-lightness-30);
+	}
 	.start-head h1 {
 		margin: 0 0 var(--space-2);
 		font-size: 1.5rem;
@@ -1198,21 +1196,6 @@
 		font-size: var(--font-xs);
 		color: var(--color-text-muted);
 		font-style: italic;
-	}
-	.more-link {
-		align-self: flex-start;
-		padding: 0 var(--space-3);
-		background: none;
-		border: none;
-		font: inherit;
-		font-size: var(--font-xs);
-		color: var(--color-accent-text);
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	.more-link:hover,
-	.more-link:focus-visible {
-		color: var(--color-lightness-20);
 	}
 	.library-note {
 		margin: var(--space-2) 0 0;

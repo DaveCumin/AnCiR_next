@@ -129,6 +129,11 @@ export async function loadExampleManifest() {
 		if (!groups.has(g)) groups.set(g, []);
 		groups.get(g).push(s);
 	}
+	// A featured example leads its group (the generator's `featured`): the one a newcomer should
+	// meet first. The sort is stable, so everything else keeps its manifest order.
+	for (const list of groups.values()) {
+		list.sort((a, b) => Number(b.featured === true) - Number(a.featured === true));
+	}
 	// Rhythm, then general statistics, then the cards about interpreting either.
 	const order = ['Rhythm & circadian', 'General statistics', 'Reading the output'];
 	return [...groups.entries()].sort((a, b) => {

@@ -19,6 +19,7 @@
 		applyEdit
 	} from '$lib/utils/aiEdit.js';
 	import { addNotification } from '$lib/core/notifications.svelte.js';
+	import { CREATE_SUGGESTIONS, EDIT_SUGGESTIONS } from './aiSuggestions.js';
 
 	let { showModal = $bindable(false) } = $props();
 
@@ -77,20 +78,6 @@
 	let baseUrl = $state('');
 	let apiKey = $state('');
 	let model = $state('');
-
-	const CREATE_SUGGESTIONS = [
-		'Simulate 4 days of a 24 h rhythm with noise, fit a cosinor, and plot the data with the fit.',
-		'Simulate 7 days of activity and show a Lomb-Scargle periodogram to find the period.',
-		'Simulate a rhythm and show its actogram.',
-		'Simulate two days of data, bin it into 1 h bins, and plot the binned profile.'
-	];
-
-	const EDIT_SUGGESTIONS = [
-		'Add a Lomb-Scargle periodogram of my data.',
-		'Fit a cosinor and plot the fit over the data.',
-		'Show an actogram of my data.',
-		'Bin my data into 1 h bins and plot the profile.'
-	];
 
 	const suggestions = $derived(effectiveMode === 'edit' ? EDIT_SUGGESTIONS : CREATE_SUGGESTIONS);
 
@@ -303,8 +290,8 @@
 			rows="4"
 			disabled={busy}
 			placeholder={effectiveMode === 'edit'
-				? 'e.g. Add a Lomb-Scargle periodogram of the activity column.'
-				: 'e.g. Simulate 4 days of a 24 h rhythm, fit a cosinor, and plot the fit over the data.'}
+				? 'e.g. Is there a daily rhythm in the activity column?'
+				: 'e.g. Is there a daily rhythm? Simulate a week of hourly temperature and test it for a 24 h cycle.'}
 		></textarea>
 
 		<div class="suggestions">
