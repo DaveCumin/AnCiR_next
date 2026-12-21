@@ -103,7 +103,7 @@
       "id": "workflow-stats-correlation",
       "name": "Workflow: correlation & relationships",
       "family": "Workflows",
-      "description": "What moves with what? Correlation computes every pairwise coefficient (auto-choosing Pearson vs Spearman by normality), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). Read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors).",
+      "description": "What moves with what? Correlation computes every pairwise coefficient (Spearman here, the method a new node starts on; Pearson if you choose it), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). Read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors).",
       "summary": "Which variables move together, and how?",
       "group": "General statistics",
       "url": "sessions/demos/demo-workflow-stats-correlation.json",
@@ -113,7 +113,7 @@
         "correlationheatmap",
         "pairsplot"
       ],
-      "keywords": "workflow: correlation & relationships what moves with what? correlation computes every pairwise coefficient (auto-choosing pearson vs spearman by normality), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors). workflows correlation correlationheatmap pairsplot"
+      "keywords": "workflow: correlation & relationships what moves with what? correlation computes every pairwise coefficient (spearman here, the method a new node starts on; pearson if you choose it), shown as a heatmap and a pairs plot (scatter + linear fit above the diagonal, distributions on it). read strength and direction, linear vs monotonic, and watch for multicollinearity (several strongly inter-correlated predictors). workflows correlation correlationheatmap pairsplot"
     },
     {
       "id": "workflow-stats-regression",
@@ -1267,14 +1267,14 @@
       "id": "tp-correlation",
       "name": "Correlation",
       "family": "Analysis",
-      "description": "Pairwise correlation matrix (Pearson or Spearman) across the wired columns, with normality-based auto method choice.",
-      "summary": "Pairwise correlation matrix (Pearson or Spearman) across the wired columns, with normality-based auto method choice.",
+      "description": "Pairwise correlation matrix across the wired columns: Spearman (rank) by default, or Pearson (linear).",
+      "summary": "Pairwise correlation matrix across the wired columns: Spearman (rank) by default, or Pearson (linear).",
       "url": "sessions/demos/demo-tp-correlation.json",
       "kind": "tableProcess",
       "showcases": [
         "Correlation"
       ],
-      "keywords": "correlation pairwise correlation matrix (pearson or spearman) across the wired columns, with normality-based auto method choice. analysis correlation"
+      "keywords": "correlation pairwise correlation matrix across the wired columns: spearman (rank) by default, or pearson (linear). analysis correlation"
     },
     {
       "id": "tp-movinganalysis",

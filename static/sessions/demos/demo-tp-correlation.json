@@ -167,17 +167,17 @@
       "Correlation input 3"
     ],
     "822": [
-      1,
-      0.044645731583387575,
-      0.04464573158338759
+      0.9993989110175627,
+      0.03320360176624744,
+      0.03560874627238591
     ],
     "823": [
-      0,
-      0.7581875239105605,
-      0.7581875239105605
+      9.44986464311111e-72,
+      0.818939184274158,
+      0.8060684318535554
     ],
     "824": [
-      0,
+      2.834959392933333e-71,
       1,
       1
     ],
@@ -187,14 +187,14 @@
       50
     ],
     "826": [
-      1,
-      -0.2366427555642181,
-      -0.2366427555642181
+      0.9987897491631258,
+      -0.24750487099931426,
+      -0.24525415594083014
     ],
     "827": [
-      1,
-      0.3190288666233962,
-      0.31902886662339625
+      0.9997015060531468,
+      0.30876956212713863,
+      0.3109570426120519
     ],
     "828": [
       1,
@@ -241,7 +241,7 @@
       "name": "var_i_76",
       "data": 820,
       "type": "category",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -252,7 +252,7 @@
       "name": "var_j_76",
       "data": 821,
       "type": "category",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -263,7 +263,7 @@
       "name": "r_76",
       "data": 822,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -274,7 +274,7 @@
       "name": "pvalue_76",
       "data": 823,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -285,7 +285,7 @@
       "name": "padj_76",
       "data": 824,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -296,7 +296,7 @@
       "name": "n_76",
       "data": 825,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -307,7 +307,7 @@
       "name": "ciLow_76",
       "data": 826,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -318,7 +318,7 @@
       "name": "ciHigh_76",
       "data": 827,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -329,7 +329,7 @@
       "name": "significant_76",
       "data": 828,
       "type": "number",
-      "tableProcessGUId": "de7b9610-d2d4-45b1-a725-7edb6d2a178c",
+      "tableProcessGUId": "cefca367-f052-453a-b720-7ab4f2a11220",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -418,7 +418,7 @@
           818,
           819
         ],
-        "method": "auto",
+        "method": "spearman",
         "alpha": 0.05,
         "out": {
           "var_i": 820,
@@ -447,7 +447,7 @@
   "notes": [
     {
       "id": "note_71",
-      "text": "Computes every pairwise correlation among the wired columns and reports them one row per pair: var_i, var_j, r, p-value, Holm-adjusted p-value (padj, across all the pairs) and n; the significant flag reads padj, not the raw p. Choose Pearson (linear) or Spearman (rank / monotonic), or leave it on Auto, which uses Spearman if any column fails a Jarque-Bera normality check, so the whole matrix stays on one comparable method. Uses pairwise-complete rows (a missing value drops only that pair-row), and warns on small samples and, for Spearman, on ties. The Spearman p is exact (every ranking counted, as R cor.test does) for up to 9 pairs without ties, and otherwise the t approximation (Best & Roberts 1975 for the exact branch). Quick-plot draws the correlation heatmap.",
+      "text": "Computes every pairwise correlation among the wired columns and reports them one row per pair: var_i, var_j, r, p-value, Holm-adjusted p-value (padj, across all the pairs) and n; the significant flag reads padj, not the raw p. The method is Spearman (rank / monotonic) unless you choose Pearson (linear), which suits a straight-line relationship without outliers; one method is used for the whole matrix so its cells are comparable, and no normality test decides it for you. (A session saved while the method was Auto still computes that way, says which method Auto picked, and asks you to choose one.) Uses pairwise-complete rows (a missing value drops only that pair-row), and warns on small samples and, for Spearman, on ties. The Spearman p is exact (every ranking counted, as R cor.test does) for up to 9 pairs without ties, and otherwise the t approximation (Best & Roberts 1975 for the exact branch). Quick-plot draws the correlation heatmap.",
       "x": 40,
       "y": 24,
       "width": 360,
