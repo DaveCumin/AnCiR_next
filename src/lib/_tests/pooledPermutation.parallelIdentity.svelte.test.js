@@ -6,12 +6,13 @@
 // pool at 1, 2, 4 and 7 workers with the workers answering in order, reversed and
 // scattered. Plus a failing chunk, a superseded run and no workers.
 // (utils/permutationTest.chunks.test.js proves the chunking itself, shuffle by shuffle.)
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { appConsts } from '$lib/core/core.svelte.js';
 import { createComputeRunner } from '$lib/core/asyncCompute.js';
 import { nodeMemo } from '$lib/core/computeMemo.js';
 import { _setGateOverride } from '$lib/workers/workerGate.js';
 import { _setWorkerPoolSize } from '$lib/workers/workerPool.js';
+import { _setWholeTestLimit } from '$lib/workers/pooledPermutation.js';
 import { loadProcesses } from '$test/processRegistry.js';
 import { loadTableProcesses } from '$test/tableProcessRegistry.js';
 import { uninstallLoopbackWorkers } from '$test/loopbackWorker.js';
@@ -43,7 +44,10 @@ afterAll(() => {
 	_setGateOverride(null);
 	if (!hadWorker) delete globalThis.Worker;
 });
-afterEach(() => _setGateOverride(null));
+afterEach(() => {
+	_setGateOverride(null);
+	_setWholeTestLimit(null);
+});
 
 const SETS = {
 	mixed: ['full0', 'blank', 'full1', 'short', 'two', 'flat', 'noise'],
@@ -151,6 +155,8 @@ describe('permutation tests: the pooled result is the serial result', () => {
 		const slow = name === 'DoubleLogistic';
 		describe(`${name} (${label})`, () => {
 			it('mixed series, every fit and test sent to the pool', { timeout: 30_000 }, async () => {
+				// Every test cut into chunks (a small closed-form test would otherwise run whole).
+				_setWholeTestLimit(0);
 				const { serial, sawOutOfOrder, chunkTasks } = await expectIdentical(
 					name,
 					params,
@@ -170,9 +176,7 @@ describe('permutation tests: the pooled result is the serial result', () => {
 				expect(stats.length % nPerm).toBe(0);
 				expect(stats.every(Number.isFinite)).toBe(true);
 				// The test was cut into several chunks, answered out of order.
-				// (A test under 20,000 point-refits is not cut: its one task runs it whole.)
-				if (nPerm * 500 >= 20_000) expect(chunkTasks).toBeGreaterThanOrEqual(4);
-				else expect(chunkTasks).toBe(0);
+				expect(chunkTasks).toBeGreaterThanOrEqual(Math.min(nPerm, 4));
 				// (Not for Double Logistic: the loopback worker computes each slow fit inside
 				// postMessage, which outlasts the reply delays.)
 				if (!slow) expect(sawOutOfOrder).toBe(true);
@@ -222,6 +226,8 @@ describe('permutation tests: the pooled result is the serial result', () => {
 });
 
 describe('permutation tests in the pool: failure, supersession, no workers', () => {
+	// Every test cut into chunks: these are about the chunks.
+	beforeEach(() => _setWholeTestLimit(0));
 	const params = { useFixedPeriod: true, fixedPeriod: 24, ...PERM };
 	const two = () => ({ x: inputs.x, yIN: [inputs.ys.full0.id, inputs.ys.full1.id] });
 

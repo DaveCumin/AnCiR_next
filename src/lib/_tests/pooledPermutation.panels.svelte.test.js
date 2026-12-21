@@ -17,6 +17,7 @@ import { mutationService } from '$lib/core/mutationService.js';
 import { memoClear } from '$lib/core/computeMemo.js';
 import { _setGateOverride } from '$lib/workers/workerGate.js';
 import { _setWorkerPoolSize, pendingComputeTasks } from '$lib/workers/workerPool.js';
+import { _setWholeTestLimit } from '$lib/workers/pooledPermutation.js';
 import { uninstallLoopbackWorkers } from '$test/loopbackWorker.js';
 import {
 	ARRIVALS,
@@ -75,6 +76,7 @@ afterAll(() => {
 afterEach(() => {
 	cleanup();
 	_setGateOverride(null);
+	_setWholeTestLimit(null);
 });
 
 /**
@@ -164,6 +166,9 @@ const POOLED = [
 ];
 
 async function expectPanelIdentical(Component, name, args, opts) {
+	// 96 points x 120 permutations = 11,520 point-refits; with the limit at 8,000 the full
+	// series are cut into chunks and the shorter `late` (56 points) runs whole in one task.
+	_setWholeTestLimit(8000);
 	const serial = await runPanel(Component, name, args, { gate: 'off' }, opts);
 	expect(serial.stats.posted, 'the reference must not use a worker').toEqual([]);
 	// The reference really ran tests: a null distribution per series that can be fitted.
@@ -202,8 +207,7 @@ async function expectPanelIdentical(Component, name, args, opts) {
 const PERM = {
 	permuteTest: true,
 	autoPermutations: false,
-	// 96 points x 240: the full series are cut into chunks, the shorter `late` runs whole.
-	nPermutations: 240,
+	nPermutations: 120,
 	permutationSeed: 7,
 	permutationStatistic: 'rSquared'
 };
