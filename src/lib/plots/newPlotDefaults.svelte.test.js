@@ -10,7 +10,12 @@ import { Plot } from '$lib/core/Plot.svelte';
 import { Column } from '$lib/core/Column.svelte';
 import { LegendClass } from '$lib/components/plotbits/Legend.svelte';
 import { loadPlots } from '$test/plotRegistry.js';
-import { AUTO_LINE_MIN_POINTS, autoMarksDrawLine, actogramAxisTitles } from './newPlotDefaults.js';
+import {
+	AUTO_LINE_MIN_POINTS,
+	AUTO_LINE_WIDTH,
+	autoMarksDrawLine,
+	actogramAxisTitles
+} from './newPlotDefaults.js';
 
 beforeAll(async () => {
 	appConsts.plotMap = await loadPlots();
@@ -125,6 +130,29 @@ describe('a new scatterplot series', () => {
 		expect(s.autoMarks).toBe(false);
 		expect(marks(s)).toEqual({ line: true, points: true });
 		expect('autoMarks' in s.toJSON()).toBe(false);
+	});
+	it('draws its automatic line thinner than a chosen one, and keeps that width when pinned', () => {
+		const t = column('time', 'time', times(2016));
+		const y = column('temperature', 'number', values(2016));
+		const p = plot('scatterplot');
+		p.addData({ x: { refId: t.id }, y: { refId: y.id } });
+		const s = p.data[0];
+		expect(s.line.strokeWidth).toBe(AUTO_LINE_WIDTH);
+		expect(JSON.parse(JSON.stringify(p.toJSON())).data[0].line.strokeWidth).toBe(AUTO_LINE_WIDTH);
+		s.points.draw = true; // a choice: the look it had is kept
+		expect(s.autoMarks).toBe(false);
+		expect(s.line.strokeWidth).toBe(AUTO_LINE_WIDTH);
+		// A width the user sets is a choice too, and is what is drawn.
+		const q = plot('scatterplot');
+		q.addData({ x: { refId: t.id }, y: { refId: y.id } });
+		q.data[0].line.strokeWidth = 4;
+		expect(q.data[0].autoMarks).toBe(false);
+		expect(q.data[0].line.strokeWidth).toBe(4);
+		expect(marks(q.data[0])).toEqual({ line: true, points: false });
+		// A series that was styled when it was made keeps the usual width.
+		const r = plot('scatterplot');
+		r.addData({ x: { refId: t.id }, y: { refId: y.id }, line: { draw: true } });
+		expect(r.data[0].line.strokeWidth).toBe(3);
 	});
 	it('saves what it shows, and comes back automatic', () => {
 		const t = column('time', 'time', times(2016));

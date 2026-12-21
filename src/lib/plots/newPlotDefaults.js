@@ -20,6 +20,13 @@ export function autoMarksDrawLine(xType, count) {
 }
 
 /**
+ * The width of the line an automatic series draws. A long record crosses the plot hundreds of
+ * times; at the line's usual width (3) neighbouring cycles merge. A width the user sets, or a
+ * series saved with its own, is kept (Line.svelte).
+ */
+export const AUTO_LINE_WIDTH = 1.5;
+
+/**
  * The titles of a new actogram's two axes. The time axis counts hours within the period,
  * which is the hour of the day when the period is 24 h; the rows are days then, and periods
  * (cycles of the chosen length) otherwise. With date labels the rows already say what they

@@ -7,6 +7,7 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import { isValidStroke } from '$lib/components/plotbits/helpers/misc.js';
+	import { AUTO_LINE_WIDTH } from '$lib/plots/newPlotDefaults.js';
 	import { STROKE_STYLES as SHARED_STROKE_STYLES } from '$lib/components/plotbits/strokeStyles.js';
 
 	// The dash vocabulary lives in strokeStyles.js (shared with appearanceIdentity.js
@@ -38,7 +39,18 @@
 		set colour(v) {
 			this.#explicitColour = v;
 		}
-		strokeWidth = $state(3);
+		// The line's width. An automatic series (see `draw`) draws its line at the width meant
+		// for a long record; a write here is a choice, and ends the automatic look.
+		#strokeWidth = $state(3);
+		get strokeWidth() {
+			return this.parentData?.autoMarks && this.parentData.autoLine
+				? AUTO_LINE_WIDTH
+				: this.#strokeWidth;
+		}
+		set strokeWidth(v) {
+			this.parentData?.pinMarks?.();
+			this.#strokeWidth = v;
+		}
 		stroke = $state('solid');
 		// Whether the line is drawn. A series whose marks are still automatic (the scatterplot's
 		// `autoMarks`: a new series nobody has styled) answers for itself, from its data; a

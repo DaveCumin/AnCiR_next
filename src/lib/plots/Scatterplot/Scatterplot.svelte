@@ -1,7 +1,7 @@
 <script module>
 	import { tooltip as attachTooltip } from '$lib/utils/tooltip.js';
 	import { defaultAxisLabel } from '$lib/plots/axisLabels.js';
-	import { autoMarksDrawLine } from '$lib/plots/newPlotDefaults.js';
+	import { autoMarksDrawLine, AUTO_LINE_WIDTH } from '$lib/plots/newPlotDefaults.js';
 	import { Column as ColumnClass } from '$lib/core/Column.svelte';
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import Column from '$lib/core/Column.svelte';
@@ -109,6 +109,8 @@
 			this.autoMarks = false;
 			this.line.draw = line;
 			this.points.draw = !line;
+			// The line keeps the width it was showing.
+			if (line) this.line.strokeWidth = AUTO_LINE_WIDTH;
 		}
 
 		// ---- Colour by (encoding host contract, components/plotbits/encodingHost.js) ----
