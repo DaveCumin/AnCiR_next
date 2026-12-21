@@ -33,7 +33,9 @@ const COVERED = new Set([
 	'periodogram.compute',
 	'fitfunction.fit',
 	'doublelogistic.fit',
-	'trendfit.fit'
+	'trendfit.fit',
+	'permutation.plan',
+	'permutation.chunk'
 ]);
 
 /** The worker path, minus the thread: what workerPool.js + compute.worker.js do to the data. */
@@ -166,6 +168,67 @@ describe('compute tasks give the same answer through the worker transport', () =
 	it('trendfit.fit', () => {
 		const args = { tt, yy, model: 'linear', polyDegree: 2 };
 		expect(viaWorkerTransport('trendfit.fit', args)).toEqual(getComputeTask('trendfit.fit')(args));
+	});
+
+	// The permutation test in chunks: the plan carries each chunk's generator state (an
+	// Int32Array) to the main thread and a chunk carries one back to a worker, so the state
+	// must survive both crossings unchanged or the chunk draws different shuffles.
+	const permFit = {
+		kind: 'curve',
+		model: 'cosinor',
+		options: { useFixedPeriod: true, fixedPeriod: 24, nHarmonics: 1 }
+	};
+	const permArgs = { permuteTest: true, nPermutations: 40, permutationSeed: 9 };
+
+	it('permutation.plan', () => {
+		const args = { tt, yy, fit: permFit, args: permArgs, chunkSize: 7 };
+		const direct = getComputeTask('permutation.plan')(args);
+		expect(direct.chunks).toHaveLength(6);
+		expect(direct.chunks[1].state).toBeInstanceOf(Int32Array);
+		const sent = viaWorkerTransport('permutation.plan', args);
+		expect(sent).toEqual(direct);
+		expect(sent.chunks[5].state).toBeInstanceOf(Int32Array);
+		expect(Array.from(sent.chunks[5].state)).toEqual(Array.from(direct.chunks[5].state));
+		// A small test run whole in the task: the finished result crosses instead.
+		const whole = { ...args, whole: true };
+		const done = getComputeTask('permutation.plan')(whole);
+		expect(done.done.permutedStats).toHaveLength(40);
+		expect(viaWorkerTransport('permutation.plan', whole)).toEqual(done);
+		const trendWhole = {
+			tt,
+			yy,
+			fit: { kind: 'trend', model: 'linear', polyDegree: 2 },
+			whole: true
+		};
+		trendWhole.test = { statistic: 'rSquared', nPermutations: 40, seed: 9 };
+		expect(viaWorkerTransport('permutation.plan', trendWhole)).toEqual(
+			getComputeTask('permutation.plan')(trendWhole)
+		);
+	});
+
+	it('permutation.chunk', () => {
+		const plan = getComputeTask('permutation.plan')({
+			tt,
+			yy,
+			fit: permFit,
+			args: permArgs,
+			chunkSize: 7
+		});
+		const { statistic, scheme, blockLength } = plan.test;
+		const args = {
+			tt,
+			yy,
+			fit: permFit,
+			chunk: { statistic, scheme, blockLength, state: plan.chunks[3].state, count: 7 }
+		};
+		const direct = getComputeTask('permutation.chunk')(args);
+		expect(direct.stats).toHaveLength(7);
+		expect(viaWorkerTransport('permutation.chunk', args)).toEqual(direct);
+		// The trend fit's chunks too.
+		const trend = { ...args, fit: { kind: 'trend', model: 'linear', polyDegree: 2 } };
+		expect(viaWorkerTransport('permutation.chunk', trend)).toEqual(
+			getComputeTask('permutation.chunk')(trend)
+		);
 	});
 });
 

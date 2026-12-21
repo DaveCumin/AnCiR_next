@@ -21,8 +21,12 @@
 		permutationValidityWarnings
 	} from '$lib/tableProcesses/permutationSupport.js';
 	import { writeResidual, spawnResidualPlot } from '$lib/tableProcesses/residualSupport.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import {
+		fitPermutationPValuePooled,
+		shouldPoolFitPermutation
+	} from '$lib/workers/pooledPermutation.js';
 	import '$lib/utils/doublelogistic.worker-task.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { applyPhaseReference, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
@@ -152,7 +156,12 @@
 		return warnings;
 	}
 
-	export async function doublelogistic(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function doublelogistic(argsIN, ctx = {}) {
 		// Old sessions keyed this port `pvalue`; carry the same column across to
 		// the new key here too, so headless callers (MCP engine, doProcess) that
 		// never instantiate the component still write into the wired column.
@@ -200,7 +209,23 @@
 		// owner in the session, so one per label made n y columns cost O(n^2).
 		let namer = null;
 		const nameOf = (col) => displayNameOf(col, (namer ??= columnNamer()));
+		const dlOpts = {
+			periodic: true,
+			fixK1,
+			fixK2,
+			fixPeriod,
+			fixedK1,
+			fixedK2,
+			fixedPeriod,
+			minPeriod,
+			maxPeriod
+		};
 
+		// Pass 1: every series' rows (reads only), so the fits long enough for a worker can
+		// all be sent to the pool before any result is awaited (at most one per worker in
+		// flight, workers/pooledTasks.js).
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			const yCol = getColumnById(yId);
 			if (!yCol) continue;
@@ -213,22 +238,35 @@
 			const yy = validIndices.map((i) => y[i]);
 
 			if (tt.length < 4) continue;
+			series.push({ yId, yCol, tt, yy, pooled: shouldUseWorkers({ inputLen: tt.length }) });
+		}
+		const fits = seriesTasks(
+			series.map((s) =>
+				s.pooled
+					? () => limiter.run('doublelogistic.fit', { tt: s.tt, yy: s.yy, opts: dlOpts })
+					: null
+			)
+		);
+
+		// The permutation tests the gate sends to the pool (workers/pooledPermutation.js). A
+		// test runs only for a series whose fit succeeded: where the fit is in the pool too,
+		// the test follows it there without waiting for its turn in the loop below.
+		const permInPool = (s) =>
+			fitPermutationPValuePooled(s.tt, s.yy, 'doublelogistic', dlOpts, argsIN, limiter);
+		for (const s of series) s.permPooled = shouldPoolFitPermutation(s.tt, argsIN);
+		const perms = seriesTasks(
+			series.map((s, i) =>
+				s.pooled && s.permPooled ? async () => ((await fits.take(i)) ? permInPool(s) : null) : null
+			)
+		);
+
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const s = series[si];
+			const { yId, yCol, tt, yy, pooled } = s;
 			if (!sharedT) sharedT = tt;
 
-			const dlOpts = {
-				periodic: true,
-				fixK1,
-				fixK2,
-				fixPeriod,
-				fixedK1,
-				fixedK2,
-				fixedPeriod,
-				minPeriod,
-				maxPeriod
-			};
-			const fitResult = shouldUseWorkers({ inputLen: tt.length })
-				? await runComputeTask('doublelogistic.fit', { tt, yy, opts: dlOpts })
-				: fitDoubleLogistic(tt, yy, dlOpts);
+			const fitResult = pooled ? await fits.take(si) : fitDoubleLogistic(tt, yy, dlOpts);
 
 			fitEntries.push({ label: `"${nameOf(yCol)}"`, result: fitResult ?? null, t: tt });
 
@@ -237,9 +275,13 @@
 				const yOutData = evaluateDoubleLogisticAtPoints(fitResult.parameters, true, curveX);
 				const fitted = outputXData ? yOutData : fitResult.fitted;
 
-				const perm = argsIN.permuteTest
-					? fitPermutationPValue(tt, yy, 'doublelogistic', dlOpts, argsIN)
-					: null;
+				const perm = !argsIN.permuteTest
+					? null
+					: !s.permPooled
+						? fitPermutationPValue(tt, yy, 'doublelogistic', dlOpts, argsIN)
+						: pooled
+							? await perms.take(si)
+							: await permInPool(s);
 				y_results[yId] = attachPermutation({ fitResult, fitted, t: tt, xOutData, yOutData }, perm);
 				permWarnings.push(
 					...permutationValidityWarnings(
@@ -565,7 +607,7 @@
 		previewStart = 1;
 		runner.run(
 			untrack(() => getHash),
-			() => untrack(() => doublelogistic(p.args)),
+			(ctx) => untrack(() => doublelogistic(p.args, ctx)),
 			([data, valid]) => {
 				dlData = data;
 				p.args.valid = valid;

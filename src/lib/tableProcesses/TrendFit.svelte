@@ -14,8 +14,9 @@
 		issueMessages
 	} from '$lib/utils/fitDomain.js';
 	import { PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import { shouldPoolPermutation, trendPermutationPooled } from '$lib/workers/pooledPermutation.js';
 	import { normalizeYInputs, migrateLegacyYIN } from '$lib/tableProcesses/tpArgHelpers.js';
 	import { writeOutputColumn, writeXOutput } from '$lib/tableProcesses/outputColumns.js';
 	import { writeResidual, spawnResidualPlot } from '$lib/tableProcesses/residualSupport.js';
@@ -277,7 +278,12 @@
 		}
 	}
 
-	export async function trendfit(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function trendfit(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 		const model = argsIN.model;
@@ -324,6 +330,11 @@
 		// than the x output (as Cosinor's was, 2026-11-09). The fit still uses its own rows.
 		const curveX = outputXData ?? t.filter((v) => !isInvalidValue(v)).map(Number);
 
+		// Pass 1: every series' rows and its domain check (reads only), so the fits long
+		// enough for a worker can all be sent to the pool before any result is awaited (at
+		// most one per worker in flight, workers/pooledTasks.js).
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -348,14 +359,34 @@
 				xLabel: nameOf(tCol) ? `"${nameOf(tCol)}"` : 'x',
 				yLabel: nameOf(yCol) ? `"${nameOf(yCol)}"` : 'y'
 			});
-			if (shouldRefuse(domainIssues)) {
+			const refused = shouldRefuse(domainIssues);
+			series.push({
+				yId,
+				yCol,
+				tt,
+				yy,
+				domainIssues,
+				refused,
+				pooled: !refused && shouldUseWorkers({ inputLen: tt.length })
+			});
+		}
+		const fits = seriesTasks(
+			series.map((s) =>
+				s.pooled
+					? () => limiter.run('trendfit.fit', { tt: s.tt, yy: s.yy, model, polyDegree })
+					: null
+			)
+		);
+
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, yCol, tt, yy, domainIssues, refused, pooled } = series[si];
+			if (refused) {
 				domainWarnings.push(...issueMessages(domainIssues));
 				continue;
 			}
 
-			const fittedData = shouldUseWorkers({ inputLen: tt.length })
-				? await runComputeTask('trendfit.fit', { tt, yy, model, polyDegree })
-				: fitTrendSync(tt, yy, model, polyDegree);
+			const fittedData = pooled ? await fits.take(si) : fitTrendSync(tt, yy, model, polyDegree);
 			const fitIssue = checkTrendFitResult(
 				fittedData,
 				model,
@@ -562,7 +593,7 @@
 			untrack(() =>
 				runner.run(
 					dataHash,
-					() => trendfit(p.args),
+					(ctx) => trendfit(p.args, ctx),
 					([data, valid]) => {
 						trendData = data;
 						p.args.valid = valid;
@@ -609,7 +640,7 @@
 		const hash = untrack(() => getHash);
 		return runner.run(
 			hash,
-			() => untrack(() => computeTrend(hash)),
+			(ctx) => untrack(() => computeTrend(hash, ctx)),
 			() => {},
 			onFitError
 		);
@@ -619,7 +650,7 @@
 	// `hash` is the input hash the run was started for. The runner records it in the memo
 	// on success (only while the memo still wants it), so this does not: a run whose
 	// instance was destroyed meanwhile must not read the dead instance's deriveds.
-	async function computeTrend(hash) {
+	async function computeTrend(hash, ctx = {}) {
 		if (p.args.permuteTest && p.args.yIN && p.args.yIN.length > 0) {
 			permutationInProgress = true;
 			permutationProgress = 0;
@@ -655,6 +686,11 @@
 			let namer = null;
 			const nameOf = (col) => displayNameOf(col, (namer ??= columnNamer()));
 
+			// Pass 1: every series' rows and domain check (reads only). A permutation test the
+			// gate sends to the worker pool starts now (workers/pooledPermutation.js), so the
+			// series' tests run side by side; the rest run here, in turn, in pass 2.
+			const limiter = createTaskLimiter({ isStale: ctx.isStale });
+			const series = [];
 			for (const yId of yINs) {
 				if (yId == null || yId === -1) continue;
 				const yCol = getColumnById(yId);
@@ -673,26 +709,75 @@
 					xLabel: nameOf(xCol) ? `"${nameOf(xCol)}"` : 'x',
 					yLabel: nameOf(yCol) ? `"${nameOf(yCol)}"` : 'y'
 				});
-				if (shouldRefuse(domainIssues)) {
-					domainWarnings.push(...issueMessages(domainIssues));
-					continue;
-				}
-
+				const refused = shouldRefuse(domainIssues);
 				// Determine recommended permutations if auto mode
 				const nPerms = p.args.autoPermutations
 					? recommendPermutations(tt.length)
 					: p.args.nPermutations;
+				series.push({
+					yId,
+					yCol,
+					tt,
+					yy,
+					domainIssues,
+					refused,
+					nPerms,
+					pooled: !refused && shouldPoolPermutation(tt.length, nPerms ?? 999)
+				});
+			}
+			// Progress over every series being tested: each reports its own share.
+			const share = series.map((s) => (s.refused ? 1 : 0));
+			const onProgressOf = (i) => (current, total) => {
+				share[i] = total > 0 ? current / total : 1;
+				permutationProgress = Math.round((share.reduce((a, b) => a + b, 0) / share.length) * 100);
+			};
+			// fitTrend with its permutation test in the pool: the fit here, then the test's
+			// result put on it under the same names.
+			const fitWithPooledTest = async (s, i) => {
+				const fitted = fitTrendSync(s.tt, s.yy, model, polyDegree);
+				const test = await trendPermutationPooled(
+					s.tt,
+					s.yy,
+					model,
+					polyDegree,
+					{
+						statistic: p.args.permutationStatistic,
+						nPermutations: s.nPerms,
+						seed: p.args.permutationSeed
+					},
+					limiter,
+					{ onProgress: onProgressOf(i) }
+				);
+				fitted.pValue = test.pValue;
+				fitted.significant = test.significant;
+				fitted.permutedStats = test.permutedStats;
+				fitted.permutationSeed = test.seed;
+				fitted.permutationNPermutations = test.nPermutations;
+				return fitted;
+			};
+			const tests = seriesTasks(
+				series.map((s, i) => (s.pooled ? () => fitWithPooledTest(s, i) : null))
+			);
+
+			// Pass 2: the series in order, each taking its own result by index.
+			for (let si = 0; si < series.length; si++) {
+				const { yId, yCol, tt, yy, domainIssues, refused, nPerms, pooled } = series[si];
+				if (refused) {
+					domainWarnings.push(...issueMessages(domainIssues));
+					continue;
+				}
 
 				// Run async fit with permutation test
-				const fittedData = await fitTrend(tt, yy, model, polyDegree, {
-					permuteTest: true,
-					nPermutations: nPerms,
-					testStatistic: p.args.permutationStatistic,
-					seed: p.args.permutationSeed,
-					onProgress: (current, total) => {
-						permutationProgress = Math.round((current / total) * 100);
-					}
-				});
+				const fittedData = pooled
+					? await tests.take(si)
+					: await fitTrend(tt, yy, model, polyDegree, {
+							permuteTest: true,
+							nPermutations: nPerms,
+							testStatistic: p.args.permutationStatistic,
+							seed: p.args.permutationSeed,
+							onProgress: onProgressOf(si)
+						});
+				share[si] = 1;
 				const fitIssue = checkTrendFitResult(
 					fittedData,
 					model,
@@ -778,7 +863,7 @@
 			permutationInProgress = false;
 			p.args._fitHash = hash;
 		} else {
-			[trendData, p.args.valid] = await trendfit(p.args);
+			[trendData, p.args.valid] = await trendfit(p.args, ctx);
 			p.warnings = trendData?.warnings ?? [];
 			for (const yId of p.args.yIN ?? []) {
 				// Clear stale permutation stats (no processHash — GUId untouched).

@@ -13,6 +13,7 @@ import '$lib/utils/movinganalysis.worker-task.js';
 import '$lib/utils/fitFunction.worker-task.js';
 import '$lib/utils/doublelogistic.worker-task.js';
 import '$lib/utils/trendfit.worker-task.js';
+import '$lib/utils/permutation.worker-task.js';
 
 self.onmessage = (e) => {
 	const { id, name, payload } = e.data ?? {};

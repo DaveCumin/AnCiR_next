@@ -27,8 +27,12 @@
 	import { newPeriodRangeArgs } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 	import { fitPermutationPValue, PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
-	import { runComputeTask } from '$lib/workers/workerPool.js';
+	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import {
+		fitPermutationPValuePooled,
+		shouldPoolFitPermutation
+	} from '$lib/workers/pooledPermutation.js';
 	// Side-effect: registers 'cosinor.fitMany' on the main thread so sync fallback works.
 	import { cosinorFitMany } from '$lib/utils/cosinor.worker-task.js';
 	import {
@@ -314,7 +318,12 @@
 		);
 	}
 
-	export async function evaluateCosinor(argsIN) {
+	/**
+	 * @param {object} argsIN  the node args
+	 * @param {{isStale?: () => boolean}} [ctx]  from the compute runner: true once this run's
+	 *   result is no longer wanted, so its remaining worker tasks are not sent
+	 */
+	export async function evaluateCosinor(argsIN, ctx = {}) {
 		const xIN = argsIN.xIN;
 		const yINs = normalizeYInputs(argsIN.yIN);
 		const Ncurves = argsIN.Ncurves;
@@ -339,27 +348,25 @@
 			maxPeriod
 		};
 
-		async function fitOne(tt, yy) {
-			const payload = {
-				t: tt,
-				ys: [yy],
-				Ncurves,
-				useFixedPeriod,
-				fixedPeriod,
-				nHarmonics,
-				alpha,
-				ar1Errors,
-				minPeriod,
-				maxPeriod
-			};
-			let results;
-			if (shouldUseWorkers({ inputLen: tt.length })) {
-				({ results } = await runComputeTask('cosinor.fitMany', payload));
-			} else {
-				({ results } = cosinorFitMany(payload));
-			}
-			return results[0];
-		}
+		// One fit per series. Series long enough for a worker are all sent to the pool up
+		// front (at most one per worker in flight, workers/pooledTasks.js) and their results
+		// taken back by series index in the loop below; the rest are fitted here, in turn.
+		const limiter = createTaskLimiter({ isStale: ctx.isStale });
+		const fitPayload = (tt, yy) => ({
+			t: tt,
+			ys: [yy],
+			Ncurves,
+			useFixedPeriod,
+			fixedPeriod,
+			nHarmonics,
+			alpha,
+			ar1Errors,
+			minPeriod,
+			maxPeriod
+		});
+		const fitInPool = async (tt, yy) =>
+			(await limiter.run('cosinor.fitMany', fitPayload(tt, yy))).results[0];
+		const fitHere = (tt, yy) => cosinorFitMany(fitPayload(tt, yy)).results[0];
 
 		let result = {
 			t: [],
@@ -414,6 +421,9 @@
 		const curveX = outputXData ?? t.filter((v) => !isInvalidValue(v)).map(Number);
 		const seriesLabel = (yCol, yId) => `"${displayNameOf(yCol, (namer ??= columnNamer())) || yId}"`;
 
+		// Pass 1: every series' rows and whether it can be fitted (reads only), so the
+		// pooled fits can all start before any result is awaited.
+		const series = [];
 		for (const yId of yINs) {
 			if (yId == null || yId === -1) continue;
 			const yCol = getColumnById(yId);
@@ -440,6 +450,31 @@
 				Ncurves,
 				label: seriesLabel(yCol, yId)
 			});
+			series.push({
+				yId,
+				yCol,
+				tt,
+				yy,
+				tooFew,
+				pooled: !tooFew && shouldUseWorkers({ inputLen: tt.length })
+			});
+		}
+		const fits = seriesTasks(series.map((s) => (s.pooled ? () => fitInPool(s.tt, s.yy) : null)));
+		// The permutation tests too: each needs only its series' rows, so every test the
+		// gate sends to the pool starts now, behind the fits (workers/pooledPermutation.js).
+		for (const s of series) s.permPooled = !s.tooFew && shouldPoolFitPermutation(s.tt, argsIN);
+		const perms = seriesTasks(
+			series.map((s) =>
+				s.permPooled
+					? () => fitPermutationPValuePooled(s.tt, s.yy, 'cosinor', permOptions, argsIN, limiter)
+					: null
+			)
+		);
+
+		// Pass 2: the series in order, each taking its own fit by index.
+		for (let si = 0; si < series.length; si++) {
+			const { yId, yCol, tt, yy, tooFew, pooled, permPooled } = series[si];
+			const fitOne = () => (pooled ? fits.take(si) : fitHere(tt, yy));
 			if (tooFew) {
 				// A text column has no numbers at all: the wrong-column warning (cosinor(),
 				// utils/inputSanityWarnings.js) says so and names the fix, which "0 rows" does not.
@@ -458,7 +493,7 @@
 			};
 
 			if (useFixedPeriod) {
-				let fixedResult = await fitOne(tt, yy);
+				let fixedResult = await fitOne();
 				// The AR(1) fit refuses data it cannot model (repeated x, phi running to 1): no
 				// fit, and the reason in plain words.
 				if (fixedResult?.refusal) {
@@ -504,7 +539,7 @@
 					anyValid = true;
 				}
 			} else {
-				const fittedData = await fitOne(tt, yy);
+				const fittedData = await fitOne();
 				if (fittedData) {
 					const predicted = outputXData
 						? evaluateCosinorAtPoints(fittedData.parameters, outputXData)
@@ -525,9 +560,11 @@
 			// Permutation test: model-vs-chance significance for THIS fit. Computed
 			// here (not in the output-writing pass) so the panel and the stats table
 			// can show it even when nothing downstream is wired to the `pvalue` port.
-			const perm = argsIN.permuteTest
-				? fitPermutationPValue(tt, yy, 'cosinor', permOptions, argsIN)
-				: null;
+			const perm = !argsIN.permuteTest
+				? null
+				: permPooled
+					? await perms.take(si)
+					: fitPermutationPValue(tt, yy, 'cosinor', permOptions, argsIN);
 			if (perm) attachPermutation(yResult, perm);
 			const fitted = yResult.fittedData?.fitted ?? [];
 			if (fitted.length === yy.length) {
@@ -931,8 +968,8 @@
 		return warnings;
 	}
 
-	export async function cosinor(argsIN) {
-		const [result, anyValid] = await evaluateCosinor(argsIN);
+	export async function cosinor(argsIN, ctx = {}) {
+		const [result, anyValid] = await evaluateCosinor(argsIN, ctx);
 		// One namer for every series label below, built on first use (see evaluateCosinor).
 		let namer = null;
 		const nameOf = (yId) => displayNameById(Number(yId), yId, (namer ??= columnNamer()));
@@ -1370,7 +1407,7 @@
 		const hash = untrack(() => getHash);
 		return runner.run(
 			hash,
-			() => untrack(() => cosinor(p.args)),
+			(ctx) => untrack(() => cosinor(p.args, ctx)),
 			([data, valid]) => {
 				cosinorData = data;
 				p.args.valid = valid;

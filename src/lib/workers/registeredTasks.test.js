@@ -14,6 +14,7 @@ import '$lib/utils/movinganalysis.worker-task.js';
 import '$lib/utils/fitFunction.worker-task.js';
 import '$lib/utils/doublelogistic.worker-task.js';
 import '$lib/utils/trendfit.worker-task.js';
+import '$lib/utils/permutation.worker-task.js';
 
 import { computeMovingWindows } from '$lib/utils/movinganalysis.js';
 import { fitCurveModel } from '$lib/utils/fitFunction.js';
@@ -30,7 +31,9 @@ describe('worker compute-task registry', () => {
 			'movingAnalysis.compute',
 			'fitfunction.fit',
 			'doublelogistic.fit',
-			'trendfit.fit'
+			'trendfit.fit',
+			'permutation.plan',
+			'permutation.chunk'
 		]) {
 			expect(names, `task ${n} registered`).toContain(n);
 			expect(typeof getComputeTask(n)).toBe('function');
