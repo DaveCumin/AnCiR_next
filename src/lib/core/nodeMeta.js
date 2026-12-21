@@ -489,7 +489,7 @@ const meta = new Map([
 			keywords: ['pearson', 'spearman', 'association', 'matrix', 'relationship', 'r'], // search-only synonyms; never rendered
 			nodeIcon: 'scatterplot',
 			description:
-				'Pairwise correlation matrix (Pearson or Spearman) across the wired columns, with normality-based auto method choice.'
+				'Pairwise correlation matrix across the wired columns: Spearman (rank) by default, or Pearson (linear).'
 		}
 	],
 	[

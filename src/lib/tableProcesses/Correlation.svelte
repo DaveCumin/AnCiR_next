@@ -7,15 +7,21 @@
 	// length. Long form (not a wide matrix) so it composes: sort by |r|, filter r>0.7, feed a
 	// table / FDR node / the correlation-heatmap plot.
 	//
-	// ONE method is chosen for the whole matrix so the cells are comparable. `auto` picks
-	// Spearman if ANY input fails a Jarque-Bera normality check, else Pearson — the same
-	// assumption-aware auto-selection GroupComparison uses. Maths lives in utils/correlation.js
-	// (pure, Python-parity-checked); this file is wiring + the warnings surface.
+	// ONE method is used for the whole matrix so the cells are comparable: Spearman (the
+	// method of a NEW node) or Pearson, chosen by the user.
+	//
+	// LEGACY `auto` (decision 2026-12-21: "Drop pre-test and default to Spearman"). Until
+	// then the default was `auto`: Spearman if ANY input failed a Jarque-Bera normality
+	// check, else Pearson. Choosing the method from a low-power pre-test on the same data
+	// is poor practice, so it is no longer offered. It is still COMPUTED, unchanged, for a
+	// session saved with it (or saved before the field existed), so an old session opens
+	// with the numbers it was saved with; the node then says which method Auto picked and
+	// asks for an explicit choice. Maths lives in utils/correlation.js (pure,
+	// Python-parity-checked); this file is wiring + the warnings surface.
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import { bakeInputLabels } from '$lib/core/columnLabels.js';
 	import { nodeMemo, restoreOrCompute } from '$lib/core/computeMemo.js';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
-	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import { writeOutputColumn } from '$lib/tableProcesses/outputColumns.js';
 	import { fillDefaults, normalizeYInputs } from '$lib/tableProcesses/tpArgHelpers.js';
@@ -26,11 +32,18 @@
 
 	const displayName = 'Correlation';
 
+	/** The retired method: computed for saved sessions, never offered for a new choice. */
+	const LEGACY_AUTO = 'auto';
+	const METHOD_NAMES = { pearson: 'Pearson', spearman: 'Spearman' };
+
 	const OUT_KEYS = ['var_i', 'var_j', 'r', 'pvalue', 'padj', 'n', 'ciLow', 'ciHigh', 'significant'];
 
 	const defaults = new Map([
 		['yIN', { val: [] }],
-		['method', { val: 'auto' }], // auto | pearson | spearman
+		// spearman | pearson, and the retired `auto` (see the header). The value here is what
+		// a SAVED node that never stored the field means, which must stay `auto`: fillDefaults
+		// writes it into every loaded node. A NEW node starts on Spearman (newNodeArgs below).
+		['method', { val: LEGACY_AUTO }],
 		['alpha', { val: 0.05 }],
 		[
 			'out',
@@ -55,24 +68,28 @@
 		['valid', { val: false }]
 	]);
 
-	/** Auto-select one method for the whole matrix, and gather the assumption warnings. */
+	/**
+	 * The one method for the whole matrix. Spearman and Pearson are used as asked. LEGACY: the
+	 * retired `auto` still runs its Jarque-Bera pre-test exactly as before, so a saved session
+	 * keeps its numbers, and reports what it picked in a notice asking for an explicit choice.
+	 */
 	function chooseMethod(requested, columns, names) {
 		const warnings = [];
-		let method =
-			requested === 'spearman' ? 'spearman' : requested === 'pearson' ? 'pearson' : 'pearson';
+		let method = requested === 'spearman' ? 'spearman' : 'pearson';
 
-		if (requested === 'auto') {
+		if (requested === LEGACY_AUTO) {
 			const nonNormal = [];
 			for (let k = 0; k < columns.length; k++) {
 				const jb = jarqueBeraNormality(columns[k]);
 				if (jb.evaluable && jb.normal === false) nonNormal.push(names[k]);
 			}
-			if (nonNormal.length) {
-				method = 'spearman';
-				warnings.push(
-					`Auto-selected Spearman: ${nonNormal.join(', ')} ${nonNormal.length === 1 ? 'is' : 'are'} non-normal by Jarque-Bera, so a rank correlation is safer than Pearson.`
-				);
-			}
+			if (nonNormal.length) method = 'spearman';
+			const why = nonNormal.length
+				? ` (${nonNormal.join(', ')} ${nonNormal.length === 1 ? 'is' : 'are'} not normal by Jarque-Bera)`
+				: '';
+			warnings.push(
+				`This session used Auto, which picked ${METHOD_NAMES[method]} from a normality check${why}. Auto is no longer offered: choose Spearman or Pearson to make the choice explicit.`
+			);
 		}
 		return { method, warnings };
 	}
@@ -88,7 +105,7 @@
 		// The display names, baked into args for the ports and exported scripts.
 		const names = bakeInputLabels(argsIN, yIds);
 
-		const { method, warnings } = chooseMethod(argsIN.method ?? 'auto', columns, names);
+		const { method, warnings } = chooseMethod(argsIN.method ?? LEGACY_AUTO, columns, names);
 		const alpha = Number.isFinite(Number(argsIN.alpha)) ? Number(argsIN.alpha) : 0.05;
 		const raw = correlationMatrix(columns, names, method);
 		// Holm (1979) step-down over the whole matrix, as R p.adjust(method = 'holm'). It controls
@@ -150,6 +167,9 @@
 		displayName,
 		defaults,
 		func: correlation,
+		// A NEW node is Spearman: it needs no normality assumption and no pre-test. Saved
+		// sessions are read with `defaults` (the legacy `auto`), so their results do not change.
+		newNodeArgs: { method: 'spearman' },
 		columnIdFields: { scalar: [], array: ['yIN'] },
 		nodeSpec: {
 			id: 'tableprocess.correlation',
@@ -167,7 +187,13 @@
 	import { mutationService } from '$lib/core/mutationService.js';
 	import { core } from '$lib/core/core.svelte.js';
 	let { p = $bindable() } = $props();
+	// A session saved before the method was stored means the legacy Auto. Written before the
+	// select binds: a <select> bound to an undefined value takes its FIRST option and writes it
+	// back, which silently turned such a session into Spearman (found by the e2e spec).
+	if (p.args.method == null) p.args.method = LEGACY_AUTO;
 	let mounted = $state(false);
+	// A saved session still on the retired Auto (or saved before the method was stored).
+	let legacyAuto = $derived(p.args.method == null || p.args.method === LEGACY_AUTO);
 	let result = $state({ rows: [], methodUsed: 'pearson', warnings: [] });
 
 	// "Open full table" — create a tableplot WIRED to the node's real output columns, not a
@@ -246,16 +272,12 @@
 		// Nothing changed since this node last ran? Put the previous result back
 		// rather than recomputing: result lives only in this component, so it
 		// was lost when the view switch destroyed the last instance.
-		restoreOrCompute(
-			memo,
-			getHash,
-			(cached) => {
-				result = cached;
-				p.warnings = cached?.warnings ?? [];
-			},
-			recompute
-		);
+		restoreOrCompute(memo, getHash, restore, recompute);
 	});
+	function restore(cached) {
+		result = cached;
+		p.warnings = cached?.warnings ?? [];
+	}
 
 	// Backed by the session-lifetime compute memo, so a view switch (which destroys
 	// and rebuilds this component) does not recompute unchanged inputs.
@@ -267,16 +289,27 @@
 		memo.hash = hash;
 		queueMicrotask(() => untrack(() => recompute()));
 	});
+	// Every mounted instance follows the shared result: with the node expanded on the canvas
+	// AND selected in the control panel there are two, and only the first to run the effect
+	// above computes (see computeMemo.js). Without this the panel kept its old result (and
+	// the legacy Auto notice) after a method was chosen in it.
+	$effect(() => memo.follow(getHash, restore));
 </script>
 
 <div class="control-input-vertical">
 	<ControlInput label="Method">
-		<AttributeSelect
-			bind:value={p.args.method}
-			options={['auto', 'pearson', 'spearman']}
-			optionsDisplay={['Auto (normality-based)', 'Pearson (linear)', 'Spearman (rank / monotonic)']}
-		/>
+		<select bind:value={p.args.method}>
+			<option value="spearman">Spearman (rank / monotonic)</option>
+			<option value="pearson">Pearson (linear)</option>
+			{#if legacyAuto}
+				<!-- Legacy: shown only while a saved session still holds it, and not selectable. -->
+				<option value="auto" disabled>Auto (retired)</option>
+			{/if}
+		</select>
 	</ControlInput>
+	<p class="hint method-hint">
+		Use Pearson when the relationship is a straight line and there are no outliers.
+	</p>
 	<ControlInput label="alpha">
 		<NumberWithUnits bind:value={p.args.alpha} onInput={recompute} min="0" max="1" step="0.01" />
 	</ControlInput>
@@ -336,6 +369,9 @@
 		font-size: var(--font-xs);
 		color: var(--color-text-muted);
 		margin: var(--space-2) 0 0;
+	}
+	.hint.method-hint {
+		margin-top: 0;
 	}
 	.warn {
 		font-size: var(--font-xs);

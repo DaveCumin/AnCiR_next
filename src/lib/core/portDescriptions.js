@@ -345,7 +345,15 @@ export const NODE_PORT_DESCRIPTIONS = {
 			),
 			phase_angle: perY(
 				(ctx) =>
-					`Peak time minus the reference time set in the panel, in ${xUnit(ctx)}, within half a period. Positive: the peak is later.`
+					`Peak time minus the reference time (${
+						isClock(ctx)
+							? 'a clock time: 7 is 07:00'
+							: xType(ctx) === 'number'
+								? 'a value of x'
+								: xType(ctx) === 'time'
+									? 'hours after the first sample'
+									: 'read in the phase reference'
+					}), in ${xUnit(ctx)}, within half a period. Positive: the peak is later.`
 			),
 			// Curves 2..Ncurves of a free-period fit (curve 1 is on the ports above).
 			'period_c*': perY((ctx) => `Fitted period of a further cosine curve, in ${xUnit(ctx)}.`),

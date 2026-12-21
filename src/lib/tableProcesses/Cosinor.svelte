@@ -53,7 +53,11 @@
 		multiComponentWaveform
 	} from '$lib/utils/cosinorAddons.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
-	import { applyPhaseReference, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
+	import {
+		applyPhaseReference,
+		PHASE_REFERENCE_CLOCK,
+		PHASE_REFERENCE_START
+	} from '$lib/utils/phaseReference.js';
 	import { resolveNodePhaseReference } from '$lib/tableProcesses/phaseReferenceSupport.js';
 	import { withNewPhaseReference } from '$lib/tableProcesses/phaseReferenceAuto.svelte.js';
 	import { newFixedPeriodArgs } from '$lib/tableProcesses/fixedPeriodAuto.svelte.js';
@@ -1524,6 +1528,11 @@
 
 	// Panel phases in the node's phase reference (the same conversion as the ports).
 	const refPhase = (h, period) => applyPhaseReference(h, cosinorData?.phaseRef, period);
+	// Whether "Reference time" is read as a clock time: as the phases are, only with Phase
+	// reference on clock time AND a time x (a saved "clock" on a number x reports since start).
+	let referenceIsClock = $derived(
+		p.args.phaseReference === PHASE_REFERENCE_CLOCK && xIN_col?.type === 'time'
+	);
 	let phaseNote = $derived(
 		cosinorData?.phaseRef?.clock ? 'clock time' : `${periodUnit} after start`
 	);
@@ -1688,9 +1697,23 @@
 		/>
 	</div>
 	<div class="control-input-horizontal">
-		<ControlInput label={`Reference time (${periodUnit})`}>
-			<NumberWithUnits bind:value={p.args.referenceHrs} onInput={() => getCosinor()} step="1" />
-		</ControlInput>
+		<!-- One wrapper, so the hint stacks under the input inside the horizontal row. -->
+		<div class="reference-time">
+			<ControlInput label={`Reference time (${periodUnit})`}>
+				<NumberWithUnits bind:value={p.args.referenceHrs} onInput={() => getCosinor()} step="1" />
+			</ControlInput>
+			<!-- What the number is read as follows the phase reference (cosinorMetrics): the
+			     peak is put on the clock first in clock mode, so the reference is a clock time. -->
+			<p class="reference-time-hint">
+				{#if referenceIsClock}
+					A clock time: 7 is 07:00, for example lights-on. The phase angle is measured from it.
+				{:else if xIN_col?.type === 'time'}
+					Hours from the start of the record. The phase angle is measured from it.
+				{:else}
+					A value of x, in x's units. The phase angle is measured from it.
+				{/if}
+			</p>
+		</div>
 	</div>
 
 	<div class="tableProcess-label">
@@ -2156,6 +2179,17 @@
 {/each}
 
 <style>
+	.reference-time {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.reference-time-hint {
+		font-size: var(--font-xs);
+		color: var(--color-text-muted);
+		margin: var(--space-1) 0 0;
+	}
 	.hint {
 		font-size: var(--font-sm);
 		color: var(--color-text-muted);

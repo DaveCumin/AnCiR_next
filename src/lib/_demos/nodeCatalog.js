@@ -512,7 +512,8 @@ export const TP_SPECS = [
 		],
 		args: ([a, b, c]) => ({
 			yIN: [a, b, c],
-			method: 'auto',
+			// The method a new node starts on, stated so the demo never rests on a default.
+			method: 'spearman',
 			alpha: 0.05,
 			out: {}
 		}),
