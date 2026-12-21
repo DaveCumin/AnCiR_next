@@ -75,6 +75,9 @@ function actogramFromDemo({ markers = [] } = {}) {
 
 	const plotJson = session.plots.find((p) => p.type === 'actogram');
 	plotJson.plot.data[0].phaseMarkers = markers;
+	// One series: its legend is drawn only with the single-entry rule off (a legend made since
+	// 2026-12 hides a lone entry), and these tests are about a drawn legend.
+	plotJson.plot.legend = { ...(plotJson.plot.legend ?? {}), hideWhenSingle: false };
 	const plot = Plot.fromJSON(plotJson);
 	core.plots.push(plot);
 	plot.parentBox = { id: plot.id, width: 600, height: 500 };

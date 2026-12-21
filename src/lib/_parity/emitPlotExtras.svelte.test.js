@@ -63,8 +63,16 @@ class SyncComputeWorker {
 	terminate() {}
 }
 
+// A case asks for its legend to be DRAWN, so a one-series plot's is too (a legend made since
+// 2026-12 is not drawn for a single entry unless `hideWhenSingle` is off).
 const legendOn = (p, position, extra = {}) => {
-	p.plot.legend = { ...(p.plot.legend ?? {}), show: true, position, ...extra };
+	p.plot.legend = {
+		...(p.plot.legend ?? {}),
+		show: true,
+		hideWhenSingle: false,
+		position,
+		...extra
+	};
 };
 
 /**

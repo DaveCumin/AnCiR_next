@@ -66,8 +66,10 @@ describe('light-band height is saved', () => {
 		expect(json.plot.lightBands.height).toBe(18);
 		const back = Plot.fromJSON(json);
 		expect(back.plot.lightBands.height).toBe(18);
-		// The room it makes above the plot follows it (twice the height on top).
-		expect(back.plot.topPadding).toBe(back.plot.paddingIN.top + 36);
+		// The room it makes above the plot follows it (twice the height on top), over the
+		// axis title's line when the actogram has titles (the demo's does, since 2026-12).
+		const titleRoom = back.plot.axisTitles ? back.plot.axisTitleRoom : 0;
+		expect(back.plot.topPadding).toBe(back.plot.paddingIN.top + 36 + titleRoom);
 	});
 
 	it('a session saved before the height was, or with a bad one, gets the default', () => {
