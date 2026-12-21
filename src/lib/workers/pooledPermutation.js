@@ -33,15 +33,28 @@ const MIN_CHUNKS = 4;
 const CHUNKS_PER_WORKER = 2;
 
 /**
- * A test smaller than this many point-refits (points x permutations) is not cut up: one
- * task runs the serial test whole in a worker. Cutting a test of a dozen points into chunks
- * costs more in messages than the refits take (a session of 414 short series sent 6,210
- * tasks of under a millisecond each).
+ * A test of a closed-form fit smaller than this many point-refits (points x permutations) is
+ * not cut up: one task runs the serial test whole in a worker. Cutting a test of two dozen
+ * points into chunks costs more in messages than the refits take (a session of 414 short
+ * series sent 6,210 tasks of under a millisecond each). A fixed-period cosinor refit was
+ * measured at about 0.2 microseconds a point, so this is a test of about a tenth of a second.
  */
-const WHOLE_TEST_POINT_FITS = 20_000;
+const WHOLE_TEST_POINT_FITS = 500_000;
+let _wholeLimit = WHOLE_TEST_POINT_FITS;
 
-function runsWhole(n, total) {
-	return n * total < WHOLE_TEST_POINT_FITS;
+/** Test seam: the point-refit limit under which a test runs whole (null restores it; 0 cuts every test). */
+export function _setWholeTestLimit(limit) {
+	_wholeLimit = limit == null ? WHOLE_TEST_POINT_FITS : limit;
+}
+
+/** Fits solved directly, whose cost is a small multiple of the point count. */
+function closedFormFit(fit) {
+	if (fit.kind === 'curve') return fit.model === 'cosinor' && !!fit.options?.useFixedPeriod;
+	return fit.model === 'linear' || fit.model === 'polynomial';
+}
+
+function runsWhole(fit, n, total) {
+	return closedFormFit(fit) && n * total < _wholeLimit;
 }
 
 function chunkSizeFor(total, limit) {
@@ -105,7 +118,7 @@ export async function fitPermutationPValuePooled(
 		yy,
 		fit,
 		args: pArgs,
-		whole: runsWhole(n, total),
+		whole: runsWhole(fit, n, total),
 		chunkSize: chunkSizeFor(total, limiter.limit)
 	});
 	// Finished already: no test to run (too few points, test off), or it ran whole.
@@ -142,7 +155,7 @@ export async function trendPermutationPooled(tt, yy, model, polyDegree, test, li
 		yy,
 		fit,
 		test,
-		whole: runsWhole(Array.isArray(tt) ? tt.length : 0, total),
+		whole: runsWhole(fit, Array.isArray(tt) ? tt.length : 0, total),
 		chunkSize: chunkSizeFor(total, limiter.limit)
 	});
 	// Finished already: the observed fit failed, or the test ran whole.
