@@ -118,6 +118,21 @@
 		<strong>always state the reference time</strong>, and note that when τ ≠ 24 h the acrophase
 		drifts in clock time across the record.
 	</p>
+	<p id="ch7-phase-angle">
+		The Cosinor node also reports a <strong>phase angle</strong> (the
+		<code>phase_angle</code> port): the peak time minus the node's
+		<strong>Reference time</strong>, folded to within half a period, positive when the peak comes
+		after the reference. The reference is read in the same frame as the acrophase, so its meaning
+		follows <strong>Phase reference</strong>. On <strong>Clock time of day</strong> it is a clock
+		time: 7 means 07:00, for example lights-on, and the phase angle is the peak's distance from
+		lights-on (the phase angle of entrainment). On <strong>Since first sample</strong> it is hours
+		from the start of the record. A worked example: a record that starts at 06:00 and peaks 6 h in
+		has its acrophase at 12:00. With a reference of 0, the phase angle is
+		<strong>12 h in clock time</strong> (measured from midnight) and
+		<strong>6 h since first sample</strong> (measured from the 06:00 start). With lights-on at 07:00,
+		set the reference to 7 in clock time and the phase angle is 5 h. The hint under the Reference time
+		box says which reading is in use.
+	</p>
 
 	<ParamTable headers={paramHeaders} rows={paramRows} />
 

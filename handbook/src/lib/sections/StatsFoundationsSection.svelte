@@ -383,8 +383,9 @@
 					>ciLow</strong
 				>, <strong>ciHigh</strong>), <strong>pvalue</strong>,
 				<strong>n</strong> and, because every pair is a separate test, a Holm-adjusted
-				<strong>padj</strong> for each variable pair. Its <strong>Method</strong> is Pearson, Spearman,
-				or Auto, which picks by a normality check of the columns.
+				<strong>padj</strong> for each variable pair. Its <strong>Method</strong> is Spearman (what a
+				new node starts on) or Pearson; you choose, and no normality check chooses for you. A session
+				saved with the earlier Auto method keeps its numbers and asks you to pick one.
 			</li>
 			<li>
 				<strong>Pairs plot</strong> and <strong>Correlation heatmap</strong> (Plots) show all pairs at
@@ -411,7 +412,12 @@
 		is Pearson computed on the
 		<em>ranks</em>, so it measures any monotonic relationship and is far less disturbed by outliers
 		or skew. Prefer Spearman when the data are skewed (activity counts), when the relationship looks
-		curved but consistently increasing, or when a single extreme point is doing the work.
+		curved but consistently increasing, or when a single extreme point is doing the work. The
+		Correlation node starts on Spearman for that reason: it is the safer choice when you have not
+		yet looked at the data. Choose Pearson when a plot shows a straight-line relationship without
+		outliers. Decide from the plot and the question, not from a normality test of the columns:
+		Pearson's r does not need normal columns to describe a linear association, and a preliminary
+		test on the same data is a poor guide (see the box on normality above).
 	</p>
 
 	<WarnBox title="Always plot before you trust a correlation coefficient">
