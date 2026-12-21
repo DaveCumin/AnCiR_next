@@ -709,7 +709,7 @@
       "name": "cosinorx_2",
       "data": 16,
       "type": "number",
-      "tableProcessGUId": "d249ad35-546e-407a-86df-49a47bd01e93",
+      "tableProcessGUId": "ddba5928-ab1f-49a8-a273-e5ebe9982141",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -720,7 +720,7 @@
       "name": "cosinory_15_2",
       "data": 17,
       "type": "number",
-      "tableProcessGUId": "d249ad35-546e-407a-86df-49a47bd01e93",
+      "tableProcessGUId": "ddba5928-ab1f-49a8-a273-e5ebe9982141",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -883,6 +883,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -936,7 +937,23 @@
       "height": 240
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_3",
+      "name": "Signal",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        14,
+        15
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},

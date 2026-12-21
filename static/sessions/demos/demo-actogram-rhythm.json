@@ -413,7 +413,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -423,6 +424,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -488,7 +490,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_46",
+      "name": "Activity record",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        550,
+        551
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -514,13 +532,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_550": {
+    "group_46": {
       "x": 60,
       "y": 314
-    },
-    "data_551": {
-      "x": 60,
-      "y": 814
     },
     "note_36": {
       "x": 40,

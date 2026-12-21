@@ -2660,7 +2660,7 @@
       "name": "stat_peak_period_33",
       "data": 442,
       "type": "number",
-      "tableProcessGUId": "f57508d8-be6d-477c-9d7b-a38c5f9ad273",
+      "tableProcessGUId": "8c20511d-45f0-4dd4-bf26-5a4b0179b87c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2671,7 +2671,7 @@
       "name": "stat_peak_power_33",
       "data": 443,
       "type": "number",
-      "tableProcessGUId": "f57508d8-be6d-477c-9d7b-a38c5f9ad273",
+      "tableProcessGUId": "8c20511d-45f0-4dd4-bf26-5a4b0179b87c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2682,7 +2682,7 @@
       "name": "rhythmicityy_437_33",
       "data": 444,
       "type": "number",
-      "tableProcessGUId": "f57508d8-be6d-477c-9d7b-a38c5f9ad273",
+      "tableProcessGUId": "8c20511d-45f0-4dd4-bf26-5a4b0179b87c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2757,6 +2757,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -2897,6 +2898,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -3060,7 +3062,38 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_27",
+      "name": "Sampled every 30 min",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        434,
+        435
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_28",
+      "name": "Sampled every 13 h",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        436,
+        437
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -3086,21 +3119,13 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_434": {
+    "group_27": {
       "x": 60,
       "y": 314
     },
-    "data_435": {
+    "group_28": {
       "x": 60,
-      "y": 814
-    },
-    "data_436": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_437": {
-      "x": 60,
-      "y": 1814
+      "y": 464
     },
     "tableprocess_33": {
       "x": 440,

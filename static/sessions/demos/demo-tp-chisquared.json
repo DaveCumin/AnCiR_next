@@ -231,7 +231,7 @@
       "name": "statistic_73",
       "data": 797,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -242,7 +242,7 @@
       "name": "pvalue_73",
       "data": 798,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -253,7 +253,7 @@
       "name": "df_73",
       "data": 799,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -264,7 +264,7 @@
       "name": "effectSize_73",
       "data": 800,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -275,7 +275,7 @@
       "name": "ciLow_73",
       "data": 801,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -286,7 +286,7 @@
       "name": "ciHigh_73",
       "data": 802,
       "type": "number",
-      "tableProcessGUId": "d3de07a8-3517-46b9-b358-e173785ffdf8",
+      "tableProcessGUId": "8580b4ed-1d86-4261-b81b-9242f10019fc",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -395,7 +395,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_80",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        795,
+        796
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -421,13 +437,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_795": {
+    "group_80": {
       "x": 60,
       "y": 314
-    },
-    "data_796": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_73": {
       "x": 440,

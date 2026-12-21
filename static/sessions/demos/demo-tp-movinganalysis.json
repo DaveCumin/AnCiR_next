@@ -713,7 +713,7 @@
       "name": "x",
       "data": 836,
       "type": "number",
-      "tableProcessGUId": "050bf6ec-1cf7-4fc6-a2ef-04cbe5d6c856",
+      "tableProcessGUId": "07ffa8aa-5551-427b-8475-66aef3d822ee",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -735,7 +735,7 @@
       "name": "movex_79",
       "data": 838,
       "type": "number",
-      "tableProcessGUId": "695a3a15-99b8-4818-b49a-b4b0aa9bb572",
+      "tableProcessGUId": "04e22fec-fadb-44fb-afb2-84a05c35031e",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -746,7 +746,7 @@
       "name": "837_peak_period_79",
       "data": 839,
       "type": "number",
-      "tableProcessGUId": "695a3a15-99b8-4818-b49a-b4b0aa9bb572",
+      "tableProcessGUId": "04e22fec-fadb-44fb-afb2-84a05c35031e",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -757,7 +757,7 @@
       "name": "837_peak_power_79",
       "data": 840,
       "type": "number",
-      "tableProcessGUId": "695a3a15-99b8-4818-b49a-b4b0aa9bb572",
+      "tableProcessGUId": "04e22fec-fadb-44fb-afb2-84a05c35031e",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -920,6 +920,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -1050,7 +1051,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_85",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        837
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -1076,11 +1092,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_837": {
+    "tableprocess_78": {
       "x": 60,
       "y": 314
     },
-    "tableprocess_78": {
+    "group_85": {
       "x": 60,
       "y": 814
     },

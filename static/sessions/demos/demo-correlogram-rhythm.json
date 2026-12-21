@@ -427,6 +427,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -508,7 +509,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_48",
+      "name": "Activity record",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        558,
+        559
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -534,13 +551,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_558": {
+    "group_48": {
       "x": 60,
       "y": 314
-    },
-    "data_559": {
-      "x": 60,
-      "y": 814
     },
     "note_38": {
       "x": 40,

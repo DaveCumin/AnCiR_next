@@ -122,7 +122,7 @@
       "name": "binary_59",
       "data": 680,
       "type": "number",
-      "tableProcessGUId": "8e584db2-88cc-4cfa-a4e7-559d6c0a8fec",
+      "tableProcessGUId": "9345fe49-80db-4e95-a2ce-abc608b7ba55",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -209,7 +209,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_69",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        679
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -235,7 +250,7 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_679": {
+    "group_69": {
       "x": 60,
       "y": 314
     },

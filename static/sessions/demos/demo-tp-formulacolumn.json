@@ -185,7 +185,7 @@
       "name": "result_69",
       "data": 751,
       "type": "number",
-      "tableProcessGUId": "bcffe862-f8ff-40db-97d2-221b950daf67",
+      "tableProcessGUId": "e0b08860-fba2-4d7e-b5a2-92f07107a632",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -285,7 +285,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_76",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        749,
+        750
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -311,13 +327,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_749": {
+    "group_76": {
       "x": 60,
       "y": 314
-    },
-    "data_750": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_69": {
       "x": 440,

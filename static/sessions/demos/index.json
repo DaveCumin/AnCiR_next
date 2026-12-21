@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 123,
+  "count": 125,
   "sessions": [
     {
       "id": "workflow-rest-activity",
@@ -443,6 +443,25 @@
       "keywords": "workflow: non-wear in actigraphy fourteen days of 10-minute wrist activity in which the device was taken off three times: for 8 h on day 4, for 20 h from the afternoon of day 9, and overnight on day 12. an unworn device records zeros, which nonparametric ra reads as deep rest: at night they lower l5 and inflate ra. mark non-wear sets every run of at least 60 min at or below 0 to missing (the 30 min quiet spells at night stay as data), and two nonparametric ra nodes then run on the raw and the cleaned activity side by side, so the table shows how much the off-wrist zeros moved is, iv, ra, m10 and l5. mark non-wear also gives a wear table per day and a method line for the methods section. there is no agreed standard for non-wear (tonon et al. 2026): report the rule and check that the results hold at two or three other settings. synthetic data. workflows marknonwear nonparametricra scatterplot tableplot"
     },
     {
+      "id": "workflow-temperature-logger",
+      "name": "Workflow: temperature logger: is there a daily cycle?",
+      "family": "Workflows",
+      "description": "The shortest complete answer to \"is there a daily cycle?\". A week of readings from a temperature logger, one every 15 minutes, is plotted against time, a Lomb-Scargle periodogram finds the period the record repeats at, and a Cosinor fit at 24 h tests whether that cycle is more than noise and reports its size and the time of day it peaks. The table gives the answer in four numbers. Synthetic data.",
+      "summary": "A week from a temperature logger: plot it, find the period, test for a 24 h cycle.",
+      "group": "Rhythm & circadian",
+      "featured": true,
+      "url": "sessions/demos/demo-workflow-temperature-logger.json",
+      "kind": "workflow",
+      "showcases": [
+        "RhythmicityAnalysis",
+        "Cosinor",
+        "scatterplot",
+        "periodogram",
+        "tableplot"
+      ],
+      "keywords": "workflow: temperature logger: is there a daily cycle? the shortest complete answer to \"is there a daily cycle?\". a week of readings from a temperature logger, one every 15 minutes, is plotted against time, a lomb-scargle periodogram finds the period the record repeats at, and a cosinor fit at 24 h tests whether that cycle is more than noise and reports its size and the time of day it peaks. the table gives the answer in four numbers. synthetic data. workflows rhythmicityanalysis cosinor scatterplot periodogram tableplot"
+    },
+    {
       "id": "dataset-testdata",
       "name": "Test data",
       "family": "Sources",
@@ -787,6 +806,18 @@
       "kind": "dataset",
       "showcases": [],
       "keywords": "non-wear in actigraphy remove the zeros of an unworn device before computing is, iv and ra. data only: 2 columns × 2016 rows, no analysis. sources"
+    },
+    {
+      "id": "dataset-workflow-temperature-logger",
+      "name": "Temperature logger: is there a daily cycle?",
+      "family": "Sources",
+      "description": "A week from a temperature logger: plot it, find the period, test for a 24 h cycle. Data only: 2 columns × 672 rows, no analysis.",
+      "summary": "A week from a temperature logger: plot it, find the period, test for a 24 h cycle.",
+      "group": "Rhythm & circadian",
+      "url": "sessions/demos/temperature-logger-is-there-a-daily-cycle.csv",
+      "kind": "dataset",
+      "showcases": [],
+      "keywords": "temperature logger: is there a daily cycle? a week from a temperature logger: plot it, find the period, test for a 24 h cycle. data only: 2 columns × 672 rows, no analysis. sources"
     },
     {
       "id": "tp-blankcolumn",

@@ -210,7 +210,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_67",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        674,
+        675
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -236,13 +252,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_674": {
+    "group_67": {
       "x": 60,
       "y": 314
-    },
-    "data_675": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_57": {
       "x": 440,

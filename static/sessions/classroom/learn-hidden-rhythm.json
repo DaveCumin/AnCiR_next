@@ -348,7 +348,7 @@
       "data": 0,
       "type": "time",
       "timeFormat": "YYYY-MM-DD[T]HH:mm:ss.SSS[Z]",
-      "tableProcessGUId": "6e83bc5b-7feb-44e6-9504-5da5e3bf5789",
+      "tableProcessGUId": "8dab801f-0dbb-4dcc-976f-79d7ccbf2886",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -359,7 +359,7 @@
       "name": "values_0",
       "data": 1,
       "type": "number",
-      "tableProcessGUId": "6e83bc5b-7feb-44e6-9504-5da5e3bf5789",
+      "tableProcessGUId": "8dab801f-0dbb-4dcc-976f-79d7ccbf2886",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -484,6 +484,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -565,6 +566,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,

@@ -279,7 +279,7 @@
       "name": "statistic_12",
       "data": 159,
       "type": "number",
-      "tableProcessGUId": "cba70e11-ac7a-4ba5-80bc-945aca8936c2",
+      "tableProcessGUId": "c7ef5bbe-3609-4ef2-bf5c-2d64ebf6e360",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -290,7 +290,7 @@
       "name": "pvalue_12",
       "data": 160,
       "type": "number",
-      "tableProcessGUId": "cba70e11-ac7a-4ba5-80bc-945aca8936c2",
+      "tableProcessGUId": "c7ef5bbe-3609-4ef2-bf5c-2d64ebf6e360",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -403,6 +403,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -522,6 +523,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -640,7 +642,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_6",
+      "name": "Compare several groups (ANOVA)",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        157,
+        158
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -666,13 +684,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_157": {
+    "group_6": {
       "x": 60,
       "y": 314
-    },
-    "data_158": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_12": {
       "x": 440,

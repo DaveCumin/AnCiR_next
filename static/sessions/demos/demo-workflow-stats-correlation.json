@@ -517,7 +517,7 @@
       "name": "variable_13",
       "data": 170,
       "type": "category",
-      "tableProcessGUId": "8a453caf-f7c5-4e17-8a91-2890e8f7a615",
+      "tableProcessGUId": "6b64e4e1-6813-4c5c-82ab-419c27744286",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -528,7 +528,7 @@
       "name": "n_13",
       "data": 171,
       "type": "number",
-      "tableProcessGUId": "8a453caf-f7c5-4e17-8a91-2890e8f7a615",
+      "tableProcessGUId": "6b64e4e1-6813-4c5c-82ab-419c27744286",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -539,7 +539,7 @@
       "name": "mean_13",
       "data": 172,
       "type": "number",
-      "tableProcessGUId": "8a453caf-f7c5-4e17-8a91-2890e8f7a615",
+      "tableProcessGUId": "6b64e4e1-6813-4c5c-82ab-419c27744286",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -550,7 +550,7 @@
       "name": "sd_13",
       "data": 173,
       "type": "number",
-      "tableProcessGUId": "8a453caf-f7c5-4e17-8a91-2890e8f7a615",
+      "tableProcessGUId": "6b64e4e1-6813-4c5c-82ab-419c27744286",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -561,7 +561,7 @@
       "name": "skewness_13",
       "data": 174,
       "type": "number",
-      "tableProcessGUId": "8a453caf-f7c5-4e17-8a91-2890e8f7a615",
+      "tableProcessGUId": "6b64e4e1-6813-4c5c-82ab-419c27744286",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -572,7 +572,7 @@
       "name": "var_i_14",
       "data": 175,
       "type": "category",
-      "tableProcessGUId": "da12371a-a1f8-4d94-9662-10fd58680bea",
+      "tableProcessGUId": "ec59d2b5-4b49-4faf-ba47-250c1272ccb8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -583,7 +583,7 @@
       "name": "var_j_14",
       "data": 176,
       "type": "category",
-      "tableProcessGUId": "da12371a-a1f8-4d94-9662-10fd58680bea",
+      "tableProcessGUId": "ec59d2b5-4b49-4faf-ba47-250c1272ccb8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -594,7 +594,7 @@
       "name": "r_14",
       "data": 177,
       "type": "number",
-      "tableProcessGUId": "da12371a-a1f8-4d94-9662-10fd58680bea",
+      "tableProcessGUId": "ec59d2b5-4b49-4faf-ba47-250c1272ccb8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -605,7 +605,7 @@
       "name": "pvalue_14",
       "data": 178,
       "type": "number",
-      "tableProcessGUId": "da12371a-a1f8-4d94-9662-10fd58680bea",
+      "tableProcessGUId": "ec59d2b5-4b49-4faf-ba47-250c1272ccb8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -616,7 +616,7 @@
       "name": "n_14",
       "data": 179,
       "type": "number",
-      "tableProcessGUId": "da12371a-a1f8-4d94-9662-10fd58680bea",
+      "tableProcessGUId": "ec59d2b5-4b49-4faf-ba47-250c1272ccb8",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -668,6 +668,7 @@
         "method": "pearson",
         "colourScale": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "right",
           "customX": 0.02,
           "customY": 0.02,
@@ -862,6 +863,7 @@
         ],
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -1006,7 +1008,26 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_7",
+      "name": "Correlation & relationships",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 162,
+      "sourceColumnIds": [
+        165,
+        166,
+        167,
+        168,
+        169
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -1032,25 +1053,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_165": {
+    "group_7": {
       "x": 60,
       "y": 314
-    },
-    "data_166": {
-      "x": 60,
-      "y": 814
-    },
-    "data_167": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_168": {
-      "x": 60,
-      "y": 1814
-    },
-    "data_169": {
-      "x": 60,
-      "y": 2314
     },
     "tableprocess_13": {
       "x": 440,

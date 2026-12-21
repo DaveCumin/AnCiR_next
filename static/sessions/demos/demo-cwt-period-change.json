@@ -2001,6 +2001,7 @@
         "logScale": true,
         "colourScale": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "right",
           "customX": 0.02,
           "customY": 0.02,
@@ -2049,7 +2050,23 @@
   "chainRefs": [],
   "nodeNotes": {},
   "notes": [],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_39",
+      "name": "Activity record",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        522,
+        523
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},

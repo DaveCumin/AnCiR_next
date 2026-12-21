@@ -372,6 +372,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -400,7 +401,38 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_44",
+      "name": "Onset phases",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        540,
+        541
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    },
+    {
+      "id": "group_45",
+      "name": "Activity record",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        542,
+        543
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -426,21 +458,13 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_540": {
+    "group_44": {
       "x": 60,
       "y": 314
     },
-    "data_541": {
+    "group_45": {
       "x": 60,
-      "y": 814
-    },
-    "data_542": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_543": {
-      "x": 60,
-      "y": 1814
+      "y": 464
     },
     "note_35": {
       "x": 40,

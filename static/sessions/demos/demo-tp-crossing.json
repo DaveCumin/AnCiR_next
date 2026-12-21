@@ -192,7 +192,7 @@
       "name": "breach_60",
       "data": 683,
       "type": "number",
-      "tableProcessGUId": "72255e3c-dc9e-4739-92bf-f441f78fdeda",
+      "tableProcessGUId": "e68df4f0-32d5-4fb3-bff5-1d49a8445b01",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -203,7 +203,7 @@
       "name": "crossing_60",
       "data": 684,
       "type": "number",
-      "tableProcessGUId": "72255e3c-dc9e-4739-92bf-f441f78fdeda",
+      "tableProcessGUId": "e68df4f0-32d5-4fb3-bff5-1d49a8445b01",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -214,7 +214,7 @@
       "name": "count_60",
       "data": 685,
       "type": "number",
-      "tableProcessGUId": "72255e3c-dc9e-4739-92bf-f441f78fdeda",
+      "tableProcessGUId": "e68df4f0-32d5-4fb3-bff5-1d49a8445b01",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -338,6 +338,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -509,7 +510,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_70",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        681,
+        682
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -535,13 +552,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_681": {
+    "group_70": {
       "x": 60,
       "y": 314
-    },
-    "data_682": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_60": {
       "x": 440,

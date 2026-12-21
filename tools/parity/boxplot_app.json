@@ -85,7 +85,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -581,7 +581,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2758,7 +2758,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -4935,7 +4935,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -7512,7 +7512,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -10100,7 +10100,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -10470,7 +10470,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -10872,7 +10872,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -11283,7 +11283,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -11670,7 +11670,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -11901,7 +11901,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12132,7 +12132,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12441,7 +12441,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12741,7 +12741,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13903,7 +13903,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -14223,7 +14223,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "topleft",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -14529,7 +14529,7 @@
 					],
 					"legend": {
 						"show": true,
-						"hideWhenSingle": false,
+						"hideWhenSingle": true,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,

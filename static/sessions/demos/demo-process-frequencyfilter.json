@@ -111,7 +111,7 @@
       "name": "x",
       "data": 646,
       "type": "number",
-      "tableProcessGUId": "480bfa09-cf47-4ba3-9df1-cd506c9028fb",
+      "tableProcessGUId": "f8ee5ec5-8994-4154-9451-efbbe917164c",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -297,6 +297,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -392,7 +393,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_62",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        647
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [
     {
@@ -432,11 +448,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_647": {
+    "tableprocess_50": {
       "x": 60,
       "y": 314
     },
-    "tableprocess_50": {
+    "group_62": {
       "x": 60,
       "y": 814
     },

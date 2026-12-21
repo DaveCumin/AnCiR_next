@@ -495,6 +495,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -544,7 +545,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_42",
+      "name": "Group values",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        532,
+        533
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -570,13 +587,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_532": {
+    "group_42": {
       "x": 60,
       "y": 314
-    },
-    "data_533": {
-      "x": 60,
-      "y": 814
     },
     "note_33": {
       "x": 40,

@@ -3666,7 +3666,7 @@
       "name": "cosinorx_5",
       "data": 82,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3677,7 +3677,7 @@
       "name": "Group A acrophase",
       "data": 83,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3688,7 +3688,7 @@
       "name": "cosinory_66_5",
       "data": 84,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3699,7 +3699,7 @@
       "name": "cosinory_67_5",
       "data": 85,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3710,7 +3710,7 @@
       "name": "cosinory_68_5",
       "data": 86,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3721,7 +3721,7 @@
       "name": "cosinory_69_5",
       "data": 87,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3732,7 +3732,7 @@
       "name": "cosinory_70_5",
       "data": 88,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3743,7 +3743,7 @@
       "name": "cosinory_71_5",
       "data": 89,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3754,7 +3754,7 @@
       "name": "cosinory_72_5",
       "data": 90,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3765,7 +3765,7 @@
       "name": "cosinory_73_5",
       "data": 91,
       "type": "number",
-      "tableProcessGUId": "3818c136-1b52-4cb5-a734-f05930b3a07a",
+      "tableProcessGUId": "53479514-c185-4fa3-b032-d9f45b2d1a40",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3776,7 +3776,7 @@
       "name": "cosinorx_6",
       "data": 92,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3787,7 +3787,7 @@
       "name": "Group B acrophase",
       "data": 93,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3798,7 +3798,7 @@
       "name": "cosinory_74_6",
       "data": 94,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3809,7 +3809,7 @@
       "name": "cosinory_75_6",
       "data": 95,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3820,7 +3820,7 @@
       "name": "cosinory_76_6",
       "data": 96,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3831,7 +3831,7 @@
       "name": "cosinory_77_6",
       "data": 97,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3842,7 +3842,7 @@
       "name": "cosinory_78_6",
       "data": 98,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3853,7 +3853,7 @@
       "name": "cosinory_79_6",
       "data": 99,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3864,7 +3864,7 @@
       "name": "cosinory_80_6",
       "data": 100,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3875,7 +3875,7 @@
       "name": "cosinory_81_6",
       "data": 101,
       "type": "number",
-      "tableProcessGUId": "3244681d-3948-4e6e-8cc3-28e61c6d5419",
+      "tableProcessGUId": "947ffb45-7ab8-43aa-99dd-80871bcc9a33",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3886,7 +3886,7 @@
       "name": "R_7",
       "data": 106,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3897,7 +3897,7 @@
       "name": "z_7",
       "data": 107,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3908,7 +3908,7 @@
       "name": "pvalue_7",
       "data": 108,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3919,7 +3919,7 @@
       "name": "F_7",
       "data": 109,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3930,7 +3930,7 @@
       "name": "ww_pvalue_7",
       "data": 110,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3941,7 +3941,7 @@
       "name": "acrophase_7",
       "data": 111,
       "type": "number",
-      "tableProcessGUId": "6d44a2a9-e4e1-4983-89be-b3d5cbcc5c6c",
+      "tableProcessGUId": "08739433-ed3f-401d-b00a-02d500070906",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -4056,6 +4056,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -4234,7 +4235,38 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_3",
+      "name": "Group phase comparison",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 426,
+      "sourceColumnIds": [
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -4260,73 +4292,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_65": {
+    "group_3": {
       "x": 60,
       "y": 314
-    },
-    "data_66": {
-      "x": 60,
-      "y": 814
-    },
-    "data_67": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_68": {
-      "x": 60,
-      "y": 1814
-    },
-    "data_69": {
-      "x": 60,
-      "y": 2314
-    },
-    "data_70": {
-      "x": 60,
-      "y": 2814
-    },
-    "data_71": {
-      "x": 60,
-      "y": 3314
-    },
-    "data_72": {
-      "x": 60,
-      "y": 3814
-    },
-    "data_73": {
-      "x": 60,
-      "y": 4314
-    },
-    "data_74": {
-      "x": 60,
-      "y": 4814
-    },
-    "data_75": {
-      "x": 60,
-      "y": 5314
-    },
-    "data_76": {
-      "x": 60,
-      "y": 5814
-    },
-    "data_77": {
-      "x": 60,
-      "y": 6314
-    },
-    "data_78": {
-      "x": 60,
-      "y": 6814
-    },
-    "data_79": {
-      "x": 60,
-      "y": 7314
-    },
-    "data_80": {
-      "x": 60,
-      "y": 7814
-    },
-    "data_81": {
-      "x": 60,
-      "y": 8314
     },
     "tableprocess_5": {
       "x": 440,

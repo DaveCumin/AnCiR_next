@@ -315,6 +315,7 @@
         ],
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -334,7 +335,25 @@
   "chainRefs": [],
   "nodeNotes": {},
   "notes": [],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_51",
+      "name": "Daily measures",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 138,
+      "sourceColumnIds": [
+        574,
+        575,
+        576,
+        577
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},

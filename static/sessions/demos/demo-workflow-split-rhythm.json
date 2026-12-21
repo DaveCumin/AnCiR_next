@@ -2864,7 +2864,7 @@
       "name": "stat_peak_period_30",
       "data": 396,
       "type": "number",
-      "tableProcessGUId": "b9e1d8a5-7cae-4b7f-b96c-2431dcd4b143",
+      "tableProcessGUId": "df35f8e3-05c5-455e-97aa-ffaf2830d34a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2875,7 +2875,7 @@
       "name": "stat_peak_power_30",
       "data": 397,
       "type": "number",
-      "tableProcessGUId": "b9e1d8a5-7cae-4b7f-b96c-2431dcd4b143",
+      "tableProcessGUId": "df35f8e3-05c5-455e-97aa-ffaf2830d34a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2886,7 +2886,7 @@
       "name": "rhythmicityy_387_30",
       "data": 398,
       "type": "number",
-      "tableProcessGUId": "b9e1d8a5-7cae-4b7f-b96c-2431dcd4b143",
+      "tableProcessGUId": "df35f8e3-05c5-455e-97aa-ffaf2830d34a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2941,7 +2941,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -2951,6 +2952,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -3048,7 +3050,8 @@
         "spaceBetween": 2,
         "doublePlot": 2,
         "periodHrs": 24,
-        "rowLabels": "none",
+        "rowLabels": "period",
+        "axisTitles": true,
         "dateFormat": "DD MMM",
         "renderMode": "bars",
         "colormap": "viridis",
@@ -3058,6 +3061,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -3203,6 +3207,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -3366,7 +3371,25 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_25",
+      "name": "Split rhythm under constant light",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 138,
+      "sourceColumnIds": [
+        384,
+        385,
+        386,
+        387
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -3392,21 +3415,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_384": {
+    "group_25": {
       "x": 60,
       "y": 314
-    },
-    "data_385": {
-      "x": 60,
-      "y": 814
-    },
-    "data_386": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_387": {
-      "x": 60,
-      "y": 1814
     },
     "tableprocess_30": {
       "x": 440,

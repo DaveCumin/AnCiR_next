@@ -216,7 +216,7 @@
       "name": "x",
       "data": 846,
       "type": "number",
-      "tableProcessGUId": "d2d1b912-0254-4f33-9989-0a4126de9815",
+      "tableProcessGUId": "7ed031ac-efa7-4ef8-ab55-5911aa8226b7",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -238,7 +238,7 @@
       "name": "rectwavex_82",
       "data": 848,
       "type": "number",
-      "tableProcessGUId": "5011fa69-c7aa-491e-a9d2-f52a51d89ca4",
+      "tableProcessGUId": "1c57f04c-7ccb-4e3b-a456-4dbcc12c6034",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -249,7 +249,7 @@
       "name": "perm_pvalue_82",
       "data": 849,
       "type": "number",
-      "tableProcessGUId": "5011fa69-c7aa-491e-a9d2-f52a51d89ca4",
+      "tableProcessGUId": "1c57f04c-7ccb-4e3b-a456-4dbcc12c6034",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -260,7 +260,7 @@
       "name": "r2_82",
       "data": 850,
       "type": "number",
-      "tableProcessGUId": "5011fa69-c7aa-491e-a9d2-f52a51d89ca4",
+      "tableProcessGUId": "1c57f04c-7ccb-4e3b-a456-4dbcc12c6034",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -271,7 +271,7 @@
       "name": "rmse_82",
       "data": 851,
       "type": "number",
-      "tableProcessGUId": "5011fa69-c7aa-491e-a9d2-f52a51d89ca4",
+      "tableProcessGUId": "1c57f04c-7ccb-4e3b-a456-4dbcc12c6034",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -282,7 +282,7 @@
       "name": "rectwavey_847_82",
       "data": 852,
       "type": "number",
-      "tableProcessGUId": "5011fa69-c7aa-491e-a9d2-f52a51d89ca4",
+      "tableProcessGUId": "1c57f04c-7ccb-4e3b-a456-4dbcc12c6034",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -445,6 +445,7 @@
         ],
         "legend": {
           "show": true,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -567,7 +568,22 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_86",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 66,
+      "sourceColumnIds": [
+        847
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -593,11 +609,11 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_847": {
+    "tableprocess_81": {
       "x": 60,
       "y": 314
     },
-    "tableprocess_81": {
+    "group_86": {
       "x": 60,
       "y": 814
     },

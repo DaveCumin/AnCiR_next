@@ -139,7 +139,7 @@
       "name": "pvalue_62",
       "data": 694,
       "type": "number",
-      "tableProcessGUId": "4d96decf-5920-49b5-906c-8c386543dd76",
+      "tableProcessGUId": "b4c04f3c-437b-464f-a3a8-605c6308916b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -150,7 +150,7 @@
       "name": "observed_62",
       "data": 695,
       "type": "number",
-      "tableProcessGUId": "ffa5191e-9f3a-490a-b09d-2108653baad4",
+      "tableProcessGUId": "b0655e91-c84e-4730-bba4-59c4460e961b",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -247,7 +247,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_72",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        692,
+        693
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -273,13 +289,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_692": {
+    "group_72": {
       "x": 60,
       "y": 314
-    },
-    "data_693": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_62": {
       "x": 440,

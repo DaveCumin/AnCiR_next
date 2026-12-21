@@ -187,7 +187,7 @@
       "name": "interpx_53",
       "data": 663,
       "type": "number",
-      "tableProcessGUId": "62982c8b-fbe5-40fc-a137-f3f31960a1ba",
+      "tableProcessGUId": "76c23518-fb8f-46c3-9364-92a8b647c999",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -198,7 +198,7 @@
       "name": "interpy_662_53",
       "data": 664,
       "type": "number",
-      "tableProcessGUId": "62982c8b-fbe5-40fc-a137-f3f31960a1ba",
+      "tableProcessGUId": "76c23518-fb8f-46c3-9364-92a8b647c999",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -296,7 +296,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_64",
+      "name": "Sample data",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        661,
+        662
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -322,13 +338,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_661": {
+    "group_64": {
       "x": 60,
       "y": 314
-    },
-    "data_662": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_53": {
       "x": 440,

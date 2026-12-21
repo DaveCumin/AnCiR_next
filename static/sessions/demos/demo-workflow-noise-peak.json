@@ -5280,7 +5280,7 @@
       "name": "stat_peak_period_31",
       "data": 420,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5291,7 +5291,7 @@
       "name": "stat_peak_power_31",
       "data": 421,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5302,7 +5302,7 @@
       "name": "rhythmicityy_400_31",
       "data": 422,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5313,7 +5313,7 @@
       "name": "rhythmicityy_401_31",
       "data": 423,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5324,7 +5324,7 @@
       "name": "rhythmicityy_402_31",
       "data": 424,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5335,7 +5335,7 @@
       "name": "rhythmicityy_403_31",
       "data": 425,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5346,7 +5346,7 @@
       "name": "rhythmicityy_404_31",
       "data": 426,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5357,7 +5357,7 @@
       "name": "rhythmicityy_405_31",
       "data": 427,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5368,7 +5368,7 @@
       "name": "rhythmicityy_406_31",
       "data": 428,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5379,7 +5379,7 @@
       "name": "rhythmicityy_407_31",
       "data": 429,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5390,7 +5390,7 @@
       "name": "rhythmicityy_408_31",
       "data": 430,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5401,7 +5401,7 @@
       "name": "rhythmicityy_409_31",
       "data": 431,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5412,7 +5412,7 @@
       "name": "rhythmicityy_410_31",
       "data": 432,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5423,7 +5423,7 @@
       "name": "rhythmicityy_411_31",
       "data": 433,
       "type": "number",
-      "tableProcessGUId": "5cffa0f8-ff11-4183-a1f0-b6292db1e038",
+      "tableProcessGUId": "ae029b32-821d-464b-9ab2-45ddf199b60a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -5498,6 +5498,7 @@
         },
         "legend": {
           "show": false,
+          "hideWhenSingle": true,
           "position": "best",
           "customX": 0.02,
           "customY": 0.02,
@@ -5872,7 +5873,34 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_26",
+      "name": "The multiple-comparison trap",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 354,
+      "sourceColumnIds": [
+        399,
+        400,
+        401,
+        402,
+        403,
+        404,
+        405,
+        406,
+        407,
+        408,
+        409,
+        410,
+        411
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -5898,57 +5926,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_399": {
+    "group_26": {
       "x": 60,
       "y": 314
-    },
-    "data_400": {
-      "x": 60,
-      "y": 814
-    },
-    "data_401": {
-      "x": 60,
-      "y": 1314
-    },
-    "data_402": {
-      "x": 60,
-      "y": 1814
-    },
-    "data_403": {
-      "x": 60,
-      "y": 2314
-    },
-    "data_404": {
-      "x": 60,
-      "y": 2814
-    },
-    "data_405": {
-      "x": 60,
-      "y": 3314
-    },
-    "data_406": {
-      "x": 60,
-      "y": 3814
-    },
-    "data_407": {
-      "x": 60,
-      "y": 4314
-    },
-    "data_408": {
-      "x": 60,
-      "y": 4814
-    },
-    "data_409": {
-      "x": 60,
-      "y": 5314
-    },
-    "data_410": {
-      "x": 60,
-      "y": 5814
-    },
-    "data_411": {
-      "x": 60,
-      "y": 6314
     },
     "tableprocess_31": {
       "x": 440,

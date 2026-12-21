@@ -282,7 +282,7 @@
       "name": "statistic_18",
       "data": 230,
       "type": "number",
-      "tableProcessGUId": "591fce09-acf2-4f27-81db-d32622ca4496",
+      "tableProcessGUId": "86e7f40e-6dc3-4afa-bcb7-073678a96764",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -293,7 +293,7 @@
       "name": "pvalue_18",
       "data": 231,
       "type": "number",
-      "tableProcessGUId": "591fce09-acf2-4f27-81db-d32622ca4496",
+      "tableProcessGUId": "86e7f40e-6dc3-4afa-bcb7-073678a96764",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -304,7 +304,7 @@
       "name": "df_18",
       "data": 232,
       "type": "number",
-      "tableProcessGUId": "591fce09-acf2-4f27-81db-d32622ca4496",
+      "tableProcessGUId": "86e7f40e-6dc3-4afa-bcb7-073678a96764",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -400,7 +400,23 @@
       "height": 190
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "group_10",
+      "name": "Categorical association (chi-square)",
+      "x": 80,
+      "y": 80,
+      "width": 240,
+      "height": 90,
+      "sourceColumnIds": [
+        228,
+        229
+      ],
+      "allColumnIds": null,
+      "collapsed": false,
+      "rowState": {}
+    }
+  ],
   "composites": [],
   "orphanProcesses": [],
   "categoryColours": {},
@@ -426,13 +442,9 @@
   },
   "activeStyleName": null,
   "nodeLayout": {
-    "data_228": {
+    "group_10": {
       "x": 60,
       "y": 314
-    },
-    "data_229": {
-      "x": 60,
-      "y": 814
     },
     "tableprocess_18": {
       "x": 440,
