@@ -139,7 +139,7 @@
       "name": "pvalue_62",
       "data": 694,
       "type": "number",
-      "tableProcessGUId": "02099ac3-4fef-4db0-bf22-b011a124ed82",
+      "tableProcessGUId": "4d96decf-5920-49b5-906c-8c386543dd76",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -150,7 +150,7 @@
       "name": "observed_62",
       "data": 695,
       "type": "number",
-      "tableProcessGUId": "50047168-430b-4948-87a1-0ea41514ac79",
+      "tableProcessGUId": "ffa5191e-9f3a-490a-b09d-2108653baad4",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -355,5 +355,5 @@
       "No"
     ]
   },
-  "version": "β.85.0"
+  "version": "β.85.1"
 }
