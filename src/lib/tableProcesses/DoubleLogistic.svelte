@@ -23,6 +23,10 @@
 	import { writeResidual, spawnResidualPlot } from '$lib/tableProcesses/residualSupport.js';
 	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import {
+		fitPermutationPValuePooled,
+		shouldPoolFitPermutation
+	} from '$lib/workers/pooledPermutation.js';
 	import '$lib/utils/doublelogistic.worker-task.js';
 	import { isInvalidValue } from '$lib/utils/stats.js';
 	import { applyPhaseReference, PHASE_REFERENCE_START } from '$lib/utils/phaseReference.js';
@@ -244,9 +248,22 @@
 			)
 		);
 
+		// The permutation tests the gate sends to the pool (workers/pooledPermutation.js). A
+		// test runs only for a series whose fit succeeded: where the fit is in the pool too,
+		// the test follows it there without waiting for its turn in the loop below.
+		const permInPool = (s) =>
+			fitPermutationPValuePooled(s.tt, s.yy, 'doublelogistic', dlOpts, argsIN, limiter);
+		for (const s of series) s.permPooled = shouldPoolFitPermutation(s.tt, argsIN);
+		const perms = seriesTasks(
+			series.map((s, i) =>
+				s.pooled && s.permPooled ? async () => ((await fits.take(i)) ? permInPool(s) : null) : null
+			)
+		);
+
 		// Pass 2: the series in order, each taking its own fit by index.
 		for (let si = 0; si < series.length; si++) {
-			const { yId, yCol, tt, yy, pooled } = series[si];
+			const s = series[si];
+			const { yId, yCol, tt, yy, pooled } = s;
 			if (!sharedT) sharedT = tt;
 
 			const fitResult = pooled ? await fits.take(si) : fitDoubleLogistic(tt, yy, dlOpts);
@@ -258,9 +275,13 @@
 				const yOutData = evaluateDoubleLogisticAtPoints(fitResult.parameters, true, curveX);
 				const fitted = outputXData ? yOutData : fitResult.fitted;
 
-				const perm = argsIN.permuteTest
-					? fitPermutationPValue(tt, yy, 'doublelogistic', dlOpts, argsIN)
-					: null;
+				const perm = !argsIN.permuteTest
+					? null
+					: !s.permPooled
+						? fitPermutationPValue(tt, yy, 'doublelogistic', dlOpts, argsIN)
+						: pooled
+							? await perms.take(si)
+							: await permInPool(s);
 				y_results[yId] = attachPermutation({ fitResult, fitted, t: tt, xOutData, yOutData }, perm);
 				permWarnings.push(
 					...permutationValidityWarnings(

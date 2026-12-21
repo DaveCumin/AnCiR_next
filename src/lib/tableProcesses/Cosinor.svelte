@@ -29,6 +29,10 @@
 	import { fitPermutationPValue, PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
 	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import {
+		fitPermutationPValuePooled,
+		shouldPoolFitPermutation
+	} from '$lib/workers/pooledPermutation.js';
 	// Side-effect: registers 'cosinor.fitMany' on the main thread so sync fallback works.
 	import { cosinorFitMany } from '$lib/utils/cosinor.worker-task.js';
 	import {
@@ -452,10 +456,20 @@
 			});
 		}
 		const fits = seriesTasks(series.map((s) => (s.pooled ? () => fitInPool(s.tt, s.yy) : null)));
+		// The permutation tests too: each needs only its series' rows, so every test the
+		// gate sends to the pool starts now, behind the fits (workers/pooledPermutation.js).
+		for (const s of series) s.permPooled = !s.tooFew && shouldPoolFitPermutation(s.tt, argsIN);
+		const perms = seriesTasks(
+			series.map((s) =>
+				s.permPooled
+					? () => fitPermutationPValuePooled(s.tt, s.yy, 'cosinor', permOptions, argsIN, limiter)
+					: null
+			)
+		);
 
 		// Pass 2: the series in order, each taking its own fit by index.
 		for (let si = 0; si < series.length; si++) {
-			const { yId, yCol, tt, yy, tooFew, pooled } = series[si];
+			const { yId, yCol, tt, yy, tooFew, pooled, permPooled } = series[si];
 			const fitOne = () => (pooled ? fits.take(si) : fitHere(tt, yy));
 			if (tooFew) {
 				// A text column has no numbers at all: the wrong-column warning (cosinor(),
@@ -542,9 +556,11 @@
 			// Permutation test: model-vs-chance significance for THIS fit. Computed
 			// here (not in the output-writing pass) so the panel and the stats table
 			// can show it even when nothing downstream is wired to the `pvalue` port.
-			const perm = argsIN.permuteTest
-				? fitPermutationPValue(tt, yy, 'cosinor', permOptions, argsIN)
-				: null;
+			const perm = !argsIN.permuteTest
+				? null
+				: permPooled
+					? await perms.take(si)
+					: fitPermutationPValue(tt, yy, 'cosinor', permOptions, argsIN);
 			if (perm) attachPermutation(yResult, perm);
 			const fitted = yResult.fittedData?.fitted ?? [];
 			if (fitted.length === yy.length) {

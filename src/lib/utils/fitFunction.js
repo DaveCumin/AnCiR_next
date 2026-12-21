@@ -10,6 +10,10 @@ import { fitDoubleLogistic, evaluateDoubleLogisticAtPoints } from '$lib/utils/do
 import {
 	permutationTest,
 	permutationTestAsync,
+	permutationObserved,
+	permutationChunkStates,
+	runPermutationChunk,
+	combinePermutationChunks,
 	recommendPermutations,
 	lag1Autocorrelation
 } from '$lib/utils/permutationTest.js';
@@ -344,6 +348,67 @@ function preparePermutation(tt, yy, model, options, args) {
 			blockLength
 		}
 	};
+}
+
+// --- fitPermutationPValue in chunks, for the worker pool (permutationTest.js, "The same
+// test in chunks"). The three steps below are fitPermutationPValue cut at the same seams:
+// the plan is everything before the permutation loop (the preparation and both observed
+// fits), a chunk is a run of the loop, and the finish is everything after it.
+// workers/pooledPermutation.js sends them to the pool; with no workers the nodes call
+// fitPermutationPValue itself.
+
+/** The node args the permutation test reads (the rest of a node's args stay behind). */
+export function permutationArgs(args) {
+	return {
+		permuteTest: args?.permuteTest,
+		permutationStatistic: args?.permutationStatistic,
+		permutationScheme: args?.permutationScheme,
+		autoPermutations: args?.autoPermutations,
+		nPermutations: args?.nPermutations,
+		permutationSeed: args?.permutationSeed
+	};
+}
+
+/**
+ * Everything fitPermutationPValue does before its permutation loop.
+ * @returns {{done: object}                      the test is off or cannot run: its result
+ *   | {meta: object, early: object}             no observed statistic: finish with `early`
+ *   | {meta: object, test: object, observedStat: number, chunks: object[]}}  the loop, cut
+ *   into chunks of `chunkSize` permutations with the generator state each starts from
+ */
+export function fitPermutationPlan(tt, yy, model, options, args, chunkSize) {
+	const prep = preparePermutation(tt, yy, model, options, args);
+	if (prep.done) return { done: prep.done };
+	const meta = {
+		statistic: prep.statistic,
+		scheme: prep.scheme,
+		blockLength: prep.blockLength,
+		residualLag1: prep.residualLag1
+	};
+	const head = permutationObserved(tt, yy, prep.fitFn, prep.testOptions);
+	if (head.early) return { meta, early: head.early };
+	return {
+		meta,
+		test: prep.testOptions,
+		observedStat: head.observedStat,
+		chunks: permutationChunkStates(yy, { ...prep.testOptions, chunkSize })
+	};
+}
+
+/** One chunk of fitPermutationPValue's loop: see runPermutationChunk. */
+export function fitPermutationChunk(tt, yy, model, options, chunk) {
+	return runPermutationChunk(tt, yy, (x, y) => fitCurveModel(x, y, model, options), chunk);
+}
+
+/**
+ * fitPermutationPValue's result from a plan (not a `done` one) and its chunks' results in
+ * chunk order.
+ */
+export function fitPermutationFinish(plan, parts) {
+	const res =
+		plan.early ??
+		combinePermutationChunks(parts, { ...plan.test, observedStat: plan.observedStat });
+	return finishPermutation(plan.meta, res);
 }
 
 function finishPermutation(prep, res) {

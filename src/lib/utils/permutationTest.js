@@ -378,6 +378,148 @@ export async function permutationTestAsync(x, y, fitFn, options = {}) {
 	};
 }
 
+// THE SAME TEST IN CHUNKS (for the worker pool)
+//
+// permutationTest draws permutation 0, 1, 2, ... from ONE generator, each permutation
+// taking up the stream where the last one stopped, so permutation i cannot be drawn without
+// drawing the i before it. But the draws depend only on the length of y, the scheme and the
+// block length, never on the fits. So the stream can be walked once, cheaply, with no fits
+// (permutationChunkStates), noting the generator's full state at the start of each chunk;
+// a chunk then starts a generator FROM that state (runPermutationChunk) and draws exactly
+// the permutations the serial loop would have drawn at those positions, on any thread, in
+// any order. Put end to end in chunk order (combinePermutationChunks), the permuted
+// statistics are the serial test's array, value for value, and the p-value is the same
+// count over the same denominator. permutationObserved is the part of permutationTest
+// before its loop. permutationTest.chunks.test.js holds the equalities.
+//
+// permutationTest and permutationTestAsync above are left as they were: they are what runs
+// with no workers, in the headless engine, and what the chunked test is checked against.
+
+/**
+ * The start of permutationTest, up to its loop: `{ early }` (the result to return at once:
+ * the block scheme cannot run, or there is no observed statistic) or `{ observedStat }`.
+ * Options as permutationTest.
+ */
+export function permutationObserved(x, y, fitFn, options = {}) {
+	const {
+		statistic = 'rSquared',
+		seed = DEFAULT_PERMUTATION_SEED,
+		scheme = 'shuffle',
+		blockLength = null
+	} = options;
+	const permute = makePermuter(scheme, blockLength, y.length);
+	if (!permute) return { early: blockUnavailable(seed) };
+	let originalFit;
+	try {
+		originalFit = fitFn(x, y);
+	} catch (e) {
+		console.error('Permutation test: Failed to fit original data', e);
+		originalFit = null;
+	}
+	if (!originalFit) return { early: observedFitFailed(seed) };
+	const observedStat = getStatistic(originalFit, statistic);
+	if (!Number.isFinite(observedStat)) return { early: observedFitFailed(seed) };
+	return { observedStat };
+}
+
+/**
+ * Walk the permutation stream of permutationTest (same seed, scheme and block length) and
+ * note the generator's state at the start of every chunk of `chunkSize` permutations.
+ * No fits are made. Null when the block scheme cannot run.
+ * @param {number[]} y
+ * @param {{nPermutations?: number, seed?: number|string, scheme?: string, blockLength?: number|null, chunkSize: number}} options
+ * @returns {Array<{start: number, count: number, state: Int32Array}>|null}
+ */
+export function permutationChunkStates(y, options = {}) {
+	const {
+		nPermutations = 999,
+		seed = DEFAULT_PERMUTATION_SEED,
+		scheme = 'shuffle',
+		blockLength = null
+	} = options;
+	const permute = makePermuter(scheme, blockLength, y.length);
+	if (!permute) return null;
+	const size = Math.max(1, Math.floor(Number(options.chunkSize)) || 1);
+	// The generator createSeededRNG makes, kept whole so its state can be read.
+	const prng = minstd.factory({ seed: normalizeSeed(seed) });
+	const rng = prng.normalized;
+	const chunks = [];
+	for (let start = 0; start < nPermutations; start += size) {
+		const count = Math.min(size, nPermutations - start);
+		// `state` is a copy: the generator moving on does not change it.
+		chunks.push({ start, count, state: prng.state });
+		// Draw this chunk's permutations, as the serial loop would, to reach the next chunk.
+		if (start + count < nPermutations) for (let i = 0; i < count; i++) permute(y, rng);
+	}
+	return chunks;
+}
+
+/**
+ * The loop of permutationTest for one chunk: `count` permutations drawn from a generator
+ * started from `state`, each refitted. Returns the finite permuted statistics in order and
+ * the number of failed refits, as the serial loop collects them.
+ */
+export function runPermutationChunk(x, y, fitFn, options = {}) {
+	const { statistic = 'rSquared', scheme = 'shuffle', blockLength = null, state, count } = options;
+	const permute = makePermuter(scheme, blockLength, y.length);
+	if (!permute) throw new Error('permutation chunk: the block scheme cannot run on this series');
+	const rng = minstd.factory({ state }).normalized;
+	const stats = [];
+	let failed = 0;
+	for (let i = 0; i < count; i++) {
+		const yPermuted = permute(y, rng);
+		try {
+			const permutedStat = getStatistic(fitFn(x, yPermuted), statistic);
+			if (Number.isFinite(permutedStat)) stats.push(permutedStat);
+			else failed++;
+		} catch {
+			failed++;
+		}
+	}
+	return { stats, failed };
+}
+
+/**
+ * The end of permutationTest, from the chunks' results IN CHUNK ORDER: the warning about
+ * failed refits, the p-value and the result object.
+ * @param {Array<{stats: number[], failed: number}>} parts
+ * @param {{observedStat: number, statistic?: string, nPermutations?: number, seed?: number|string}} options
+ */
+export function combinePermutationChunks(parts, options = {}) {
+	const {
+		observedStat,
+		statistic = 'rSquared',
+		nPermutations = 999,
+		seed = DEFAULT_PERMUTATION_SEED
+	} = options;
+	const isMinimizationStat = statistic === 'rmse';
+	const permutedStats = [];
+	let failedFits = 0;
+	for (const part of parts) {
+		for (const v of part.stats) permutedStats.push(v);
+		failedFits += part.failed;
+	}
+	if (failedFits > 0) {
+		console.warn(
+			`Permutation test: ${failedFits}/${nPermutations} permutation fits failed and were skipped`
+		);
+	}
+	const extremeCount = permutedStats.filter((s) =>
+		isMinimizationStat ? s <= observedStat : s >= observedStat
+	).length;
+	const pValue = (extremeCount + 1) / (permutedStats.length + 1);
+	const significant = pValue < 0.05;
+	return {
+		pValue,
+		observedStat,
+		permutedStats,
+		nPermutations: permutedStats.length,
+		significant,
+		seed,
+		error: false
+	};
+}
+
 /**
  * The permutation function for a scheme, or null when the block scheme cannot run (no
  * block length, or fewer than two blocks in the series).

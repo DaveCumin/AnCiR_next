@@ -26,6 +26,10 @@
 	import { runComputeTask } from '$lib/workers/workerPool.js';
 	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
+	import {
+		fitPermutationPValuePooled,
+		shouldPoolFitPermutation
+	} from '$lib/workers/pooledPermutation.js';
 	import '$lib/utils/fitFunction.worker-task.js';
 	import {
 		normalizeYInputs,
@@ -510,9 +514,14 @@
 	 * worker are all sent to the pool now (at most one per worker in flight,
 	 * workers/pooledTasks.js); `fit(i)` returns series i's fit whatever order the workers
 	 * answered in, and fits a short series on the spot, in its turn, as the serial loop did.
+	 *
+	 * The permutation tests likewise (workers/pooledPermutation.js): `permPooled(i)` says
+	 * whether the gate sends series i's test to the pool, and `perm(i)` returns its result.
+	 * A test runs only for a series whose fit succeeded: where the fit is in the pool too,
+	 * the test follows it there without waiting for the caller's loop to reach it.
 	 * @param {Array<{tt: number[], yy: number[]}>} series
 	 * @param {object} argsIN
-	 * @param {{isStale?: () => boolean}} ctx
+	 * @param {{isStale?: () => boolean, onPermutationProgress?: (i: number, current: number, total: number) => void}} ctx
 	 */
 	function startSeriesFits(series, argsIN, ctx) {
 		const limiter = createTaskLimiter({ isStale: ctx?.isStale });
@@ -522,8 +531,28 @@
 				pooled[i] ? () => computeSingleFit(s.tt, s.yy, argsIN, limiter.run) : null
 			)
 		);
+		const permPooled = series.map((s) => shouldPoolFitPermutation(s.tt, argsIN));
+		const permInPool = (i) =>
+			fitPermutationPValuePooled(
+				series[i].tt,
+				series[i].yy,
+				argsIN.model ?? 'cosinor',
+				getModelOptions(argsIN),
+				argsIN,
+				limiter,
+				{ onProgress: (current, total) => ctx?.onPermutationProgress?.(i, current, total) }
+			);
+		const perms = seriesTasks(
+			series.map((s, i) =>
+				pooled[i] && permPooled[i]
+					? async () => ((await fits.take(i)) ? permInPool(i) : null)
+					: null
+			)
+		);
 		return {
-			fit: (i) => (pooled[i] ? fits.take(i) : computeSingleFit(series[i].tt, series[i].yy, argsIN))
+			fit: (i) => (pooled[i] ? fits.take(i) : computeSingleFit(series[i].tt, series[i].yy, argsIN)),
+			permPooled: (i) => permPooled[i],
+			perm: (i) => (pooled[i] ? perms.take(i) : permInPool(i))
 		};
 	}
 
@@ -636,7 +665,15 @@
 			if (argsIN.permuteTest && yResult.fitResult) {
 				attachFitPermutation(
 					yResult,
-					fitPermutationPValue(tt, yy, argsIN.model ?? 'cosinor', getModelOptions(argsIN), argsIN)
+					fits.permPooled(si)
+						? await fits.perm(si)
+						: fitPermutationPValue(
+								tt,
+								yy,
+								argsIN.model ?? 'cosinor',
+								getModelOptions(argsIN),
+								argsIN
+							)
 				);
 			}
 
@@ -1112,34 +1149,46 @@
 		let anyValid = false;
 		// Every pooled fit starts now; each is taken by series index below. A run superseded
 		// here (`my`) or in the memo (`ctx.isStale`) sends no more of them.
+		// Progress over every series: tests in the pool run side by side, so each reports its
+		// own share and the bar shows the total. The label counts the series finished, plus
+		// the one(s) under way.
+		const share = activeY.map(() => 0);
+		const showProgress = () => {
+			if (my !== _calcToken) return;
+			const progress = share.reduce((a, b) => a + b, 0) / activeY.length;
+			permutationProgress = Math.max(0, Math.min(100, Math.round(progress * 100)));
+			const finished = share.filter((v) => v >= 1).length;
+			permutationLabel = `${Math.min(activeY.length, finished + 1)} / ${activeY.length}`;
+		};
 		const fits = startSeriesFits(activeY, p.args, {
-			isStale: () => my !== _calcToken || !!ctx.isStale?.()
+			isStale: () => my !== _calcToken || !!ctx.isStale?.(),
+			onPermutationProgress: (i, current, total) => {
+				share[i] = total > 0 ? current / total : 1;
+				showProgress();
+			}
 		});
 		for (let index = 0; index < activeY.length; index++) {
 			const { yId, tt, yy } = activeY[index];
 			if (my !== _calcToken) return null;
 
 			const yResult = await buildYResult(tt, yy, p.args, outputXData, t, fits.fit(index));
-			if (!yResult) continue;
+			if (!yResult) {
+				share[index] = 1;
+				continue;
+			}
 
 			if (p.args.permuteTest) {
 				// The same preparation, scheme, count and seed as the headless path
 				// (fitPermutationPValue), so the panel and the engine report the same p.
-				const perm = await fitPermutationPValueAsync(
-					tt,
-					yy,
-					model,
-					getModelOptions(p.args),
-					p.args,
-					{
-						onProgress: (current, total) => {
-							if (my !== _calcToken) return;
-							const progress = (index + current / total) / activeY.length;
-							permutationProgress = Math.max(0, Math.min(100, Math.round(progress * 100)));
-							permutationLabel = `${index + 1} / ${activeY.length}`;
-						}
-					}
-				);
+				const perm = fits.permPooled(index)
+					? await fits.perm(index)
+					: await fitPermutationPValueAsync(tt, yy, model, getModelOptions(p.args), p.args, {
+							onProgress: (current, total) => {
+								share[index] = total > 0 ? current / total : 1;
+								showProgress();
+							}
+						});
+				share[index] = 1;
 				attachFitPermutation(yResult, perm);
 			}
 
