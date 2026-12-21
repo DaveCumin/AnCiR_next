@@ -52,6 +52,34 @@ describe('correlation', () => {
 		mockColumns[2] = { name: 'b', getData: () => norm.map((v) => v + 0.01) };
 		const [res] = correlation(args({ yIN: [1, 2], method: 'auto' }));
 		expect(res.methodUsed).toBe('pearson');
+		// Legacy Auto says what it picked and asks for an explicit choice.
+		expect(res.warnings[0]).toBe(
+			'This session used Auto, which picked Pearson from a normality check. Auto is no longer offered: choose Spearman or Pearson to make the choice explicit.'
+		);
+	});
+
+	it('a saved node with no method stored still means the legacy Auto', () => {
+		const norm = [-1.2, -0.6, -0.3, -0.1, 0, 0.1, 0.2, 0.35, 0.5, 0.7, 1.0, 1.4];
+		mockColumns[1] = { name: 'a', getData: () => norm };
+		mockColumns[2] = { name: 'b', getData: () => norm.map((v, i) => v + (i % 3)) };
+		const saved = { yIN: [1, 2], alpha: 0.05, out: { ...OUT } };
+		const [res] = correlation(saved);
+		expect(saved.method).toBe('auto');
+		const [asAuto] = correlation(args({ yIN: [1, 2], method: 'auto' }));
+		expect(res.methodUsed).toBe(asAuto.methodUsed);
+		expect(res.rows).toEqual(asAuto.rows);
+		expect(res.warnings.join(' ')).toMatch(/This session used Auto/);
+	});
+
+	it('an explicit Spearman or Pearson runs no normality check and gives no Auto notice', () => {
+		const skew = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1000];
+		mockColumns[1] = { name: 'a', getData: () => skew };
+		mockColumns[2] = { name: 'b', getData: () => skew.map((v, i) => v + i) };
+		for (const method of ['spearman', 'pearson']) {
+			const [res] = correlation(args({ yIN: [1, 2], method }));
+			expect(res.methodUsed).toBe(method);
+			expect(res.warnings.join(' ')).not.toMatch(/Auto|normal|Jarque/i);
+		}
 	});
 
 	it('auto method switches to Spearman when a column is clearly non-normal', () => {
@@ -61,7 +89,9 @@ describe('correlation', () => {
 		mockColumns[2] = { name: 'b', getData: () => skew.map((v, i) => v + i) };
 		const [res] = correlation(args({ yIN: [1, 2], method: 'auto' }));
 		expect(res.methodUsed).toBe('spearman');
-		expect(res.warnings.join(' ')).toMatch(/normal|spearman/i);
+		expect(res.warnings[0]).toBe(
+			'This session used Auto, which picked Spearman from a normality check (a, b are not normal by Jarque-Bera). Auto is no longer offered: choose Spearman or Pearson to make the choice explicit.'
+		);
 	});
 
 	it('warns on a small sample', () => {

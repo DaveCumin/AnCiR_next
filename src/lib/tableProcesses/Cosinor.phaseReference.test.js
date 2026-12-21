@@ -146,6 +146,40 @@ describe('FIT-9: phase reference', () => {
 	});
 });
 
+// Decision 2026-12-21 (Q4, "Close with hint and handbook update"): the reference time is read
+// in the node's phase reference. This is the worked example the handbook (Ch 4, the Cosinor
+// node reference) and the node's hint describe; if it changes, they are wrong.
+describe('the documented phase angle example: a record from 06:00 that peaks 6 h in', () => {
+	// 6 days at 30 min from 06:00 UTC, an exact 24 h cosine peaking 6 h after the start (12:00).
+	const start = Date.UTC(2026, 2, 2, 6, 0, 0);
+	const ms = Array.from({ length: 288 }, (_, i) => start + i * 0.5 * H);
+	const y = ms.map((v) => 10 + 3 * Math.cos((2 * Math.PI * ((v - start) / H - 6)) / 24));
+	beforeEach(() => {
+		appState.displayTimezone = 'utc';
+		setTimeData(ms, y);
+	});
+
+	it('clock time: acrophase 12:00, and reference 0 (midnight) gives a phase angle of 12 h', async () => {
+		await cosinor(args({ phaseReference: 'clock', referenceHrs: 0 }));
+		expect(port('acrophase')).toBeCloseTo(12, 6);
+		expect(port('phase_angle')).toBeCloseTo(12, 6);
+	});
+
+	it('since first sample: acrophase 6 h, and reference 0 (the start) gives 6 h', async () => {
+		await cosinor(args({ phaseReference: 'start', referenceHrs: 0 }));
+		expect(port('acrophase')).toBeCloseTo(6, 6);
+		expect(port('phase_angle')).toBeCloseTo(6, 6);
+	});
+
+	it('clock time: lights-on at 07:00 (reference 7) puts the 12:00 peak 5 h after it', async () => {
+		await cosinor(args({ phaseReference: 'clock', referenceHrs: 7 }));
+		expect(port('phase_angle')).toBeCloseTo(5, 6);
+		// The same number read as elapsed hours means 7 h into the record (13:00): 1 h before it.
+		await cosinor(args({ phaseReference: 'start', referenceHrs: 7 }));
+		expect(port('phase_angle')).toBeCloseTo(-1, 6);
+	});
+});
+
 describe('FIT-13: multi-harmonic cosinor reports the overall waveform', () => {
 	// Asymmetric two-harmonic rhythm: harmonic 1 peaks at 14 h, the curve at about 16.27 h.
 	const t = Array.from({ length: 288 }, (_, i) => i * 0.5);
