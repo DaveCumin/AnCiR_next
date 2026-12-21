@@ -34,6 +34,9 @@ function scatter(xs, ys, legend) {
 		plot: { data: [], ...(legend ? { legend } : {}) }
 	});
 	plot.plot.addData({ x: { refId: mkCol('t', xs) }, y: { refId: mkCol('y', ys) } });
+	// These plots have one series, and a NEW legend is not drawn for one (LegendClass
+	// hideWhenSingle, 2026-12): placement is what is under test, so ask for it to be drawn.
+	plot.plot.legend.hideWhenSingle = false;
 	plot.plot.padding = { top: 15, right: 30, bottom: 30, left: 30 };
 	core.plots.push(plot);
 	return plot.plot;

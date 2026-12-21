@@ -129,9 +129,15 @@
 		// null = follow the figure's base type size. A number is a deliberate override.
 		// The old default was a hardcoded 12; see LEGACY_FONT_SIZE.
 		fontSize = $state(null);
+		// A NEW legend is not drawn while it has a single entry: one series needs no key, and
+		// the box only covers data (UX review 2026-12-18, U39). It appears with the second
+		// entry. A saved legend keeps what it was saved with: one saved before this field
+		// existed was drawn for a single entry, and still is.
+		hideWhenSingle = $state(true);
 
 		constructor(dataIN) {
 			if (dataIN) {
+				this.hideWhenSingle = dataIN.hideWhenSingle === true;
 				this.show = dataIN.show ?? true;
 				// A saved legend with no position predates the field and was top right.
 				this.position = LEGEND_POSITIONS.includes(dataIN.position)
@@ -187,9 +193,15 @@
 			return new this({ ...saved, show: saved.show ?? show });
 		}
 
+		/** Whether a legend of `count` entries is drawn: shown, and more than its single-entry rule hides. */
+		drawnFor(count) {
+			return !!this.show && count > (this.hideWhenSingle ? 1 : 0);
+		}
+
 		toJSON() {
 			return {
 				show: this.show,
+				hideWhenSingle: this.hideWhenSingle,
 				position: this.position,
 				customX: this.customX,
 				customY: this.customY,
@@ -345,7 +357,7 @@
 	// Family from the figure style, NOT a hardcoded 'sans-serif': measuring in the wrong
 	// family makes the border not fit the text it encloses.
 	let labelWidths = $derived(
-		legendData.show && items.length > 0
+		legendData.drawnFor(items.length)
 			? measureLabelWidths(
 					items.map((it) => it.label),
 					legendFontSize,
@@ -355,7 +367,7 @@
 	);
 
 	let legendDimensions = $derived.by(() => {
-		if (!legendData.show || items.length === 0) {
+		if (!legendData.drawnFor(items.length)) {
 			return { width: 0, height: 0, contentHeight: 0, lineH: 0, padding: 0 };
 		}
 		const { width, height, lineH, padding } = legendBoxSize({
@@ -427,7 +439,7 @@
 	});
 
 	let xPositions = $derived.by(() => {
-		if (!legendData.show || items.length === 0 || legendData.orientation !== 'horizontal') {
+		if (!legendData.drawnFor(items.length) || legendData.orientation !== 'horizontal') {
 			return [];
 		}
 
@@ -507,6 +519,13 @@
 					<NumberWithUnits bind:value={legendData.padding} min={0} max={20} />
 				</ControlInput>
 			</div>
+			<!-- A new legend is not drawn for one entry (LegendClass.hideWhenSingle). -->
+			<div class="control-input-horizontal">
+				<label class="control-input-checkbox">
+					<input type="checkbox" bind:checked={legendData.hideWhenSingle} />
+					<span class="ci-label">Hide when there is one series</span>
+				</label>
+			</div>
 			<!--
 			<div class="control-input-horizontal">
 				<div class="control-input">
@@ -524,7 +543,7 @@
 {/snippet}
 
 {#snippet legendPlot()}
-	{#if legendData.show && items.length > 0}
+	{#if legendData.drawnFor(items.length)}
 		<g
 			class="plot-legend"
 			transform="translate({legendPosition.x + padding.left}, {legendPosition.y + padding.top})"

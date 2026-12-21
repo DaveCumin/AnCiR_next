@@ -1,6 +1,7 @@
 <script module>
 	import { tooltip as attachTooltip } from '$lib/utils/tooltip.js';
 	import { defaultAxisLabel } from '$lib/plots/axisLabels.js';
+	import { autoMarksDrawLine } from '$lib/plots/newPlotDefaults.js';
 	import { Column as ColumnClass } from '$lib/core/Column.svelte';
 	import { getColumnById } from '$lib/core/Column.svelte';
 	import Column from '$lib/core/Column.svelte';
@@ -92,6 +93,24 @@
 		xData = $derived(safeColumnData(this.x));
 		yData = $derived(safeColumnData(this.y));
 
+		// ---- Automatic marks (UX review 2026-12-18, U39) ----
+		// A NEW series nobody has styled draws what suits its data: a line when x is time and
+		// there are more than AUTO_LINE_MIN_POINTS points (two thousand radius-4 dots are a
+		// blob), points otherwise. It is decided when read, not when made, because a series is
+		// made empty and wired afterwards. The first write to line.draw or points.draw is a
+		// choice and ends it (pinMarks). Saved with the series, so only a series saved while
+		// automatic comes back automatic: every series saved before this, and every series a
+		// caller styled, shows exactly what it was saved with.
+		autoMarks = $state(false);
+		autoLine = $derived(autoMarksDrawLine(this.x?.type, this.markRowCount));
+		pinMarks() {
+			if (!this.autoMarks) return;
+			const line = this.autoLine;
+			this.autoMarks = false;
+			this.line.draw = line;
+			this.points.draw = !line;
+		}
+
 		// ---- Colour by (encoding host contract, components/plotbits/encodingHost.js) ----
 		// The shared machinery is EncodedSeries (plotbits/colourBySeries.svelte.js). Here a mark
 		// is a row, drawn when both its x and y are valid.
@@ -142,6 +161,9 @@
 			this.points = new PointsClass(dataIN?.points, this);
 			// Colour by / Size by: each restored only when it was on (both halves present).
 			this.restoreEncodings(dataIN);
+			// Last, so the writes above are not taken for choices. A series given a line or
+			// points style is styled; fromJSON says whether a saved one was still automatic.
+			this.autoMarks = dataIN?.autoMarks ?? (!dataIN?.line && !dataIN?.points);
 		}
 
 		// Effective label for display: the user's label if set, else the y column
@@ -200,6 +222,10 @@
 				yAxis: this.yAxis,
 				line: this.line.toJSON(),
 				points: this.points.toJSON(),
+				// Only while the marks are automatic, so a styled series saves exactly as before.
+				// `line.draw` and `points.draw` above are what it shows now, for every reader of
+				// the file that does not know the flag (the Python and R exports, older versions).
+				...(this.autoMarks ? { autoMarks: true } : {}),
 				// Only while Colour by / Size by is on, so a plain series saves exactly as before.
 				...this.encodingsJSON()
 			};
@@ -242,6 +268,7 @@
 				yAxis: json.yAxis,
 				line: LineClass.fromJSON(json.line),
 				points: PointsClass.fromJSON(json.points),
+				autoMarks: json.autoMarks === true,
 				colourBy: slimColour,
 				colourEncoding: json.colourEncoding,
 				sizeBy: json.sizeBy,

@@ -40,7 +40,17 @@
 		}
 		strokeWidth = $state(3);
 		stroke = $state('solid');
-		draw = $state(true);
+		// Whether the line is drawn. A series whose marks are still automatic (the scatterplot's
+		// `autoMarks`: a new series nobody has styled) answers for itself, from its data; a
+		// write here is a choice, and makes the series keep what it shows (pinMarks).
+		#draw = $state(true);
+		get draw() {
+			return this.parentData?.autoMarks ? !!this.parentData.autoLine : this.#draw;
+		}
+		set draw(v) {
+			this.parentData?.pinMarks?.();
+			this.#draw = v;
+		}
 		// When false (default) the line breaks at missing (NaN) values, leaving a
 		// gap; when true it connects straight across the gap.
 		joinGaps = $state(false);

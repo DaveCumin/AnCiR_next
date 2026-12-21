@@ -152,6 +152,7 @@
 					],
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -2902,6 +2903,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "bottomleft",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -5320,6 +5322,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -5637,6 +5640,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -5907,6 +5911,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -6182,6 +6187,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -6483,6 +6489,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -6758,6 +6765,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -6990,6 +6998,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -7241,6 +7250,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -7470,6 +7480,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -7743,6 +7754,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8021,6 +8033,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8035,6 +8048,7 @@
 					"overlays": [],
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8050,6 +8064,7 @@
 					},
 					"sizeScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8269,6 +8284,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8283,6 +8299,7 @@
 					"overlays": [],
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8298,6 +8315,7 @@
 					},
 					"sizeScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8541,6 +8559,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topleft",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8555,6 +8574,7 @@
 					"overlays": [],
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topleft",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8570,6 +8590,7 @@
 					},
 					"sizeScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -8707,6 +8728,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -9152,6 +9174,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -9425,6 +9448,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -9773,6 +9797,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -10209,6 +10234,7 @@
 					"yAxis": { "label": "", "gridlines": true, "nticks": 5, "manualTicks": null },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -11604,6 +11630,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -11905,6 +11932,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12055,6 +12083,7 @@
 					},
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12350,6 +12379,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12598,6 +12628,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12840,6 +12871,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -12987,12 +13019,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13214,12 +13248,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "heatmap",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13367,6 +13403,7 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
@@ -13380,6 +13417,7 @@
 					},
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13575,6 +13613,7 @@
 					"doublePlot": 1,
 					"periodHrs": 24,
 					"rowLabels": "period",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
@@ -13587,6 +13626,7 @@
 					},
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13761,6 +13801,7 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "date",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
@@ -13774,6 +13815,7 @@
 					},
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -13984,12 +14026,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "auto",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -14388,12 +14432,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -14798,12 +14844,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -14996,6 +15044,7 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "date",
+					"axisTitles": false,
 					"dateFormat": "DD MMM HH:mm",
 					"renderMode": "bars",
 					"colormap": "viridis",
@@ -15008,6 +15057,7 @@
 					},
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -16082,12 +16132,14 @@
 					"doublePlot": 1,
 					"periodHrs": 24,
 					"rowLabels": "date",
+					"axisTitles": false,
 					"dateFormat": "DD MMM HH:mm",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -17095,12 +17147,14 @@
 					"doublePlot": 2,
 					"periodHrs": 1.5,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -17574,12 +17628,14 @@
 					"doublePlot": 2,
 					"periodHrs": 1.5,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "heatmap",
 					"colormap": "magma",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -18658,6 +18714,7 @@
 					"logScale": true,
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -20137,6 +20194,7 @@
 					"logScale": true,
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -23134,6 +23192,7 @@
 					"logScale": false,
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "topright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -24163,6 +24222,7 @@
 					"logScale": true,
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -25680,6 +25740,7 @@
 					"logScale": true,
 					"colourScale": {
 						"show": false,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27123,12 +27184,14 @@
 					"doublePlot": 2,
 					"periodHrs": 24,
 					"rowLabels": "none",
+					"axisTitles": false,
 					"dateFormat": "DD MMM",
 					"renderMode": "bars",
 					"colormap": "viridis",
 					"lightBands": { "bands": [], "height": 10 },
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "outsideright",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27423,6 +27486,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27698,6 +27762,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27965,6 +28030,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27979,6 +28045,7 @@
 					"overlays": [],
 					"colourScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -27994,6 +28061,7 @@
 					},
 					"sizeScale": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "right",
 						"customX": 0.02,
 						"customY": 0.02,
@@ -28231,6 +28299,7 @@
 					],
 					"legend": {
 						"show": true,
+						"hideWhenSingle": false,
 						"position": "best",
 						"customX": 0.02,
 						"customY": 0.02,

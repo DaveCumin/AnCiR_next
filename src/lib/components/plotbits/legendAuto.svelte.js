@@ -117,7 +117,7 @@ export class LegendAutoLayout {
 	box = $derived.by(() => {
 		const legend = this.#host.legend;
 		const items = this.#host.getLegendItems ?? [];
-		if (!legend?.show || items.length === 0) return null;
+		if (!legend?.drawnFor?.(items.length)) return null;
 		const labelWidths = measureLabelWidths(
 			items.map((it) => it.label),
 			this.fontPx,

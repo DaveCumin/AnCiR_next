@@ -458,17 +458,34 @@ def test_a_coloured_line_breaks_at_a_gap_unless_it_joins_gaps():
 @pytest.mark.parametrize("name,plot_index", [("valueLines", 0), ("resolvedColours", 0),
                                              ("resolvedColours", 1), ("lineOnly", 0)])
 def test_the_legend_shows_the_apps_swatch(name, plot_index):
-    _fig, ax, plot, exp, _s = render_case(name, plot_index)
-    if not (plot["plot"].get("legend") or {}).get("show"):
-        plot["plot"]["legend"]["show"] = True
-        _fig, ax, plot, exp, _s = render_case_with_legend(name, plot_index)
+    # The swatch is what is under test, so the legend is asked for even where the case would
+    # not draw one (hidden, or a single series under `hideWhenSingle`).
+    _fig, ax, plot, exp, _s = render_case_with_legend(name, plot_index)
     check_legend(ax, exp)
+
+
+def test_a_single_series_legend_is_not_drawn_when_the_plot_hides_it():
+    # Legend.svelte drawnFor: `hideWhenSingle` (every legend made since 2026-12) and one entry.
+    case = CASES["lineOnly"]
+    saved = copy.deepcopy(case)
+    legend = case["session"]["plots"][0]["plot"]["legend"]
+    legend["show"] = True
+    try:
+        legend["hideWhenSingle"] = True
+        _fig, ax, _plot, _exp, _s = render_case("lineOnly", 0)
+        assert ax.get_legend() is None
+        legend["hideWhenSingle"] = False
+        _fig, ax, _plot, _exp, _s = render_case("lineOnly", 0)
+        assert ax.get_legend() is not None
+    finally:
+        CASES["lineOnly"] = saved
 
 
 def render_case_with_legend(name, plot_index):
     case = CASES[name]
     saved = copy.deepcopy(case)
     case["session"]["plots"][plot_index]["plot"]["legend"]["show"] = True
+    case["session"]["plots"][plot_index]["plot"]["legend"]["hideWhenSingle"] = False
     try:
         return render_case(name, plot_index)
     finally:

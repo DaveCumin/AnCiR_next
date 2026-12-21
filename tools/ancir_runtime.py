@@ -16537,6 +16537,10 @@ def _legend_with_overlays(ax, overlay_legend, extra_axes=(), legend_json=None, l
     for h, l in overlay_legend or []:
         handles.append(h)
         labels.append(l)
+    # Legend.svelte LegendClass.drawnFor: a legend saved with `hideWhenSingle` (every legend
+    # made since 2026-12) is not drawn for a single entry.
+    if len(handles) <= 1 and (legend_json or {}).get('hideWhenSingle') is True:
+        return None
     if handles:
         kw = legend_kwargs(legend_json, look or resolve_figure_style(None), len(handles))
         frame = kw.pop('_frame')

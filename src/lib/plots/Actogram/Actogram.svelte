@@ -61,6 +61,7 @@
 		migrateRowLabels,
 		DEFAULT_DATE_FORMAT
 	} from '$lib/plots/Actogram/rowLabels.js';
+	import { actogramAxisTitles } from '$lib/plots/newPlotDefaults.js';
 
 	export const Actogram_defaultDataInputs = ['time', 'values'];
 	// Overlays: what is drawn over the rows for the whole plot (light bands, annotations, marker
@@ -593,7 +594,8 @@
 				input: 'select',
 				options: ['none', 'period', 'date']
 			},
-			dateFormat: { group: 'Y-axis', label: 'Date format' }
+			dateFormat: { group: 'Y-axis', label: 'Date format' },
+			axisTitles: { group: 'Y-axis', label: 'Axis titles', input: 'boolean' }
 		};
 
 		parentBox = $state();
@@ -616,10 +618,19 @@
 		// bands add to the top; see rowLabels.js for why it is estimated rather than measured.
 		// The figure's type, resolved once: row labels and the heatmap legend read it.
 		resolvedStyle = $derived(resolveStyle(this.viewStyle));
+		// The two axes' titles (plots/newPlotDefaults.js), and the room each takes: a line of
+		// the figure's axis-title type above the time axis, and one to the left of the row
+		// labels. Empty, and no room, while `axisTitles` is off.
+		axisTitleText = $derived(
+			this.axisTitles
+				? actogramAxisTitles({ periodHrs: this.periodHrs, rowLabels: this.rowLabels })
+				: { x: '', rows: '' }
+		);
+		axisTitleRoom = $derived(Math.ceil(this.resolvedStyle.sizes.axisLabel + 6));
 		topPadding = $derived(
-			this.lightBands.length > 0
+			(this.lightBands.length > 0
 				? this.paddingIN.top + this.lightBands.height * 2
-				: this.paddingIN.top
+				: this.paddingIN.top) + (this.axisTitles ? this.axisTitleRoom : 0)
 		);
 		// Row-label size. Computed from the VERTICAL layout only (top/bottom padding), never
 		// from `padding`, because `padding.left` depends on this through the gutter.
@@ -644,7 +655,10 @@
 				top: this.topPadding,
 				right: this.paddingIN.right,
 				bottom: this.paddingIN.bottom,
-				left: this.paddingIN.left + this.rowLabelGutter
+				left:
+					this.paddingIN.left +
+					this.rowLabelGutter +
+					(this.axisTitleText.rows ? this.axisTitleRoom : 0)
 			};
 		});
 		plotheight = $derived(this.viewHeight - this.padding.top - this.padding.bottom);
@@ -793,7 +807,12 @@
 		// that period begins on. ONE field rather than an on/off plus a mode; see
 		// ROW_LABEL_MODES in rowLabels.js for why, and migrateRowLabels for how the two
 		// older shapes load.
-		rowLabels = $state('none');
+		// A NEW actogram numbers its rows; one saved before that default (2026-12) loads as it
+		// was saved, which for a file with no row-label field at all is 'none'.
+		rowLabels = $state('period');
+		// Titles on the two axes ("Hour of day", "Day"): on for a new actogram, and for a saved
+		// one only if it was saved with them, so a finished figure gains nothing at load.
+		axisTitles = $state(true);
 		// A dayjs format string. 'DD MMM' ⇒ "05 Aug". Free text rather than a fixed list:
 		// what a figure needs varies by journal, and dayjs already validates by simply
 		// echoing anything it does not recognise.
@@ -1012,6 +1031,7 @@
 				doublePlot: this.doublePlot,
 				periodHrs: this.periodHrs,
 				rowLabels: this.rowLabels,
+				axisTitles: this.axisTitles,
 				dateFormat: this.dateFormat,
 				renderMode: this.renderMode,
 				colormap: this.colormap,
@@ -1049,7 +1069,13 @@
 			// Reads `rowLabels`, or the two older shapes it replaced. A session that had the
 			// labels switched OFF must not come back with them on, which is what makes the old
 			// boolean authoritative rather than merely a hint.
-			actogram.rowLabels = migrateRowLabels(json);
+			// A plot being CREATED with its wiring (`dataIn`, no saved `data`) is new, and keeps
+			// the new actogram's row labels and axis titles.
+			const created = !json.data && !!json.dataIn;
+			if (!created) {
+				actogram.rowLabels = migrateRowLabels(json);
+				actogram.axisTitles = json.axisTitles === true;
+			}
 			actogram.dateFormat = json.dateFormat ?? actogram.dateFormat;
 			// ?? default: older sessions predate these fields, so keep the class default
 			// rather than clobbering it with undefined.
@@ -1423,6 +1449,10 @@
 						<input type="text" bind:value={theData.dateFormat} placeholder={DEFAULT_DATE_FORMAT} />
 					</ControlInput>
 				{/if}
+				<label class="control-input-checkbox">
+					<input type="checkbox" bind:checked={theData.axisTitles} />
+					<span class="ci-label">Axis titles</span>
+				</label>
 			</div>
 		</div>
 
@@ -1655,6 +1685,7 @@
 			position="top"
 			plotPadding={theData.plot.padding}
 			axisData={theData.plot.xAxis}
+			defaultLabel={theData.plot.axisTitleText.x}
 			which="plot"
 		/>
 
@@ -1767,6 +1798,22 @@
 		{#each theData.plot.annotations as annotation (annotation.id)}
 			<Annotation {which} {annotation} />
 		{/each}
+		<!-- The row axis's title ("Day"), reading upwards to the left of the row numbers. -->
+		{#if theData.plot.axisTitleText.rows && theData.plot.Ndays > 0}
+			{@const tx = (theData.plot.padding.left - 6 - theData.plot.rowLabelGutter) / 2}
+			{@const ty = theData.plot.padding.top + theData.plot.plotheight / 2}
+			<text
+				class="row-axis-title"
+				x={tx}
+				y={ty}
+				transform="rotate(-90, {tx}, {ty})"
+				text-anchor="middle"
+				dominant-baseline="central"
+				font-size={theData.plot.resolvedStyle.sizes.axisLabel}
+				font-family={theData.plot.resolvedStyle.fontFamily}
+				fill="currentColor">{theData.plot.axisTitleText.rows}</text
+			>
+		{/if}
 		<!-- DAY/PERIOD NUMBERS -->
 		{#if theData.plot.rowLabels !== 'none' && theData.plot.Ndays > 0}
 			<!-- Figure font and tick size, tick colour: these ARE the row axis's tick labels.
@@ -1822,9 +1869,8 @@
 				{@const dom = theData.plot.intensityDomain[fdi] ?? [0, 1]}
 				{@const legW = 96}
 				{@const stepAside =
-					theData.plot.legend.show &&
-					theData.plot.legend.position === 'topright' &&
-					theData.plot.getLegendItems.length > 0}
+					theData.plot.legend.drawnFor(theData.plot.getLegendItems.length) &&
+					theData.plot.legend.position === 'topright'}
 				{@const legX =
 					theData.plot.padding.left + (stepAside ? 10 : theData.plot.plotwidth - legW - 10)}
 				{@const legY = theData.plot.padding.top + 6}
