@@ -1950,6 +1950,54 @@
 			"compareArrays": ["lags", "correlations"]
 		},
 		{
+			"id": "plot-correlogram-lag-cap",
+			"kind": "plotCompute",
+			"jsFn": "computeAutocorrelation",
+			"pyFunc": "compute_autocorrelation",
+			"rFunc": "compute_autocorrelation",
+			"note": "One stray time (C25, 2026-12-21). Twelve samples about 1 h apart, uneven (the time-pair path), and a thirteenth at 10,000,000 h. The lag count is the span over the median step, here 5,000,000 at the default max lag, with nothing but ACF_MAX_LAGS_PER_SAMPLE (1000 lags per valid sample: 13,000) to bound it; uncapped it grew with the stray time's distance until the function did not return. Past the cap the lags stop at the furthest pair of samples inside it, the 12.5 h between the first and twelfth sample (lags 0 to 13: slots are half-open, so 12.5 h is in lag 13), the stray sample still counts in the mean, the variance and n, and `warnings` carries the sentence the app shows.",
+			"inputs": [
+				{
+					"ref": "t",
+					"type": "number",
+					"values": [0, 1, 2, 3.5, 4, 5, 6, 7, 8.5, 9, 10, 12.5, 10000000]
+				},
+				{
+					"ref": "y",
+					"type": "number",
+					"values": [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9]
+				}
+			],
+			"xRef": "t",
+			"yRef": "y",
+			"extraArgs": [],
+			"compareArrays": ["lags", "correlations", "counts", "warnings"]
+		},
+		{
+			"id": "plot-correlogram-unsorted",
+			"kind": "plotCompute",
+			"jsFn": "computeAutocorrelation",
+			"pyFunc": "compute_autocorrelation",
+			"rFunc": "compute_autocorrelation",
+			"note": "Rows out of time order (C25, 2026-12-21). The rows of plot-correlogram-boundary-pair plus two repeated times (4 h and 8 h, each twice), shuffled. The step, the span and the pair scan all assume non-decreasing times, so the result used to depend on the row order (here: a negative median step and no lags). The rows are sorted by time first, stably (rows at the same time keep their order, which fixes the order the products are summed in), each value kept with its time, and `warnings` says so. The step is given as 1 h, from lag 0.",
+			"inputs": [
+				{
+					"ref": "t",
+					"type": "number",
+					"values": [6.5, 0, 9.5, 4, 1.5, 8, 10, 3, 4, 6, 1, 8]
+				},
+				{
+					"ref": "y",
+					"type": "number",
+					"values": [2, 3, 5, 5, 4, 6, 3, 1, 7, 9, 1, 2]
+				}
+			],
+			"xRef": "t",
+			"yRef": "y",
+			"extraArgs": [1, null, 0],
+			"compareArrays": ["lags", "correlations", "counts", "warnings"]
+		},
+		{
 			"id": "plot-correlogram-boundary-pair",
 			"kind": "plotCompute",
 			"jsFn": "computeAutocorrelation",

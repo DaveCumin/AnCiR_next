@@ -8781,17 +8781,54 @@ rhythmicity_index <- function(lags, corrs) {
   NULL
 }
 
+# utils/correlogram.js ACF_MAX_LAGS_PER_SAMPLE: at most this many lags per valid sample (the
+# reasons for the number are with the constant in the app). The lag count is (max lag or span)
+# over the typical step and nothing else bounds it on uneven data, so one time far from the
+# rest (a mistyped year in one row) asked for tens of millions of lags, and an overflowing
+# span for infinitely many. When the cap is reached the lags stop at the furthest pair of
+# samples inside it, and the result's `warnings` says so.
+ACF_MAX_LAGS_PER_SAMPLE <- 1000
+
+# utils/correlogram.js ACF_WARNINGS: what compute_autocorrelation says (its `warnings`, present
+# only when there is one) when it could not use the times as given. The app's sentences.
+ACF_WARNINGS <- list(
+  lagsLimited = paste0("One or more times are far from the rest, so the lags were limited. ",
+                       "Check the time column for a mistyped value."),
+  sorted = "The times were not in order, so the rows were sorted by time first.",
+  nonFinite = "Rows whose time is not a finite number were left out."
+)
+
+# As in the app (2026-12-21): rows whose time is not finite are left out, rows out of time
+# order are sorted by time first (stably, each value kept with its time), and the lag count is
+# capped at ACF_MAX_LAGS_PER_SAMPLE per sample; each is said in `warnings` (ACF_WARNINGS). The
+# time-pair path visits each pair of samples once and adds its product to the pair's slot, so
+# its work does not grow with the number of lags.
 compute_autocorrelation <- function(times, values, bin_size = NULL,
                                     max_lag = NULL, min_lag = 0, normalization = "pairs") {
   biased <- identical(normalization, "biased")
-  empty <- function(dt) list(lags = numeric(0), correlations = numeric(0), counts = numeric(0),
-                             n = 0, dt = dt, peakLag = NA_real_, peakCorrelation = NA_real_,
-                             rhythmicityIndex = NA_real_, rhythmicityIndexLag = NA_real_)
+  warn <- character(0)
+  said <- function(result) { if (length(warn)) result$warnings <- warn; result }
+  empty <- function(dt) said(list(lags = numeric(0), correlations = numeric(0),
+                                  counts = numeric(0), n = 0, dt = dt, peakLag = NA_real_,
+                                  peakCorrelation = NA_real_, rhythmicityIndex = NA_real_,
+                                  rhythmicityIndexLag = NA_real_))
   t <- suppressWarnings(as.numeric(unlist(times, use.names = FALSE)))
   y <- suppressWarnings(as.numeric(unlist(values, use.names = FALSE)))
   if (length(t) < 2 || length(y) < 2 || length(t) != length(y)) return(empty(1))
   ok <- !is.na(t) & !is.na(y)
   t <- t[ok]; y <- y[ok]
+  if (length(y) < 2) return(empty(1))
+  # Finite times in non-decreasing order, as the app makes them (correlogram.js): an infinite
+  # time is left out, rows out of order are sorted (order() keeps ties in their original
+  # order). Times already finite and in order are not touched.
+  if (any(!is.finite(t))) {
+    warn <- c(warn, ACF_WARNINGS$nonFinite)
+    keep <- is.finite(t); t <- t[keep]; y <- y[keep]
+  }
+  if (length(t) > 1 && any(diff(t) < 0)) {
+    warn <- c(warn, ACF_WARNINGS$sorted)
+    o <- order(t); t <- t[o]; y <- y[o]
+  }
   n <- length(y)
   if (n < 2) return(empty(1))
   diffs <- diff(t)
@@ -8822,7 +8859,8 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   # "Uniform enough" within 10% of the median spacing takes the fast index-shift path; the
   # uneven path is O(n^2) and pairs samples by TIME difference instead, so a gappy record
   # still gets the right lags rather than lags that silently mean "index offset".
-  is_uniform <- max(abs(diffs - med)) < med * 0.1
+  # (isTRUE: an infinite median, from a span that overflows under a given bin size, compares NA.)
+  is_uniform <- isTRUE(max(abs(diffs - med)) < med * 0.1)
   # A shift of n samples or more has no pairs.
   if (is_uniform) n_lags <- min(n_lags, n - 1)
   lags <- c(); corrs <- c(); counts <- c()
@@ -8831,6 +8869,29 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   # (a minLag beyond the lag window); seq(start, nLags) would count DOWN instead.
   # The positive lags below a min lag are computed too, for the peak rule only (`prior`).
   first_idx <- if (start_idx > 1) 1 else start_idx
+  # The lag k with (k - 1/2) dt <= d < (k + 1/2) dt, by the app's two comparisons (the slots
+  # are half-open and tile the separations, so there is exactly one).
+  slot_of <- function(d) {
+    k <- floor(d / dt + 0.5)
+    while (d >= (k + 0.5) * dt) k <- k + 1
+    while (d < (k - 0.5) * dt) k <- k - 1
+    k
+  }
+  # The hard cap on the lag count (ACF_MAX_LAGS_PER_SAMPLE; an infinite count too). The
+  # index-shift path never has more than n - 1 lags. When the cap is reached the lags stop at
+  # the furthest pair of samples inside it: for each j, the earliest i still within the cap
+  # (the times are in order).
+  max_lags <- ACF_MAX_LAGS_PER_SAMPLE * n
+  if (!is_uniform && !isTRUE(n_lags <= max_lags)) {
+    warn <- c(warn, ACF_WARNINGS$lagsLimited)
+    cap_hi <- (max_lags + 0.5) * dt
+    furthest <- 0; i <- 1
+    for (j in seq_len(n)[-1]) {
+      while (i < j && !(t[j] - t[i] < cap_hi)) i <- i + 1
+      if (i < j && t[j] - t[i] > furthest) furthest <- t[j] - t[i]
+    }
+    n_lags <- slot_of(furthest)
+  }
   lag_idx <- if (start_idx <= n_lags) first_idx:n_lags else integer(0)
   prior <- c()
   if (is_uniform) {
@@ -8847,22 +8908,28 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
       lags <- c(lags, lag * dt)
     }
   } else {
+    # Each pair once, into its slot: for every slot the same pairs in the same order (i
+    # rising, then j rising) as a scan lag by lag. Slot k is element k + 1.
+    sums <- numeric(n_lags + 1); pair_counts <- numeric(n_lags + 1)
+    last_hi <- (n_lags + 0.5) * dt
+    for (i in seq_len(n - 1)) {
+      for (j in (i + 1):n) {
+        td <- t[j] - t[i]
+        if (!(td < last_hi)) break
+        k <- slot_of(td)
+        # Distinct pairs closer than half a step are not used at any lag.
+        if (k < 1) next
+        sums[k + 1] <- sums[k + 1] + ydem[i] * ydem[j]
+        pair_counts[k + 1] <- pair_counts[k + 1] + 1
+      }
+    }
     for (li in lag_idx) {
       target <- li * dt
       if (li == 0) {
         corrs <- c(corrs, 1); lags <- c(lags, target); counts <- c(counts, n); next
       }
-      # The half-open slot [(k - 1/2) dt, (k + 1/2) dt).
-      lo <- (li - 0.5) * dt
-      hi <- (li + 0.5) * dt
-      s <- 0; count <- 0
-      for (i in seq_len(n)) {
-        for (j in seq_len(n)[-seq_len(i)]) {
-          td <- t[j] - t[i]
-          if (td >= lo && td < hi) { s <- s + ydem[i] * ydem[j]; count <- count + 1 }
-          if (td >= hi) break
-        }
-      }
+      # The half-open slot [(k - 1/2) dt, (k + 1/2) dt), filled above.
+      s <- sums[li + 1]; count <- pair_counts[li + 1]
       # An empty slot is missing (NaN), not r = 0: the slotted estimator is a ratio over the
       # slot's pairs (Rehfeld et al. 2011, NPG 18:389, Eq. 10), undefined with none.
       c_lag <- if (count > 0) s / ((if (biased) n else count) * yvar) else NaN
@@ -8878,9 +8945,10 @@ compute_autocorrelation <- function(times, values, bin_size = NULL,
   bound <- autocorrelation_peak_bound(acf)
   pk <- find_autocorrelation_peak(lags, corrs, bound, prior)
   ri <- rhythmicity_index(acf$lags, acf$correlations)
-  c(acf, list(priorCorrelations = prior, peakBound = bound, peakLag = pk$lag, peakCorrelation = pk$correlation,
-              rhythmicityIndex = if (is.null(ri)) NA_real_ else ri$ri,
-              rhythmicityIndexLag = if (is.null(ri)) NA_real_ else ri$lag))
+  said(c(acf, list(priorCorrelations = prior, peakBound = bound, peakLag = pk$lag,
+                   peakCorrelation = pk$correlation,
+                   rhythmicityIndex = if (is.null(ri)) NA_real_ else ri$ri,
+                   rhythmicityIndexLag = if (is.null(ri)) NA_real_ else ri$lag)))
 }
 
 # ---------------------------------------------------------------------------
@@ -9153,20 +9221,29 @@ tp_rhythmicityanalysis <- function(args, env) {
         parts <- c(notice, extra)
         node_warning("Rhythmicity Analysis", paste(parts[nzchar(parts)], collapse = " "))
       }
-    } else if (identical(analysis, "correlogram") && length(ac$lags)) {
-      # compute_autocorrelation's peak: a genuine one above the family-wise white band, or none,
-      # which the app says under the series (and leaves the stats blank).
-      # Dowse's RI, read whether or not the first peak clears the band.
-      st <- list(rhythmicity_index = ac$rhythmicityIndex)
-      if (!is.na(ac$peakLag)) {
-        st$peak_lag <- ac$peakLag; st$peak_correlation <- ac$peakCorrelation
-      } else {
-        nr <- min(length(t), length(y))
-        ok <- vapply(seq_len(nr), function(i) !.js_invalid(t[[i]]) && !.js_invalid(y[[i]]),
-                     logical(1))
-        if (sum(ok) >= 3)
-          node_warning("Rhythmicity Analysis", no_autocorrelation_peak_notice(ac$lags))
+    } else if (identical(analysis, "correlogram")) {
+      # The app's notice under the series (RhythmicityAnalysis.svelte runAnalysis): what
+      # compute_autocorrelation says about the times (ACF_WARNINGS: a stray time that limited
+      # the lags, rows sorted, rows left out), then the no-peak notice. Not for a y with under
+      # 3 rows (the app says "No result" instead).
+      parts <- paste(ac$warnings, collapse = " ")
+      if (length(ac$lags)) {
+        # compute_autocorrelation's peak: a genuine one above the family-wise white band, or
+        # none, which the app says under the series (and leaves the stats blank).
+        # Dowse's RI, read whether or not the first peak clears the band.
+        st <- list(rhythmicity_index = ac$rhythmicityIndex)
+        if (!is.na(ac$peakLag)) {
+          st$peak_lag <- ac$peakLag; st$peak_correlation <- ac$peakCorrelation
+        } else {
+          parts <- c(parts, no_autocorrelation_peak_notice(ac$lags))
+        }
       }
+      nr <- min(length(t), length(y))
+      ok <- vapply(seq_len(nr), function(i) !.js_invalid(t[[i]]) && !.js_invalid(y[[i]]),
+                   logical(1))
+      parts <- parts[!is.na(parts) & nzchar(parts)]
+      if (sum(ok) >= 3 && length(parts))
+        node_warning("Rhythmicity Analysis", paste(parts, collapse = " "))
     }
     stats_by_y[[yk]] <- st
     any_valid <- TRUE
@@ -9379,6 +9456,10 @@ moving_stat_keys <- function(args) {
                                  max_lag = if (is.numeric(mx) && isTRUE(mx > 0)) mx else NULL,
                                  min_lag = if (is.numeric(mn) && isTRUE(mn > 0)) mn else 0,
                                  normalization = if (isTRUE(args$corrBiased)) "biased" else "pairs")
+    # What compute_autocorrelation says about this window's times (ACF_WARNINGS), tallied by
+    # compute_moving_windows for the node's warnings.
+    if (ACF_WARNINGS$lagsLimited %in% r$warnings) st[["__lagsLimited"]] <- TRUE
+    if (ACF_WARNINGS$sorted %in% r$warnings) st[["__rowsSorted"]] <- TRUE
     if (length(r$lags)) st$rhythmicity_index <- r$rhythmicityIndex
     # A genuine peak above the family-wise white band, or blank for a window with no rhythm.
     if (length(r$lags) && !is.na(r$peakLag)) {
@@ -9439,14 +9520,20 @@ moving_stat_keys <- function(args) {
 }
 
 # movinganalysis.js computeMovingWindows (matching the Python port compute_moving_windows).
-compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, args, phase = NULL) {
+# The correlogram's own warnings (ACF_WARNINGS: lags limited by a stray time, rows sorted) are
+# counted per y and said as the app's node warning does (windowSkipMessages):
+# "<n> of <windows> windows[ for <label>]: <warning>", `labels` being the y names when the
+# node has several.
+compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, args, phase = NULL,
+                                   labels = NULL) {
   model <- if (identical(args$analysis, "trend")) (if (is.null(args$trendModel)) "linear" else args$trendModel) else NULL
   deg <- max(0, floor(if (is.null(args$trendPolyDegree)) 2 else args$trendPolyDegree))
   tl <- as.list(t_all)
   tn_all <- vapply(tl, function(v) if (.js_invalid(v)) NaN else .js_number(v), numeric(1))
   dt <- sampling_step(tn_all[!is.nan(tn_all)])
   step <- if (isTRUE(dt > 0)) dt else 0
-  lapply(ys, function(y_data) {
+  lapply(seq_along(ys), function(yi) {
+    y_data <- ys[[yi]]
     yl <- as.list(y_data)
     yn_all <- vapply(yl, function(v) if (.js_invalid(v)) NaN else .js_number(v), numeric(1))
     n <- min(length(tn_all), length(yn_all))
@@ -9457,9 +9544,10 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
     record_end <- (if (any(ok)) max(tn[ok]) else -Inf) + step
     tol <- if (any(ok)) 0.5 * step + 1e-9 * max(1, abs(record_end)) else 0
     per <- setNames(lapply(stat_keys, function(k) rep(NaN, length(starts))), stat_keys)
+    total <- length(starts); limited <- 0; resorted <- 0
     for (w in seq_along(starts)) {
       ws <- starts[w]
-      if (ws < y_first - tol || ws + window_size > record_end + tol) next
+      if (ws < y_first - tol || ws + window_size > record_end + tol) { total <- total - 1; next }
       m <- ok & tn >= ws & tn < ws + window_size
       tt <- tn[m]; yy <- yn[m]
       if (length(tt) < 3) next
@@ -9473,11 +9561,20 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
       wphase <- phase
       if (is.finite(own)) wphase$ref$offsetHours <- own
       s <- .moving_window_stats(tt, yy, args, wphase, ws + window_size / 2)
+      if (isTRUE(s[["__lagsLimited"]])) limited <- limited + 1
+      if (isTRUE(s[["__rowsSorted"]])) resorted <- resorted + 1
       for (k in stat_keys) {
         v <- s[[k]]
         if (!is.null(v) && length(v) == 1 && is.finite(v)) per[[k]][w] <- v
       }
     }
+    label <- if (yi <= length(labels)) labels[[yi]] else ""
+    of_total <- paste0(" of ", total, " window", if (total == 1) "" else "s",
+                       if (nzchar(label)) paste0(" for ", label) else "", ": ")
+    if (limited > 0)
+      node_warning("Moving Analysis", paste0(limited, of_total, ACF_WARNINGS$lagsLimited))
+    if (resorted > 0)
+      node_warning("Moving Analysis", paste0(resorted, of_total, ACF_WARNINGS$sorted))
     per
   })
 }
@@ -9566,7 +9663,8 @@ tp_movinganalysis <- function(args, env) {
                 windowOffsetHours = if (is_time) window_clock_offsets(ref, starts + win / 2) else NULL,
                 dayOrigin = day_origin, binLead = bin_lead)
   per_y <- compute_moving_windows(t_all, lapply(ids, function(y)
-    col_data(env$cols[[as.character(y)]], env$cols, env$raw_data)), starts, win, keys, args, phase)
+    col_data(env$cols[[as.character(y)]], env$cols, env$raw_data)), starts, win, keys, args, phase,
+    labels = lapply(ids, function(y) if (length(ids) > 1) env$cols[[as.character(y)]]$name else ""))
   names(per_y) <- as.character(ids)
   # A bin finer than the data, else a period step finer than the fold bin: one notice for the
   # node, judged at the longest period tested (MovingAnalysis.svelte periodogramDataNotices).

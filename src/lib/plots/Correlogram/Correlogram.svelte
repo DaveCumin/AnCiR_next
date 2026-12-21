@@ -177,7 +177,9 @@
 
 			if (!times || times.length < 2) return [];
 
-			const warnings = [];
+			// What the autocorrelation says about the times it was given (utils/correlogram.js
+			// ACF_WARNINGS): a stray time that limited the lags, rows sorted, rows left out.
+			const warnings = [...(this.acfData?.warnings ?? [])];
 
 			const validT = times
 				.filter((v) => v !== null && v !== undefined && !isNaN(v))

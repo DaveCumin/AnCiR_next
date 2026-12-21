@@ -7,7 +7,7 @@ import { runPeriodogramCalculation } from './periodogram.js';
 import { periodogramPeakIndex, peakFamilywiseP } from './periodogramPeak.js';
 import { fitCosineCurves, fitCosinorFixed } from './cosinor.js';
 import { computeFFT, fftPeak, regridUniform, FFT_GAP_RULE } from './fft.js';
-import { computeAutocorrelation } from './correlogram.js';
+import { computeAutocorrelation, ACF_WARNINGS } from './correlogram.js';
 import { fitRectangularWave } from './rectwave.js';
 import { fitDoubleLogistic } from './doublelogistic.js';
 import { rectWaveReported, doubleLogisticReported } from './plateauFit.js';
@@ -379,6 +379,10 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 		const r = computeAutocorrelation(tt, yy, null, maxLag, minLag, {
 			normalization: args.corrBiased ? 'biased' : 'pairs'
 		});
+		// What computeAutocorrelation says about this window's times (ACF_WARNINGS), tallied by
+		// computeMovingWindows for the node's warnings.
+		if (r.warnings?.includes(ACF_WARNINGS.lagsLimited)) stats.__lagsLimited = true;
+		if (r.warnings?.includes(ACF_WARNINGS.sorted)) stats.__rowsSorted = true;
 		if (!r.lags?.length) return stats;
 		// Dowse's RI, whether or not the first peak clears the band (NaN without a third lobe).
 		stats.rhythmicity_index = r.rhythmicityIndex;
@@ -610,6 +614,10 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 				: phase;
 			const s = computeStatsForWindow(tt, yy, args, wPhase, wStart + windowSize / 2);
 			if (s.__refused) skips.fewValidDays++;
+			// Not skips: the window has a result, and the node says what was done to its times.
+			// Present only when it happened, so a tally without them is unchanged.
+			if (s.__lagsLimited) skips.lagsLimited = (skips.lagsLimited ?? 0) + 1;
+			if (s.__rowsSorted) skips.rowsSorted = (skips.rowsSorted ?? 0) + 1;
 			for (const k of statKeys) {
 				if (Number.isFinite(s[k])) perStat[k][w] = s[k];
 			}
@@ -679,6 +687,13 @@ export function windowSkipMessages(skips, seriesLabel = '', opts = {}) {
 			`${ofTotal(skips.fewValidDays)} ${wasWere(skips.fewValidDays)} left blank: ${rule} (the valid-day rule). ` +
 				`Lower "Blank windows below this many valid days" or "Min valid hours per day", or widen the window.`
 		);
+	}
+	// The correlogram's own warnings (utils/correlogram.js ACF_WARNINGS), per window.
+	if (skips.lagsLimited > 0) {
+		out.push(`${ofTotal(skips.lagsLimited)}: ${ACF_WARNINGS.lagsLimited}`);
+	}
+	if (skips.rowsSorted > 0) {
+		out.push(`${ofTotal(skips.rowsSorted)}: ${ACF_WARNINGS.sorted}`);
 	}
 	if (skips.fewPoints > 0) {
 		out.push(

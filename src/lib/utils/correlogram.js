@@ -21,6 +21,53 @@ import { normalQuantile } from './qq.js';
 export const ACF_NORMALIZATIONS = ['pairs', 'biased'];
 
 /**
+ * The most lags a correlogram is given, per valid sample: at most ACF_MAX_LAGS_PER_SAMPLE * n
+ * lags for n samples, the shortest ones.
+ *
+ * The lag count is (max lag or time span) / dt, with dt the typical (median) step, and
+ * nothing else bounds it on unevenly spaced data. One time far from the rest (a mistyped
+ * year in one row of 1-min data, an epoch-0 row) stretched the span by a factor of millions
+ * and asked for tens of millions of lags; a span that overflows, or a median step that is
+ * tiny against the span (times 0, 1e-300, 2e-300, 1), asked for an infinite or astronomical
+ * number, and the function did not return.
+ *
+ * Why n times a constant: n samples at their typical step cover about n steps, so span / dt
+ * over n says how much of the record is empty. Evenly spaced data never has more than n - 1
+ * lags (the index-shift path, which this cap therefore never reaches, at any length). Data in
+ * bursts has span / dt = n / (the share of the record that holds data): a logger on for one
+ * minute in every hour is at 60, one hour a week at 168. At 1000 the data fill under a
+ * thousandth of the span, a ratio no recording made on a schedule comes near, so no existing
+ * result changes: the largest ratio in the parity fixtures, the demos and the 1,500 seeded
+ * cases of correlogram.identity.test.js is 120 (a synthetic burst series of 5 samples). One
+ * stray time puts it far higher: in 2,000 rows of 1-min data, a row a year away is at 260
+ * (still computed in full), a year mistyped as 2206 at 48,000 and an epoch-0 row at 14,000.
+ *
+ * When the cap is reached the lags do not run to the cap: they stop at the furthest pair of
+ * samples that lies inside it, which for one stray time is the span of the rest of the record
+ * (its 1,999 lags), and a warning says so (ACF_WARNINGS.lagsLimited).
+ *
+ * It bounds the size of the result, not the work: the time-pair scan visits each pair of
+ * samples once, whatever the number of lags.
+ * Mirrored in tools/ancir_runtime.py and tools/ancir_runtime.R (ACF_MAX_LAGS_PER_SAMPLE).
+ */
+export const ACF_MAX_LAGS_PER_SAMPLE = 1000;
+
+/**
+ * What computeAutocorrelation says (its `warnings`, present only when there is one) when it
+ * could not use the times as given. The same sentences in the Python and R ports.
+ */
+export const ACF_WARNINGS = Object.freeze({
+	// The lag count reached ACF_MAX_LAGS_PER_SAMPLE * n.
+	lagsLimited:
+		'One or more times are far from the rest, so the lags were limited. Check the time column for a mistyped value.',
+	// Rows out of time order: sorted by time first (stable: rows at the same time keep their order).
+	sorted: 'The times were not in order, so the rows were sorted by time first.',
+	// A time of +/- Infinity is not missing by the house rule (isInvalidValue), but it has no
+	// place on a lag axis: the row is left out.
+	nonFinite: 'Rows whose time is not a finite number were left out.'
+});
+
+/**
  * Compute the autocorrelation function of a 1-D signal sampled at `times`.
  *
  * Uses a fast index-based path when sampling is approximately uniform (within
@@ -90,7 +137,10 @@ export const ACF_NORMALIZATIONS = ['pairs', 'biased'];
  * `counts` holds the pairs behind each lag (n at lag 0) and `n` the valid samples; the plot's
  * significance band (correlogramBand) and the band a peak must clear (`peakBound`,
  * autocorrelationPeakBound) are built from them.
- * @returns {{ lags: number[], correlations: number[], counts: number[], n: number, dt: number, peakBound: number[], peakLag: number, peakCorrelation: number }}
+ * `warnings` (ACF_WARNINGS) is present only when the times could not be used as given: rows
+ * with a non-finite time left out, rows sorted by time, the lag count capped
+ * (ACF_MAX_LAGS_PER_SAMPLE). Callers show them where they show their other warnings.
+ * @returns {{ lags: number[], correlations: number[], counts: number[], n: number, dt: number, peakBound: number[], peakLag: number, peakCorrelation: number, warnings?: string[] }}
  */
 export function computeAutocorrelation(
 	times,
@@ -118,8 +168,49 @@ export function computeAutocorrelation(
 		return { lags: [], correlations: [], dt: 1 };
 	}
 
-	const t = validIndices.map((i) => times[i]).filter((val) => val != null);
-	const y = validIndices.map((i) => values[i]).filter((val) => val != null);
+	let t = validIndices.map((i) => times[i]).filter((val) => val != null);
+	let y = validIndices.map((i) => values[i]).filter((val) => val != null);
+
+	// The rest of the function needs finite times in non-decreasing order: the step is the
+	// median of the successive differences, the span is last minus first, and the time-pair
+	// scan stops at the first pair past a slot. Rows out of order used to give an answer that
+	// depended on the row order (often none at all: a non-positive median step), and an
+	// infinite time an infinite lag count. So non-finite times are left out and the rows are
+	// sorted by time, each value kept with its time, and both are said (ACF_WARNINGS). Finite
+	// times already in order are not touched, so their result is the same to the last bit.
+	const warnings = [];
+	const withWarnings = (result) => (warnings.length ? { ...result, warnings } : result);
+	// The times as numbers (a valid time may be a numeric string), for the order here and the
+	// time-pair scan below.
+	let tn = t.map((v) => Number(v)); // Number-ok: t holds only the rows validPairs kept
+	let finiteTimes = true;
+	let inOrder = true;
+	for (let i = 0; i < tn.length && (finiteTimes || inOrder); i++) {
+		if (!Number.isFinite(tn[i])) finiteTimes = false;
+		else if (i > 0 && tn[i] < tn[i - 1]) inOrder = false;
+	}
+	if (!finiteTimes || !inOrder) {
+		const keep = [];
+		for (let i = 0; i < tn.length; i++) if (Number.isFinite(tn[i])) keep.push(i);
+		if (keep.length < tn.length) warnings.push(ACF_WARNINGS.nonFinite);
+		let sorted = true;
+		for (let k = 1; sorted && k < keep.length; k++) {
+			if (tn[keep[k]] < tn[keep[k - 1]]) sorted = false;
+		}
+		if (!sorted) {
+			// Array.prototype.sort is stable: rows at the same time keep their order.
+			const num = tn;
+			keep.sort((a, b) => num[a] - num[b]);
+			warnings.push(ACF_WARNINGS.sorted);
+		}
+		const tIn = t;
+		const yIn = y;
+		const tnIn = tn;
+		t = keep.map((i) => tIn[i]);
+		y = keep.map((i) => yIn[i]);
+		tn = keep.map((i) => tnIn[i]);
+		if (t.length < 2) return withWarnings({ lags: [], correlations: [], dt: 1 });
+	}
 
 	const n = y.length;
 
@@ -139,7 +230,7 @@ export function computeAutocorrelation(
 	// spacing (median diff <= 0, or binSize=0), which makes the lag counts below
 	// Infinite/negative/NaN. Autocorrelation is undefined there; bail cleanly.
 	if (!Number.isFinite(dt) || dt <= 0) {
-		return { lags: [], correlations: [], dt: 1 };
+		return withWarnings({ lags: [], correlations: [], dt: 1 });
 	}
 
 	// Rule 5: the lag window is set by TIME, not by the sample count. The default reaches half
@@ -157,7 +248,7 @@ export function computeAutocorrelation(
 	const minLagTime = Number.isFinite(minLag) && minLag > 0 ? minLag : 0;
 
 	if (minLagTime >= maxLagTime) {
-		return { lags: [], correlations: [], dt };
+		return withWarnings({ lags: [], correlations: [], dt });
 	}
 
 	// The lag window in steps, snapped by 5% of a step: dt is measured from the times, which
@@ -173,7 +264,7 @@ export function computeAutocorrelation(
 	const yVariance = y.reduce((sum, val) => sum + (val - yMean) ** 2, 0) / n;
 
 	if (yVariance === 0) {
-		return { lags: [], correlations: [], dt };
+		return withWarnings({ lags: [], correlations: [], dt });
 	}
 
 	const lags = [];
@@ -230,63 +321,82 @@ export function computeAutocorrelation(
 			counts.push(count);
 		}
 	} else {
-		// The two-pointer scan below needs finite times in non-decreasing order; anything
-		// else (times out of order, or not plain finite numbers) scans from j = i + 1.
-		let sortedTimes = Number.isFinite(t[0]);
-		for (let i = 1; sortedTimes && i < n; i++) {
-			if (!Number.isFinite(t[i]) || !(t[i] >= t[i - 1])) sortedTimes = false;
+		// The time-pair (slotted) scan. Each pair of samples is visited once and its product
+		// added to the slot its separation falls in, so the work is the number of pairs within
+		// the lag window plus the number of lags. The scans before it went through the
+		// samples once per lag (first from j = i + 1, O(n^3) in all; then with a two-pointer
+		// start, O(n) per lag), which is what made a long, mostly empty lag list (one stray
+		// time) take hours.
+		//
+		// The result is the same to the last bit as those scans gave (pinned against the
+		// first of them by correlogram.identity.test.js), because for every slot the same
+		// pairs are summed in the same order, i rising then j rising:
+		//  - which slot: lag k took d with lo_k <= d < hi_k, lo_k = (k - 0.5) * dt and
+		//    hi_k = (k + 0.5) * dt as computed. hi_k and lo_(k+1) are the same double (k + 0.5
+		//    is exact), and lo_k never falls as k rises, so the slots tile the separations from
+		//    lo_1 up and a pair has exactly one k. slotOf finds it from the rounded quotient
+		//    d / dt and then settles it with those same two comparisons.
+		//  - which pairs: the times are in non-decreasing order here (sorted above), so
+		//    t[j] - t[i] never falls as j rises, and the scan over j stops at the first pair
+		//    at or past the last slot's upper edge, as the per-lag scans did.
+		const slotOf = (d) => {
+			let k = Math.floor(d / dt + 0.5);
+			while (d >= (k + 0.5) * dt) k++;
+			while (d < (k - 0.5) * dt) k--;
+			return k;
+		};
+		// The hard cap on the lag count (ACF_MAX_LAGS_PER_SAMPLE; written so an infinite or
+		// NaN count is caught too). The index-shift path needs none: it never has more than
+		// n - 1 lags. When the cap is reached the lags stop at the furthest pair of samples
+		// inside it, so the correlogram does not end in an empty stretch up to the cap: with one
+		// stray time that is the span of the rest of the record. One pass, the times being in
+		// order: for each j, the earliest i still within the cap.
+		const maxLags = ACF_MAX_LAGS_PER_SAMPLE * n;
+		if (!(nLags <= maxLags)) {
+			warnings.push(ACF_WARNINGS.lagsLimited);
+			const capHi = (maxLags + 0.5) * dt;
+			let furthest = 0;
+			for (let j = 1, i = 0; j < n; j++) {
+				while (i < j && !(tn[j] - tn[i] < capHi)) i++;
+				if (i < j && tn[j] - tn[i] > furthest) furthest = tn[j] - tn[i];
+			}
+			nLags = slotOf(furthest);
+		}
+		const sums = new Float64Array(nLags + 1);
+		const pairCounts = new Float64Array(nLags + 1);
+		const lastHi = (nLags + 0.5) * dt;
+		for (let i = 0; i < n; i++) {
+			for (let j = i + 1; j < n; j++) {
+				const timeDiff = tn[j] - tn[i];
+				if (!(timeDiff < lastHi)) break;
+				const k = slotOf(timeDiff);
+				// Rule 1: the near-zero, non-self pairs (below lo_1) are not used at any lag.
+				if (k < 1) continue;
+				// isNaN-ok: y is built from validPairs + an explicit != null filter above.
+				if (!isNaN(y[i]) && !isNaN(y[j])) {
+					sums[k] += (y[i] - yMean) * (y[j] - yMean);
+					pairCounts[k]++;
+				}
+			}
 		}
 		for (let lagIdx = firstLagIdx; lagIdx <= nLags; lagIdx++) {
-			const targetLag = lagIdx * dt;
-			// Rule 1: lag 0 is 1 by definition; the near-zero, non-self pairs are not used.
+			// Rule 1: lag 0 is 1 by definition.
 			if (lagIdx === 0) {
 				lags.push(0);
 				correlations.push(1);
 				counts.push(n);
 				continue;
 			}
-			// Rule 2: the half-open slot [(k - 1/2) dt, (k + 1/2) dt).
-			const lo = (lagIdx - 0.5) * dt;
-			const hi = (lagIdx + 0.5) * dt;
-			let sum = 0;
-			let count = 0;
-
-			// Where the scan over j starts. For times in non-decreasing order (sortedTimes)
-			// it is a two-pointer scan: t[j] - t[i] never falls as j rises and never rises as
-			// i rises (a rounded subtraction keeps the order of its operands), so the first
-			// j that reaches `lo` only moves forward as i does, and jLo keeps it from one i
-			// to the next. The pairs before it that are skipped are below `lo`: they added
-			// nothing and could not stop the scan (they are below `hi` too). So the pairs
-			// summed, and the order they are summed in, are those of the scan from
-			// j = i + 1, and the sum is the same to the last bit. That scan was O(n) per
-			// sample and lag, O(n^3) in all; this one is O(n + pairs in the slot) per lag.
-			let jLo = 1;
-			for (let i = 0; i < n; i++) {
-				let jStart = i + 1;
-				if (sortedTimes) {
-					if (jLo < jStart) jLo = jStart;
-					while (jLo < n && !(t[jLo] - t[i] >= lo)) jLo++;
-					jStart = jLo;
-				}
-				for (let j = jStart; j < n; j++) {
-					const timeDiff = t[j] - t[i];
-					if (timeDiff >= lo && timeDiff < hi) {
-						// isNaN-ok: y is built from validPairs + an explicit != null filter above.
-						if (!isNaN(y[i]) && !isNaN(y[j])) {
-							sum += (y[i] - yMean) * (y[j] - yMean);
-							count++;
-						}
-					}
-					if (timeDiff >= hi) break;
-				}
-			}
+			// Rule 2: the half-open slot [(k - 1/2) dt, (k + 1/2) dt), filled above.
+			const sum = sums[lagIdx];
+			const count = pairCounts[lagIdx];
 			// Rule 4: an empty slot is missing, not r = 0.
 			const correlation = count > 0 ? sum / ((biased ? n : count) * yVariance) : NaN;
 			if (lagIdx < startLagIdx) {
 				priorCorrelations.push(correlation);
 				continue;
 			}
-			lags.push(targetLag);
+			lags.push(lagIdx * dt);
 			correlations.push(correlation);
 			counts.push(count);
 		}
@@ -297,7 +407,7 @@ export function computeAutocorrelation(
 	const peakBound = autocorrelationPeakBound(acf);
 	const peak = findAutocorrelationPeak(lags, correlations, peakBound, priorCorrelations);
 	const ri = rhythmicityIndex(lags, correlations);
-	return {
+	return withWarnings({
 		...acf,
 		priorCorrelations,
 		peakBound,
@@ -305,7 +415,7 @@ export function computeAutocorrelation(
 		peakCorrelation: peak?.correlation ?? NaN,
 		rhythmicityIndex: ri?.ri ?? NaN,
 		rhythmicityIndexLag: ri?.lag ?? NaN
-	};
+	});
 }
 
 /**
