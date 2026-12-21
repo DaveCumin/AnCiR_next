@@ -177,6 +177,24 @@ const CASES = [
 		'MovingAnalysis',
 		'periodogram windows',
 		{ windowSize: 24, stepSize: 6, analysis: 'periodogram' }
+	],
+	// The permutation test's own gate (workers/pooledPermutation.js): on the main thread
+	// below it, in chunks through the pool above it.
+	[
+		'Cosinor',
+		'fixed period with a permutation test',
+		{ useFixedPeriod: true, fixedPeriod: 24, permuteTest: true, nPermutations: 99 }
+	],
+	[
+		'FitFunction',
+		'cosinor model with a permutation test',
+		{
+			model: 'cosinor',
+			useFixedPeriod: true,
+			fixedPeriod: 24,
+			permuteTest: true,
+			nPermutations: 99
+		}
 	]
 ];
 
@@ -276,7 +294,8 @@ describe('worker gate: the Periodogram plot gives the same spectrum below and ab
 
 describe('worker gate coverage guard', () => {
 	it('every source that calls shouldUseWorkers has a both-sides case here', () => {
-		const tested = new Set([...CASES.map(([name]) => name), 'Periodogram']);
+		// pooledPermutation.js: the two permutation-test cases in CASES.
+		const tested = new Set([...CASES.map(([name]) => name), 'Periodogram', 'pooledPermutation']);
 		const callers = Object.entries(GATED_SOURCES)
 			.filter(([path, src]) => !path.endsWith('workerGate.js') && /shouldUseWorkers\s*\(/.test(src))
 			.map(([path]) =>

@@ -191,6 +191,7 @@ export const ARRIVALS = {
  * @param {Function|null} [mode.failTask]  see loopbackWorker.js
  * @param {object} [mode.ctx]  the compute runner's context ({ isStale })
  * @param {(args: object) => string[]} [mode.seedOut]  extra out-keys to give the node
+ * @param {Function} [mode.func]  the compute function to run in place of the registered one
  * @returns {Promise<{value: any, error: any, outputs: object, stats: object, tp: object}>}
  */
 export async function runNodeOnce(name, params, inputs, mode) {
@@ -199,7 +200,7 @@ export async function runNodeOnce(name, params, inputs, mode) {
 	let value;
 	let error = null;
 	try {
-		value = await entry.func(tp.args, mode.ctx ?? {});
+		value = await (mode.func ?? entry.func)(tp.args, mode.ctx ?? {});
 	} catch (e) {
 		error = e;
 	}
