@@ -34,20 +34,28 @@ import { SAMPLE } from './nodeCatalog.js';
  * Add the node's explanatory Note (from NODE_NOTES) to the demo canvas, sized
  * for a few sentences. No-op when the node has no note. Placed top-left so it
  * reads as the caption; the baked node layout starts below/right of it.
+ * `options` are addCaptionNote's.
  */
-export function addDemoNote(nodeId) {
+export function addDemoNote(nodeId, options) {
 	const text = NODE_NOTES[nodeId];
 	if (!text) return;
-	addCaptionNote(text);
+	addCaptionNote(text, options);
 }
 
 /**
  * Add `text` as the session's caption Note, in a lane above the node graph (see addDemoNote).
  * The book-session generator captions its sessions with their own text, not a NODE_NOTES entry.
  * @param {string} text
- * @param {{width?: number, height?: number}} [size] the note's size (the default fits a few sentences)
+ * @param {{width?: number, height?: number, analysisDrop?: number}} [options]
+ *   width, height: the note's size (the default fits a few sentences).
+ *   analysisDrop: how far below the row tops the analysis column starts, when this bakes the
+ *   layout. At 0 the data, the first analysis and the first plot share a top edge, so the wires
+ *   from the data to the plots run behind the analysis. A wire to the SECOND plot then meets the
+ *   analysis at its input ports, next to the wire that does end there, and reads as a doubled
+ *   connection. Dropped, the first plot's wires pass above the analysis and the second's go
+ *   behind its title, clear of the ports (tests/e2e/doubled-wires.spec.js).
  */
-export function addCaptionNote(text, { width = 360, height = 190 } = {}) {
+export function addCaptionNote(text, { width = 360, height = 190, analysisDrop = 0 } = {}) {
 	const NOTE_W = width;
 	const NOTE_H = height;
 	const NOTE_X = 40;
@@ -88,7 +96,7 @@ export function addCaptionNote(text, { width = 360, height = 190 } = {}) {
 		const COL = [60, 440, 820];
 		const ROW = 500;
 		stackSources(sources, layout, COL[0], LANE + 60, ROW);
-		ops.forEach((id, i) => (layout[id] = { x: COL[1], y: LANE + 60 + i * ROW }));
+		ops.forEach((id, i) => (layout[id] = { x: COL[1], y: LANE + 60 + analysisDrop + i * ROW }));
 		plots.forEach((id, i) => (layout[id] = { x: COL[2], y: LANE + 60 + i * ROW }));
 	}
 	layout[n.id] = { x: NOTE_X, y: NOTE_Y };

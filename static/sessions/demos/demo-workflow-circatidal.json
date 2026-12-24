@@ -1818,7 +1818,7 @@
       "name": "stat_peak_period_29",
       "data": 358,
       "type": "number",
-      "tableProcessGUId": "3fb56769-fc15-445b-a46e-d307b5ea2f85",
+      "tableProcessGUId": "1237a23e-3f46-4d7b-8408-3b1ac601af5a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1829,7 +1829,7 @@
       "name": "stat_peak_power_29",
       "data": 359,
       "type": "number",
-      "tableProcessGUId": "3fb56769-fc15-445b-a46e-d307b5ea2f85",
+      "tableProcessGUId": "1237a23e-3f46-4d7b-8408-3b1ac601af5a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -1840,7 +1840,7 @@
       "name": "rhythmicityy_353_29",
       "data": 360,
       "type": "number",
-      "tableProcessGUId": "3fb56769-fc15-445b-a46e-d307b5ea2f85",
+      "tableProcessGUId": "1237a23e-3f46-4d7b-8408-3b1ac601af5a",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2236,7 +2236,7 @@
     },
     "tableprocess_29": {
       "x": 440,
-      "y": 314
+      "y": 454
     },
     "note_17": {
       "x": 40,

@@ -476,6 +476,11 @@ const DEMOS = [
 	}
 ];
 
+// How far the analysis column of a workflow starts below its data and plots, for the workflows
+// whose wires to the second plot otherwise land beside the analysis' input ports and look like a
+// second connection to it (nodeDemoBuilders addCaptionNote, tests/e2e/doubled-wires.spec.js).
+const ANALYSIS_DROP = 140;
+
 /**
  * WORKFLOW templates: canonical multi-node pipelines from the chronobiology
  * literature, shipped as ready-to-open starting points (as opposed to the
@@ -620,6 +625,7 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'free-running',
+		analysisDrop: ANALYSIS_DROP,
 		summary: 'Measure the endogenous period (tau) of a rhythm with no zeitgeber.',
 		name: 'Workflow: free-running period',
 		family: 'Workflows',
@@ -1736,6 +1742,7 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'non24-blind',
+		analysisDrop: ANALYSIS_DROP,
 		summary: 'A human rhythm free-running through the day over weeks.',
 		name: 'Workflow: non-24 sleep-wake (blind participant)',
 		family: 'Workflows',
@@ -1863,6 +1870,7 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'circatidal',
+		analysisDrop: ANALYSIS_DROP,
 		summary: 'A 12.4 h tidal rhythm, not a circadian one.',
 		name: 'Workflow: circatidal rhythm (12.4 h)',
 		family: 'Workflows',
@@ -2074,6 +2082,8 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'split-rhythm',
+		// Further than the others: its THIRD plot's wires would meet the ports at ANALYSIS_DROP.
+		analysisDrop: 200,
 		summary: 'Constant light splits the activity band into two components.',
 		name: 'Workflow: split rhythm under constant light',
 		family: 'Workflows',
@@ -2292,6 +2302,7 @@ const WORKFLOWS = [
 	},
 	{
 		id: 'crepuscular',
+		analysisDrop: ANALYSIS_DROP,
 		summary: 'Two activity peaks a day, and why one mean phase misleads.',
 		name: 'Workflow: crepuscular (bimodal) activity',
 		family: 'Workflows',
@@ -2555,6 +2566,7 @@ const LATE_WORKFLOWS = [
 	},
 	{
 		id: 'temperature-logger',
+		analysisDrop: ANALYSIS_DROP,
 		summary: 'A week from a temperature logger: plot it, find the period, test for a 24 h cycle.',
 		name: 'Workflow: temperature logger: is there a daily cycle?',
 		family: 'Workflows',
@@ -3521,7 +3533,7 @@ describe.runIf(process.env.GEN_DEMOS)('generate demo sessions', () => {
 				groupSourceColumns(g.name, ids);
 			}
 			groupSourceColumns(wf.dataName ?? datasetName(wf.name));
-			addDemoNote(`workflow-${wf.id}`);
+			addDemoNote(`workflow-${wf.id}`, { analysisDrop: wf.analysisDrop });
 			prewarmWrapperNames();
 			if (wf.layoutPlots) {
 				wf.layoutPlots();
