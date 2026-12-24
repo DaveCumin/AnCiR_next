@@ -25,7 +25,7 @@
 		WINDOW_START_FIRST,
 		WINDOW_START_ALIGNED
 	} from '$lib/utils/movinganalysis.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import '$lib/utils/movinganalysis.worker-task.js';
 	import { binSeriesLead } from '$lib/core/binColumn.js';
@@ -324,6 +324,7 @@
 		const perY = shouldUseWorkers({ work: starts.length * yEntries.length })
 			? await computeMovingWindowsPooled(maParams, ctx)
 			: computeMovingWindows(maParams);
+		stopIfSuperseded(ctx); // no await from here to the writes
 		for (let i = 0; i < yEntries.length; i++) {
 			y_results[yEntries[i].yId] = perY[i];
 			anyValid = true;

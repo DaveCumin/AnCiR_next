@@ -43,6 +43,25 @@ export function isSuperseded(e) {
 }
 
 /**
+ * Stop a run nobody wants any more, before it writes anything. The limiter below asks
+ * `isStale` before each task it posts, but nothing asks again once the last task is out, so a
+ * run whose last answer came back after a newer run had finished wrote its own output columns
+ * over the newer ones: the panel showed one setting's result and everything downstream read
+ * another's (2026-12-25). An async compute function calls this after its last `await`,
+ * immediately before its first output write; from there to its return it must not await, so
+ * nothing can supersede it half way through.
+ *
+ * With no context (the headless engine, a script) there is nothing to supersede the run and
+ * it always writes. Guard, for every registered analysis:
+ * src/lib/_tests/supersededWrites.guard.svelte.test.js.
+ *
+ * @param {{isStale?: (() => boolean)|null}|null} [ctx]  the compute runner's context
+ */
+export function stopIfSuperseded(ctx) {
+	if (ctx?.isStale?.()) throw new ComputeSuperseded();
+}
+
+/**
  * @typedef {object} TaskLimiter
  * @property {(name: string, args: object, opts?: object) => Promise<any>} run
  *   Queue a registered compute task. Resolves or rejects exactly as runComputeTask does;

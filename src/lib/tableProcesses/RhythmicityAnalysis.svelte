@@ -38,7 +38,7 @@
 	} from '$lib/utils/inputSanityWarnings.js';
 	import { displayNameOf } from '$lib/core/columnLabels.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'periodogram.compute' on the main thread so sync fallback works.
 	import { periodogramCompute } from '$lib/utils/periodogram.worker-task.js';
@@ -628,6 +628,7 @@
 			y_results[yId] = { outputs, stats, notice: notice ?? '', warnings };
 			if (outputKeys.some((k) => (outputs[k]?.length ?? 0) > 0)) anyValid = true;
 		}
+		stopIfSuperseded(ctx); // no await from here to the writes
 
 		// Apply pre-processes to each output array before writing
 		for (const pp of argsIN.preProcesses ?? []) {

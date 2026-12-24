@@ -11,7 +11,12 @@
 	import NumberWithUnits from '$lib/components/inputs/NumberWithUnits.svelte';
 	import ControlInput from '$lib/components/inputs/ControlInput.svelte';
 	import AttributeSelect from '$lib/components/inputs/AttributeSelect.svelte';
-	import { createTaskLimiter, seriesTasks, isSuperseded } from '$lib/workers/pooledTasks.js';
+	import {
+		createTaskLimiter,
+		seriesTasks,
+		isSuperseded,
+		stopIfSuperseded
+	} from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	// Side-effect: registers 'smoothing.apply' on the main thread so sync fallback works.
 	import { smoothingApply } from '$lib/utils/smoothing.worker-task.js';
@@ -185,6 +190,7 @@
 			rawByY[yId] = onGrid(rows, yVals);
 			anyValid = true;
 		}
+		stopIfSuperseded(ctx); // no await from here to the writes
 
 		// Apply pre-processes to y results before writing
 		for (const pp of argsIN.preProcesses ?? []) {

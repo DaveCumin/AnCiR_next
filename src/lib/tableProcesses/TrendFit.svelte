@@ -14,7 +14,7 @@
 		issueMessages
 	} from '$lib/utils/fitDomain.js';
 	import { PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import { shouldPoolPermutation, trendPermutationPooled } from '$lib/workers/pooledPermutation.js';
 	import { normalizeYInputs, migrateLegacyYIN } from '$lib/tableProcesses/tpArgHelpers.js';
@@ -408,6 +408,7 @@
 			if (result.t.length === 0) result.t = tt;
 			if (fittedData.fitted.length > 0) anyValid = true;
 		}
+		stopIfSuperseded(ctx); // no await from here to the writes
 
 		applyTrendPreProcesses(result.y_results, yINs, argsIN.preProcesses);
 
@@ -807,6 +808,7 @@
 
 				if (result.t.length === 0) result.t = tt;
 			}
+			stopIfSuperseded(ctx); // no await from here to the writes
 
 			// The same pre-processes as the plain fit, so the curve does not change when the
 			// permutation test is run.
@@ -863,7 +865,10 @@
 			permutationInProgress = false;
 			p.args._fitHash = hash;
 		} else {
-			[trendData, p.args.valid] = await trendfit(p.args, ctx);
+			const [data, valid] = await trendfit(p.args, ctx);
+			stopIfSuperseded(ctx); // no await from here to the writes
+			trendData = data;
+			p.args.valid = valid;
 			p.warnings = trendData?.warnings ?? [];
 			for (const yId of p.args.yIN ?? []) {
 				// Clear stale permutation stats (no processHash — GUId untouched).

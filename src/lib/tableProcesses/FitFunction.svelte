@@ -24,7 +24,7 @@
 	import { newPeriodRangeArgs } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
 	import { permutationValidityWarnings } from '$lib/tableProcesses/permutationSupport.js';
 	import { runComputeTask } from '$lib/workers/workerPool.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import {
 		fitPermutationPValuePooled,
@@ -681,6 +681,7 @@
 			if (result.t.length === 0) result.t = tt;
 			if (yResult.fitResult?.fitted?.length > 0) anyValid = true;
 		}
+		stopIfSuperseded(ctx); // no await from here to the writes
 
 		for (const pp of argsIN.preProcesses ?? []) {
 			if (!pp.processName) continue;
