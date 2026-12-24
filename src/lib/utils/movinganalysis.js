@@ -26,6 +26,7 @@ import { mean as sampleMean, sampleStd, quantileType7 } from './sampleStats.js';
 // House missing-value rule (v72.28): blank strings are missing data, not zeros.
 import { isInvalidValue } from './stats.js';
 import { samplingStep } from './samplingInterval.js';
+import { hasStrayTime, STRAY_TIME_WINDOWS_WARNING } from './strayTime.js';
 
 /**
  * The start of every complete window: xMin + i * stepSize while the window
@@ -51,7 +52,30 @@ import { samplingStep } from './samplingInterval.js';
  * @returns {number[]}
  */
 export function movingWindowStarts(validX, windowSize, stepSize, startAt = null) {
-	if (!(windowSize > 0) || !(stepSize > 0)) return [];
+	return movingWindowPlan(validX, windowSize, stepSize, startAt).starts;
+}
+
+/**
+ * A GAP TOO LONG TO LIST WINDOW BY WINDOW (C28, 2026-12-25). A window with no data is a blank
+ * row, and a gap keeps its blank rows, so the output is evenly spaced across it. But the number
+ * of windows is span / step: one year mistyped as 2206 in a day of data made 132,946 windows,
+ * all but a few blank, and a time further off had no end. When a single gap between two
+ * consecutive times would hold more than this many windows with no data in them, AND more than
+ * the record has samples, those windows (and only those) are left out, and the node says so
+ * (windowsLeftOutWarning). Every window with a sample in it keeps its row and its start.
+ *
+ * 50,000 blank rows in one gap is 5.7 years of hourly windows, or 35 days of windows a minute
+ * apart; the second condition keeps every row of a gap that is short next to a long record.
+ */
+export const MOVING_MAX_BLANK_WINDOWS = 50000;
+
+/**
+ * movingWindowStarts, with how many windows were left out (MOVING_MAX_BLANK_WINDOWS).
+ * Mirrored in tools/ancir_runtime.py and tools/ancir_runtime.R (moving_window_plan).
+ * @returns {{starts: number[], leftOut: number}}
+ */
+export function movingWindowPlan(validX, windowSize, stepSize, startAt = null) {
+	if (!(windowSize > 0) || !(stepSize > 0)) return { starts: [], leftOut: 0 };
 	let xMin = Infinity;
 	let xMax = -Infinity;
 	for (const v of validX) {
@@ -60,7 +84,7 @@ export function movingWindowStarts(validX, windowSize, stepSize, startAt = null)
 		if (x < xMin) xMin = x;
 		if (x > xMax) xMax = x;
 	}
-	if (!Number.isFinite(xMin)) return [];
+	if (!Number.isFinite(xMin)) return { starts: [], leftOut: 0 };
 	const dt = samplingStep(validX);
 	const step = dt > 0 ? dt : 0;
 	const spanEnd = xMax + step;
@@ -69,14 +93,64 @@ export function movingWindowStarts(validX, windowSize, stepSize, startAt = null)
 	// sample a full window does. 1% of a step dropped the last full window of rounded data.
 	const tol = 0.5 * step + 1e-9 * Math.max(1, Math.abs(spanEnd));
 	const starts = [];
+	let leftOut = 0;
 	const first = Number.isFinite(startAt) ? startAt : xMin;
+	// A first start so far out that adding a step does not move it has no windows to tell apart.
+	if (!(Math.abs(first) / stepSize < Number.MAX_SAFE_INTEGER)) return { starts, leftOut };
+	const gaps = longGaps(validX, windowSize, stepSize, xMax - xMin);
+	let g = 0;
 	for (let i = 0; ; i++) {
 		const s = first + i * stepSize;
 		if (s + windowSize > spanEnd + tol) break;
+		while (g < gaps.length && s + windowSize > gaps[g][1]) g++;
+		if (g < gaps.length && s > gaps[g][0]) {
+			// No sample in this window [s, s + windowSize), nor in the next ones until a window
+			// reaches past the gap's end: go to the first that does.
+			const end = gaps[g][1];
+			const holdsNone = (k) => first + k * stepSize + windowSize <= end;
+			let next = Math.floor((end - windowSize - first) / stepSize);
+			// Past 2^53 whole numbers run out, and so do the windows that can be told apart.
+			if (!(next < Number.MAX_SAFE_INTEGER)) {
+				leftOut = Number.MAX_SAFE_INTEGER;
+				break;
+			}
+			while (next > i && !holdsNone(next - 1)) next--;
+			while (holdsNone(next)) next++;
+			leftOut += next - i;
+			i = next - 1;
+			continue;
+		}
 		starts.push(s);
 	}
-	return starts;
+	return { starts, leftOut };
 }
+
+/** The gaps [last time before, first time after] too long to list (MOVING_MAX_BLANK_WINDOWS). */
+function longGaps(validX, windowSize, stepSize, span) {
+	const limit = Math.max(MOVING_MAX_BLANK_WINDOWS, validX.length);
+	if (!((span - windowSize) / stepSize > limit)) return [];
+	const xs = Float64Array.from(validX, Number).filter(Number.isFinite).sort();
+	const gaps = [];
+	for (let i = 1; i < xs.length; i++) {
+		if ((xs[i] - xs[i - 1] - windowSize) / stepSize > limit) gaps.push([xs[i - 1], xs[i]]);
+	}
+	return gaps;
+}
+
+/**
+ * What the node says about times far from the rest: the windows left out, else (every blank
+ * window kept its row) that most windows hold no data. [] for an ordinary record.
+ * @param {number[]} validX
+ * @param {number} leftOut  from movingWindowPlan
+ * @returns {string[]}
+ */
+export function strayWindowWarnings(validX, leftOut) {
+	if (leftOut > 0) return [windowsLeftOutWarning(leftOut)];
+	return hasStrayTime(validX) ? [STRAY_TIME_WINDOWS_WARNING] : [];
+}
+
+const windowsLeftOutWarning = (leftOut) =>
+	`One or more times are far from the rest, so ${leftOut} windows that hold no data, in the empty stretch between them, were left out of the output. Check the time column for a mistyped value.`;
 
 /**
  * Where the windows start (the node's `windowStart`). 'first' (what every session saved before
@@ -503,6 +577,18 @@ function computeStatsForWindow(tt, yy, args, phase = null, centre = NaN) {
 	return stats;
 }
 
+/** The index of the first of the ascending `sorted` at or after `x` (its length when none is). */
+function firstAtOrAfter(sorted, x) {
+	let lo = 0;
+	let hi = sorted.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (sorted[mid] < x) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
 // Run the windowed analysis for every y-series. `ys` is an array of yData arrays
 // (parallel to the table process's yIN order); returns an array of per-stat
 // objects (each { statKey: number[] over windows }), parallel to `ys`. Mirrors
@@ -541,12 +627,17 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 	for (const yData of ys) {
 		let yFirst = Infinity;
 		let yLast = -Infinity;
+		const usable = [];
 		for (let i = 0; i < tAll.length; i++) {
 			if (isInvalid(tAll[i]) || isInvalid(yData[i])) continue;
 			const tn = Number(tAll[i]); // Number-ok: valid
+			usable.push(tn);
 			if (tn < yFirst) yFirst = tn;
 			if (tn > yLast) yLast = tn;
 		}
+		// This series' usable times in order, to count a window's samples without reading every
+		// row: most windows of a long gap hold none.
+		const sorted = Float64Array.from(usable).sort();
 		const recordEnd = yLast + step;
 		const tol = 0.5 * step + 1e-9 * Math.max(1, Math.abs(recordEnd));
 		const perStat = {};
@@ -568,6 +659,10 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 				skips.total--;
 				continue;
 			}
+			if (firstAtOrAfter(sorted, wEnd) - firstAtOrAfter(sorted, wStart) < 3) {
+				skips.fewPoints++;
+				continue;
+			}
 			const tt = [];
 			const yy = [];
 			for (let i = 0; i < tAll.length; i++) {
@@ -581,10 +676,6 @@ export function computeMovingWindows({ tAll, ys, starts, windowSize, statKeys, a
 					tt.push(tn);
 					yy.push(Number(yi));
 				}
-			}
-			if (tt.length < 3) {
-				skips.fewPoints++;
-				continue;
 			}
 			// Classify the trend-domain skips BEFORE the compute call so they can
 			// be reported; the identical guards inside computeStatsForWindow then

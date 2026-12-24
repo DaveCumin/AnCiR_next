@@ -26,6 +26,7 @@ import {
 	isSeriesNode,
 	entryOf,
 	catalogueParams,
+	defaultOf,
 	runSeries,
 	cosine
 } from './seriesGuardSupport.js';
@@ -80,17 +81,12 @@ const WIRING = {
 };
 
 /**
- * Choices that do not come back on the stray record, found by this guard on 2026-12-21 and
- * reported with C25, not fixed in that change: `<Node>` for every choice of a node, or
- * `<Node>.<param>=<value>` for one. Each entry says what was measured. Remove an entry when
- * its loop is bounded; the guard then holds it.
+ * Choices that do not come back on the stray record: `<Node>` for every choice of a node, or
+ * `<Node>.<param>=<value>` for one, each with what was measured. Remove an entry when its loop
+ * is bounded; the guard then holds it. Empty since 2026-12-25 (C27): the double-logistic fit,
+ * the last entry, now visits only the periods near a sample (utils/doublelogistic.js).
  */
-export const KNOWN_UNBOUNDED = {
-	DoubleLogistic:
-		'the fit: 0.8 s on the clean day, not back after 400 s with the stray row (killed)',
-	'FitFunction.model=doublelogistic':
-		'the same double-logistic fit through Fit Function: not back after 200 s with the stray row (killed)'
-};
+export const KNOWN_UNBOUNDED = {};
 
 /** Every node with a time input, from the registry. */
 const timeNodes = () =>
@@ -98,13 +94,18 @@ const timeNodes = () =>
 		(e.columnIdFields?.scalar ?? []).some((f) => TIME_FIELD.test(f))
 	);
 
-/** The catalogue's params, then each choice of each select param on its own. */
+/**
+ * The catalogue's params, then each choice of each select param on its own, but for the choice
+ * the catalogue (or the registry default) already makes: that is the first run again.
+ */
 function variants(name) {
 	const out = [{}];
+	const base = catalogueParams(name);
 	for (const [param, options] of selectOptionsOf('tableProcess', name)) {
 		// Read only with permuteTest on, which the catalogue leaves off: the same run again.
 		if (/^permutation/.test(param)) continue;
-		for (const v of options ?? []) out.push({ [param]: v });
+		const chosen = param in base ? base[param] : defaultOf(entryOf(name), param);
+		for (const v of options ?? []) if (v !== chosen) out.push({ [param]: v });
 	}
 	return out;
 }
@@ -119,6 +120,10 @@ const knownUnbounded = (name, over) =>
 const log = (line) => {
 	if (process.env.GUARD_STRAY_LOG) appendFileSync(process.env.GUARD_STRAY_LOG, line + '\n');
 };
+
+/** The clean day's times, and the same with the last row's time at `at` hours. */
+const cleanTimes = () => Array.from({ length: N }, (_, i) => i * DT);
+const strayTimes = (at = STRAY_HOURS) => cleanTimes().with(N - 1, at);
 
 /** Run the node on times `x` and return how long it took, in ms. */
 async function timeRun(name, params, x) {
@@ -174,9 +179,8 @@ describe('one stray time does not decide how long a node runs', () => {
 		it(
 			name,
 			async () => {
-				const clean = Array.from({ length: N }, (_, i) => i * DT);
-				const stray = clean.slice();
-				stray[N - 1] = STRAY_HOURS;
+				const clean = cleanTimes();
+				const stray = strayTimes();
 				const problems = [];
 				for (const over of variants(name)) {
 					const key = choiceKey(name, over);
@@ -197,4 +201,39 @@ describe('one stray time does not decide how long a node runs', () => {
 			600000
 		);
 	}
+
+	// Fast is not enough for a list sized by the span: Moving Analysis gave 132,946 windows on
+	// this record, nearly all blank, in reasonable time (C28). The rows it gives must not depend
+	// on how far away the stray time is.
+	it('Moving Analysis lists the windows that hold data, however far the stray time is', async () => {
+		if (only && only !== 'MovingAnalysis') return;
+		const params = { ...catalogueParams('MovingAnalysis'), windowSize: 6, stepSize: 1 };
+		const run = async (x) => {
+			const y = cosine(cleanTimes(), { seed: 3 });
+			const r = await runSeries('MovingAnalysis', { x, ys: [{ name: 'y', values: y }], params });
+			return { rows: r.outputs.get('movex').data.length, warnings: r.warnings.join(' ') };
+		};
+		const clean = await run(cleanTimes());
+		expect(clean.warnings).not.toMatch(/far from the rest/);
+		for (const at of [STRAY_HOURS, STRAY_HOURS * 1000]) {
+			const stray = await run(strayTimes(at));
+			// The clean day's windows, those that still hold some of it, and the stray row's own.
+			expect(stray.rows).toBeGreaterThanOrEqual(clean.rows);
+			expect(stray.rows).toBeLessThanOrEqual(clean.rows + 2 * params.windowSize + 2);
+			expect(stray.warnings).toMatch(/far from the rest, so \d+ windows that hold no data/);
+		}
+	});
+
+	for (const [name, params] of [
+		['DoubleLogistic', {}],
+		['FitFunction', { model: 'doublelogistic' }]
+	])
+		it(`${name} ${JSON.stringify(params)} says that a time is far from the rest`, async () => {
+			if (only && only !== name) return;
+			const all = { ...catalogueParams(name), ...params };
+			const ys = [{ name: 'y', values: cosine(cleanTimes(), { seed: 3 }) }];
+			const said = async (x) => (await runSeries(name, { x, ys, params: all })).warnings.join(' ');
+			expect(await said(cleanTimes())).not.toMatch(/far from the rest/);
+			expect(await said(strayTimes())).toMatch(/far from the rest.*mistyped/);
+		});
 });

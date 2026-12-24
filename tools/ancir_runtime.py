@@ -12,6 +12,7 @@ Lomb-Scargle / Chi-squared / Enright periodograms, radix-2 FFT, etc.).
 
 from __future__ import annotations
 
+import bisect
 import functools
 import math
 import re
@@ -3489,11 +3490,101 @@ def _dl_eval_np(t, p):
     return M + A * (_sig_js(k1 * (t - t1)) - _sig_js(k2 * (t - t2)))
 
 
-def _dl_eval_p(t, p, jr):
+# The tiles that matter at one x (doublelogistic.js, C27): the periodic sums run over every
+# period of the record's SPAN, so one mistyped year in a day of data made 66,000 tiles for
+# every sample and the fit did not come back. Tiles left of x where both sigmoids are exactly 1
+# (each term exactly 0) are skipped, and the sums stop once no later term can change them, so
+# the result is the same double as summing them all. Only when more than DL_MAX_TILES tiles
+# reach one x (a near-flat edge over a very long record) are they summed in DL_TILE_BLOCKS runs,
+# each as its middle tile times its length.
+DL_SATURATED = 40
+DL_TAIL = 1e-13
+DL_MAX_TILES = 5000
+DL_TILE_BLOCKS = 500
+DL_FAR = 50
+
+
+def _dl_tiles_decay(k1, k2, T, jr):
+    """Whether there are tiles to leave out: rising edges and a period, which every fit has (a
+    fixed rate may not), and more tiles than looking for them costs (same sums either way)."""
+    return k1 > 0 and k2 > 0 and T > 0 and jr[1] - jr[0] >= 16
+
+
+def _dl_tile_runs(ta, k1, t1, k2, t2, T, jr):
+    """doublelogistic.js firstTile and tileRuns, for every x at once: (first, last, run)."""
+    j_min, j_max = float(jr[0]), float(jr[1])
+    first = np.full(ta.size, j_min)
+    last = np.full(ta.size, j_max)
+    decays = _dl_tiles_decay(k1, k2, T, jr)
+    if decays:
+        lead = np.minimum((ta - t1 - DL_SATURATED / k1) / T, (ta - t2 - DL_SATURATED / k2) / T)
+        first = np.where(lead > j_min, np.floor(lead), j_min)
+    run = np.maximum(1.0, np.ceil(np.abs(first) / 2.0 ** 52))
+    many = last - first >= DL_MAX_TILES
+    if decays and np.any(many):
+        reach = np.maximum((ta - t1 + DL_FAR / k1) / T, (ta - t2 + DL_FAR / k2) / T)
+        near = np.minimum(j_max, np.ceil(reach))
+        count = near - first + 1
+        many = many & (count > DL_MAX_TILES)
+        last = np.where(many, near, last)
+        run = np.where(many, np.maximum(run, np.ceil(count / DL_TILE_BLOCKS)), run)
+    return first, last, run
+
+
+def _dl_tiles(ta, k1, t1, k2, t2, T, jr):
+    """The tiles of the periodic sums in ascending order, one per x at a time: (w, j), the
+    number of tiles taken together (1 unless they go in runs, 0 past an x's last tile) and the
+    middle one's index."""
+    if not _dl_tiles_decay(k1, k2, T, jr) and abs(jr[0]) < 2 ** 52:
+        for j in range(jr[0], jr[1] + 1):
+            yield 1.0, float(j)
+        return
+    first, last, run = _dl_tile_runs(ta, k1, t1, k2, t2, T, jr)
+    frm = first
+    while np.any(frm <= last):
+        w = np.maximum(0.0, np.minimum(run, last - frm + 1))
+        yield w, frm + (np.maximum(w, 1.0) - 1) / 2
+        frm = frm + run
+
+
+def _dl_settled(total, bound):
+    """Where adding or subtracting anything up to `bound` leaves `total` as it is."""
+    return (total + bound == total) & (total - bound == total)
+
+
+def _dl_eval_tiles(ta, p, jr):
+    """doublelogistic.js evalP over every x at once."""
+    M, A, k1, t1, k2, t2, T = p
+    acc = np.full(ta.size, float(M))
+    decays = _dl_tiles_decay(k1, k2, T, jr)
+    for w, j in _dl_tiles(ta, k1, t1, k2, t2, T, jr):
+        s1 = _np_sig_js(k1 * (ta - t1 - j * T))
+        s2 = _np_sig_js(k2 * (ta - t2 - j * T))
+        acc += w * (A * (s1 - s2))
+        top = np.maximum(s1, s2)
+        if decays and np.all((w == 0) | ((top < DL_TAIL)
+                                         & _dl_settled(acc, 2 * w * abs(A) * top))):
+            break
+    return acc
+
+
+def _dl_eval_p(t, p, tiles):
+    """doublelogistic.js evalP at one x; `tiles` its (first, last, run) from _dl_tile_runs."""
     M, A, k1, t1, k2, t2, T = p
     out = M
-    for j in range(jr[0], jr[1] + 1):
-        out += A * (_sig_js(k1 * (t - t1 - j * T)) - _sig_js(k2 * (t - t2 - j * T)))
+    frm, last, run = tiles
+    decays = k1 > 0 and k2 > 0 and T > 0
+    while frm <= last:
+        w = min(run, last - frm + 1)
+        j = frm + (w - 1) / 2
+        s1, s2 = _sig_js(k1 * (t - t1 - j * T)), _sig_js(k2 * (t - t2 - j * T))
+        out += w * (A * (s1 - s2))
+        top = max(s1, s2)
+        if decays and top < DL_TAIL:
+            bound = 2 * w * abs(A) * top
+            if out + bound == out and out - bound == out:
+                break
+        frm += run
     return out
 
 
@@ -3519,10 +3610,7 @@ def double_logistic_curve(parameters, periodic, t_range):
     ta = lo_t + ((hi_t - lo_t) * i) / _DL_CURVE_GRID
     if periodic:
         jr = _dl_jrange([t_min, t_max], pr['t1'], pr['t2'], T)
-        acc = np.full(ta.size, float(M))
-        for j in range(jr[0], jr[1] + 1):
-            acc += A * (_np_sig_js(pr['k1'] * (ta - pr['t1'] - j * T))
-                        - _np_sig_js(pr['k2'] * (ta - pr['t2'] - j * T)))
+        acc = _dl_eval_tiles(ta, [M, A, pr['k1'], pr['t1'], pr['k2'], pr['t2'], T], jr)
     else:
         acc = M + A * (_np_sig_js(pr['k1'] * (ta - pr['t1']))
                        - _np_sig_js(pr['k2'] * (ta - pr['t2'])))
@@ -3644,21 +3732,33 @@ def _dl_ne_pu(t, x, q, free):
     jr = _dl_jrange(t, t1, t2, T)
     ta = np.asarray(t, dtype=float)
     a1, b1, c1, d1, e1, f1, g1 = (np.zeros(ta.size) for _ in range(7))
-    # The tiles j in ascending order, each over every point at once: per point the same
-    # running sums, in the same order, as the old nested loop.
-    for j in range(jr[0], jr[1] + 1):
+    decays = _dl_tiles_decay(k1, k2, T, jr)
+    j_abs = float(max(abs(jr[0]), abs(jr[1])))
+    # The tiles in ascending order, each over every point at once: per point the same running
+    # sums, in the same order, as the app's nested loop.
+    for w, j in _dl_tiles(ta, k1, t1, k2, t2, T, jr):
         u1 = ta - t1 - j * T
         u2 = ta - t2 - j * T
         s1 = _np_sig_js(k1 * u1)
         s2 = _np_sig_js(k2 * u2)
         s1p, s2p = s1 * (1 - s1), s2 * (1 - s2)
-        a1 += s1 - s2
-        b1 += s1p * u1
-        c1 += s1p
-        d1 += s2p * u2
-        e1 += s2p
-        f1 += j * k1 * s1p
-        g1 += j * k2 * s2p
+        a1 += w * (s1 - s2)
+        b1 += w * (s1p * u1)
+        c1 += w * s1p
+        d1 += w * (s2p * u2)
+        e1 += w * s2p
+        f1 += w * (j * k1 * s1p)
+        g1 += w * (j * k2 * s2p)
+        top = np.maximum(s1, s2)
+        if decays and np.all((w == 0) | (top < DL_TAIL)):
+            w2 = 2 * w
+            if np.all((w == 0) | (_dl_settled(a1, w2 * top) & _dl_settled(c1, w2 * s1)
+                                  & _dl_settled(e1, w2 * s2)
+                                  & _dl_settled(b1, w2 * s1 * np.abs(u1))
+                                  & _dl_settled(d1, w2 * s2 * np.abs(u2))
+                                  & _dl_settled(f1, w2 * j_abs * k1 * s1)
+                                  & _dl_settled(g1, w2 * j_abs * k2 * s2))):
+                break
     r = np.asarray(x, dtype=float) - (m[0] + A * a1)
     dT1 = A * k1 * c1
     dT2 = -A * k2 * e1
@@ -3737,13 +3837,7 @@ def _dl_fit_lm(t, x, params, free, periodic, max_iter, tol, t_lo=0.1, t_hi=math.
     m = canonical_periodic_params(_dl_to_model(p)) if periodic else p
     if periodic:
         jr = _dl_jrange(t, m[3], m[5], m[6])
-        # _dl_eval_p over every point at once, the tiles summed in the same order.
-        ta = np.asarray(t, dtype=float)
-        acc = np.full(ta.size, float(m[0]))
-        for j in range(jr[0], jr[1] + 1):
-            acc += m[1] * (_np_sig_js(m[2] * (ta - m[3] - j * m[6]))
-                           - _np_sig_js(m[4] * (ta - m[5] - j * m[6])))
-        fitted = acc.tolist()
+        fitted = _dl_eval_tiles(np.asarray(t, dtype=float), m, jr).tolist()
     else:
         fitted = [_dl_eval_np(ti, m) for ti in t]
     km = KahanSum()
@@ -3910,7 +4004,8 @@ def evaluate_dl_at_points(parameters, x_points, periodic=False):
         if not pts:
             return []
         jr = _dl_jrange(pts, m[3], m[5], m[6])
-        return [_dl_eval_p(v, m, jr) for v in pts]
+        runs = _dl_tile_runs(np.asarray(pts, dtype=float), *m[2:], jr)
+        return [_dl_eval_p(v, m, tiles) for v, tiles in zip(pts, zip(*(a.tolist() for a in runs)))]
     m = [pr['M'], pr['A'], pr['k1'], pr['t1'], pr['k2'], pr['t2']]
     return [_dl_eval_np(v, m) for v in pts]
 
@@ -8580,6 +8675,7 @@ def tp_doublelogistic(args, cols, raw_data, _sv):
     curve_x = (output_x_data if output_x_data is not None
                else [_js_number(v) for v in t if not _js_invalid(v)])
     any_valid = False
+    stray = False
     stats_by_y = {}
     perm_by_y = {}
     for y_id in y_ins:
@@ -8594,6 +8690,7 @@ def tp_doublelogistic(args, cols, raw_data, _sv):
         res = fit_double_logistic(tt, yy, opts)
         if res is None:
             continue
+        stray = stray or has_stray_time(tt)
         for w in plateau_warnings([(f'"{cols[y_id].name}"', res)], 'doublelogistic'):
             node_warning('Double Logistic', w)
         ys = evaluate_dl_at_points(res['parameters'], curve_x, True)
@@ -8621,6 +8718,9 @@ def tp_doublelogistic(args, cols, raw_data, _sv):
                 tt, yy, 'doublelogistic', opts, args,
                 label=f'Double logistic, column {y_id}')['pValue']
         any_valid = True
+    # A time far from the rest: once for the node (DoubleLogistic.svelte, utils/strayTime.js).
+    if stray:
+        node_warning('Double Logistic', STRAY_TIME_FIT_WARNING)
     if any_valid:
         x_vals = ([origin_ms + h * 3600000 for h in curve_x] if origin_ms is not None
                   else curve_x)
@@ -9427,9 +9527,10 @@ def tp_movinganalysis(args, cols, raw_data, _sv):
             first_start = aligned_first_start(x_min, align_origin, step, sampling_step(valid_x))
     if first_start is None and bin_lead > 0:
         first_start = x_min
-    starts = moving_window_starts(valid_x, win, step, first_start)
+    starts, left_out = moving_window_plan(valid_x, win, step, first_start)
     if not starts:
         return False
+    node_warning('Moving Analysis', stray_window_warning(valid_x, left_out))
     label = args.get('binLabel') or 'center'
     off = 0 if label == 'start' else (win if label == 'end' else win / 2)
     bins = [v + off for v in starts]
@@ -12037,6 +12138,7 @@ def tp_fitfunction(args, cols, raw_data, _sv):
 
     y_results = {}     # JS result.y_results
     any_valid = False
+    stray = False
     t_ref = []
 
     for y_id in y_ins:
@@ -12053,6 +12155,7 @@ def tp_fitfunction(args, cols, raw_data, _sv):
         fit_result = _ff_fit_curve_model(tt, yy, model, args)   # JS computeSingleFit
         if fit_result is None:
             continue
+        stray = stray or (model == 'doublelogistic' and has_stray_time(tt))
         if model in ('rectangular', 'doublelogistic'):
             for w in plateau_warnings([(f'"{cols[y_id].name}"', fit_result)], model):
                 node_warning('Fit Function', w)
@@ -12074,6 +12177,9 @@ def tp_fitfunction(args, cols, raw_data, _sv):
             t_ref = tt
         if fit_result.get('fitted'):
             any_valid = True
+
+    if stray:
+        node_warning('Fit Function', STRAY_TIME_FIT_WARNING)
 
     if any_valid and x_out != -1:
         first = y_results[_js_first_key(y_results)]
@@ -18011,7 +18117,6 @@ def d3_utc_ticks(start_ms, stop_ms, count=10):
         start, stop = stop, start
     target = abs(stop - start) / count if count else math.inf
     steps = [s for _, _, s in _UTC_TICK_INTERVALS]
-    import bisect
     i = bisect.bisect_right(steps, target)
     end = stop + 1  # inclusive stop
     out = []
@@ -24785,32 +24890,105 @@ def aligned_first_start(x_min, origin, step_size, dt=float('nan')):
     return origin + math.ceil((x_min - origin - slack) / step_size - 1e-9) * step_size
 
 
+# A gap too long to list window by window (movinganalysis.js, C28): when one gap between two
+# consecutive times would hold more than this many windows with no data in them, and more than
+# the record has samples, those windows (and only those) are left out, and the node says so.
+MOVING_MAX_BLANK_WINDOWS = 50000
+_MAX_SAFE_INTEGER = 2 ** 53 - 1
+
+
 def moving_window_starts(valid_x, window_size, step_size, start_at=None):
-    """movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
-    sampled span (last sample + one sampling_step), with half a step of slack (rounded stored
-    times); never a
-    partial window. With start_at (the rolling NPCRA's first day start) the windows are
-    start_at + i * step instead."""
+    """movinganalysis.js movingWindowStarts: moving_window_plan's starts."""
+    return moving_window_plan(valid_x, window_size, step_size, start_at)[0]
+
+
+def moving_window_plan(valid_x, window_size, step_size, start_at=None):
+    """movinganalysis.js movingWindowPlan: (starts, left_out). x_min + i * step while the window
+    fits inside the sampled span (last sample + one sampling_step), with half a step of slack
+    (rounded stored times); never a partial window. With start_at (the rolling NPCRA's first day
+    start) the windows are start_at + i * step instead. The windows of a gap past
+    MOVING_MAX_BLANK_WINDOWS that hold no sample are counted in left_out, not listed."""
     if not (window_size > 0) or not (step_size > 0):
-        return []
+        return [], 0
     xs = [v for v in valid_x if math.isfinite(v)]
     if not xs:
-        return []
+        return [], 0
     x_min, x_max = min(xs), max(xs)
     dt = sampling_step(xs)
     step = dt if dt > 0 else 0.0
     span_end = x_max + step
     tol = 0.5 * step + 1e-9 * max(1.0, abs(span_end))
     starts = []
+    left_out = 0
     first = start_at if (start_at is not None and math.isfinite(start_at)) else x_min
+    # A first start so far out that adding a step does not move it has no windows to tell apart.
+    if not (abs(first) / step_size < _MAX_SAFE_INTEGER):
+        return starts, left_out
+    limit = max(MOVING_MAX_BLANK_WINDOWS, len(valid_x))
+    gaps = []
+    if (x_max - x_min - window_size) / step_size > limit:
+        xs.sort()
+        gaps = [(a, b) for a, b in zip(xs, xs[1:]) if (b - a - window_size) / step_size > limit]
+    g = 0
     i = 0
     while True:
         s_ = first + i * step_size
         if s_ + window_size > span_end + tol:
             break
+        while g < len(gaps) and s_ + window_size > gaps[g][1]:
+            g += 1
+        if g < len(gaps) and s_ > gaps[g][0]:
+            # No sample in this window, nor in the next until one reaches past the gap's end.
+            end = gaps[g][1]
+            nxt = (end - window_size - first) / step_size
+            if not (nxt < _MAX_SAFE_INTEGER):
+                left_out = _MAX_SAFE_INTEGER
+                break
+            nxt = math.floor(nxt)
+            while nxt > i and not (first + (nxt - 1) * step_size + window_size <= end):
+                nxt -= 1
+            while first + nxt * step_size + window_size <= end:
+                nxt += 1
+            left_out += nxt - i
+            i = nxt
+            continue
         starts.append(s_)
         i += 1
-    return starts
+    return starts, left_out
+
+
+# utils/strayTime.js: a few times (at most STRAY_TIME_MAX_SHARE of them, always one) far from all
+# the others (the record at least STRAY_TIME_SPAN_RATIO times as long as the shortest stretch
+# that holds the others), almost always a mistyped date.
+STRAY_TIME_MAX_SHARE = 0.05
+STRAY_TIME_SPAN_RATIO = 100
+STRAY_TIME_FIT_WARNING = (
+    'One or more times are far from the rest, so the fit covers a mostly empty record and may '
+    'mean little. Check the time column for a mistyped value.')
+STRAY_TIME_WINDOWS_WARNING = (
+    'One or more times are far from the rest, so many of the windows hold no data. Check the '
+    'time column for a mistyped value.')
+
+
+def has_stray_time(times):
+    """utils/strayTime.js hasStrayTime."""
+    xs = sorted(float(v) for v in times if math.isfinite(v))
+    n = len(xs)
+    if n < 4:
+        return False
+    others = n - max(1, math.floor(STRAY_TIME_MAX_SHARE * n))
+    main = min(xs[i + others - 1] - xs[i] for i in range(n - others + 1))
+    return main > 0 and xs[-1] - xs[0] >= STRAY_TIME_SPAN_RATIO * main
+
+
+def stray_window_warning(valid_x, left_out):
+    """movinganalysis.js strayWindowWarnings: the windows left out, else that many hold no
+    data; None for an ordinary record."""
+    if left_out > 0:
+        return (f'One or more times are far from the rest, so {left_out} windows that hold no '
+                'data, in the empty stretch between them, were left out of the output. Check '
+                'the time column for a mistyped value.')
+    return STRAY_TIME_WINDOWS_WARNING if has_stray_time(valid_x) else None
 
 
 def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phase=None,
@@ -24838,12 +25016,17 @@ def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phas
         y_first = min(ts) if ts else math.inf
         record_end = (max(ts) if ts else -math.inf) + step
         tol = 0.5 * step + 1e-9 * max(1.0, abs(record_end)) if ts else 0.0
+        # In order, to count a window's samples without reading every row: most windows of a
+        # long gap hold none.
+        ts.sort()
         per = {k: [_NAN] * len(starts) for k in stat_keys}
         total, limited, resorted = len(starts), 0, 0
         for w, w_start in enumerate(starts):
             w_end = w_start + window_size
             if w_start < y_first - tol or w_end > record_end + tol:
                 total -= 1
+                continue
+            if bisect.bisect_left(ts, w_end) - bisect.bisect_left(ts, w_start) < 3:
                 continue
             tt, yy = [], []
             for i in range(min(len(t_all), len(y_data))):
@@ -24853,8 +25036,6 @@ def compute_moving_windows(t_all, ys, starts, window_size, stat_keys, args, phas
                 if w_start <= tn < w_end:
                     tt.append(tn)
                     yy.append(_js_number(y_data[i]))
-            if len(tt) < 3:
-                continue
             if model == 'logarithmic' and any(not (v > 0) for v in tt):
                 continue
             if model == 'exponential' and any(not (v > 0) for v in yy):
