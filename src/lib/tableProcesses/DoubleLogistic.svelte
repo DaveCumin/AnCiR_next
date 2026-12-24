@@ -21,7 +21,7 @@
 		permutationValidityWarnings
 	} from '$lib/tableProcesses/permutationSupport.js';
 	import { writeResidual, spawnResidualPlot } from '$lib/tableProcesses/residualSupport.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import {
 		fitPermutationPValuePooled,
@@ -293,6 +293,7 @@
 			}
 		}
 
+		stopIfSuperseded(ctx); // no await from here to the writes
 		if (Object.keys(y_results).length === 0) return [null, false];
 
 		// Apply pre-processes to y results before writing

@@ -5,6 +5,7 @@
 	import { setSelection } from '$lib/tableProcesses/columnSet.js';
 	import { reportUnknownNode } from '$lib/core/unknownNode.js';
 	import { memoForget } from '$lib/core/computeMemo.js';
+	import { computeHostMounted } from '$lib/core/computeOwners.svelte.js';
 	import { recordGraphMutation } from '$lib/core/operations.js';
 	import { loadKeepingUnknown } from '$lib/core/unknownFields.js';
 	import { parkOutputTwins } from '$lib/core/outputTwins.js';
@@ -298,8 +299,10 @@
 				}
 
 				//--------------------------
-				// - now run the process (fire-and-forget: result lands via Svelte reactivity)
-				this.doProcess();
+				// - now run the process (fire-and-forget: result lands via Svelte reactivity).
+				// Not in the app: there the node's mounted instance computes it, once, under the
+				// compute runner (core/computeOwners.svelte.js, registerComputeHost).
+				if (!computeHostMounted()) this.doProcess();
 				//--------------------------
 			}
 		}

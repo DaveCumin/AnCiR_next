@@ -84,10 +84,14 @@
 	// needs none). A gap that short costs nothing: whichever instance mounts next picks
 	// up the memo, or recomputes if the inputs moved meanwhile.
 	import { core } from '$lib/core/core.svelte.js';
-	import { ensureComputeSlot } from '$lib/core/computeOwners.svelte.js';
+	import { ensureComputeSlot, registerComputeHost } from '$lib/core/computeOwners.svelte.js';
 	import HiddenComputeSlot from './HiddenComputeSlot.svelte';
 
 	const GRACE_MS = 50;
+
+	// From here on a new node is computed by its mounted instance alone, not by its
+	// constructor as well (computeOwners.svelte.js).
+	$effect(() => registerComputeHost());
 
 	// The targets, walked only when the session's nodes change (not on claims). Each one's
 	// count slot is made here, inside this derived, so the per-target reader that

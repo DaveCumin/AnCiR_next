@@ -27,7 +27,7 @@
 	import { newPeriodRangeArgs } from '$lib/tableProcesses/periodRangeAuto.svelte.js';
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 	import { fitPermutationPValue, PERMUTATION_DEFAULTS } from '$lib/utils/fitFunction.js';
-	import { createTaskLimiter, seriesTasks } from '$lib/workers/pooledTasks.js';
+	import { createTaskLimiter, seriesTasks, stopIfSuperseded } from '$lib/workers/pooledTasks.js';
 	import { shouldUseWorkers } from '$lib/workers/workerGate.js';
 	import {
 		fitPermutationPValuePooled,
@@ -970,6 +970,7 @@
 
 	export async function cosinor(argsIN, ctx = {}) {
 		const [result, anyValid] = await evaluateCosinor(argsIN, ctx);
+		stopIfSuperseded(ctx); // no await from here to the writes
 		// One namer for every series label below, built on first use (see evaluateCosinor).
 		let namer = null;
 		const nameOf = (yId) => displayNameById(Number(yId), yId, (namer ??= columnNamer()));

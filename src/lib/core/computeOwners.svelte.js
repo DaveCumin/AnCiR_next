@@ -116,6 +116,31 @@ export function computeOwner(key) {
 	return a;
 }
 
+// Whether the app is here to compute new nodes. While NodeComputeHost is mounted, every node
+// gets a mounted instance (visible or hidden) that computes it, so the TableProcess
+// constructor must not compute it as well: a node created already wired (a question chain, a
+// palette add that wires itself, a paste, an AI edit) used to run every fit twice, and the
+// constructor's run belonged to no compute runner, so nothing could supersede it. Without a
+// host (the headless engine, the demo generator, a unit test) the constructor computes.
+// A plain count: read once, when a node is constructed, never as a dependency.
+let hosts = 0;
+
+/** A compute host is mounted. Returns the release function (safe to call more than once). */
+export function registerComputeHost() {
+	hosts++;
+	let released = false;
+	return () => {
+		if (released) return;
+		released = true;
+		hosts--;
+	};
+}
+
+/** True while a compute host is mounted, so every node is computed by a mounted instance. */
+export function computeHostMounted() {
+	return hosts > 0;
+}
+
 /** Test seam: forget every claim. */
 export function _resetComputeOwners() {
 	for (const slot of slots.values()) slot.count = 0;
