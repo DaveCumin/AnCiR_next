@@ -69,11 +69,77 @@ function evalNP(t, params) {
 	return M + A * (sigmoid(k1 * (t - t1)) - sigmoid(k2 * (t - t2)));
 }
 
+// THE TILES THAT MATTER AT ONE x (C27, 2026-12-25). The tiled sums run over every period of the
+// record's SPAN, and were evaluated in full at every sample. One mistyped year (2206 for 2024)
+// in a day of 1-min data made that 66,000 tiles for each of 1,440 samples, thousands of times,
+// and the fit did not come back. Almost all of those tiles add nothing, and the sums below now
+// leave out the ones that provably do not change a single bit of the result:
+//   - Tiles far to the left of x, where both sigmoids are exactly 1 (1 + e^-DL_SATURATED is 1 in
+//     double precision), so every term is exactly 0: skipped by firstTile.
+//   - Tiles far to the right, once the bound on every later term is too small to change any of
+//     the running sums (`settled`): the terms shrink from there on, so none of them would.
+// So the work follows the samples and the steepness of the edges, not the span, and the
+// result is the same double as before (doublelogistic.tiles.test.js holds it to the old code).
+const DL_SATURATED = 40;
+/** Both sigmoids below this: x is over 29 / k before the tile, where every term decays with j. */
+const DL_TAIL = 1e-13;
+// A near-flat edge (a rate towards RATE_MIN) reaches over thousands of tiles either side of x.
+// Past DL_MAX_TILES of them at one x (over 5000 cycles, so a record that long AND an edge that
+// takes over 200 cycles to rise: not a waveform, only a corner the optimiser can wander into)
+// they are summed in DL_TILE_BLOCKS equal runs, each taken as its middle tile times its
+// length. The terms change by under 20% across a run, so the sum is right to about 1e-3 at
+// the ends of the record and far closer inside it. Below DL_MAX_TILES nothing is approximated.
+const DL_MAX_TILES = 5000;
+const DL_TILE_BLOCKS = 500;
+/** Both sigmoids are under e^-DL_FAR this many edge widths (1 / k) before the tile. */
+const DL_FAR = 50;
+
+/** The above holds for rising edges and a period, which every fit has (a fixed rate may not). */
+const tilesDecay = (k1, k2, T) => k1 > 0 && k2 > 0 && T > 0;
+
+/** The first tile at x whose sigmoids are not both exactly 1. */
+function firstTile(t, k1, t1, k2, t2, T, jMin) {
+	if (!tilesDecay(k1, k2, T)) return jMin;
+	const last = Math.min((t - t1 - DL_SATURATED / k1) / T, (t - t2 - DL_SATURATED / k2) / T);
+	return last > jMin ? Math.floor(last) : jMin;
+}
+
+/**
+ * How the tiles from `first` are summed at x: [the last tile, how many tiles to a run]. One tile
+ * to a run (every tile on its own) unless more than DL_MAX_TILES reach x.
+ */
+function tileRuns(t, k1, t1, k2, t2, T, first, jMax) {
+	// Past 2^52 whole numbers run out: a run long enough that the loop still moves on.
+	const one = Math.max(1, Math.ceil(Math.abs(first) / 2 ** 52));
+	if (!(jMax - first >= DL_MAX_TILES) || !tilesDecay(k1, k2, T)) return [jMax, one];
+	const reach = Math.max((t - t1 + DL_FAR / k1) / T, (t - t2 + DL_FAR / k2) / T);
+	const last = Math.min(jMax, Math.ceil(reach));
+	const count = last - first + 1;
+	return count > DL_MAX_TILES
+		? [last, Math.max(one, Math.ceil(count / DL_TILE_BLOCKS))]
+		: [jMax, one];
+}
+
+/** Adding or subtracting anything up to `bound` leaves `sum` as it is. */
+const settled = (sum, bound) => sum + bound === sum && sum - bound === sum;
+
 function evalP(t, params, jRange) {
 	const [M, A, k1, t1, k2, t2, T] = params;
 	let result = M;
-	for (let j = jRange[0]; j <= jRange[1]; j++) {
-		result += A * (sigmoid(k1 * (t - t1 - j * T)) - sigmoid(k2 * (t - t2 - j * T)));
+	const decays = tilesDecay(k1, k2, T);
+	const first = firstTile(t, k1, t1, k2, t2, T, jRange[0]);
+	const [last, run] = tileRuns(t, k1, t1, k2, t2, T, first, jRange[1]);
+	for (let from = first; from <= last; from += run) {
+		// `w` tiles as their middle one: w = 1 and j = from unless the tiles go in runs.
+		const w = Math.min(run, last - from + 1);
+		const j = from + (w - 1) / 2;
+		const s1 = sigmoid(k1 * (t - t1 - j * T));
+		const s2 = sigmoid(k2 * (t - t2 - j * T));
+		result += w * (A * (s1 - s2));
+		if (decays && s1 < DL_TAIL && s2 < DL_TAIL) {
+			// The factor 2 covers the rounding of the terms themselves.
+			if (settled(result, 2 * w * Math.abs(A) * Math.max(s1, s2))) break;
+		}
 	}
 	return result;
 }
@@ -229,6 +295,8 @@ function computeNormalEqsPU(tArr, x, q, freeIndices) {
 	const [, A, k1, t1, k2, t2, T] = m;
 	const s = sigmoid(q[5]);
 	const jRange = computeJRange(tArr, t1, t2, T);
+	const decays = tilesDecay(k1, k2, T);
+	const jAbs = Math.max(Math.abs(jRange[0]), Math.abs(jRange[1]));
 	for (let i = 0; i < tArr.length; i++) {
 		const ti = tArr[i];
 		let sumS1mS2 = 0,
@@ -238,18 +306,38 @@ function computeNormalEqsPU(tArr, x, q, freeIndices) {
 			sumS2p = 0,
 			sumJk1s1p = 0,
 			sumJk2s2p = 0;
-		for (let j = jRange[0]; j <= jRange[1]; j++) {
-			const s1 = sigmoid(k1 * (ti - t1 - j * T));
-			const s2 = sigmoid(k2 * (ti - t2 - j * T));
+		// The tiles that matter at this x, as in evalP.
+		const first = firstTile(ti, k1, t1, k2, t2, T, jRange[0]);
+		const [last, run] = tileRuns(ti, k1, t1, k2, t2, T, first, jRange[1]);
+		for (let from = first; from <= last; from += run) {
+			const w = Math.min(run, last - from + 1);
+			const j = from + (w - 1) / 2;
+			const u1 = ti - t1 - j * T;
+			const u2 = ti - t2 - j * T;
+			const s1 = sigmoid(k1 * u1);
+			const s2 = sigmoid(k2 * u2);
 			const s1p = s1 * (1 - s1);
 			const s2p = s2 * (1 - s2);
-			sumS1mS2 += s1 - s2;
-			sumS1pDt += s1p * (ti - t1 - j * T);
-			sumS1p += s1p;
-			sumS2pDt += s2p * (ti - t2 - j * T);
-			sumS2p += s2p;
-			sumJk1s1p += j * k1 * s1p;
-			sumJk2s2p += j * k2 * s2p;
+			sumS1mS2 += w * (s1 - s2);
+			sumS1pDt += w * (s1p * u1);
+			sumS1p += w * s1p;
+			sumS2pDt += w * (s2p * u2);
+			sumS2p += w * s2p;
+			sumJk1s1p += w * (j * k1 * s1p);
+			sumJk2s2p += w * (j * k2 * s2p);
+			if (
+				decays &&
+				s1 < DL_TAIL &&
+				s2 < DL_TAIL &&
+				settled(sumS1mS2, 2 * w * Math.max(s1, s2)) &&
+				settled(sumS1p, 2 * w * s1) &&
+				settled(sumS2p, 2 * w * s2) &&
+				settled(sumS1pDt, 2 * w * s1 * Math.abs(u1)) &&
+				settled(sumS2pDt, 2 * w * s2 * Math.abs(u2)) &&
+				settled(sumJk1s1p, 2 * w * jAbs * k1 * s1) &&
+				settled(sumJk2s2p, 2 * w * jAbs * k2 * s2)
+			)
+				break;
 		}
 		const r = x[i] - (m[0] + A * sumS1mS2);
 		rss += r * r;

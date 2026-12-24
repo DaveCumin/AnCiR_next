@@ -41,6 +41,7 @@
 	import { checkFitResultsFinite } from '$lib/utils/fitDomain.js';
 	import { doubleLogisticReliabilityWarnings } from '$lib/utils/doublelogisticReliability.js';
 	import { plateauWarnings, doubleLogisticReported } from '$lib/utils/plateauFit.js';
+	import { strayTimeFitWarnings } from '$lib/utils/strayTime.js';
 
 	const displayName = 'Double Logistic';
 	const defaults = new Map([
@@ -358,6 +359,7 @@
 				originTime_ms,
 				phaseRef,
 				warnings: [
+					...strayTimeFitWarnings(fitEntries.map((e) => e.t)),
 					...checkFitResultsFinite(fitEntries, 'The double-logistic fit'),
 					...(fixPeriod
 						? []

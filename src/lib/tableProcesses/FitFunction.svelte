@@ -13,6 +13,7 @@
 	import { freePeriodFitWarnings, FREE_PERIOD_DEFAULTS } from '$lib/utils/cosinor.js';
 	import { rectWaveFitWarnings } from '$lib/utils/rectwave.js';
 	import { doubleLogisticFitWarnings } from '$lib/utils/doublelogistic.js';
+	import { strayTimeFitWarnings } from '$lib/utils/strayTime.js';
 	import { doubleLogisticReliabilityWarnings } from '$lib/utils/doublelogisticReliability.js';
 	import {
 		plateauWarnings,
@@ -836,6 +837,7 @@
 		}
 		return [
 			...(result?.tooFewWarnings ?? []),
+			...(model === 'doublelogistic' ? strayTimeFitWarnings(fitEntries.map((e) => e.t)) : []),
 			...checkFitResultsFinite(fitEntries, `The ${model} fit`),
 			...freeWarnings,
 			...plateau,

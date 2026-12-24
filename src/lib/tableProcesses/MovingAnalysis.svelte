@@ -19,7 +19,8 @@
 		movingWindowPieces,
 		movingPieceParams,
 		mergeMovingPieces,
-		movingWindowStarts,
+		movingWindowPlan,
+		strayWindowWarnings,
 		windowSkipMessages,
 		alignedFirstStart,
 		WINDOW_START_FIRST,
@@ -281,7 +282,7 @@
 						: null;
 		// Every complete window over the sampled span (last sample + one sampling step), see
 		// movingWindowStarts: judging on the last sample time dropped the last full window.
-		const starts = movingWindowStarts(validX, windowSize, stepSize, firstStart);
+		const { starts, leftOut } = movingWindowPlan(validX, windowSize, stepSize, firstStart);
 		if (starts.length === 0) return [empty, false];
 
 		const binLabel = argsIN.binLabel ?? 'center';
@@ -333,7 +334,8 @@
 		// screen to say why (the silent case that prompted this: a logarithmic
 		// trend window containing x <= 0 was dropped without a word). Turn each
 		// per-y `__skips` tally into sentences for the node's warnings badge.
-		const warnings = phaseRef.warning ? [phaseRef.warning] : [];
+		const warnings = strayWindowWarnings(validX, leftOut);
+		if (phaseRef.warning) warnings.push(phaseRef.warning);
 		for (let i = 0; i < yEntries.length; i++) {
 			// Name the series only when there are several — a single-input node's
 			// warning reads cleaner without "for <column>" in every sentence.
