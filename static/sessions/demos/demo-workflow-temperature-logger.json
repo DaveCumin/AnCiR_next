@@ -2981,7 +2981,7 @@
       "name": "Peak period (h)",
       "data": 1063,
       "type": "number",
-      "tableProcessGUId": "1e11169d-6e3a-4caf-ba20-8570d1db2c46",
+      "tableProcessGUId": "1999b5b7-7b82-4969-843a-7c96b38d32ef",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -2992,7 +2992,7 @@
       "name": "rhythmicityy_1058_109",
       "data": 1064,
       "type": "number",
-      "tableProcessGUId": "1e11169d-6e3a-4caf-ba20-8570d1db2c46",
+      "tableProcessGUId": "1999b5b7-7b82-4969-843a-7c96b38d32ef",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3004,7 +3004,7 @@
       "data": 1065,
       "type": "time",
       "timeFormat": null,
-      "tableProcessGUId": "4e93b887-a3fb-4ab6-a0cc-c5db9a62ad49",
+      "tableProcessGUId": "4202d327-2f3b-48e7-b250-0eca341752f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3015,7 +3015,7 @@
       "name": "Amplitude (°C)",
       "data": 1066,
       "type": "number",
-      "tableProcessGUId": "4e93b887-a3fb-4ab6-a0cc-c5db9a62ad49",
+      "tableProcessGUId": "4202d327-2f3b-48e7-b250-0eca341752f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3026,7 +3026,7 @@
       "name": "Peak time (hour of day)",
       "data": 1067,
       "type": "number",
-      "tableProcessGUId": "4e93b887-a3fb-4ab6-a0cc-c5db9a62ad49",
+      "tableProcessGUId": "4202d327-2f3b-48e7-b250-0eca341752f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3037,7 +3037,7 @@
       "name": "p-value (24 h cycle)",
       "data": 1068,
       "type": "number",
-      "tableProcessGUId": "4e93b887-a3fb-4ab6-a0cc-c5db9a62ad49",
+      "tableProcessGUId": "4202d327-2f3b-48e7-b250-0eca341752f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3048,7 +3048,7 @@
       "name": "cosinory_1058_110",
       "data": 1069,
       "type": "number",
-      "tableProcessGUId": "4e93b887-a3fb-4ab6-a0cc-c5db9a62ad49",
+      "tableProcessGUId": "4202d327-2f3b-48e7-b250-0eca341752f2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -3498,11 +3498,11 @@
     },
     "tableprocess_109": {
       "x": 440,
-      "y": 314
+      "y": 454
     },
     "tableprocess_110": {
       "x": 440,
-      "y": 814
+      "y": 954
     },
     "note_94": {
       "x": 40,

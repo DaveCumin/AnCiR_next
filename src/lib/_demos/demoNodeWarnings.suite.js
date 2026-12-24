@@ -8,6 +8,8 @@
 // node only showed a notice, and nobody looked. A warning on a shipped example is either a
 // lesson (listed below, with the reason) or a bug.
 //
+// It also checks the wires each example draws: one per connection, never two (checkWires).
+//
 // The examples are split across SHARDS test files (demoNodeWarnings.guard*.svelte.test.js),
 // each taking every SHARDS-th example, so Vitest runs them on separate workers instead of one
 // 40 s file. Each example is independent: the next one starts only after the previous one's
@@ -18,7 +20,7 @@ import { render, cleanup } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { core, appConsts, appState } from '$lib/core/core.svelte.js';
+import { core, appConsts, appState, getProcessNodeGraph } from '$lib/core/core.svelte.js';
 import { _resetComputeOwners } from '$lib/core/computeOwners.svelte.js';
 import { resetSession } from '$lib/core/sessionLoad.svelte.js';
 import { importJson } from '$lib/components/iconActions/Setting.svelte';
@@ -141,6 +143,24 @@ async function settle(rounds = 8) {
 	flushSync();
 }
 
+/**
+ * One wire per connection: no two drawn wires join the same output port to the same input port,
+ * and every connection of the graph is drawn. (Two wires that only LOOK like one connection, by
+ * running into the same port on their way elsewhere, are tests/e2e/doubled-wires.spec.js.)
+ */
+function checkWires() {
+	const connectionOf = (parts) => parts.slice(0, 4).join('|'); // without the wire's type
+	const drawn = [...document.querySelectorAll('.canvas-edges .edge-hit')].map((el) =>
+		connectionOf(el.dataset.edgeKey.split('|'))
+	);
+	const inGraph = getProcessNodeGraph().connections.map((c) =>
+		connectionOf([c.fromId, c.fromPort, c.toId, c.toPort])
+	);
+	expect(drawn.filter((k, i) => drawn.indexOf(k) !== i)).toEqual([]);
+	expect(inGraph.filter((k, i) => inGraph.indexOf(k) !== i)).toEqual([]);
+	expect([...drawn].sort()).toEqual([...inGraph].sort());
+}
+
 async function checkExample(file, path) {
 	appState.view = 'canvas';
 	render(AppViews);
@@ -154,6 +174,7 @@ async function checkExample(file, path) {
 	const unexplained = shown.filter((w) => !intended.some((re) => re.test(w)));
 	const stale = intended.filter((re) => !shown.some((w) => re.test(w)));
 	expect({ unexplained, stale }).toEqual({ unexplained: [], stale: [] });
+	checkWires();
 }
 
 /**
