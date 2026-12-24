@@ -48165,6 +48165,185 @@
 			"compareArrays": ["values"],
 			"tolerance": 0,
 			"note": "C10: as util-stdlib-normal-12345 with seed 1, mean 3 and SD 2 (mu + sigma * z). Exact (tolerance 0)."
+		},
+		{
+			"id": "tp-doublelogistic-stray-time",
+			"kind": "tableProcess",
+			"jsName": "DoubleLogistic",
+			"pyFunc": "doublelogistic",
+			"rFunc": "doublelogistic",
+			"note": "One stray time (C27, 2026-12-25): three days of hourly data, one row dated 182 years later. The periodic sums ran over every cycle of the span at every sample; now over the tiles near it, with the same result.",
+			"inputs": [
+				{
+					"ref": "t",
+					"type": "number",
+					"values": [
+						0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+						24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 1595392.6667, 41, 42,
+						43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+						65, 66, 67, 68, 69, 70, 71
+					]
+				},
+				{
+					"ref": "y",
+					"type": "number",
+					"values": [
+						5.0, 5.2, 5.4, 5.6, 5.8, 6.0, 6.2, 5.1, 40.3, 40.5, 40.7, 40.9, 41.1, 40.0, 40.2, 40.4,
+						40.6, 40.8, 41.0, 41.2, 5.1, 5.3, 5.5, 5.7, 5.9, 6.1, 5.0, 5.2, 5.4, 5.6, 5.8, 6.0,
+						41.2, 40.1, 40.3, 40.5, 40.7, 40.9, 41.1, 40.0, 40.2, 40.4, 40.6, 40.8, 6.0, 6.2, 5.1,
+						5.3, 5.5, 5.7, 5.9, 6.1, 5.0, 5.2, 5.4, 5.6, 40.8, 41.0, 41.2, 40.1, 40.3, 40.5, 40.7,
+						40.9, 41.1, 40.0, 40.2, 40.4, 5.6, 5.8, 6.0, 6.2
+					]
+				}
+			],
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"outputX": -1,
+				"out": {
+					"dlogx": -1,
+					"r2": -1,
+					"rmse": -1
+				},
+				"fixPeriod": true,
+				"fixedPeriod": 24
+			},
+			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"]
+		},
+		{
+			"id": "tp-doublelogistic-stray-time-flat-edges",
+			"kind": "tableProcess",
+			"jsName": "DoubleLogistic",
+			"pyFunc": "doublelogistic",
+			"rFunc": "doublelogistic",
+			"note": "The same with both rates fixed very low, so that more than DL_MAX_TILES (5000) tiles reach each sample and they are summed in DL_TILE_BLOCKS runs.",
+			"inputs": [
+				{
+					"ref": "t",
+					"type": "number",
+					"values": [
+						0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+						24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 1595392.6667, 41, 42,
+						43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+						65, 66, 67, 68, 69, 70, 71
+					]
+				},
+				{
+					"ref": "y",
+					"type": "number",
+					"values": [
+						12.93, 15.2, 17.81, 20.6, 23.39, 26.0, 28.27, 28.76, 29.96, 30.5, 30.36, 29.56, 28.17,
+						25.0, 22.79, 20.4, 18.01, 15.8, 13.93, 12.54, 10.44, 10.3, 10.84, 12.04, 13.83, 16.1,
+						17.41, 20.2, 22.99, 25.6, 27.87, 29.66, 30.86, 30.1, 29.96, 29.16, 27.77, 25.9, 23.69,
+						20.0, 17.61, 15.4, 13.53, 12.14, 11.34, 11.2, 10.44, 11.64, 13.43, 15.7, 18.31, 21.1,
+						22.59, 25.2, 27.47, 29.26, 30.46, 31.0, 30.86, 28.76, 27.37, 25.5, 23.29, 20.9, 18.51,
+						15.0, 13.13, 11.74, 10.94, 10.8, 11.34, 12.54
+					]
+				}
+			],
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"outputX": -1,
+				"out": {
+					"dlogx": -1,
+					"r2": -1,
+					"rmse": -1
+				},
+				"fixPeriod": true,
+				"fixedPeriod": 24,
+				"fixK1": true,
+				"fixedK1": 0.0004,
+				"fixK2": true,
+				"fixedK2": 0.0003
+			},
+			"compareOutputs": ["dlogx", "dlogy", "r2", "rmse"]
+		},
+		{
+			"id": "util-movingwindows-stray-time",
+			"kind": "pureUtil",
+			"jsFn": "movingWindows",
+			"pyFunc": "moving_windows",
+			"rFunc": "moving_windows",
+			"note": "One stray time (C28, 2026-12-25): the 265,000 windows that hold no data are left out (MOVING_MAX_BLANK_WINDOWS); the ones with data keep their starts.",
+			"input": {
+				"t": [
+					0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+					25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
+					47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68,
+					69, 70, 1595392.6667
+				],
+				"y": [
+					12.93, 15.2, 17.81, 20.6, 23.39, 26.0, 28.27, 28.76, 29.96, 30.5, 30.36, 29.56, 28.17,
+					25.0, 22.79, 20.4, 18.01, 15.8, 13.93, 12.54, 10.44, 10.3, 10.84, 12.04, 13.83, 16.1,
+					17.41, 20.2, 22.99, 25.6, 27.87, 29.66, 30.86, 30.1, 29.96, 29.16, 27.77, 25.9, 23.69,
+					20.0, 17.61, 15.4, 13.53, 12.14, 11.34, 11.2, 10.44, 11.64, 13.43, 15.7, 18.31, 21.1,
+					22.59, 25.2, 27.47, 29.26, 30.46, 31.0, 30.86, 28.76, 27.37, 25.5, 23.29, 20.9, 18.51,
+					15.0, 13.13, 11.74, 10.94, 10.8, 11.34, 12.54
+				]
+			},
+			"argRefs": ["t", "y"],
+			"jsArgs": [
+				{
+					"analysis": "summary",
+					"windowSize": 12,
+					"stepSize": 6,
+					"summaryPercentile": 30
+				}
+			],
+			"pyArgs": [
+				{
+					"analysis": "summary",
+					"windowSize": 12,
+					"stepSize": 6,
+					"summaryPercentile": 30
+				}
+			],
+			"compareArrays": ["starts", "mean", "sd", "percentile"]
+		},
+		{
+			"id": "tp-movinganalysis-stray-time",
+			"kind": "tableProcess",
+			"jsName": "MovingAnalysis",
+			"pyFunc": "movinganalysis",
+			"rFunc": "movinganalysis",
+			"note": "The node on two stray times, one before the record and one after: both empty stretches are left out.",
+			"inputs": [
+				{
+					"ref": "t",
+					"type": "number",
+					"values": [
+						0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+						24, 25, 26, 27, 28, 29, -900000, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
+						45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 1595392.6667, 61, 62, 63,
+						64, 65, 66, 67, 68, 69, 70, 71
+					]
+				},
+				{
+					"ref": "y",
+					"type": "number",
+					"values": [
+						12.93, 15.2, 17.81, 20.6, 23.39, 26.0, 28.27, 28.76, 29.96, 30.5, 30.36, 29.56, 28.17,
+						25.0, 22.79, 20.4, 18.01, 15.8, 13.93, 12.54, 10.44, 10.3, 10.84, 12.04, 13.83, 16.1,
+						17.41, 20.2, 22.99, 25.6, 27.87, 29.66, 30.86, 30.1, 29.96, 29.16, 27.77, 25.9, 23.69,
+						20.0, 17.61, 15.4, 13.53, 12.14, 11.34, 11.2, 10.44, 11.64, 13.43, 15.7, 18.31, 21.1,
+						22.59, 25.2, 27.47, 29.26, 30.46, 31.0, 30.86, 28.76, 27.37, 25.5, 23.29, 20.9, 18.51,
+						15.0, 13.13, 11.74, 10.94, 10.8, 11.34, 12.54
+					]
+				}
+			],
+			"args": {
+				"xIN": "@t",
+				"yIN": ["@y"],
+				"windowSize": 12,
+				"stepSize": 6,
+				"analysis": "summary",
+				"summaryPercentile": 50,
+				"out": {
+					"movex": -1
+				}
+			},
+			"compareOutputs": ["movex", "@{y}_mean", "@{y}_sd", "@{y}_percentile"]
 		}
 	]
 }
