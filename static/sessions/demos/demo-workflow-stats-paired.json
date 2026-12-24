@@ -124,7 +124,7 @@
       "name": "statistic_104",
       "data": 1022,
       "type": "number",
-      "tableProcessGUId": "20e71119-b476-41e9-8a88-7e191283906d",
+      "tableProcessGUId": "d59f9423-7529-4848-81e3-67d2dcf74bc2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -135,7 +135,7 @@
       "name": "p (paired t-test)",
       "data": 1023,
       "type": "number",
-      "tableProcessGUId": "20e71119-b476-41e9-8a88-7e191283906d",
+      "tableProcessGUId": "d59f9423-7529-4848-81e3-67d2dcf74bc2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -146,7 +146,7 @@
       "name": "effectSize_104",
       "data": 1024,
       "type": "number",
-      "tableProcessGUId": "20e71119-b476-41e9-8a88-7e191283906d",
+      "tableProcessGUId": "d59f9423-7529-4848-81e3-67d2dcf74bc2",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -157,7 +157,7 @@
       "name": "statistic_105",
       "data": 1025,
       "type": "number",
-      "tableProcessGUId": "a7c1c757-b802-4df3-a2fe-5bb755f358f7",
+      "tableProcessGUId": "c265ad7b-7a81-41b1-a196-841365819bca",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -168,7 +168,7 @@
       "name": "p (unpaired test)",
       "data": 1026,
       "type": "number",
-      "tableProcessGUId": "a7c1c757-b802-4df3-a2fe-5bb755f358f7",
+      "tableProcessGUId": "c265ad7b-7a81-41b1-a196-841365819bca",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -179,7 +179,7 @@
       "name": "effectSize_105",
       "data": 1027,
       "type": "number",
-      "tableProcessGUId": "a7c1c757-b802-4df3-a2fe-5bb755f358f7",
+      "tableProcessGUId": "c265ad7b-7a81-41b1-a196-841365819bca",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -596,5 +596,5 @@
       "No"
     ]
   },
-  "version": "β.85.1"
+  "version": "β.86.0"
 }

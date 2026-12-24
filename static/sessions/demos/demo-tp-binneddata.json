@@ -167,7 +167,7 @@
       "name": "x",
       "data": 653,
       "type": "number",
-      "tableProcessGUId": "f0877624-0681-4857-b98e-aafcd6aedd6c",
+      "tableProcessGUId": "b0a711f0-fb55-47bf-9b06-2d9a133065f4",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -190,7 +190,7 @@
       "data": 655,
       "type": "bin",
       "binWidth": 2,
-      "tableProcessGUId": "3a7c75e9-9f20-49e8-8a91-88a3ce1865c2",
+      "tableProcessGUId": "1f8a70fa-4c31-404f-98e7-86c4aca60b52",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -201,7 +201,7 @@
       "name": "binnedy_654_52",
       "data": 656,
       "type": "number",
-      "tableProcessGUId": "3a7c75e9-9f20-49e8-8a91-88a3ce1865c2",
+      "tableProcessGUId": "1f8a70fa-4c31-404f-98e7-86c4aca60b52",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -612,5 +612,5 @@
       "No"
     ]
   },
-  "version": "β.85.1"
+  "version": "β.86.0"
 }

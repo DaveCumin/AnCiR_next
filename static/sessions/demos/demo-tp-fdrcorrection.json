@@ -48,7 +48,7 @@
       "name": "padj_61",
       "data": 690,
       "type": "number",
-      "tableProcessGUId": "24534abd-57fe-49b1-9c94-a61569e36e8b",
+      "tableProcessGUId": "ecf87b9c-69cb-4816-ae54-17ce5197c940",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -59,7 +59,7 @@
       "name": "reject_61",
       "data": 691,
       "type": "number",
-      "tableProcessGUId": "3c4908a3-5f51-43b5-94ba-d76dc9d7da03",
+      "tableProcessGUId": "5f892280-c331-4eb8-adbb-1b1febb04b2e",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -268,5 +268,5 @@
       "No"
     ]
   },
-  "version": "β.85.1"
+  "version": "β.86.0"
 }

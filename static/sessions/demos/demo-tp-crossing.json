@@ -192,7 +192,7 @@
       "name": "breach_60",
       "data": 683,
       "type": "number",
-      "tableProcessGUId": "c7057074-73c6-4271-a66a-dd03a1c4d7a0",
+      "tableProcessGUId": "cc3b7d34-3285-493f-b85f-11a8e938ed95",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -203,7 +203,7 @@
       "name": "crossing_60",
       "data": 684,
       "type": "number",
-      "tableProcessGUId": "c7057074-73c6-4271-a66a-dd03a1c4d7a0",
+      "tableProcessGUId": "cc3b7d34-3285-493f-b85f-11a8e938ed95",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -214,7 +214,7 @@
       "name": "count_60",
       "data": 685,
       "type": "number",
-      "tableProcessGUId": "c7057074-73c6-4271-a66a-dd03a1c4d7a0",
+      "tableProcessGUId": "cc3b7d34-3285-493f-b85f-11a8e938ed95",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -634,5 +634,5 @@
       "No"
     ]
   },
-  "version": "β.85.1"
+  "version": "β.86.0"
 }

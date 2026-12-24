@@ -187,7 +187,7 @@
       "name": "interpx_53",
       "data": 663,
       "type": "number",
-      "tableProcessGUId": "49f3a58c-1166-40a9-9b2c-1bb81b88fde1",
+      "tableProcessGUId": "d4ea281c-a830-47b4-ab70-a0170537ffd9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -198,7 +198,7 @@
       "name": "interpy_662_53",
       "data": 664,
       "type": "number",
-      "tableProcessGUId": "49f3a58c-1166-40a9-9b2c-1bb81b88fde1",
+      "tableProcessGUId": "d4ea281c-a830-47b4-ab70-a0170537ffd9",
       "producerNodeId": null,
       "producerPort": null,
       "producerArtifactKind": null,
@@ -416,5 +416,5 @@
       "No"
     ]
   },
-  "version": "β.85.1"
+  "version": "β.86.0"
 }
