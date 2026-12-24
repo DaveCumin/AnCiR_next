@@ -6084,11 +6084,54 @@ sigmoid <- function(z) 1 / (1 + exp(-z))
 .dl_jrange <- function(t, t1, t2, T)
   c(floor((min(t) - max(t1, t2)) / T) - 1, ceiling((max(t) - min(t1, t2)) / T) + 1)
 
+# The tiles that matter at one x (doublelogistic.js, C27): the periodic sums run over every
+# period of the record's SPAN, so one mistyped year in a day of data made 66,000 tiles for every
+# sample and the fit did not come back. Left out here are the tiles whose terms are exactly 0:
+# those left of x where both sigmoids are exactly 1 (DL_SATURATED) and those right of it where
+# both are exactly 0 (.DL_ZERO: e^746 overflows). Only when more than DL_MAX_TILES tiles reach
+# one x (a near-flat edge over a very long record) are they summed in DL_TILE_BLOCKS runs, each
+# as its middle tile times its length.
+DL_SATURATED <- 40
+DL_MAX_TILES <- 5000
+DL_TILE_BLOCKS <- 500
+DL_FAR <- 50
+.DL_ZERO <- 746
+
+# Per x (rows): the middle index `j` and the number `w` of the tiles taken together (1 unless
+# they go in runs, 0 past an x's last tile), in ascending order along the columns.
+.dl_tiles <- function(t, k1, t1, k2, t2, T, jr) {
+  # Rising edges and a period, which every fit has (a fixed rate may not), and more tiles than
+  # looking for the ones to leave out costs (same sums either way).
+  decays <- isTRUE(k1 > 0 && k2 > 0 && T > 0 && jr[2] - jr[1] >= 16)
+  if (!decays && abs(jr[1]) < 2^52) {
+    j <- jr[1]:jr[2]
+    j <- matrix(as.numeric(j), nrow = length(t), ncol = length(j), byrow = TRUE)
+    return(list(j = j, w = array(1, dim(j))))
+  }
+  first <- rep(jr[1], length(t)); last <- rep(jr[2], length(t))
+  many <- rep(FALSE, length(t))
+  if (decays) {
+    lead <- pmin((t - t1 - DL_SATURATED / k1) / T, (t - t2 - DL_SATURATED / k2) / T)
+    first <- ifelse(lead > jr[1], floor(lead), jr[1])
+    reach <- function(e) pmin(jr[2], ceiling(pmax((t - t1 + e / k1) / T, (t - t2 + e / k2) / T)))
+    near <- reach(DL_FAR)
+    many <- last - first >= DL_MAX_TILES & near - first + 1 > DL_MAX_TILES
+    last <- ifelse(many, near, pmax(first, pmin(last, reach(.DL_ZERO) + 1)))
+  }
+  run <- pmax(1, ceiling(abs(first) / 2^52))
+  run <- ifelse(many, pmax(run, ceiling((last - first + 1) / DL_TILE_BLOCKS)), run)
+  cols <- max(ceiling((last - first + 1) / run))
+  from <- first + outer(run, seq_len(cols) - 1)
+  w <- pmax(pmin(last - from + 1, run), 0)
+  dim(w) <- dim(from)
+  list(j = from + (pmax(w, 1) - 1) / 2, w = w)
+}
+
 .dl_eval <- function(t, m, periodic) {
   if (!periodic) return(m[1] + m[2] * (sigmoid(m[3] * (t - m[4])) - sigmoid(m[5] * (t - m[6]))))
-  jr <- .dl_jrange(t, m[4], m[6], m[7]); j <- jr[1]:jr[2]
-  m[1] + m[2] * rowSums(sigmoid(m[3] * outer(t, m[4] + j * m[7], "-")) -
-                          sigmoid(m[5] * outer(t, m[6] + j * m[7], "-")))
+  tl <- .dl_tiles(t, m[3], m[4], m[5], m[6], m[7], .dl_jrange(t, m[4], m[6], m[7]))
+  m[1] + m[2] * rowSums(tl$w * (sigmoid(m[3] * (t - (m[4] + tl$j * m[7]))) -
+                                  sigmoid(m[5] * (t - (m[6] + tl$j * m[7])))))
 }
 
 .DL_CURVE_GRID <- 2000
@@ -6107,10 +6150,11 @@ double_logistic_curve <- function(parameters, periodic, t_range) {
   ta <- lo_t + ((hi_t - lo_t) * (0:.DL_CURVE_GRID)) / .DL_CURVE_GRID
   v <- if (periodic) {
     jr <- .dl_jrange(t_range, pr$t1, pr$t2, pr$T)
+    tl <- .dl_tiles(ta, pr$k1, pr$t1, pr$k2, pr$t2, pr$T, jr)
     acc <- rep(M, length(ta))
-    for (j in jr[1]:jr[2])
-      acc <- acc + A * (sigmoid(pr$k1 * (ta - pr$t1 - j * pr$T)) -
-                          sigmoid(pr$k2 * (ta - pr$t2 - j * pr$T)))
+    for (i in seq_len(ncol(tl$j)))
+      acc <- acc + tl$w[, i] * (A * (sigmoid(pr$k1 * (ta - pr$t1 - tl$j[, i] * pr$T)) -
+                                       sigmoid(pr$k2 * (ta - pr$t2 - tl$j[, i] * pr$T))))
     acc
   } else M + A * (sigmoid(pr$k1 * (ta - pr$t1)) - sigmoid(pr$k2 * (ta - pr$t2)))
   hi <- max(v); lo <- min(v)
@@ -6140,14 +6184,14 @@ canonical_periodic_params <- function(m) {
     m <- .dl_to_model(q)
     A <- m[2]; k1 <- m[3]; t1 <- m[4]; k2 <- m[5]; t2 <- m[6]; T <- m[7]
     sg <- sigmoid(q[6])
-    jr <- .dl_jrange(t, t1, t2, T); j <- jr[1]:jr[2]
-    d1 <- outer(t, t1 + j * T, "-"); d2 <- outer(t, t2 + j * T, "-")
+    tl <- .dl_tiles(t, k1, t1, k2, t2, T, .dl_jrange(t, t1, t2, T))
+    jm <- tl$j; w <- tl$w
+    d1 <- t - (t1 + jm * T); d2 <- t - (t2 + jm * T)
     s1 <- sigmoid(k1 * d1); s2 <- sigmoid(k2 * d2)
     s1p <- s1 * (1 - s1); s2p <- s2 * (1 - s2)
-    jm <- matrix(j, nrow = length(t), ncol = length(j), byrow = TRUE)
-    a1 <- rowSums(s1 - s2); b1 <- rowSums(s1p * d1); c1 <- rowSums(s1p)
-    dd <- rowSums(s2p * d2); e1 <- rowSums(s2p)
-    f1 <- rowSums(jm * k1 * s1p); g1 <- rowSums(jm * k2 * s2p)
+    a1 <- rowSums(w * (s1 - s2)); b1 <- rowSums(w * (s1p * d1)); c1 <- rowSums(w * s1p)
+    dd <- rowSums(w * (s2p * d2)); e1 <- rowSums(w * s2p)
+    f1 <- rowSums(w * (jm * k1 * s1p)); g1 <- rowSums(w * (jm * k2 * s2p))
     r <- x - (m[1] + A * a1)
     dT1 <- A * k1 * c1; dT2 <- -A * k2 * e1; dT <- A * (f1 - g1)
     J <- cbind(-1, -a1, -A * b1, dT1 + dT2, A * dd, dT2 * T * sg * (1 - sg), dT + dT2 * sg)
@@ -6334,7 +6378,7 @@ tp_doublelogistic <- function(args, env) {
   curve_x <- if (!is.null(output_x)) output_x else
     vapply(Filter(function(v) !.js_invalid(v), as.list(t)), .js_number, numeric(1))
 
-  any_valid <- FALSE; stats_by_y <- list(); perm_by_y <- list()
+  any_valid <- FALSE; stray <- FALSE; stats_by_y <- list(); perm_by_y <- list()
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
@@ -6342,6 +6386,7 @@ tp_doublelogistic <- function(args, env) {
     if (length(pr$t) < 4) next
     res <- fit_double_logistic(pr$t, pr$y, opts)
     if (is.null(res)) next
+    stray <- stray || has_stray_time(pr$t)
     node_warning("Double Logistic",
                  plateau_warning(paste0('"', env$cols[[yk]]$name, '"'), res, "doublelogistic"))
     ys <- evaluate_dl_at_points(res$parameters, curve_x, TRUE)
@@ -6371,6 +6416,8 @@ tp_doublelogistic <- function(args, env) {
     }
     any_valid <- TRUE
   }
+  # A time far from the rest: once for the node (DoubleLogistic.svelte, utils/strayTime.js).
+  if (stray) node_warning("Double Logistic", STRAY_TIME_FIT_WARNING)
   if (any_valid) {
     if (is.finite(origin)) set_col(env, env$cols, out_id(args, "dlogx"),
                                    origin + curve_x * 3600000, type = "time")
@@ -6628,7 +6675,7 @@ tp_fitfunction <- function(args, env) {
   curve_x <- if (!is.null(output_x)) output_x else
     vapply(Filter(function(v) !.js_invalid(v), as.list(t)), .js_number, numeric(1))
 
-  y_results <- list(); any_valid <- FALSE
+  y_results <- list(); any_valid <- FALSE; stray <- FALSE
   for (y_id in y_ins) {
     yk <- as.character(y_id)
     if (is.null(env$cols[[yk]])) next
@@ -6640,6 +6687,7 @@ tp_fitfunction <- function(args, env) {
       useFixedPeriod = !identical(args$useFixedPeriod, FALSE))))) next
     fr <- ff_fit_curve_model(tt, yy, model, args)
     if (is.null(fr)) next
+    stray <- stray || (identical(model, "doublelogistic") && has_stray_time(tt))
     if (model %in% c("rectangular", "doublelogistic"))
       node_warning("Fit Function", plateau_warning(
         paste0('"', env$cols[[as.character(y_id)]]$name, '"'), fr, model))
@@ -6658,6 +6706,8 @@ tp_fitfunction <- function(args, env) {
                             y = col_data(env$cols[[yk]], env$cols, env$raw_data))
     if (length(fr$fitted)) any_valid <- TRUE
   }
+
+  if (stray) node_warning("Fit Function", STRAY_TIME_FIT_WARNING)
 
   if (any_valid && x_out != -1) {
     first <- y_results[[.js_first_key(names(y_results))]]
@@ -9547,14 +9597,19 @@ compute_moving_windows <- function(t_all, ys, starts, window_size, stat_keys, ar
     y_first <- if (any(ok)) min(tn[ok]) else Inf
     record_end <- (if (any(ok)) max(tn[ok]) else -Inf) + step
     tol <- if (any(ok)) 0.5 * step + 1e-9 * max(1, abs(record_end)) else 0
+    # In order, to count a window's samples without reading every row: most windows of a long
+    # gap hold none.
+    ts <- sort(tn[ok])
+    held <- findInterval(starts + window_size, ts, left.open = TRUE) -
+      findInterval(starts, ts, left.open = TRUE)
     per <- setNames(lapply(stat_keys, function(k) rep(NaN, length(starts))), stat_keys)
     total <- length(starts); limited <- 0; resorted <- 0
     for (w in seq_along(starts)) {
       ws <- starts[w]
       if (ws < y_first - tol || ws + window_size > record_end + tol) { total <- total - 1; next }
+      if (held[w] < 3) next
       m <- ok & tn >= ws & tn < ws + window_size
       tt <- tn[m]; yy <- yn[m]
-      if (length(tt) < 3) next
       if (identical(model, "logarithmic") && any(!(tt > 0))) next
       if (identical(model, "exponential") && any(!(yy > 0))) next
       if (identical(model, "polynomial") && length(tt) <= deg) next
@@ -9590,28 +9645,107 @@ aligned_first_start <- function(x_min, origin, step_size, dt = NaN) {
   origin + ceiling((x_min - origin - slack) / step_size - 1e-9) * step_size
 }
 
-# movinganalysis.js movingWindowStarts: x_min + i * step while the window fits inside the
-# sampled span (last sample + one sampling_step), with 1% of a step of slack; never a partial
-# window.
-# With start_at (the rolling NPCRA's first day start) the windows are start_at + i * step.
-moving_window_starts <- function(valid_x, window_size, step_size, start_at = NULL) {
-  if (!isTRUE(window_size > 0) || !isTRUE(step_size > 0)) return(c())
+# A gap too long to list window by window (movinganalysis.js, C28): when one gap between two
+# consecutive times would hold more than this many windows with no data in them, and more than
+# the record has samples, those windows (and only those) are left out, and the node says so.
+MOVING_MAX_BLANK_WINDOWS <- 50000
+.MAX_SAFE_INTEGER <- 2^53 - 1
+
+# movinganalysis.js movingWindowPlan: list(starts, left_out). x_min + i * step while the window
+# fits inside the sampled span (last sample + one sampling_step), with half a step of slack;
+# never a partial window. With start_at (the rolling NPCRA's first day start) the windows are
+# start_at + i * step. The windows of a gap past MOVING_MAX_BLANK_WINDOWS that hold no sample are
+# counted in left_out, not listed.
+moving_window_plan <- function(valid_x, window_size, step_size, start_at = NULL) {
+  none <- list(starts = c(), left_out = 0)
+  if (!isTRUE(window_size > 0) || !isTRUE(step_size > 0)) return(none)
   x <- valid_x[is.finite(valid_x)]
-  if (!length(x)) return(c())
+  if (!length(x)) return(none)
   x_min <- min(x); x_max <- max(x)
   dt <- sampling_step(x)
   st <- if (is.finite(dt) && dt > 0) dt else 0
   span_end <- x_max + st
   tol <- 0.5 * st + 1e-9 * max(1, abs(span_end))
-  starts <- c(); i <- 0
   first <- if (is.numeric(start_at) && length(start_at) == 1 && is.finite(start_at)) start_at
            else x_min
-  repeat {
-    s <- first + i * step_size
-    if (s + window_size > span_end + tol) break
-    starts <- c(starts, s); i <- i + 1
+  # A first start so far out that adding a step does not move it has no windows to tell apart.
+  if (!(abs(first) / step_size < .MAX_SAFE_INTEGER)) return(none)
+  limit <- max(MOVING_MAX_BLANK_WINDOWS, length(valid_x))
+  g_left <- g_right <- c()
+  if ((x_max - x_min - window_size) / step_size > limit) {
+    xs <- sort(x)
+    long <- which((diff(xs) - window_size) / step_size > limit)
+    g_left <- xs[long]; g_right <- xs[long + 1]
   }
-  starts
+  # The starts first + i * step for i in from:to, as many as fit in the span.
+  fits <- function(k) first + k * step_size + window_size <= span_end + tol
+  runs <- list(); left_out <- 0; i <- 0; open_end <- TRUE
+  for (g in seq_along(g_left)) {
+    # Up to the gap: the windows holding its left end, then those with no sample in them, until
+    # one reaches past its right end.
+    end <- g_right[g]
+    holds_none <- function(k) {
+      s <- first + k * step_size
+      s > g_left[g] && s + window_size <= end
+    }
+    a <- max(i, floor((g_left[g] - first) / step_size))
+    while (a > i && holds_none(a - 1)) a <- a - 1
+    while (first + a * step_size <= g_left[g]) a <- a + 1
+    if (!holds_none(a)) next
+    b <- floor((end - window_size - first) / step_size)
+    if (a > i) runs[[length(runs) + 1]] <- i:(a - 1)
+    i <- a
+    if (!(b < .MAX_SAFE_INTEGER)) { left_out <- .MAX_SAFE_INTEGER; open_end <- FALSE; break }
+    b <- max(a, b)
+    while (b > a && !holds_none(b - 1)) b <- b - 1
+    while (holds_none(b)) b <- b + 1
+    left_out <- left_out + (b - a)
+    i <- b
+  }
+  if (open_end && fits(i)) {
+    n <- max(i, floor((span_end + tol - window_size - first) / step_size))
+    while (n > i && !fits(n)) n <- n - 1
+    while (fits(n + 1)) n <- n + 1
+    runs[[length(runs) + 1]] <- i:n
+  }
+  if (!length(runs)) return(list(starts = c(), left_out = left_out))
+  list(starts = first + unlist(runs) * step_size, left_out = left_out)
+}
+
+# movinganalysis.js movingWindowStarts: moving_window_plan's starts.
+moving_window_starts <- function(valid_x, window_size, step_size, start_at = NULL)
+  moving_window_plan(valid_x, window_size, step_size, start_at)$starts
+
+# utils/strayTime.js: a few times (at most STRAY_TIME_MAX_SHARE of them, always one) far from all
+# the others (the record at least STRAY_TIME_SPAN_RATIO times as long as the shortest stretch
+# that holds the others), almost always a mistyped date.
+STRAY_TIME_MAX_SHARE <- 0.05
+STRAY_TIME_SPAN_RATIO <- 100
+STRAY_TIME_FIT_WARNING <- paste0(
+  "One or more times are far from the rest, so the fit covers a mostly empty record and may ",
+  "mean little. Check the time column for a mistyped value.")
+STRAY_TIME_WINDOWS_WARNING <- paste0(
+  "One or more times are far from the rest, so many of the windows hold no data. Check the ",
+  "time column for a mistyped value.")
+
+has_stray_time <- function(times) {
+  xs <- sort(times[is.finite(times)])
+  n <- length(xs)
+  if (n < 4) return(FALSE)
+  others <- n - max(1, floor(STRAY_TIME_MAX_SHARE * n))
+  i <- seq_len(n - others + 1)
+  main <- min(xs[i + others - 1] - xs[i])
+  main > 0 && xs[n] - xs[1] >= STRAY_TIME_SPAN_RATIO * main
+}
+
+# movinganalysis.js strayWindowWarnings: the windows left out, else that many hold no data; NULL
+# for an ordinary record.
+stray_window_warning <- function(valid_x, left_out) {
+  if (left_out > 0) return(paste0(
+    "One or more times are far from the rest, so ", format(left_out, scientific = FALSE),
+    " windows that hold no data, in the empty stretch between them, were left out of the output. ",
+    "Check the time column for a mistyped value."))
+  if (has_stray_time(valid_x)) STRAY_TIME_WINDOWS_WARNING else NULL
 }
 
 # Port of MovingAnalysis.svelte movinganalysis over compute_moving_windows (see the Python
@@ -9651,8 +9785,10 @@ tp_movinganalysis <- function(args, env) {
       first_start <- aligned_first_start(x_min, align_origin, step, sampling_step(vx))
   }
   if (is.null(first_start) && bin_lead > 0) first_start <- x_min
-  starts <- moving_window_starts(vx, win, step, first_start)
+  plan <- moving_window_plan(vx, win, step, first_start)
+  starts <- plan$starts
   if (!length(starts)) return(FALSE)
+  node_warning("Moving Analysis", stray_window_warning(vx, plan$left_out))
   lab <- if (is.null(args$binLabel)) "center" else args$binLabel
   off <- if (lab == "start") 0 else if (lab == "end") win else win / 2
   bins <- starts + off
